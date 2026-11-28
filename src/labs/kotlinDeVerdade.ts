@@ -1,4 +1,4 @@
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,11 +27,12 @@ let comando: Comando | null | undefined;
 
 function acharCompilador(): Comando | null {
   if (comando !== undefined) return comando;
-  try {
-    execFileSync('kotlinc', ['-version'], { stdio: 'ignore', timeout: 60000 });
+  /* `kotlinc -version` escreve a versão e sai com 2 mesmo assim: confere-se o que ele escreveu. */
+  const r = spawnSync('kotlinc', ['-version'], { encoding: 'utf8', timeout: 60000 });
+  if (!r.error && `${r.stdout}${r.stderr}`.includes(`kotlinc-jvm ${VERSAO}`)) {
     comando = { java: false };
     return comando;
-  } catch { /* sem kotlinc no PATH */ }
+  }
   const dirs = ['/opt'].flatMap(d => existsSync(d) ? readdirSync(d).filter(x => x.startsWith('gradle')).map(x => join(d, x, 'lib')) : []);
   for (const lib of dirs) {
     const jar = (n: string) => readdirSync(lib).find(f => f.startsWith(n) && f.endsWith('.jar'));

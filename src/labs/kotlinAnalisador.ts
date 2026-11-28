@@ -105,7 +105,8 @@ export type Resolucao =
   | { k: 'prop'; prop: PropInfo; via: Via }
   | { k: 'objeto'; classe: InfoDeClasse }
   | { k: 'enum'; classe: InfoDeClasse; nome: string }
-  | { k: 'funcao'; assin: Assinatura; via: Via; entregas: Entrega[] }
+  /** `tipos`: o que cada parâmetro de tipo virou, pelo nome qualificado — `viewModel<T>()` precisa saber que classe criar. */
+  | { k: 'funcao'; assin: Assinatura; via: Via; entregas: Entrega[]; tipos?: Record<string, string> }
   | { k: 'funcaoLocal'; assin: Assinatura; entregas: Entrega[] }
   | { k: 'construtor'; classe: InfoDeClasse; assin: Assinatura; entregas: Entrega[] }
   | { k: 'invocar' }
@@ -717,7 +718,7 @@ class Analisador implements Hierarquia {
   private aplicar(
     a: Assinatura, sDaClasse: Map<string, Tipo>, args: Arg[], lambda: Expr | undefined, ctx: Contexto,
     receptor: Tipo | undefined, esperado: Tipo | undefined, posAbre: number, fimDaChamada: number, nomeNaTela: string,
-  ): { ret: Tipo; entregas: Entrega[] } {
+  ): { ret: Tipo; entregas: Entrega[]; tipos: Record<string, string> } {
     const s = new Map(sDaClasse);
     if (receptor && a.receptor) this.unificar(a.receptor, receptor, s);
     const entregas: Entrega[] = a.params.map(() => ({ k: 'padrao' }));
@@ -819,7 +820,9 @@ class Analisador implements Hierarquia {
       }
     }
     void nomeNaTela;
-    return { ret: semVariaveis(substituir(a.ret, s)), entregas };
+    const tipos: Record<string, string> = {};
+    for (const tp of a.tipoParams) { const v = s.get(tp); if (v && v.k === 'cls') tipos[tp] = v.nome; }
+    return { ret: semVariaveis(substituir(a.ret, s)), entregas, tipos };
   }
 
   private assinaturaNaTela(a: Assinatura): string {
@@ -838,7 +841,7 @@ class Analisador implements Hierarquia {
   private escolher(
     cands: { a: Assinatura; s: Map<string, Tipo> }[], args: Arg[], lambda: Expr | undefined, ctx: Contexto,
     receptor: Tipo | undefined, esperado: Tipo | undefined, posAbre: number, fim: number, nome: string,
-  ): { a: Assinatura; ret: Tipo; entregas: Entrega[] } | undefined {
+  ): { a: Assinatura; ret: Tipo; entregas: Entrega[]; tipos: Record<string, string> } | undefined {
     if (!cands.length) return undefined;
     let escolhida = cands[0];
     if (cands.length > 1) {
@@ -1197,7 +1200,7 @@ class Analisador implements Hierarquia {
           return;
         }
         const r = this.escolher(cands, args, undefined, ctx, t, undefined, alvo.ini, i.fim, 'set');
-        if (r) this.res.set(alvo, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas });
+        if (r) this.res.set(alvo, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas, tipos: r.tipos });
         return;
       }
       tipoAlvo = this.expr(alvo, ctx);
@@ -1361,7 +1364,7 @@ class Analisador implements Hierarquia {
         }
         const r = this.escolher(cands, args, undefined, ctx, tt, undefined, e.alvo.fim, e.fim, 'get');
         if (!r) return DYN;
-        this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas });
+        this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas, tipos: r.tipos });
         return r.ret;
       }
       case 'chamada': return this.chamada(e, ctx, esperado);
@@ -1412,7 +1415,7 @@ class Analisador implements Hierarquia {
         const cands = [...this.funcsDe(c, 'contains'), ...this.extensoes(c, 'contains', ctx.arquivo, false).map(x => ({ a: x as Assinatura, s: new Map<string, Tipo>() }))];
         if (cands.length) {
           const r = this.emSilencio(() => this.escolher(cands, [{ e: e.e, ini: e.e.ini, fim: e.e.fim }], undefined, ctx, c, undefined, e.posOp, e.fim, 'contains')).r;
-          if (r) this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas });
+          if (r) this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas, tipos: r.tipos });
         } else if (c.k !== 'dyn') {
           this.erro(e.posOp, e.posOp + (e.negado ? 3 : 2), `unresolved reference 'contains'.`);
         }
@@ -1761,7 +1764,7 @@ class Analisador implements Hierarquia {
         const cands = (ctx.classe?.maes ?? []).flatMap(m => this.funcsDe(m, alvo.nome));
         const r = this.escolher(cands, e.args, e.lambda, ctx, undefined, esperado, e.posAbre, fim, alvo.nome);
         if (!r) { this.erro(alvo.posNome, alvo.posNome + alvo.nome.length, `unresolved reference '${alvo.nome}'.`); return DYN; }
-        this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'super' }, entregas: r.entregas });
+        this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'super' }, entregas: r.entregas, tipos: r.tipos });
         return r.ret;
       }
       /* `Classe.criar()`, `Unidade.valueOf("A")`: pelo nome da classe. */
@@ -1809,7 +1812,7 @@ class Analisador implements Hierarquia {
         this.erro(alvo.posNome, alvo.posNome + alvo.nome.length, `cannot access '${this.assinaturaNaTela(r.a)}': it is private in '/${r.a.classe ? nomeCurto(r.a.classe.qualificado) : ''}'.`);
       }
       this.conferirComposable(r.a, ctx, alvo.posNome, alvo.posNome + alvo.nome.length);
-      this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas });
+      this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas, tipos: r.tipos });
       return alvo.seguro && ehAnulavel(t0) ? anulavel(r.ret) : r.ret;
     }
     /* Qualquer outra coisa chamada: o valor dela precisa ser função. */
@@ -1862,7 +1865,7 @@ class Analisador implements Hierarquia {
       if (cands.length) {
         const x = this.escolher(cands, e.args, e.lambda, ctx, r, esperado, e.posAbre, e.fim, nome)!;
         this.conferirComposable(x.a, ctx, alvo.ini, alvo.fim);
-        this.res.set(e, { k: 'funcao', assin: x.a, via: { k: 'implicito', nivel: n }, entregas: x.entregas });
+        this.res.set(e, { k: 'funcao', assin: x.a, via: { k: 'implicito', nivel: n }, entregas: x.entregas, tipos: x.tipos });
         return x.ret;
       }
       const p = this.propDe(r, nome);
@@ -1879,7 +1882,7 @@ class Analisador implements Hierarquia {
         this.erro(alvo.ini, alvo.fim, `cannot access '${this.assinaturaNaTela(r.a)}': it is private in file.`);
       }
       this.conferirComposable(r.a, ctx, alvo.ini, alvo.fim);
-      this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'nenhum' }, entregas: r.entregas });
+      this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'nenhum' }, entregas: r.entregas, tipos: r.tipos });
       return r.ret;
     }
     if (c) return this.construir(e, c, ctx, esperado, alvo.ini);
@@ -2018,7 +2021,7 @@ class Analisador implements Hierarquia {
       return DYN;
     }
     const r = this.escolher(cands, [{ e: e.b, ini: e.b.ini, fim: e.b.fim }], undefined, ctx, a, undefined, e.posOp, e.fim, e.op)!;
-    this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas });
+    this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas, tipos: r.tipos });
     return r.ret;
   }
 }

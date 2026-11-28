@@ -82,12 +82,20 @@ jobs:
       # reference solution with it too. Pinned, and downloaded rather than taken
       # from the runner image, whose kotlinc moves with the image: a compiler
       # message changing should be a deliberate update.
+      # kotlinc 2.0.21 predates the runner's default JDK; 17 is the one Android
+      # Studio ships, and the one the Android build further down needs.
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
       - name: Kotlin
         run: |
           curl -sSfL -o "$RUNNER_TEMP/kotlinc.zip" https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
           unzip -q "$RUNNER_TEMP/kotlinc.zip" -d "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
-      - run: kotlinc -version
+      # `kotlinc -version` prints the version and still exits 2, with no source
+      # files; the check is on what it printed.
+      - run: kotlinc -version 2>&1 | tee /dev/stderr | grep -q 'kotlinc-jvm 2.0.21'
 
       - run: npm run lint
       - run: npm run typecheck
