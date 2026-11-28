@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { realcarLinhas, realcarLinhasCss, realcarLinhasDart, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
@@ -6,6 +6,8 @@ import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch
 import { TextoDeBloco } from './BandeiraVerde';
 import type { TopicoDeVereda } from '../../curriculum/veredas';
 import { PassoAPasso } from './PassoAPasso';
+
+const ExemploDeFlutter = lazy(() => import('./ExemploDeFlutter'));
 import { arquivosDoExemplo, ehDaPagina, montarPagina, FONTE_DA_PAGINA, type EntradaDoConsole, type MensagemDaPagina } from '../../labs/paginaViva';
 import { respostaDaBrasilApi } from '../../labs/brasilApiGuardada';
 
@@ -359,6 +361,33 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
             <div className="ex-caixa">
               <p className="ex-caixa-topo">E o terminal mostra</p>
               <pre className="ex-saida">{`$ node programa.js\n${topico.exemploSaida || ''}`}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'flutter') {
+    /*
+      O código e o aplicativo dele rodando num celular — o mesmo hospedeiro do
+      laboratório, carregado só quando um exemplo de Flutter aparece.
+      `exemplosDeFlutter.test.ts` confere que a tela mostra o que a lição diz.
+    */
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={mostraResultado ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, no lib/main.dart</p>
+            <Codigo linhas={realcarLinhasDart(exemplo)} />
+          </div>
+          {mostraResultado && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o celular mostra</p>
+              <Suspense fallback={<p className="ex-saida">Abrindo o celular…</p>}>
+                <ExemploDeFlutter codigo={exemplo} />
+              </Suspense>
             </div>
           )}
         </div>

@@ -114,6 +114,7 @@ const MAES_DO_NUCLEO: Record<string, (args: Tipo[]) => Tipo | null> = {
   Stdout: () => OBJECT,
   StackTrace: () => OBJECT,
   Pattern: () => OBJECT,
+  Future: () => OBJECT,
 };
 
 export const NOMES_DO_NUCLEO = new Set(Object.keys(MAES_DO_NUCLEO));
@@ -256,4 +257,5 @@ export const MEMBROS_REAIS: Record<string, string[]> = {
     'removeWhere', 'putIfAbsent', 'addAll', 'remove', 'clear', 'forEach', 'keys', 'values', 'length', 'isEmpty',
     'isNotEmpty'],
   MapEntry: [...DE_OBJECT, 'key', 'value'],
+  Future: [...DE_OBJECT, 'then', 'catchError', 'whenComplete', 'timeout', 'asStream', 'ignore'],
 };

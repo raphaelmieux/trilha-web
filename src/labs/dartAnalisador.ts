@@ -1,6 +1,7 @@
 import type {
   ArquivoDart, Arg, Corpo, DeclDeClasse, DeclDeConstrutor, DeclDeFuncao, Expr, Instr, Item, Param, TipoEscrito,
 } from './dartSintaxe';
+import { BIBLIOTECAS_DART } from './bibliotecasDart';
 import {
   BOOL, DOUBLE, DYN, INT, MEMBROS_REAIS, NULO, NUM, NUNCA, OBJECT, STRING, VOID, anulavel, ancestrais, atribuivel,
   cls, conjunto, elementoDe, ehAnulavel, ehNumerico, iteravel, lista, mapa, menorComum, mesmoTipo, nomeDoTipo,
@@ -53,6 +54,8 @@ export interface InfoDeClasse {
   getters: Map<string, InfoDeMetodo>;
   setters: Map<string, InfoDeMetodo>;
   construtores: Map<string, { decl: DeclDeConstrutor | null; sig: Assinatura }>;
+  /** O `<Contador>` de `extends State<Contador>`: é dele que sai o tipo de `widget`. */
+  maeArgs?: Tipo[];
 }
 
 interface Variavel {
@@ -84,6 +87,8 @@ interface Contexto {
   estatico: boolean;
   /** Dentro de uma função anônima: as promoções de fora só valem para quem nunca é reatribuído. */
   aninhado: boolean;
+  /** Dentro de uma função `async`: o único lugar onde `await` vale. */
+  assincrona?: boolean;
 }
 
 export interface ResultadoDaAnalise {
@@ -98,6 +103,7 @@ export interface ResultadoDaAnalise {
 }
 
 const BIBLIOTECAS = new Set(['dart:core', 'dart:math', 'dart:io']);
+const ehBibliotecaDart = (uri: string) => uri in BIBLIOTECAS_DART;
 
 type Membro =
   | { k: 'campo'; tipo: Tipo; final: boolean; dono: InfoDeClasse | null; nome: string; privadoFinal: boolean }
@@ -149,6 +155,11 @@ class Analisador implements Hierarquia {
     for (const a of this.arquivos) {
       this.arquivo = a;
       for (const im of a.importacoes) {
+        if (ehBibliotecaDart(im.uri) && this.arquivos.some(x => x.arquivo === im.uri)) {
+          if (im.prefixo) this.prefixos.set(im.prefixo, im.uri);
+          else this.importados.add(im.uri);
+          continue;
+        }
         if (im.uri.startsWith('dart:')) {
           if (!BIBLIOTECAS.has(im.uri)) { this.fora(im.ini, im.fim, `a biblioteca ${im.uri}`); continue; }
           if (im.prefixo) this.prefixos.set(im.prefixo, im.uri);
@@ -234,7 +245,8 @@ class Analisador implements Hierarquia {
       case 'Comparable': return cls('Comparable', [args[0] ?? DYN]);
       case 'Stdin': case 'Stdout':
         return this.importados.has('dart:io') ? cls(t.nome) : this.naoAchado(t);
-      case 'Random': case 'DateTime': case 'Duration': case 'Future': case 'Stream':
+      case 'Future': return cls('Future', [args[0] ?? DYN]);
+      case 'Random': case 'DateTime': case 'Stream':
         this.fora(t.ini, t.fim, `o tipo ${t.nome}`);
         return DYN;
       default:
@@ -281,6 +293,7 @@ class Analisador implements Hierarquia {
     const info = this.classes.get(c.nome)!;
     if (c.mae) {
       const t = this.resolver(c.mae);
+      info.maeArgs = c.mae.args.map(a => this.resolver(a));
       if (t.k === 'cls' && !this.classes.has(t.nome) && t.nome !== 'Object') {
         this.fora(c.mae.ini, c.mae.fim, `herança de uma classe da linguagem (${t.nome})`);
         info.mae = null;
@@ -468,13 +481,22 @@ class Analisador implements Hierarquia {
       ? (fn.getter ? classe.getters : fn.setter ? classe.setters : classe.metodos).get(fn.nome)!.sig
       : this.funcoes.get(fn.nome)!;
     if (!fn.corpo) return;
-    const ret = fn.retorno ? sig.ret : fn.setter ? VOID : DYN;
-    this.comNovoContexto({ ret, retornos: [], classe, estatico, aninhado: false }, () => {
+    const assincrona = !!fn.corpo.assincrona;
+    let ret = fn.retorno ? sig.ret : fn.setter ? VOID : DYN;
+    if (assincrona && fn.retorno) {
+      const r = ret;
+      if (r.k === 'cls' && r.nome === 'Future') ret = r.args[0] ?? DYN;
+      else if (r.k !== 'void' && r.k !== 'dyn') {
+        this.erro(fn.retorno.ini, fn.retorno.fim, `Functions marked 'async' must have a return type assignable to 'Future'.`);
+        ret = DYN;
+      }
+    }
+    this.comNovoContexto({ ret, retornos: [], classe, estatico, aninhado: false, assincrona }, () => {
       this.escopo = new Escopo(this.escopo);
       this.marcarReatribuidas(fn.corpo!);
       fn.params.forEach((p, i) => this.declararParam(p, sig.params[i].tipo));
       this.corpo(fn.corpo!, ret);
-      if (fn.corpo!.k === 'bloco' && !this.f.morto && fn.retorno && !ehAnulavel(ret) && ret.k === 'cls') {
+      if (fn.corpo!.k === 'bloco' && !this.f.morto && fn.retorno && !ehAnulavel(ret) && ret.k === 'cls' && !assincrona) {
         this.erro(fn.posNome, fn.posNome + fn.nome.length,
           `A non-null value must be returned since the return type '${nomeDoTipo(ret)}' doesn't allow null.`);
       }
@@ -483,7 +505,8 @@ class Analisador implements Hierarquia {
 
   private corpo(c: Corpo, ret: Tipo | null): Tipo {
     if (c.k === 'seta') {
-      const t = this.exp(c.e, ret && ret.k !== 'void' ? ret : undefined);
+      let t = this.exp(c.e, ret && ret.k !== 'void' ? ret : undefined);
+      if (this.ctx.assincrona) t = this.valorDoFuturo(t);
       if (ret && ret.k !== 'void' && ret.k !== 'dyn') this.conferirAtribuicao(t, ret, c.e, 'ret');
       return t;
     }
@@ -728,7 +751,9 @@ class Analisador implements Hierarquia {
       case 'retorne': {
         if (i.e) {
           const ret = this.ctx.ret;
-          const t = this.exp(i.e, ret && ret.k !== 'void' && ret.k !== 'dyn' ? ret : undefined);
+          let t = this.exp(i.e, ret && ret.k !== 'void' && ret.k !== 'dyn' ? ret : undefined);
+          /* Numa função `async`, devolver um futuro é devolver o valor dele. */
+          if (this.ctx.assincrona) t = this.valorDoFuturo(t);
           if (ret && ret.k !== 'void' && ret.k !== 'dyn') this.conferirAtribuicao(t, ret, i.e, 'ret');
           this.ctx.retornos.push(t);
         } else {
@@ -883,6 +908,14 @@ class Analisador implements Hierarquia {
   }
 
   private membroDaClasse(c: InfoDeClasse, nome: string, estatico: boolean): Membro | undefined | 'naoImplementado' {
+    /* O `widget` de um `State<Contador>` é um `Contador`. É o único lugar em
+       que a classe genérica do Flutter importa, e a vereda não ensina a
+       escrever classe genérica: o tipo sai do `extends`. */
+    if (nome === 'widget' && !estatico) {
+      for (const x of this.cadeia(c)) {
+        if (x.mae === 'State' && x.maeArgs?.[0] && x.maeArgs[0].k === 'cls') return { k: 'getter', tipo: x.maeArgs[0] };
+      }
+    }
     if (c.enumeracao && !estatico) {
       if (nome === 'name') return { k: 'getter', tipo: STRING };
       if (nome === 'index') return { k: 'getter', tipo: INT };
@@ -972,7 +1005,7 @@ class Analisador implements Hierarquia {
           roundToDouble: () => m(DOUBLE), floorToDouble: () => m(DOUBLE), ceilToDouble: () => m(DOUBLE),
         };
         if (eh !== 'int' && (nome === 'isEven' || nome === 'isOdd')) return undefined;
-        return tab[nome]?.() ?? comum() ?? this.real(t.nome, nome);
+        return (Object.prototype.hasOwnProperty.call(tab, nome) ? tab[nome]() : undefined) ?? comum() ?? this.real(t.nome, nome);
       }
       case 'String': {
         const tab: Record<string, () => Membro> = {
@@ -990,7 +1023,7 @@ class Analisador implements Hierarquia {
           padRight: () => m(STRING, [['width', INT], ['padding', STRING, 'opcional']]),
           codeUnitAt: () => m(INT, [['index', INT]]), compareTo: () => m(INT, [['other', STRING]]),
         };
-        return tab[nome]?.() ?? comum() ?? this.real('String', nome);
+        return (Object.prototype.hasOwnProperty.call(tab, nome) ? tab[nome]() : undefined) ?? comum() ?? this.real('String', nome);
       }
       case 'bool': return comum() ?? this.real('bool', nome);
       case 'List': {
@@ -1004,7 +1037,7 @@ class Analisador implements Hierarquia {
           sublist: () => m(lista(E), [['start', INT], ['end', INT, 'opcional']]),
           removeWhere: () => m(VOID, [['test', fn(BOOL, E)]]), indexWhere: () => m(INT, [['test', fn(BOOL, E)]]),
         };
-        return tab[nome]?.() ?? comum() ?? this.real('List', nome);
+        return (Object.prototype.hasOwnProperty.call(tab, nome) ? tab[nome]() : undefined) ?? comum() ?? this.real('List', nome);
       }
       case 'Set': {
         const tab: Record<string, () => Membro> = {
@@ -1015,9 +1048,9 @@ class Analisador implements Hierarquia {
           intersection: () => m(conjunto(E), [['other', conjunto(anulavel(OBJECT))]]),
           difference: () => m(conjunto(E), [['other', conjunto(anulavel(OBJECT))]]),
         };
-        return tab[nome]?.() ?? comum() ?? this.real('Set', nome);
+        return (Object.prototype.hasOwnProperty.call(tab, nome) ? tab[nome]() : undefined) ?? comum() ?? this.real('Set', nome);
       }
-      case 'Iterable': return ITER[nome]?.() ?? comum() ?? this.real('Iterable', nome);
+      case 'Iterable': return (Object.prototype.hasOwnProperty.call(ITER, nome) ? ITER[nome]() : undefined) ?? comum() ?? this.real('Iterable', nome);
       case 'Map': {
         const tab: Record<string, () => Membro> = {
           length: () => g(INT), isEmpty: () => g(BOOL), isNotEmpty: () => g(BOOL),
@@ -1028,7 +1061,7 @@ class Analisador implements Hierarquia {
           putIfAbsent: () => m(V, [['key', E], ['ifAbsent', fn(V)]]),
           addAll: () => m(VOID, [['other', mapa(E, V)]]),
         };
-        return tab[nome]?.() ?? comum() ?? this.real('Map', nome);
+        return (Object.prototype.hasOwnProperty.call(tab, nome) ? tab[nome]() : undefined) ?? comum() ?? this.real('Map', nome);
       }
       case 'MapEntry':
         if (nome === 'key') return g(E);
@@ -1197,7 +1230,22 @@ class Analisador implements Hierarquia {
         this.exp(e.e);
         this.f.morto = true;
         return NUNCA;
+      case 'espera': {
+        if (!this.ctx.assincrona) {
+          this.erro(e.ini, e.ini + 5, `'await' can only be used in 'async' or 'async*' methods.`);
+        }
+        return this.valorDoFuturo(this.exp(e.e));
+      }
     }
+  }
+
+  /** `Future<T>` vira `T`; o resto fica como está — `await 5` é 5. */
+  private valorDoFuturo(t: Tipo): Tipo {
+    if (t.k === 'cls' && t.nome === 'Future') {
+      const v = t.args[0] ?? DYN;
+      return t.q ? anulavel(v) : v;
+    }
+    return t;
   }
 
   private literalDeLista(e: Extract<Expr, { k: 'lista' }>, ctx?: Tipo): Tipo {
@@ -1514,6 +1562,11 @@ class Analisador implements Hierarquia {
     if (alvo.k === 'membro') {
       /* Prefixo: `math.max(a, b)`. */
       if (alvo.alvo.k === 'nome' && !this.escopo.achar(alvo.alvo.nome) && this.prefixos.has(alvo.alvo.nome)) {
+        if (ehBibliotecaDart(this.prefixos.get(alvo.alvo.nome)!)) {
+          const fn = this.funcoes.get(alvo.nome);
+          if (fn) { this.conferirArgs(fn, e.args, e.posAbre); return fn.ret; }
+          if (this.classes.has(alvo.nome)) return this.instanciar(alvo.nome, '', e, alvo.ini, alvo.fim);
+        }
         const r = this.funcaoEmbutida(alvo.nome, e, this.prefixos.get(alvo.alvo.nome));
         if (r) return r;
         e.args.forEach(a => this.exp(a.e));
@@ -1700,7 +1753,11 @@ class Analisador implements Hierarquia {
     }
     if (nome === 'Object') return OBJECT;
     if (nome === 'identical') { args.forEach(a => this.exp(a.e)); return BOOL; }
-    if (nome === 'DateTime' || nome === 'Duration' || nome === 'Future' || nome === 'Stopwatch') {
+    if (nome === '__nativo' && ehBibliotecaDart(this.arquivo.arquivo)) {
+      args.forEach(a => this.exp(a.e));
+      return DYN;
+    }
+    if (nome === 'DateTime' || nome === 'Stopwatch') {
       args.forEach(a => this.exp(a.e));
       this.fora(e.alvo.ini, e.alvo.fim, nome);
       return DYN;
@@ -1721,6 +1778,20 @@ class Analisador implements Hierarquia {
       return nome === 'tryParse' ? anulavel(t) : t;
     }
     if (classe === 'String' && nome === 'fromCharCode') { confere([INT]); return STRING; }
+    if (classe === 'Future') {
+      const tipoArg = e.tipoArgs?.[0] ? this.resolver(e.tipoArgs[0]) : null;
+      if (nome === 'value') {
+        const t = args[0] ? this.exp(args[0].e, tipoArg ?? undefined) : NULO;
+        return cls('Future', [tipoArg ?? (t.k === 'nulo' ? DYN : t)]);
+      }
+      if (nome === 'delayed') {
+        const [d, f] = args;
+        if (d) this.conferirAtribuicao(this.exp(d.e), cls('Duration'), d.e, 'arg');
+        const tf = f ? this.exp(f.e, { k: 'fn', ret: tipoArg ?? DYN, params: [], q: false }) : null;
+        return cls('Future', [tipoArg ?? (tf && tf.k === 'fn' ? tf.ret : DYN)]);
+      }
+      return null;
+    }
     if (classe === 'List') {
       const tipoArg = e.tipoArgs?.[0] ? this.resolver(e.tipoArgs[0]) : null;
       if (nome === 'filled') {
@@ -1958,12 +2029,12 @@ class Analisador implements Hierarquia {
       ret: DYN,
     };
     const ret = this.funcaoAnonimaOuLocal(e.params, sig, e.corpo, null);
-    return { k: 'fn', ret, params, q: false };
+    return { k: 'fn', ret: e.corpo.assincrona ? cls('Future', [ret.k === 'void' ? VOID : ret]) : ret, params, q: false };
   }
 
   private funcaoAnonimaOuLocal(params: Param[], sig: Assinatura, corpo: Corpo, retDeclarado: Tipo | null): Tipo {
     const antes = { ctx: this.ctx, escopo: this.escopo, f: this.f };
-    this.ctx = { ret: retDeclarado, retornos: [], classe: antes.ctx.classe, estatico: antes.ctx.estatico, aninhado: true };
+    this.ctx = { ret: retDeclarado, retornos: [], classe: antes.ctx.classe, estatico: antes.ctx.estatico, aninhado: true, assincrona: !!corpo.assincrona };
     this.f = this.copia(antes.f);
     this.f.morto = false;
     this.escopo = new Escopo(antes.escopo);

@@ -62,13 +62,29 @@ jobs:
           sdk: 3.5.4
       - run: dart --disable-analytics
 
+      # The Flutter labs of CC-MB002 run the widgets on a library written for
+      # the platform, in Dart, on top of the same simulator. The real SDK is
+      # installed so every reference solution and every lesson example goes
+      # through the real `flutter analyze` -- the lesson must not teach a widget,
+      # a parameter or a `required` that Flutter does not have, and the library
+      # must not refuse one it has. Pinned for the reason the Dart SDK is: this
+      # release ships Dart 3.5.4, the same as the step above.
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.24.5
+          channel: stable
+          cache: true
+      - run: flutter --disable-analytics && dart --disable-analytics
+
       - run: npm run lint
       - run: npm run typecheck
       # EXIGE_DART turns the real-Dart comparison from optional into required:
       # without it a missing SDK would let the check pass by not looking. Only
       # this workflow sets it -- deploy.yml runs the same tests without Dart,
       # on a commit that already passed here.
+      # EXIGE_FLUTTER does the same for the real `flutter analyze`.
       - run: npm test
         env:
           EXIGE_DART: '1'
+          EXIGE_FLUTTER: '1'
       - run: npm run build

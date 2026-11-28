@@ -6431,7 +6431,7 @@ Fora do `ci.yml` a conferência é pulada; **nele ela é obrigatória** —
 `dartDisponivel` reprova quando `EXIGE_DART` está ligado e o `dart` não está,
 para a trava nunca passar por não ter olhado. A variável é do `ci.yml`, e não
 o `CI` que todo workflow liga: ela foi o `CI` por um merge, e o `deploy.yml`,
-que roda os mesmos testes sem Dart, parou a publicação inteira. Kotlin e Swift vão pelo mesmo caminho.
+que roda os mesmos testes sem Dart, parou a publicação inteira. Kotlin e Swift vão pelo mesmo caminho, e o Flutter foi por ele (logo abaixo).
 
 A versão fixa é decisão: as mensagens do compilador são parte do que as
 lições ensinam, e uma versão nova mudando uma delas deve ser atualização
@@ -6487,6 +6487,138 @@ envelhece a lista.
 as usam — a que roda o motor e a que clica —, e escritas duas vezes elas
 divergiriam no primeiro ajuste. Importar de um arquivo de teste puxaria os
 testes dele para dentro do outro.
+
+**O simulador de Dart passou a esperar: `async`, `await` e o laço de eventos.**
+A CC-MB002 pede consumir uma API mostrando o carregamento (4.5) e guardar no
+aparelho (4.6), e as duas coisas são `await`. O executor é uma árvore de
+chamadas comuns do JavaScript, e para parar no meio só o corpo da função
+`async` é percorrido por um gerador (`instrG` e `expG`): o que ela chama
+continua síncrono, porque no Dart também é — uma função comum não tem como
+esperar. A função `async` roda até o primeiro `await` na hora da chamada, e o
+resto numa microtarefa, nunca na mesma hora, nem quando o futuro já está pronto.
+
+O tempo é de mentira, pela decisão do relógio do Node simulado: `Future.delayed`,
+o `Timer` e a resposta da rede marcam um instante, e o laço salta de um ao
+seguinte. O `dart run` só termina quando não sobra nada marcado, como o de
+verdade. Duas decisões erram calado se invertidas:
+
+- **o lado que o `&&`, o `||`, o `??` e o `?:` podem pular só é esperado se for
+  alcançado.** No resto, cada `await` é esperado antes da conta em que está, na
+  ordem do texto, e a conta roda depois com os valores que chegaram — a única
+  diferença para o Dart é um efeito colateral escrito *antes* do `await` na
+  mesma expressão, que a vereda não ensina;
+- **os valores esperados vivem num mapa por ativação**, trocado antes de cada
+  conta síncrona e devolvido depois: duas chamadas da mesma função `async`
+  intercaladas leriam uma o `await` da outra.
+
+Erro de futuro que ninguém esperou encerra o `dart run` com "Unhandled
+exception", como o de verdade; num aplicativo, vai para o console e a tela
+continua aberta (`aoErroNaoTratado`), como no Flutter.
+
+**As bibliotecas além do núcleo são escritas em Dart, e o compilador as lê como
+lê o programa.** `Duration`, `Uri`, o `Timer` do `dart:async`, o `jsonDecode` do
+`dart:convert`, o Flutter inteiro, o `http` e o `shared_preferences` moram em
+`bibliotecasDart.ts` e `bibliotecasFlutter.ts`, como texto Dart. Escrevê-los em
+TypeScript seria uma segunda fonte de tipos: um parâmetro nomeado a mais, um
+`required` esquecido, o `build` que um `StatelessWidget` não implementou —
+tudo sai aqui pela mesma conta que confere as classes de quem estuda, com a
+mesma mensagem do compilador. O que não se escreve em Dart (o relógio, a rede,
+o disco, a tela) passa por `__nativo`, que só esses arquivos podem chamar.
+
+Elas entram pela leitura do programa (`lerPrograma`): o `dart:core` sempre, os
+outros quando importados, e os pacotes só se o `pubspec.yaml` os declara —
+importar sem declarar dá o "Couldn't resolve the package" do `flutter run`. A
+árvore delas é lida uma vez e guardada; a análise de quem estuda
+(`analisarProgramaDart`) as pula, senão um `final` dentro do `Duration`
+contaria como a pessoa usando `final`. E o import relativo passou a ser
+relativo de verdade: `telas.dart` importado de `lib/main.dart` é
+`lib/telas.dart`.
+
+**Escrever o núcleo em Dart achou um defeito antigo do analisador.** As tabelas
+de membros do núcleo eram procuradas com `tab[nome]?.()`, e
+`tab['toString']` acha o `toString` do protótipo do objeto: `x.toString()`
+num `int` devolvia um "membro" sem tipo, e o analisador estourava. A CC-MB001
+nunca escreveu `.toString()` num número; o `Duration` escreve na primeira
+linha. A procura é por `hasOwnProperty` agora.
+
+**O Flutter da CC-MB002 é um hospedeiro em cima do simulador, e o estado mora
+no elemento.** `appFlutter.ts` faz o que o motor do Flutter faz na parte que a
+vereda ensina: a árvore de elementos que guarda o `State` entre uma
+reconstrução e outra, o `setState` que reconstrói só aquele elemento e os de
+baixo, a pilha do `Navigator`, o disco do aparelho e a rede da BrasilAPI
+guardada. O desenho é de `TelaDoFlutter.tsx`, que traduz para HTML o que cada
+widget pediu, no visual do Material 3. Três decisões erram calado se invertidas:
+
+- **o estado sobrevive enquanto o elemento ocupa o mesmo lugar, com a mesma
+  classe e a mesma chave.** É isso que faz mudar a variável sem `setState` não
+  mudar a tela — a armadilha do placar, que a lição 4 existe para mostrar;
+- **`setState` não reconstrói a árvore inteira.** Daria o mesmo desenho e outro
+  console: o `print` do `build` do pai sairia a cada toque no filho, e a lição
+  do ciclo de vida mostraria uma ordem que o Flutter não tem;
+- **nada roda enquanto se desenha.** O que um `await` deixou para depois espera
+  o quadro terminar, e só então o laço anda.
+
+As mensagens do Flutter aparecem quando ele as daria, porque saem do mesmo
+lugar: a `ListView` direto na `Column` é "Vertical viewport was given unbounded
+height" (a coluna não dá altura aos filhos, e é por isso que o `Expanded`
+existe), o `Expanded` fora de uma coluna é "Incorrect use of ParentDataWidget",
+o temporizador que sobrevive ao `dispose` é "setState() called after dispose()".
+Nenhuma é inventada pela plataforma.
+
+Simplificações declaradas, todas na direção de aceitar: o `State` não é genérico
+— o tipo do `widget` sai do `extends State<Contador>`, num caso só do
+analisador —, o `Navigator.push` devolve `Future<dynamic>`, e o `const` não é
+conferido. Esta última é a perigosa — `const Scaffold(appBar: AppBar(...))` não
+compila no Flutter, porque o construtor do `AppBar` não é `const`, e aqui passa
+—, e é por isso que o `ci.yml` instala o Flutter e passa cada solução de
+referência e cada exemplo da teoria no `flutter analyze` de verdade
+(`flutterDeVerdade.test.ts`), além de conferir que cada programa que o
+simulador recusa o Flutter recusa também. A versão é fixa, 3.24.5, que traz o
+mesmo Dart 3.5.4 do passo de cima.
+
+**Os ícones do `Icons` são uma lista só.** `iconesDoFlutter.ts` monta a classe
+`Icons` da biblioteca em Dart e diz à tela o desenho de cada um. Duas listas —
+uma para o compilador aceitar o nome, outra para a tela achar o desenho —
+discordariam no primeiro ícone novo, e o `Icons.hiking` passaria pelo
+compilador para virar um quadrado vazio.
+
+**Os laboratórios da CC-MB002 conferem o aplicativo rodando.** Cada meta abre o
+aplicativo do zero (`AppFlutter`), toca, digita, gira, desliga a rede, fecha e
+reabre, deixa o tempo passar, e lê o que ficou na tela — é a regra da CC-FE004
+e da CC-FE006. A **variante** troca o `lib/dados.dart` antes de abrir: quem
+escreveu as três unidades à mão acerta a lição e erra a de quatro. As
+armadilhas acontecem de verdade, cada uma na lição dela: o placar sem
+`setState`, o cronômetro que cria um temporizador a cada `build` e passa a
+contar cada vez mais depressa, a lista dentro da coluna, o pacote importado sem
+estar no `pubspec`, o indicador que gira para sempre sem `try`, a chave gravada
+com uma letra e lida com outra.
+
+O tempo do laboratório é o da página: a resposta da rede leva quase um segundo,
+e é nesse quase um segundo que o indicador aparece. As metas não esperam — elas
+pulam o relógio para a frente. Todo Executar começa do zero, que é o reinício
+completo do Flutter, e não a recarga que guarda o estado: a recarga de verdade
+trocaria o código por baixo de objetos vivos, e um simulador que fingisse isso
+ensinaria um comportamento que o Flutter não tem. O disco do aparelho
+sobrevive a fechar o app e a executar de novo; só Recomeçar, que é desinstalar,
+o apaga.
+
+A lição do instalável tem terminal, com `flutter build apk` e `flutter install`,
+e o APK guarda o código de quando foi gerado — mudou o código, a meta do APK
+volta a vermelho, e o aplicativo instalado continua mostrando o de antes. O que
+o terminal responde fora do Flutter de verdade (instalar antes de gerar) vem
+marcado `[simulador]`, em português: uma mensagem em inglês inventada com cara
+de `flutter` ensinaria a reconhecer o que o computador do clube não mostra.
+
+**O exemplo de Flutter da teoria roda.** `exemploComo: 'flutter'` desenha o
+código e, ao lado, o celular com o próprio exemplo rodando, que responde ao
+toque — a lição de estado e a de navegação só se entendem tocando. O componente
+(`ExemploDeFlutter`) é carregado só quando um exemplo de Flutter aparece, para
+a teoria das outras veredas não baixar o simulador. `exemploTela` diz o que a
+tela mostra nos três primeiros segundos, e `exemplosDeFlutter.test.ts` confere.
+
+**As soluções de referência da CC-MB002 moram em `referenciasDaCcMb002.ts`**,
+pelo motivo da CC-MB001: duas travas as usam, e o CI as passa no Flutter de
+verdade.
 
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
@@ -7069,6 +7201,13 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/laboratoriosDeDart.test.ts` | laboratório da CC-MB001 que abre verde, que a solução não fecha, ou que o Dart oficial faria diferente |
 | `src/curriculum/laboratoriosDeDart.test.ts` | o ! no lugar do ??, a classe copiada no lugar do import, ou uma classe só passando por duas relacionadas |
 | `src/components/LaboratorioDeDart.test.tsx` | terminal que mostra saída com erro de compilação, entrada que não chega ao readLineSync, ou segundo arquivo fora da execução |
+| `src/labs/dartSimulado.test.ts` | `async` que não roda até o primeiro `await`, esperas fora de ordem, ou erro de futuro que ninguém espera passando calado |
+| `src/labs/appFlutter.test.ts` | estado que se perde numa reconstrução, `setState` que reconstrói a árvore inteira, ou mensagem do Flutter que não aparece quando ele a daria |
+| `src/labs/appFlutter.test.ts` | widget usado com parâmetro, tipo ou `required` que o Flutter recusa passando pelo compilador |
+| `src/labs/metasDaCcMb002.test.ts` | meta da CC-MB002 que abre verde, que a solução não fecha, ou armadilha da lição — sem `setState`, temporizador no `build`, lista sem `Expanded`, sem `try`, chave trocada — passando |
+| `src/curriculum/exemplosDeFlutter.test.ts` | exemplo de Flutter da teoria que não compila, que dá erro, ou cuja tela não mostra o que a lição diz |
+| `src/components/LaboratorioDeFlutter.test.tsx` | lição da CC-MB002 impossível de vencer pelos botões, ou código mudado depois de executar valendo pela execução velha |
+| `src/labs/flutterDeVerdade.test.ts` | solução ou exemplo que o `flutter analyze` de verdade recusa, ou programa que o simulador recusa e o Flutter aceita |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |
