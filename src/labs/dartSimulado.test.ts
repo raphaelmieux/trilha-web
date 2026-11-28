@@ -59,7 +59,7 @@ const CASOS: Caso[] = [
 
   /* ── O que o compilador recusa ── */
   { nome: 'await fora de async', fonte: main('  await Future.delayed(Duration(seconds: 1));'), erro: "clube.dart:2:3: Error: 'await' can only be used in 'async' or 'async*' methods." },
-  { nome: 'async que não devolve Future', fonte: `int contar() async {\n  return 1;\n}\n\n${main('  print(contar());')}`, erro: "clube.dart:1:1: Error: Functions marked 'async' must have a return type assignable to 'Future'." },
+  { nome: 'async que não devolve Future', fonte: `int contar() async {\n  return 1;\n}\n\n${main('  print(contar());')}`, erro: "clube.dart:1:5: Error: Functions marked 'async' must have a return type assignable to 'Future'." },
   { nome: 'texto num int', fonte: main("  int vagas = 'trinta';"), erro: "clube.dart:2:15: Error: A value of type 'String' can't be assigned to a variable of type 'int'." },
   { nome: 'nulo num tipo sem ?', fonte: main('  String apelido = null;'), erro: "clube.dart:2:20: Error: The value 'null' can't be assigned to a variable of type 'String' because 'String' is not nullable." },
   { nome: 'anulável num tipo sem ?', fonte: main("  String? apelido;\n  String nome = apelido;\n  print(nome);"), erro: "clube.dart:3:17: Error: A value of type 'String?' can't be assigned to a variable of type 'String' because 'String?' is nullable and 'String' isn't." },

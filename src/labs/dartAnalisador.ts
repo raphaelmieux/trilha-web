@@ -487,7 +487,7 @@ class Analisador implements Hierarquia {
       const r = ret;
       if (r.k === 'cls' && r.nome === 'Future') ret = r.args[0] ?? DYN;
       else if (r.k !== 'void' && r.k !== 'dyn') {
-        this.erro(fn.retorno.ini, fn.retorno.fim, `Functions marked 'async' must have a return type assignable to 'Future'.`);
+        this.erro(fn.posNome, fn.posNome + fn.nome.length, `Functions marked 'async' must have a return type assignable to 'Future'.`);
         ret = DYN;
       }
     }
