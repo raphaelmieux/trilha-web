@@ -2,6 +2,7 @@ import { MODULOS_DE_HTML } from './sintaxeHtml';
 import { MODULOS_DE_CSS } from './folhaDeEstilo';
 import { MODULOS_DE_JAVASCRIPT } from './javascript';
 import { MODULOS_DE_DART } from './dart';
+import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_DOM } from './dom';
 import { MODULOS_DE_TYPESCRIPT } from './typescript';
 import { MODULOS_DE_REACT } from './react';
@@ -133,7 +134,14 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter';
+  /**
+   * Só para `'flutter'`: os textos que o aplicativo do exemplo mostra na tela
+   * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
+   * `exemplosDeFlutter.test.ts` confere que a tela mostra isso — a lição não
+   * pode descrever uma tela que o código não desenha.
+   */
+  exemploTela?: string[];
   /**
    * Só para `'css'` e `'dom'`: a marcação a que a folha ou o script se aplica.
    *
@@ -911,6 +919,23 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/licoesDeReact').LicaoDeReact;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O laboratório de Flutter da CC-MB002: o projeto do `flutter create`, o
+      celular ao lado e o console. Não é \`laboratorio\` com \`linguagem:
+      'dart'\`, porque o que se confere não é a saída de um programa: é o
+      aplicativo quando alguém toca, digita, gira o aparelho, desliga a rede
+      ou fecha e abre de novo. O registro em \`metasDaCcMb002.ts\` diz o
+      projeto de partida e o que se cobra.
+    */
+    id: string;
+    tipo: 'flutter';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcMb002').LicaoDaCcMb002;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }
@@ -1830,8 +1855,19 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_DART,
   },
-  anunciada('CC-MB002', 'Flutter', 'Mobile',
-    'Um aplicativo que roda no Android e no iPhone a partir do mesmo código.'),
+  {
+    id: 'cc-mb002',
+    code: 'CC-MB002',
+    name: 'Flutter',
+    familia: 'Mobile',
+    description: 'Um aplicativo que roda no Android e no iPhone a partir do mesmo código.',
+    /* O requisito 1 pede a CC-MB001, e é dela que a vereda continua: todo
+       widget é uma classe Dart. O id é o que o cartão anunciado já tinha. */
+    origem: 'CC-MB001',
+    preRequisitos: ['cc-mb001'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_FLUTTER,
+  },
   anunciada('CC-MB003', 'Kotlin', 'Mobile',
     'A linguagem com que se escreve para Android sem camada nenhuma no meio.'),
   anunciada('CC-MB004', 'Swift', 'Mobile',

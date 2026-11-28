@@ -53,7 +53,10 @@ function tiposAnulaveis(x: unknown): boolean {
   return achou;
 }
 
-export function analisarProgramaDart(arquivos: ArquivoDart[]): AchadosDart {
+export function analisarProgramaDart(todos: ArquivoDart[]): AchadosDart {
+  /* As bibliotecas escritas em Dart não são de quem estuda: um `final` dentro
+     do Duration não é a pessoa usando `final`. */
+  const arquivos = todos.filter(a => !a.arquivo.startsWith('dart:') && !a.arquivo.startsWith('package:'));
   const classes = arquivos.flatMap(a => a.classes);
   const nomesDeClasse = new Set(classes.map(c => c.nome));
   let explicitos = 0;

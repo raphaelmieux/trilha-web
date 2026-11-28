@@ -48,7 +48,18 @@ const CASOS: Caso[] = [
   { nome: 'stdout.write sem quebra', fonte: `import 'dart:io';\n\n${main("  stdout.write('a');\n  stdout.write('b');\n  stdout.writeln('c');")}`, saida: 'abc\n' },
   { nome: 'try e catch', fonte: main("  try {\n    throw FormatException('valor ruim');\n  } on FormatException catch (e) {\n    print(e.message);\n  } finally {\n    print('fim');\n  }\n  try {\n    throw Exception('x');\n  } catch (e) {\n    print(e);\n  }"), saida: 'valor ruim\nfim\nException: x\n' },
 
+  /* ── async e await: a ordem é a do Dart, e o tempo não passa de verdade ── */
+  { nome: 'async roda até o primeiro await', fonte: "Future<String> buscar() async {\n  print('2 pedindo');\n  await Future.delayed(Duration(milliseconds: 300));\n  print('4 chegou');\n  return 'feriados';\n}\n\nvoid main() async {\n  print('1 antes');\n  var f = buscar();\n  print('3 depois de chamar');\n  print(await f);\n  print(f);\n}\n", saida: "1 antes\n2 pedindo\n3 depois de chamar\n4 chegou\nferiados\nInstance of 'Future<String>'\n" },
+  { nome: 'esperas que se cruzam', fonte: "Future<void> esperar(String nome, int ms) async {\n  await Future.delayed(Duration(milliseconds: ms));\n  print(nome);\n}\n\nvoid main() async {\n  esperar('lento', 200);\n  esperar('rápido', 100);\n  await esperar('médio', 150);\n  print('fim');\n}\n", saida: 'rápido\nmédio\nfim\nlento\n' },
+  { nome: 'erro de async apanhado', fonte: "Future<int> ler() async {\n  await Future.delayed(Duration(milliseconds: 10));\n  throw FormatException('sem rede');\n}\n\nvoid main() async {\n  try {\n    await ler();\n  } on FormatException catch (e) {\n    print('falhou: ${e.message}');\n  }\n}\n", saida: 'falhou: sem rede\n' },
+  { nome: 'Duration', fonte: main('  print(Duration(seconds: 90));\n  print(Duration(milliseconds: 1500).inSeconds);\n  print(Duration(minutes: 2).inMilliseconds);'), saida: '0:01:30.000000\n1\n120000\n' },
+  { nome: 'jsonDecode e jsonEncode', fonte: `import 'dart:convert';\n\n${main(`  var d = jsonDecode('{"nome": "Ana", "idade": 12, "nota": 9.5, "tags": ["a"]}');\n  print(d['idade'] + 1);\n  print(d['nota']);\n  print(d);\n  print(jsonEncode({'a': 1, 'b': [true, null]}));`)}`, saida: '13\n9.5\n{nome: Ana, idade: 12, nota: 9.5, tags: [a]}\n{"a":1,"b":[true,null]}\n' },
+  { nome: 'temporizador que se cancela', fonte: `import 'dart:async';\n\n${main("  var n = 0;\n  Timer.periodic(Duration(milliseconds: 100), (t) {\n    n++;\n    print('tique $n');\n    if (n == 3) t.cancel();\n  });\n  print('marcado');")}`, saida: 'marcado\ntique 1\ntique 2\ntique 3\n' },
+  { nome: 'erro de async que ninguém espera', fonte: "Future<void> f() async {\n  throw Exception('sem rede');\n}\n\nvoid main() {\n  f();\n  print('a');\n}\n", excecao: 'Unhandled exception:\nException: sem rede' },
+
   /* ── O que o compilador recusa ── */
+  { nome: 'await fora de async', fonte: main('  await Future.delayed(Duration(seconds: 1));'), erro: "clube.dart:2:3: Error: 'await' can only be used in 'async' or 'async*' methods." },
+  { nome: 'async que não devolve Future', fonte: `int contar() async {\n  return 1;\n}\n\n${main('  print(contar());')}`, erro: "clube.dart:1:5: Error: Functions marked 'async' must have a return type assignable to 'Future'." },
   { nome: 'texto num int', fonte: main("  int vagas = 'trinta';"), erro: "clube.dart:2:15: Error: A value of type 'String' can't be assigned to a variable of type 'int'." },
   { nome: 'nulo num tipo sem ?', fonte: main('  String apelido = null;'), erro: "clube.dart:2:20: Error: The value 'null' can't be assigned to a variable of type 'String' because 'String' is not nullable." },
   { nome: 'anulável num tipo sem ?', fonte: main("  String? apelido;\n  String nome = apelido;\n  print(nome);"), erro: "clube.dart:3:17: Error: A value of type 'String?' can't be assigned to a variable of type 'String' because 'String?' is nullable and 'String' isn't." },
@@ -128,7 +139,7 @@ describe('o simulador de Dart', () => {
   });
 
   it('o que o simulador não tem, ele diz que não tem — e não chama de erro do programa', () => {
-    const r = executarProgramaDart({ 'clube.dart': `import 'dart:async';\n${main("  print('a');")}` }, 'clube.dart');
+    const r = executarProgramaDart({ 'clube.dart': `import 'dart:isolate';\n${main("  print('a');")}` }, 'clube.dart');
     expect(r.erro).toContain('Fora do simulador');
     expect(linhasDeErro(r.erro)).toEqual([]);
   });

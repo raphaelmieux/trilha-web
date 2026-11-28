@@ -53,6 +53,8 @@ export type Expr = No & (
   | { k: 'funcao'; params: Param[]; corpo: Corpo }
   | { k: 'cascata'; alvo: Expr; secoes: Expr[] }
   | { k: 'lance'; e: Expr }
+  /** `await x`: só dentro de função `async`. */
+  | { k: 'espera'; e: Expr }
 );
 
 export type Item = No & (
@@ -79,7 +81,8 @@ export interface Param extends No {
   final: boolean;
 }
 
-export type Corpo = No & ({ k: 'bloco'; corpo: Instr[] } | { k: 'seta'; e: Expr });
+/** `assincrona` é o `async` escrito entre os parâmetros e o corpo. */
+export type Corpo = No & { assincrona?: boolean } & ({ k: 'bloco'; corpo: Instr[] } | { k: 'seta'; e: Expr });
 
 export interface DeclDeVariavel extends No { nome: string; init?: Expr }
 
@@ -528,10 +531,20 @@ class Leitor {
     if (this.ehSinal('<')) throw new NaoSuportado(this.atual.ini, this.atual.fim, 'função genérica (com <T>)');
     const params = getter ? [] : this.parametros();
     let corpo: Corpo | null = null;
-    if (this.eh('async') || this.eh('sync')) throw new NaoSuportado(this.atual.ini, this.atual.fim, 'função assíncrona (async)');
-    if (this.ehSinal('{') || this.ehSinal('=>')) corpo = this.corpo();
+    const assincrona = this.marcaAssincrona();
+    if (this.ehSinal('{') || this.ehSinal('=>')) corpo = { ...this.corpo(), assincrona };
     else this.esperar(';');
     return { nome: n.v, posNome: n.ini, retorno, params, corpo, getter, setter, estatico, sobrescreve, ini, fim: this.anterior().fim };
+  }
+
+  /* O `async` entre os parâmetros e o corpo. O `async*` e o `sync*` são
+     geradores, que a vereda não ensina. */
+  private marcaAssincrona(): boolean {
+    if (this.eh('sync')) throw new NaoSuportado(this.atual.ini, this.atual.fim, 'gerador (sync*)');
+    if (!this.eh('async')) return false;
+    if (this.ehSinal('*', 1)) throw new NaoSuportado(this.atual.ini, this.pecas[this.p + 1].fim, 'gerador (async*)');
+    this.avancar();
+    return true;
   }
 
   private corpo(): Corpo {
@@ -708,7 +721,7 @@ class Leitor {
       if (y.t === 'sinal' && y.v === ')') {
         nivel--;
         if (nivel === 0) {
-          const d = this.pecas[k + 1];
+          const d = this.pecas[k + 1]?.v === 'async' ? this.pecas[k + 2] : this.pecas[k + 1];
           return d?.t === 'sinal' && (d.v === '{' || d.v === '=>');
         }
       }
@@ -995,7 +1008,11 @@ class Leitor {
       const e = this.unario();
       return { k: 'prefixo', op, e, ini, fim: e.fim };
     }
-    if (this.eh('await')) throw new NaoSuportado(this.atual.ini, this.atual.fim, 'await');
+    if (this.eh('await')) {
+      this.avancar();
+      const e = this.unario();
+      return { k: 'espera', e, ini, fim: e.fim };
+    }
     return this.seletores(this.primario());
   }
 
@@ -1102,12 +1119,14 @@ class Leitor {
       if (x.v === '(') {
         if (this.pareceFuncao(this.p)) {
           const params = this.parametros();
-          const corpo = this.ehSinal('=>') ? this.corpoDeSeta() : this.corpo();
+          const assincrona = this.marcaAssincrona();
+          const corpo = { ...(this.ehSinal('=>') ? this.corpoDeSeta() : this.corpo()), assincrona };
           return { k: 'funcao', params, corpo, ini, fim: corpo.fim };
         }
         if (this.pareceSeta(this.p)) {
           const params = this.parametros();
-          const corpo = this.corpoDeSeta();
+          const assincrona = this.marcaAssincrona();
+          const corpo = { ...this.corpoDeSeta(), assincrona };
           return { k: 'funcao', params, corpo, ini, fim: corpo.fim };
         }
         this.avancar();
@@ -1150,7 +1169,10 @@ class Leitor {
       if (y.t === 'sinal' && y.v === '(') nivel++;
       if (y.t === 'sinal' && y.v === ')') {
         nivel--;
-        if (nivel === 0) return this.pecas[k + 1]?.t === 'sinal' && this.pecas[k + 1].v === '=>';
+        if (nivel === 0) {
+          const d = this.pecas[k + 1]?.v === 'async' ? this.pecas[k + 2] : this.pecas[k + 1];
+          return d?.t === 'sinal' && d.v === '=>';
+        }
       }
     }
     return false;

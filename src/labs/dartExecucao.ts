@@ -21,7 +21,7 @@ import { linhaEColuna } from './dartLexico';
 export type Valor =
   | null | boolean | bigint | number | string
   | ListaDart | MapaDart | ConjuntoDart | IteravelDart | ObjetoDart | FuncaoDart | ValorDeEnum
-  | EntradaDart | ErroDoNucleo | TipoDart;
+  | EntradaDart | ErroDoNucleo | TipoDart | FuturoDart;
 
 export class ListaDart { constructor(public itens: Valor[], public elem: string) {} }
 export class MapaDart {
@@ -44,6 +44,20 @@ export class TipoDart { constructor(public nome: string) {} }
 export class ErroDoNucleo {
   constructor(public classe: string, public texto: string, public mensagem: Valor = null) {}
 }
+/**
+ * O `Future` do Dart: um valor que ainda vai chegar. Quem espera se inscreve
+ * em `ouvintes`, e é avisado numa microtarefa — nunca na mesma hora, como no
+ * Dart: o `await` de um futuro já pronto também cede a vez.
+ */
+export class FuturoDart {
+  estado: 'pendente' | 'ok' | 'erro' = 'pendente';
+  valor: Valor = null;
+  ouvintes: ((ok: boolean, v: Valor) => void)[] = [];
+  /** Alguém já se inscreveu: o erro dele não é "não tratado". */
+  tratado = false;
+  constructor(public tipo: string) {}
+}
+
 export class FuncaoDart {
   constructor(
     public params: Param[],
@@ -96,6 +110,19 @@ export interface OpcoesDaExecucao {
   conjuntosVazios: WeakSet<Expr>;
   importados: Set<string>;
   prefixos: Map<string, string>;
+  /**
+   * O que o programa pede fora da linguagem pelo `__nativo` das bibliotecas
+   * escritas em Dart (`bibliotecasDart.ts`) — o `setState` do Flutter, o
+   * `Navigator`, o `SharedPreferences`. O relógio e os temporizadores não
+   * passam por aqui: são do laço de eventos, e valem para todo programa.
+   */
+  nativo?: (nome: string, args: Valor[], sessao: Executor) => Valor;
+  /**
+   * Erro de um futuro que ninguém esperou. Sem isto, ele encerra o programa
+   * como no `dart run`; com isto, um aplicativo avisa e continua aberto,
+   * como o Flutter.
+   */
+  aoErroNaoTratado?: (texto: string) => void;
 }
 
 const LIMITE_DE_PASSOS = 4_000_000;
@@ -218,7 +245,7 @@ function formatException(mensagem: string, fonte: string | null, posicao: number
   return `${r}${fonte}\n${' '.repeat(posicao)}^\n`;
 }
 
-class Executor {
+export class Executor {
   private saida = '';
   private passos = 0;
   private pilha = 0;
@@ -261,7 +288,9 @@ class Executor {
         }
         for (const fn of a.funcoes) {
           this.funcoesGlobais.set(fn.nome, new FuncaoDart(fn.params, fn.corpo!, this.global, null, null, fn.nome));
+          this.registrarFuturo(fn);
         }
+        for (const c of a.classes) for (const m of c.metodos) this.registrarFuturo(m);
       }
       /* As variáveis de cima do arquivo são preguiçosas no Dart: o valor
          inicial só é calculado no primeiro uso. */
@@ -284,7 +313,11 @@ class Executor {
         return { saida: '', erro: `${principal.arquivo}: Error: Undefined name 'main'.`, semFim: false };
       }
       const args = main.params.length ? [new ListaDart([], 'String')] : [];
-      this.chamar(main, args, new Map(), 0);
+      const r = this.chamar(main, args, new Map(), 0);
+      /* O `dart run` só termina quando não sobra nada por fazer: um
+         temporizador marcado ou um `await` esperando seguram o programa. */
+      this.rodarLaco();
+      if (r instanceof FuturoDart && r.estado === 'erro') throw new Lancado(r.valor, '');
       return { saida: this.saida, erro: null, semFim: false };
     } catch (e) {
       if (e instanceof SemFim) return { saida: this.saida, erro: null, semFim: true };
@@ -336,6 +369,7 @@ class Executor {
     if (v instanceof TipoDart) return v.nome;
     if (v instanceof ErroDoNucleo) return v.texto;
     if (v instanceof FuncaoDart) return 'Closure';
+    if (v instanceof FuturoDart) return `Instance of 'Future<${v.tipo}>'`;
     if (v instanceof ObjetoDart) {
       const m = this.acharMetodo(v.classe, 'toString');
       if (m) {
@@ -362,6 +396,7 @@ class Executor {
     if (v instanceof EntradaDart) return 'MapEntry';
     if (v instanceof IteravelDart) return 'Iterable';
     if (v instanceof TipoDart) return 'Type';
+    if (v instanceof FuturoDart) return `_Future<${v.tipo}>`;
     return 'Function';
   }
 
@@ -381,6 +416,7 @@ class Executor {
       case 'Set': return v instanceof ConjuntoDart;
       case 'Iterable': return v instanceof ListaDart || v instanceof ConjuntoDart || v instanceof IteravelDart;
       case 'Function': return v instanceof FuncaoDart;
+      case 'Future': return v instanceof FuturoDart;
       case 'Exception': return v instanceof ErroDoNucleo && (v.classe === 'Exception' || v.classe === 'FormatException');
       case 'Error': return v instanceof ErroDoNucleo && !['Exception', 'FormatException'].includes(v.classe);
       case 'Enum': return v instanceof ValorDeEnum;
@@ -443,6 +479,7 @@ class Executor {
       this.ligarParams(f.params, args, nomeados, amb, f.eu);
       this.ultimaPos.funcao = f.classe ? `${f.classe.nome}.${f.nome}` : f.nome;
       const corpo = f.corpo;
+      if (corpo.assincrona) return this.iniciarAssincrona(corpo, amb, f.eu, f.classe, this.ultimaPos.funcao);
       if (corpo.k === 'seta') return this.exp(corpo.e, amb, f.eu, f.classe);
       try {
         for (const i of corpo.corpo) this.instr(i, amb, f.eu, f.classe);
@@ -666,6 +703,7 @@ class Executor {
       }
       case 'funcaoLocal': {
         const fn = i.decl;
+        this.registrarFuturo(fn);
         const celula: Celula = { v: null, final: true, late: false, iniciada: true };
         amb.vars.set(fn.nome, celula);
         celula.v = new FuncaoDart(fn.params, fn.corpo!, amb, eu, classe, fn.nome);
@@ -834,6 +872,8 @@ class Executor {
         this.marcar(e);
         throw new Lancado(v, '');
       }
+      /* O valor já chegou: `expG` o esperou antes de chamar esta conta. */
+      case 'espera': return this.esperas.has(e) ? this.esperas.get(e)! : null;
     }
   }
 
@@ -1145,6 +1185,11 @@ class Executor {
       if (alvo.alvo.k === 'nome' && !amb.achar(alvo.alvo.nome) && this.opcoes.prefixos.has(alvo.alvo.nome)) {
         const [a, n] = this.avaliarArgs(e.args, amb, eu, classe);
         this.marcar(e);
+        /* `http.get(...)`: a função de uma biblioteca escrita em Dart. */
+        const fn = this.funcoesGlobais.get(alvo.nome);
+        if (fn) return this.chamar(fn, a, n, e.ini);
+        const cl = this.classes.get(alvo.nome);
+        if (cl) return this.instanciar(cl, null, a, n);
         return this.embutida(alvo.nome, a, n, e);
       }
       if (alvo.alvo.k === 'nome' && !amb.achar(alvo.alvo.nome) && !(eu && this.temMembro(eu.classe, alvo.alvo.nome))) {
@@ -1156,7 +1201,7 @@ class Executor {
           const s = cl.decl.metodos.find(x => x.estatico && x.nome === alvo.nome);
           if (s) return this.chamar(new FuncaoDart(s.params, s.corpo!, this.global, null, cl, s.nome), a, n, e.ini);
         }
-        if (['int', 'double', 'num', 'List', 'String'].includes(nomeDaClasse) && !this.classes.has(nomeDaClasse)) {
+        if (['int', 'double', 'num', 'List', 'String', 'Future'].includes(nomeDaClasse) && !this.classes.has(nomeDaClasse)) {
           const [a, n] = this.avaliarArgs(e.args, amb, eu, classe);
           this.marcar(e);
           return this.estaticoDoNucleo(nomeDaClasse, alvo.nome, a, n, e);
@@ -1207,6 +1252,7 @@ class Executor {
         return Math.pow(comoNumber(x), comoNumber(y));
       }
       case 'identical': return a[0] === a[1];
+      case '__nativo': return this.nativoDoLaco(a[0] as string, (a[1] as ListaDart).itens);
       case 'Exception': return new ErroDoNucleo('Exception', a.length && a[0] !== null ? `Exception: ${this.texto(a[0])}` : 'Exception', a[0] ?? null);
       case 'FormatException': {
         const msg = a[0] === undefined || a[0] === null ? '' : this.texto(a[0]);
@@ -1248,6 +1294,24 @@ class Executor {
       if (d !== null) return d;
       if (nome === 'tryParse') return null;
       this.lancar('FormatException', formatException('Invalid double', a[0] as string, null), 'Invalid double');
+    }
+    if (classe === 'Future') {
+      if (nome === 'value') {
+        const f = new FuturoDart(this.nomeDoTipoDe(a[0] ?? null));
+        this.completar(f, true, a[0] ?? null);
+        return f;
+      }
+      if (nome === 'delayed') {
+        const f = new FuturoDart('dynamic');
+        const computar = a[1] instanceof FuncaoDart ? a[1] : null;
+        this.marcarTemporizador(this.milissegundos(a[0]), null, () => {
+          if (!computar) { this.completar(f, true, null); return; }
+          try { this.completar(f, true, this.chamar(computar, [], new Map(), 0)); } catch (x) {
+            if (x instanceof Lancado) this.completar(f, false, x.v); else throw x;
+          }
+        });
+        return f;
+      }
     }
     if (classe === 'String' && nome === 'fromCharCode') return String.fromCharCode(Number(a[0] as bigint));
     if (classe === 'List') {
@@ -1663,6 +1727,560 @@ class Executor {
       default: return null;
     }
   }
+
+  /* ── async e await, e o laço de eventos ───────────────────────────────
+
+     Uma função `async` roda como no Dart: até o primeiro `await` na hora da
+     chamada, e o resto depois, quando o valor esperado chega. O executor
+     é uma árvore de chamadas comuns do JavaScript, e para poder parar no
+     meio só o corpo da função `async` é percorrido por um gerador
+     (`instrG` e `expG`): o que ela chama continua sendo síncrono, porque no
+     Dart também é — uma função comum não tem como esperar.
+
+     O tempo é de mentira. `Future.delayed`, o temporizador e a resposta da
+     rede marcam um instante no relógio do executor, e o laço salta de um
+     instante ao seguinte: esperar três segundos devolve na hora, na mesma
+     ordem em que o Dart devolveria. É a decisão do relógio do Node simulado
+     da CC-FE003, pelo motivo escrito lá. */
+
+  private esperas = new Map<Expr, Valor>();
+  private microtarefas: (() => void)[] = [];
+  private temporizadores: { id: number; quando: number; seq: number; fn: () => void; periodo: number | null }[] = [];
+  private relogio = 0;
+  private seq = 0;
+  private proximoId = 1;
+  private comEspera = new WeakMap<object, boolean>();
+  private tipoFuturo = new WeakMap<Corpo, string>();
+
+  private registrarFuturo(fn: DeclDeFuncao) {
+    if (!fn.corpo?.assincrona) return;
+    const t = fn.retorno?.nome === 'Future' && fn.retorno.args[0] ? this.nomeEscrito(fn.retorno.args[0]) : 'dynamic';
+    this.tipoFuturo.set(fn.corpo, t);
+  }
+
+  /* Há um `await` aqui dentro? Função anônima de dentro não conta: o `await`
+     dela é dela. */
+  private temEspera(n: unknown): boolean {
+    if (!n || typeof n !== 'object') return false;
+    const o = n as Record<string, unknown>;
+    const lembrado = this.comEspera.get(o);
+    if (lembrado !== undefined) return lembrado;
+    let r = false;
+    if (o.k === 'espera') r = true;
+    else if (o.k !== 'funcao' && o.k !== 'funcaoLocal') {
+      for (const [ch, v] of Object.entries(o)) {
+        if (ch === 'ini' || ch === 'fim') continue;
+        if (Array.isArray(v) ? v.some(x => this.temEspera(x)) : this.temEspera(v)) { r = true; break; }
+      }
+    }
+    this.comEspera.set(o, r);
+    return r;
+  }
+
+  /* Os `await` de uma expressão, na ordem em que o Dart os alcança. */
+  private esperasEm(e: unknown, saida: Expr[] = []): Expr[] {
+    if (!e || typeof e !== 'object') return saida;
+    const o = e as Record<string, unknown>;
+    if (o.k === 'funcao') return saida;
+    if (o.k === 'espera') { saida.push(e as Expr); return saida; }
+    for (const [ch, v] of Object.entries(o)) {
+      if (ch === 'ini' || ch === 'fim') continue;
+      if (Array.isArray(v)) v.forEach(x => this.esperasEm(x, saida));
+      else this.esperasEm(v, saida);
+    }
+    return saida;
+  }
+
+  private comEsperas<T>(m: Map<Expr, Valor>, fazer: () => T): T {
+    const antes = this.esperas;
+    this.esperas = m;
+    try { return fazer(); } finally { this.esperas = antes; }
+  }
+
+  private iniciarAssincrona(corpo: Corpo, amb: Amb, eu: ObjetoDart | null, classe: ClasseRt | null, nome: string): FuturoDart {
+    const fut = new FuturoDart(this.tipoFuturo.get(corpo) ?? 'dynamic');
+    const m = new Map<Expr, Valor>();
+    const gen = corpo.k === 'seta' ? this.expG(corpo.e, amb, eu, classe, m) : this.corpoG(corpo.corpo, amb, eu, classe, m);
+    const passo = (ok: boolean, v: Valor) => {
+      const antes = this.ultimaPos.funcao;
+      this.ultimaPos.funcao = nome;
+      let r: IteratorResult<Valor, Valor>;
+      try {
+        r = ok ? gen.next(v) : gen.throw(new Lancado(v, ''));
+      } catch (x) {
+        if (x instanceof Retorno) { this.completar(fut, true, x.v); return; }
+        if (x instanceof Lancado) { this.completar(fut, false, x.v); return; }
+        throw x;
+      } finally {
+        this.ultimaPos.funcao = antes;
+      }
+      if (r.done) { this.completar(fut, true, r.value); return; }
+      const esperado = r.value;
+      if (esperado instanceof FuturoDart) this.ouvir(esperado, passo);
+      else this.microtarefas.push(() => passo(true, esperado));
+    };
+    passo(true, null);
+    return fut;
+  }
+
+  ouvir(f: FuturoDart, aviso: (ok: boolean, v: Valor) => void) {
+    f.tratado = true;
+    if (f.estado === 'pendente') f.ouvintes.push(aviso);
+    else this.microtarefas.push(() => aviso(f.estado === 'ok', f.valor));
+  }
+
+  completar(f: FuturoDart, ok: boolean, v: Valor) {
+    if (f.estado !== 'pendente') return;
+    /* Devolver um futuro de dentro de uma função `async` é devolver o valor dele. */
+    if (ok && v instanceof FuturoDart) { this.ouvir(v, (o, x) => this.completar(f, o, x)); return; }
+    f.estado = ok ? 'ok' : 'erro';
+    f.valor = v;
+    const ouvintes = f.ouvintes;
+    f.ouvintes = [];
+    for (const o of ouvintes) this.microtarefas.push(() => o(ok, v));
+    if (!ok && !f.tratado) {
+      this.microtarefas.push(() => {
+        if (f.tratado) return;
+        const texto = `Unhandled exception:\n${this.texto(v)}`;
+        if (this.opcoes.aoErroNaoTratado) this.opcoes.aoErroNaoTratado(texto);
+        else throw new Lancado(v, '');
+      });
+    }
+  }
+
+  private *corpoG(corpo: Instr[], amb: Amb, eu: ObjetoDart | null, classe: ClasseRt | null, m: Map<Expr, Valor>): Generator<Valor, Valor, Valor> {
+    for (const i of corpo) yield* this.instrG(i, amb, eu, classe, m);
+    return null;
+  }
+
+  private *expG(e: Expr, amb: Amb, eu: ObjetoDart | null, classe: ClasseRt | null, m: Map<Expr, Valor>): Generator<Valor, Valor, Valor> {
+    if (!this.temEspera(e)) return this.comEsperas(m, () => this.exp(e, amb, eu, classe));
+    if (e.k === 'espera') {
+      const operando = yield* this.expG(e.e, amb, eu, classe, m);
+      return yield operando;
+    }
+    /* O lado que o `&&`, o `||`, o `??` e o `?:` podem pular só é esperado se
+       for alcançado. */
+    if (e.k === 'logico') {
+      const a = yield* this.expG(e.a, amb, eu, classe, m);
+      if (e.op === '&&') return a === true ? (yield* this.expG(e.b, amb, eu, classe, m)) === true : false;
+      if (e.op === '||') return a === true ? true : (yield* this.expG(e.b, amb, eu, classe, m)) === true;
+      return a !== null ? a : yield* this.expG(e.b, amb, eu, classe, m);
+    }
+    if (e.k === 'condicional') {
+      const c = yield* this.expG(e.c, amb, eu, classe, m);
+      return c === true ? yield* this.expG(e.s, amb, eu, classe, m) : yield* this.expG(e.n, amb, eu, classe, m);
+    }
+    /* No resto, cada `await` é esperado antes da conta em que está, na ordem
+       do texto, e a conta roda depois com os valores que chegaram. */
+    for (const w of this.esperasEm(e)) m.set(w, yield* this.expG(w, amb, eu, classe, m));
+    return this.comEsperas(m, () => this.exp(e, amb, eu, classe));
+  }
+
+  private *instrG(i: Instr, amb: Amb, eu: ObjetoDart | null, classe: ClasseRt | null, m: Map<Expr, Valor>): Generator<Valor, void, Valor> {
+    if (!this.temEspera(i)) { this.comEsperas(m, () => this.instr(i, amb, eu, classe)); return; }
+    this.passo();
+    switch (i.k) {
+      case 'bloco': {
+        const a = new Amb(amb);
+        for (const x of i.corpo) yield* this.instrG(x, a, eu, classe, m);
+        return;
+      }
+      case 'var':
+        for (const d of i.decls) {
+          const v = d.init ? yield* this.expG(d.init, amb, eu, classe, m) : null;
+          amb.vars.set(d.nome, { v, final: i.mod === 'final' || i.mod === 'const', late: i.late, iniciada: !!d.init || !i.late });
+        }
+        return;
+      case 'expr': yield* this.expG(i.e, amb, eu, classe, m); return;
+      case 'retorne': throw new Retorno(i.e ? yield* this.expG(i.e, amb, eu, classe, m) : null);
+      case 'se':
+        if ((yield* this.expG(i.c, amb, eu, classe, m)) === true) yield* this.instrG(i.entao, new Amb(amb), eu, classe, m);
+        else if (i.senao) yield* this.instrG(i.senao, new Amb(amb), eu, classe, m);
+        return;
+      case 'enquanto':
+        while ((yield* this.expG(i.c, amb, eu, classe, m)) === true) {
+          try { yield* this.instrG(i.corpo, new Amb(amb), eu, classe, m); } catch (x) {
+            if (x instanceof Pare) break;
+            if (x instanceof Continue) continue;
+            throw x;
+          }
+        }
+        return;
+      case 'faca':
+        do {
+          try { yield* this.instrG(i.corpo, new Amb(amb), eu, classe, m); } catch (x) {
+            if (x instanceof Pare) break;
+            if (x instanceof Continue) continue;
+            throw x;
+          }
+        } while ((yield* this.expG(i.c, amb, eu, classe, m)) === true);
+        return;
+      case 'para': {
+        const a = new Amb(amb);
+        if (i.init) yield* this.instrG(i.init, a, eu, classe, m);
+        for (;;) {
+          if (i.cond && (yield* this.expG(i.cond, a, eu, classe, m)) !== true) break;
+          const volta = new Amb(a.pai);
+          for (const [n, c] of a.vars) volta.vars.set(n, { ...c });
+          try { yield* this.instrG(i.corpo, new Amb(volta), eu, classe, m); } catch (x) {
+            if (x instanceof Pare) { this.copiarVoltas(volta, a); break; }
+            if (!(x instanceof Continue)) throw x;
+          }
+          this.copiarVoltas(volta, a);
+          for (const p of i.passos) yield* this.expG(p, a, eu, classe, m);
+        }
+        return;
+      }
+      case 'paraEm': {
+        const fonte = yield* this.expG(i.iteravel, amb, eu, classe, m);
+        for (const v of [...this.itensDe(fonte, 'iterator')]) {
+          const a = new Amb(amb);
+          a.vars.set(i.nome, { v, final: i.mod === 'final', late: false, iniciada: true });
+          try { yield* this.instrG(i.corpo, a, eu, classe, m); } catch (x) {
+            if (x instanceof Pare) break;
+            if (x instanceof Continue) continue;
+            throw x;
+          }
+        }
+        return;
+      }
+      case 'tente': {
+        try {
+          yield* this.instrG(i.corpo, amb, eu, classe, m);
+        } catch (x) {
+          if (!(x instanceof Lancado)) {
+            if (i.finalmente) yield* this.instrG(i.finalmente, amb, eu, classe, m);
+            throw x;
+          }
+          const captura = i.capturas.find(c => !c.tipo || this.eh(x.v, c.tipo));
+          if (!captura) {
+            if (i.finalmente) yield* this.instrG(i.finalmente, amb, eu, classe, m);
+            throw x;
+          }
+          const a = new Amb(amb);
+          if (captura.erro) a.vars.set(captura.erro, { v: x.v, final: true, late: false, iniciada: true });
+          if (captura.pilha) a.vars.set(captura.pilha, { v: new TipoDart(''), final: true, late: false, iniciada: true });
+          const antes = this.relancando;
+          this.relancando = x;
+          try {
+            yield* this.instrG(captura.corpo, a, eu, classe, m);
+          } finally {
+            this.relancando = antes;
+            if (i.finalmente) yield* this.instrG(i.finalmente, amb, eu, classe, m);
+          }
+          return;
+        }
+        if (i.finalmente) yield* this.instrG(i.finalmente, amb, eu, classe, m);
+        return;
+      }
+      case 'escolha': {
+        const v = yield* this.expG(i.e, amb, eu, classe, m);
+        let casou = false;
+        try {
+          for (const caso of i.casos) {
+            if (!casou) casou = !caso.valores.length || caso.valores.some(x => this.igual(this.exp(x, amb, eu, classe), v));
+            if (casou && caso.corpo.length) {
+              const a = new Amb(amb);
+              for (const x of caso.corpo) yield* this.instrG(x, a, eu, classe, m);
+              break;
+            }
+          }
+        } catch (x) {
+          if (!(x instanceof Pare)) throw x;
+        }
+        return;
+      }
+      default: this.comEsperas(m, () => this.instr(i, amb, eu, classe));
+    }
+  }
+
+  private milissegundos(d: Valor): number {
+    if (d instanceof ObjetoDart) {
+      const micro = d.campos.get('__micro');
+      if (typeof micro === 'bigint') return Number(micro) / 1000;
+    }
+    return 0;
+  }
+
+  private marcarTemporizador(ms: number, periodo: number | null, fn: () => void): number {
+    const id = this.proximoId++;
+    this.temporizadores.push({ id, quando: this.relogio + Math.max(0, ms), seq: ++this.seq, fn, periodo: periodo === null ? null : Math.max(1, periodo) });
+    return id;
+  }
+
+  private nativoDoLaco(nome: string, a: Valor[]): Valor {
+    switch (nome) {
+      case 'timer.criar': {
+        const [eu, d, f, periodico] = a;
+        const ms = this.milissegundos(d);
+        return BigInt(this.marcarTemporizador(ms, periodico === true ? ms : null, () => {
+          if (f instanceof FuncaoDart) this.chamar(f, periodico === true ? [eu] : [], new Map(), 0);
+        }));
+      }
+      case 'timer.cancelar':
+        this.temporizadores = this.temporizadores.filter(t => BigInt(t.id) !== a[0]);
+        return null;
+      case 'timer.ativo': return this.temporizadores.some(t => BigInt(t.id) === a[0]);
+      case 'json.decodificar': return this.decodificarJson(a[0] as string);
+      case 'json.codificar': return this.codificarJson(a[0] ?? null);
+      default:
+        if (this.opcoes.nativo) return this.opcoes.nativo(nome, a, this);
+        return null;
+    }
+  }
+
+  /* O `jsonDecode`: objeto vira `Map<String, dynamic>`, lista vira
+     `List<dynamic>`, e número sem ponto nem expoente vira `int` — é isso que
+     faz `dados['total'] + 1` dar 13, e não 13.0. */
+  private decodificarJson(fonte: string): Valor {
+    let i = 0;
+    const falhar = (): never => {
+      this.lancar('FormatException', formatException(i >= fonte.length ? 'Unexpected end of input' : 'Unexpected character', fonte, i), 'Unexpected character');
+    };
+    const espaco = () => { while (i < fonte.length && ' \t\n\r'.includes(fonte[i])) i++; };
+    const valor = (): Valor => {
+      espaco();
+      const c = fonte[i];
+      if (c === '{') {
+        i++;
+        const m = new MapaDart('String, dynamic');
+        espaco();
+        if (fonte[i] === '}') { i++; return m; }
+        for (;;) {
+          espaco();
+          if (fonte[i] !== '"') falhar();
+          const k = texto();
+          espaco();
+          if (fonte[i] !== ':') falhar();
+          i++;
+          m.m.set(chave(k), [k, valor()]);
+          espaco();
+          if (fonte[i] === ',') { i++; continue; }
+          if (fonte[i] === '}') { i++; return m; }
+          falhar();
+        }
+      }
+      if (c === '[') {
+        i++;
+        const itens: Valor[] = [];
+        espaco();
+        if (fonte[i] === ']') { i++; return new ListaDart(itens, 'dynamic'); }
+        for (;;) {
+          itens.push(valor());
+          espaco();
+          if (fonte[i] === ',') { i++; continue; }
+          if (fonte[i] === ']') { i++; return new ListaDart(itens, 'dynamic'); }
+          falhar();
+        }
+      }
+      if (c === '"') return texto();
+      if (fonte.startsWith('true', i)) { i += 4; return true; }
+      if (fonte.startsWith('false', i)) { i += 5; return false; }
+      if (fonte.startsWith('null', i)) { i += 4; return null; }
+      const m = /^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?/.exec(fonte.slice(i));
+      if (!m || !m[0]) falhar();
+      i += m![0].length;
+      return m![2] || m![3] ? Number(m![0]) : int64(BigInt(m![0]));
+    };
+    const texto = (): string => {
+      const ini = i;
+      i++;
+      let s = '';
+      while (i < fonte.length && fonte[i] !== '"') {
+        if (fonte[i] === '\\') {
+          const fim = fonte.indexOf('"', i + 2);
+          void fim;
+          const esc = fonte[i + 1];
+          if (esc === 'u') { s += String.fromCharCode(parseInt(fonte.slice(i + 2, i + 6), 16)); i += 6; continue; }
+          s += ({ n: '\n', t: '\t', r: '\r', b: '\b', f: '\f' } as Record<string, string>)[esc] ?? esc;
+          i += 2;
+          continue;
+        }
+        s += fonte[i++];
+      }
+      if (i >= fonte.length) { i = ini; falhar(); }
+      i++;
+      return s;
+    };
+    const r = valor();
+    espaco();
+    if (i < fonte.length) falhar();
+    return r;
+  }
+
+  private codificarJson(v: Valor): string {
+    if (v === null) return 'null';
+    if (typeof v === 'boolean' || typeof v === 'bigint') return String(v);
+    if (typeof v === 'number') return textoDoDouble(v);
+    if (typeof v === 'string') return JSON.stringify(v);
+    if (v instanceof ListaDart) return `[${v.itens.map(x => this.codificarJson(x)).join(',')}]`;
+    if (v instanceof MapaDart) return `{${[...v.m.values()].map(([k, x]) => `${JSON.stringify(this.texto(k))}:${this.codificarJson(x)}`).join(',')}}`;
+    this.lancar('JsonUnsupportedObjectError', `Converting object to an encodable object failed: ${this.texto(v)}`);
+  }
+
+  private proximoTemporizador() {
+    let melhor: (typeof this.temporizadores)[number] | null = null;
+    for (const t of this.temporizadores) {
+      if (!melhor || t.quando < melhor.quando || (t.quando === melhor.quando && t.seq < melhor.seq)) melhor = t;
+    }
+    return melhor;
+  }
+
+  private disparar(t: (typeof this.temporizadores)[number]) {
+    this.relogio = Math.max(this.relogio, t.quando);
+    if (t.periodo !== null) { t.quando += t.periodo; t.seq = ++this.seq; }
+    else this.temporizadores = this.temporizadores.filter(x => x !== t);
+    t.fn();
+  }
+
+  private drenar() {
+    while (this.microtarefas.length) this.microtarefas.shift()!();
+  }
+
+  private rodarLaco() {
+    for (;;) {
+      this.drenar();
+      const t = this.proximoTemporizador();
+      if (!t) return;
+      this.disparar(t);
+    }
+  }
+
+  /* ── Para quem mantém o programa aberto: o aplicativo do Flutter ──────── */
+
+  /** O relógio de mentira, em milissegundos desde o começo do programa. */
+  get agora(): number { return this.relogio; }
+
+  /** Quanto falta para o próximo temporizador, ou `null` se não há nenhum. */
+  get proximoEvento(): number | null {
+    const t = this.proximoTemporizador();
+    return t ? Math.max(0, t.quando - this.relogio) : null;
+  }
+
+  /**
+   * Roda algo de fora — o toque num botão, o `build` de um widget — e devolve
+   * o que aconteceu sem deixar a exceção escapar: no aplicativo, o erro de um
+   * toque aparece no console e a tela continua aberta.
+   */
+  deFora(fazer: () => Valor, drenar = true): { ok: true; v: Valor } | { ok: false; erro: string; semFim: boolean } {
+    try {
+      const v = fazer();
+      if (drenar) this.drenar();
+      return { ok: true, v };
+    } catch (e) {
+      if (e instanceof Lancado) return { ok: false, erro: this.textoDoErro(e), semFim: false };
+      if (e instanceof SemFim) return { ok: false, erro: 'O programa não terminou: quase sempre é um laço sem fim.', semFim: true };
+      if (e instanceof Transbordou) return { ok: false, erro: 'O programa escreveu demais no console.', semFim: true };
+      if (e instanceof RangeError && /call stack/i.test(e.message)) return { ok: false, erro: 'Stack Overflow', semFim: false };
+      throw e;
+    }
+  }
+
+  /** Começa o programa: registra tudo e chama o `main`, sem esperar o laço. */
+  iniciar(): { ok: true; v: Valor } | { ok: false; erro: string; semFim: boolean } {
+    return this.deFora(() => {
+      for (const a of this.arquivos) {
+        this.fontes.set(a.arquivo, a.fonte);
+        for (const e of a.enums) this.enums.set(e.nome, e.valores.map((v, i) => new ValorDeEnum(e.nome, v.nome, i)));
+        for (const c of a.classes) this.registrarClasse(c);
+      }
+      for (const a of this.arquivos) {
+        for (const c of a.classes) {
+          const rt = this.classes.get(c.nome)!;
+          rt.mae = c.mae ? this.classes.get(c.mae.nome) ?? null : null;
+          for (const m of c.metodos) this.registrarFuturo(m);
+        }
+        for (const fn of a.funcoes) {
+          this.funcoesGlobais.set(fn.nome, new FuncaoDart(fn.params, fn.corpo!, this.global, null, null, fn.nome));
+          this.registrarFuturo(fn);
+        }
+      }
+      for (const a of this.arquivos) {
+        for (const v of a.variaveis) {
+          for (const d of v.decls) {
+            const init = d.init;
+            const arquivo = a.arquivo;
+            const celula: Celula = { v: null, final: v.mod !== null && v.mod !== 'var', late: !!init, iniciada: !init };
+            this.global.vars.set(d.nome, celula);
+            if (init) this.preguicosas.set(celula, () => { this.arquivoAtual = arquivo; return this.exp(init, this.global, null); });
+          }
+        }
+      }
+      this.arquivoAtual = this.arquivos[0].arquivo;
+      const main = this.funcoesGlobais.get('main');
+      if (!main) return null;
+      return this.chamar(main, [], new Map(), 0);
+    });
+  }
+
+  /** Anda o relógio, disparando o que estava marcado até lá. */
+  avancar(ms: number): { ok: true; v: Valor } | { ok: false; erro: string; semFim: boolean } {
+    return this.deFora(() => {
+      const alvo = this.relogio + ms;
+      for (;;) {
+        this.drenar();
+        const t = this.proximoTemporizador();
+        if (!t || t.quando > alvo) break;
+        this.disparar(t);
+      }
+      this.relogio = Math.max(this.relogio, alvo);
+      return null;
+    });
+  }
+
+  /** O que o programa escreveu desde a última vez que alguém perguntou. */
+  tirarSaida(): string {
+    const s = this.saida;
+    this.saida = '';
+    return s;
+  }
+
+  invocar(f: Valor, args: Valor[] = [], nomeados = new Map<string, Valor>()): Valor {
+    if (f instanceof FuncaoDart) return this.chamar(f, args, nomeados, 0);
+    return null;
+  }
+
+  invocarMetodo(obj: Valor, nome: string, args: Valor[] = []): Valor {
+    return this.metodo(obj, nome, args, new Map(), { k: 'null', ini: 0, fim: 0 });
+  }
+
+  lerCampo(obj: Valor, nome: string): Valor {
+    if (obj instanceof ObjetoDart) {
+      const r = this.lerMembro(obj, nome, { k: 'null', ini: 0, fim: 0 });
+      return r.achou ? r.v : null;
+    }
+    return this.propriedade(obj, nome, { k: 'null', ini: 0, fim: 0 });
+  }
+
+  novo(nomeDaClasse: string, args: Valor[] = [], nomeados = new Map<string, Valor>(), construtor: string | null = null): Valor {
+    const c = this.classes.get(nomeDaClasse);
+    return c ? this.instanciar(c, construtor, args, nomeados) : null;
+  }
+
+  /** `obj is Classe`, pelo nome — o Flutter pergunta se um widget é `StatefulWidget`. */
+  ehDaClasse(v: Valor, nome: string): boolean {
+    if (!(v instanceof ObjetoDart)) return false;
+    let c: ClasseRt | null = v.classe;
+    while (c) { if (c.nome === nome) return true; c = c.mae; }
+    return false;
+  }
+
+  textoDe(v: Valor): string { return this.texto(v); }
+
+  /** Roda `fn` daqui a `ms` milissegundos do relógio de mentira. */
+  depois(ms: number, fn: () => void): void { this.marcarTemporizador(ms, null, fn); }
+
+  valorDeEnum(enumeracao: string, nome: string): Valor {
+    return this.enums.get(enumeracao)?.find(v => v.nome === nome) ?? null;
+  }
+
+  lancarComo(classe: string, texto: string): never { this.lancar(classe, texto, texto); }
+
+  /** Mudar um campo de fora: o texto de um `TextEditingController`, o `widget` de um `State`. */
+  gravarCampo(obj: ObjetoDart, nome: string, v: Valor): void { obj.campos.set(nome, v); }
+
+  lancarErro(texto: string): never { this.lancar('FlutterError', texto, texto); }
 
   private metodoDeIteravel(v: ListaDart | ConjuntoDart | IteravelDart, nome: string, a: Valor[], n: Map<string, Valor>): Valor {
     const itens = () => this.itensDe(v, nome);

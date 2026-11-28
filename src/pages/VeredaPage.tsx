@@ -22,6 +22,7 @@ import LaboratorioDoProjetoDePrograma from '../components/LaboratorioDoProjetoDe
 import LaboratorioDeDom from '../components/LaboratorioDeDom';
 import LaboratorioDeTypescript from '../components/LaboratorioDeTypescript';
 import LaboratorioDeReact from '../components/LaboratorioDeReact';
+import LaboratorioDeFlutter from '../components/LaboratorioDeFlutter';
 import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
@@ -572,6 +573,12 @@ export default function VeredaPage() {
   }
 
   /* A CC-FE006: o projeto do Vite, com a página de React rodando ao lado. */
+  if (licaoAberta?.tipo === 'flutter' && profile?.id) {
+    return (
+      <LaboratorioDeFlutter vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
   if (licaoAberta?.tipo === 'react' && profile?.id) {
     return (
       <LaboratorioDeReact vereda={vereda} licao={licaoAberta} userId={profile.id}
