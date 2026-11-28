@@ -76,15 +76,30 @@ jobs:
           cache: true
       - run: flutter --disable-analytics && dart --disable-analytics
 
+      # The Kotlin labs of CC-MB003 run on a simulator written for the platform,
+      # for the reason the Dart ones do. The real compiler is installed so the
+      # tests compile every documented mistake, every example and every
+      # reference solution with it too. Pinned, and downloaded rather than taken
+      # from the runner image, whose kotlinc moves with the image: a compiler
+      # message changing should be a deliberate update.
+      - name: Kotlin
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/kotlinc.zip" https://github.com/JetBrains/kotlin/releases/download/v2.0.21/kotlin-compiler-2.0.21.zip
+          unzip -q "$RUNNER_TEMP/kotlinc.zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/kotlinc/bin" >> "$GITHUB_PATH"
+      - run: kotlinc -version
+
       - run: npm run lint
       - run: npm run typecheck
       # EXIGE_DART turns the real-Dart comparison from optional into required:
       # without it a missing SDK would let the check pass by not looking. Only
       # this workflow sets it -- deploy.yml runs the same tests without Dart,
       # on a commit that already passed here.
-      # EXIGE_FLUTTER does the same for the real `flutter analyze`.
+      # EXIGE_FLUTTER does the same for the real `flutter analyze`, and
+      # EXIGE_KOTLIN for the real kotlinc.
       - run: npm test
         env:
           EXIGE_DART: '1'
           EXIGE_FLUTTER: '1'
+          EXIGE_KOTLIN: '1'
       - run: npm run build

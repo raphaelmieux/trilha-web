@@ -1,0 +1,91 @@
+import kotlin.math.sqrt
+import kotlin.math.roundToInt
+
+interface Forma {
+    val nome: String
+    fun area(): Double
+    fun descrever() = "$nome com área ${area()}"
+}
+
+open class Retangulo(val largura: Double, val altura: Double) : Forma {
+    override val nome = "retângulo"
+    override fun area() = largura * altura
+}
+
+class Quadrado(lado: Double) : Retangulo(lado, lado) {
+    override val nome: String = "quadrado"
+}
+
+object Contador {
+    var total = 0
+    fun somar() { total++ }
+}
+
+class Conta(private var saldo: Int) {
+    companion object {
+        const val LIMITE = 100
+        fun vazia() = Conta(0)
+    }
+    fun depositar(valor: Int) {
+        require(valor > 0) { "valor precisa ser positivo" }
+        saldo += valor
+    }
+    fun saldoAtual(): Int = saldo
+    val positivo: Boolean
+        get() = saldo > 0
+}
+
+fun String.gritar(): String = this.uppercase() + "!"
+fun Int.ehPar() = this % 2 == 0
+
+fun dividir(a: Int, b: Int): Int? {
+    return try {
+        a / b
+    } catch (e: ArithmeticException) {
+        null
+    }
+}
+
+fun main() {
+    val formas: List<Forma> = listOf(Retangulo(2.0, 3.0), Quadrado(2.0))
+    for (f in formas) {
+        println(f.descrever())
+        if (f is Quadrado) println("lado ${f.largura}")
+    }
+    Contador.somar()
+    println(Contador.total)
+    val c = Conta.vazia()
+    c.depositar(10)
+    println("${c.saldoAtual()} ${c.positivo} ${Conta.LIMITE}")
+    println("oi".gritar())
+    println(4.ehPar())
+    println(sqrt(16.0).roundToInt())
+    println(dividir(4, 0) ?: -1)
+    val x: Any = 3
+    when (x) {
+        is Int -> println(x + 1)
+        is String -> println(x.length)
+        else -> println("outro")
+    }
+    val s = buildString {
+        append("a")
+        append(1)
+    }
+    println(s)
+    val l = listOf(3, 1, 2).sorted().reversed()
+    println(l.first() + l.last())
+    val p = 1 to "um"
+    println(p.first.toString() + p.second)
+    val nulos = listOf("a", null, "b").filterNotNull()
+    println(nulos)
+    val numero = "12".toIntOrNull() ?: 0
+    println(numero.coerceIn(0, 10))
+    val r = Retangulo(1.0, 2.0).apply { println(area()) }
+    println(r.let { it.altura * 2 })
+    var nome: String? = null
+    nome = "Ana"
+    println(nome.length)
+    val i = 'a'
+    println(i + 1)
+    println(maxOf(3, 7))
+}
