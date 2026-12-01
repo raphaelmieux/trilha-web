@@ -363,7 +363,7 @@ export async function upsertRequirementProgress(
 export async function logActivity(
   userId: string,
   eventType: string,
-  metadata: Json = {},
+  metadata: NonNullable<Json> = {},
   requirementId?: string,
   entityType?: string,
   entityId?: string,
