@@ -135,7 +135,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -955,6 +955,23 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/metasDaCcMb003').LicaoDaCcMb003;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O laboratório de Swift da CC-MB004: o terminal com o \`swiftc\` nas três
+      lições da linguagem, e o Xcode com o simulador de iPhone nas quatro do
+      aplicativo. Não é \`android\`: o que o iPhone faz ao girar, ao ir para o
+      início e ao fechar o app é outra coisa, e é a lição de estado. O
+      registro em \`metasDaCcMb004.ts\` diz o projeto de partida e o que se
+      cobra.
+    */
+    id: string;
+    tipo: 'swift';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcMb004').LicaoDaCcMb004;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }

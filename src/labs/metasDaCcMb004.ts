@@ -963,3 +963,13 @@ export function contextoInicial(licao: LicaoDaCcMb004): ContextoDoXcode {
 
 export { PRODUTO, arquivoDaTela };
 export type { Instr };
+
+/**
+ * O projeto em que um exemplo da teoria roda: o app do modelo e o exemplo no
+ * lugar da `ContentView.swift`. O exemplo escreve a tela, e não o `@main`,
+ * porque é a tela que a lição mostra — o ponto de entrada é sempre o mesmo, e
+ * repeti-lo em cada exemplo esconderia o que muda.
+ */
+export function projetoDoExemplo(codigo: string): Record<string, string> {
+  return { [APP]: appDoProjeto(PRODUTO), [TELA]: codigo };
+}
