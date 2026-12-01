@@ -42,7 +42,7 @@ export const LABORATORIOS_PREVISTOS: Readonly<Record<string, number>> = {
   'CC-FE007': 9,
   'CC-MB001': 8,
   'CC-MB002': 10,
-  'CC-MB003': 7,
+  'CC-MB003': 9,
   'CC-MB004': 7,
   'CC-MB005': 10,
   'CC-BE001': 9,

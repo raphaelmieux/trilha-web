@@ -258,6 +258,11 @@ export function projetoDoAssistente(a: Assistente): ProjetoAndroid {
   return p;
 }
 
+/** O projeto de um exemplo da teoria: a atividade dele, num projeto com o manifesto e o Gradle de sempre. */
+export const projetoDoExemplo = (atividade: string): ProjetoAndroid => ({
+  [MANIFESTO]: manifestoDoApp('Clube'), [GRADLE]: gradleDoApp(PACOTE), [ATIVIDADE]: atividade,
+});
+
 /** O pacote que o assistente propõe a partir do nome, como o Android Studio propõe. */
 export const pacoteProposto = (nome: string) => `com.example.${nome.toLowerCase().normalize('NFD').replace(/[^a-z0-9]/g, '') || 'app'}`;
 
@@ -371,7 +376,7 @@ function metasDoKotlin(): MetaDeAndroid[] {
       id: 'compila',
       titulo: 'O programa compila e roda',
       passos: [
-        'Leia o erro no terminal: "Val cannot be reassigned" quer dizer que um val não pode receber outro valor depois de criado.',
+        "Leia o erro no terminal: \"'val' cannot be reassigned\" quer dizer que um val não pode receber outro valor depois de criado.",
         'O total muda dentro do laço, então ele precisa ser var: troque val total = 0 por var total = 0.',
       ],
       feita: ctx => lerConsole(ctx).ok && !rodarConsole(ctx, []).erro,

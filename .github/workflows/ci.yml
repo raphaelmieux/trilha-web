@@ -97,17 +97,29 @@ jobs:
       # files; the check is on what it printed.
       - run: kotlinc -version 2>&1 | tee /dev/stderr | grep -q 'kotlinc-jvm 2.0.21'
 
+      # The Android labs of CC-MB003 run on an Android and a Compose written by
+      # hand for the platform, in Kotlin, on top of that simulator. Gradle is
+      # installed so every reference solution, every lab template and every
+      # lesson example is compiled in a real Android project, with the real
+      # Compose -- and every program the simulator rejects is rejected there
+      # too. The Android SDK is the one the runner image already carries.
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.10.2'
+
       - run: npm run lint
       - run: npm run typecheck
       # EXIGE_DART turns the real-Dart comparison from optional into required:
       # without it a missing SDK would let the check pass by not looking. Only
       # this workflow sets it -- deploy.yml runs the same tests without Dart,
       # on a commit that already passed here.
-      # EXIGE_FLUTTER does the same for the real `flutter analyze`, and
-      # EXIGE_KOTLIN for the real kotlinc.
+      # EXIGE_FLUTTER does the same for the real `flutter analyze`,
+      # EXIGE_KOTLIN for the real kotlinc, and EXIGE_ANDROID for the real
+      # Gradle build.
       - run: npm test
         env:
           EXIGE_DART: '1'
           EXIGE_FLUTTER: '1'
           EXIGE_KOTLIN: '1'
+          EXIGE_ANDROID: '1'
       - run: npm run build

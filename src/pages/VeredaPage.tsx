@@ -23,6 +23,7 @@ import LaboratorioDeDom from '../components/LaboratorioDeDom';
 import LaboratorioDeTypescript from '../components/LaboratorioDeTypescript';
 import LaboratorioDeReact from '../components/LaboratorioDeReact';
 import LaboratorioDeFlutter from '../components/LaboratorioDeFlutter';
+import LaboratorioDeAndroid from '../components/LaboratorioDeAndroid';
 import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
@@ -573,6 +574,13 @@ export default function VeredaPage() {
   }
 
   /* A CC-FE006: o projeto do Vite, com a página de React rodando ao lado. */
+  /* A CC-MB003: o Android Studio, com o emulador e o Logcat. */
+  if (licaoAberta?.tipo === 'android' && profile?.id) {
+    return (
+      <LaboratorioDeAndroid vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
   if (licaoAberta?.tipo === 'flutter' && profile?.id) {
     return (
       <LaboratorioDeFlutter vereda={vereda} licao={licaoAberta} userId={profile.id}
