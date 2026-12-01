@@ -101,7 +101,7 @@ describe('o Android de verdade', () => {
     const r = compilarNoAndroid(bons.map(([, p]) => p));
     const diferencas: string[] = [];
     bons.forEach(([nome], i) => { if (r.erros[i].length) diferencas.push(`${nome}: ${r.erros[i][0]}`); });
-    if (!diferencas.length && /FAILED|BUILD FAILED/.test(r.saida)) diferencas.push(`o build falhou fora dos programas: ${r.saida.split('\n').filter(l => /error|FAILED|What went wrong/i.test(l)).slice(0, 8).join(' | ')}`);
+    if (!diferencas.length && !r.ok) diferencas.push(`o build falhou fora dos programas: ${r.saida.split('\n').filter(l => /error|fail|What went wrong/i.test(l)).slice(0, 8).join(' | ')}`);
 
     const ruins = compilarNoAndroid(RECUSADOS.map(x => ({ [ATIVIDADE]: x.fonte })));
     RECUSADOS.forEach((x, i) => { if (!ruins.erros[i].length) diferencas.push(`recusado que o Kotlin aceitou: ${x.nome}`); });

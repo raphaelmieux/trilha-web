@@ -106,6 +106,12 @@ export interface ResultadoDoAndroid {
   erros: string[][];
   /** A saída inteira do Gradle, para o relatório quando algo der errado fora dos programas. */
   saida: string;
+  /**
+   * O Gradle terminou com sucesso. É ele, e não a ausência de linhas `e:`, que diz que tudo compilou:
+   * um build que falhasse antes de compilar — uma dependência que não baixou, um SDK que faltou —
+   * não teria erro de programa nenhum, e o "nenhum erro" passaria por aprovação.
+   */
+  ok: boolean;
 }
 
 /** Compila todos os programas num build só, e devolve os erros de cada um. */
@@ -124,19 +130,21 @@ export function compilarNoAndroid(programas: ProgramaAndroid[]): ResultadoDoAndr
       }
     });
     let saida = '';
+    let ok = true;
     try {
       saida = execFileSync('gradle', ['-p', dir, ':app:compileDebugKotlin', '--console=plain', '--no-daemon', '-q'],
         { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 1500000 });
     } catch (e) {
       const x = e as { stdout?: string; stderr?: string };
       saida = `${x.stdout ?? ''}${x.stderr ?? ''}`;
+      ok = false;
     }
     const erros: string[][] = programas.map(() => []);
     for (const linha of saida.split('\n')) {
       const m = /^e: file:\/\/.*\/caso\/c(\d+)\/([^/:]+):(\d+):(\d+) (.*)$/.exec(linha);
       if (m) erros[Number(m[1])].push(`${m[2]}:${m[3]}:${m[4]} ${m[5].split(`caso.c${m[1]}.`).join('')}`);
     }
-    return { erros, saida };
+    return { erros, saida, ok };
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
