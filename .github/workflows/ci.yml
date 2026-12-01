@@ -107,6 +107,20 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      # The Swift labs of CC-MB004 run on a simulator written for the platform,
+      # for the reason the Dart and Kotlin ones do. The official toolchain is
+      # downloaded at a fixed version, rather than taken from the runner image,
+      # so a compiler message changing is a deliberate update and not a red
+      # build on an unrelated PR. The tests compile and run every documented
+      # mistake, example and reference solution with `swiftc main.swift -o
+      # clube`, the command the lab's terminal shows.
+      - name: Swift
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/swift.tar.gz" https://download.swift.org/swift-6.0.3-release/ubuntu2404/swift-6.0.3-RELEASE/swift-6.0.3-RELEASE-ubuntu24.04.tar.gz
+          tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/swift-6.0.3-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
+      - run: swiftc --version 2>&1 | tee /dev/stderr | grep -q 'Swift version 6.0.3'
+
       - run: npm run lint
       - run: npm run typecheck
       # EXIGE_DART turns the real-Dart comparison from optional into required:
@@ -114,12 +128,13 @@ jobs:
       # this workflow sets it -- deploy.yml runs the same tests without Dart,
       # on a commit that already passed here.
       # EXIGE_FLUTTER does the same for the real `flutter analyze`,
-      # EXIGE_KOTLIN for the real kotlinc, and EXIGE_ANDROID for the real
-      # Gradle build.
+      # EXIGE_KOTLIN for the real kotlinc, EXIGE_ANDROID for the real
+      # Gradle build, and EXIGE_SWIFT for the real swiftc.
       - run: npm test
         env:
           EXIGE_DART: '1'
           EXIGE_FLUTTER: '1'
           EXIGE_KOTLIN: '1'
           EXIGE_ANDROID: '1'
+          EXIGE_SWIFT: '1'
       - run: npm run build
