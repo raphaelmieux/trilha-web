@@ -415,8 +415,8 @@ export const ICONES_DO_COMPOSE: Record<string, string> = {
   Add: 'add', ArrowBack: 'arrow_back', Check: 'check', CheckCircle: 'check_circle', Close: 'close', Create: 'edit',
   DateRange: 'calendar_today', Delete: 'delete', Done: 'check', Edit: 'edit', Email: 'email', Face: 'person',
   Favorite: 'favorite', FavoriteBorder: 'favorite_border', Home: 'home', Info: 'info', List: 'list', LocationOn: 'location_on',
-  Lock: 'lock', Menu: 'menu', Notifications: 'notifications', Person: 'person', Phone: 'phone', Place: 'place',
-  PlayArrow: 'play_arrow', Refresh: 'refresh', Search: 'search', Send: 'send', Settings: 'settings', Share: 'share',
+  Lock: 'lock', Menu: 'menu', Notifications: 'notifications', Person: 'person', Phone: 'phone', Place: 'location_on',
+  PlayArrow: 'play_arrow', Refresh: 'refresh', Search: 'search', Send: 'arrow_forward', Settings: 'settings', Share: 'share',
   Star: 'star', ThumbUp: 'thumb_up', Warning: 'warning',
 };
 

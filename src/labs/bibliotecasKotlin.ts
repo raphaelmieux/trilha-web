@@ -141,6 +141,7 @@ open class Error(message: String? = null) : Throwable(message)
 open class RuntimeException(message: String? = null) : Exception(message)
 open class IllegalArgumentException(message: String? = null) : RuntimeException(message)
 open class IllegalStateException(message: String? = null) : RuntimeException(message)
+open class SecurityException(message: String? = null) : RuntimeException(message)
 open class NumberFormatException(message: String? = null) : IllegalArgumentException(message)
 open class IndexOutOfBoundsException(message: String? = null) : RuntimeException(message)
 open class ArithmeticException(message: String? = null) : RuntimeException(message)
@@ -493,7 +494,7 @@ export const BIBLIOTECAS_KOTLIN: Record<string, string> = {
  */
 export const PACOTE_JAVA_DA_EXCECAO: Record<string, string> = {
   Throwable: 'java.lang', Exception: 'java.lang', Error: 'java.lang', RuntimeException: 'java.lang',
-  IllegalArgumentException: 'java.lang', IllegalStateException: 'java.lang', NumberFormatException: 'java.lang',
+  IllegalArgumentException: 'java.lang', IllegalStateException: 'java.lang', SecurityException: 'java.lang', NumberFormatException: 'java.lang',
   IndexOutOfBoundsException: 'java.lang', ArithmeticException: 'java.lang', NullPointerException: 'java.lang',
   ClassCastException: 'java.lang', UnsupportedOperationException: 'java.lang', NoSuchElementException: 'java.util',
   ConcurrentModificationException: 'java.util', NotImplementedError: 'kotlin', UninitializedPropertyAccessException: 'kotlin',

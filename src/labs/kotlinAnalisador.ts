@@ -173,6 +173,17 @@ type Narrowing = Map<string, Tipo>;
 
 const ID_NATIVO = 'N';
 
+/**
+ * As funções de ordem superior da biblioteca padrão são `inline` no Kotlin:
+ * o corpo da função anônima é colado no lugar da chamada, e por isso ela herda
+ * o contexto `@Composable` de quem chama — `foto?.let { Image(...) }` e
+ * `nomes.forEach { Text(it) }` compilam. O `lazy` é a exceção: ele guarda a
+ * função para depois, e chamar um `@Composable` ali não compila.
+ */
+function emLinha(a: Assinatura): boolean {
+  return !!a.nativo && a.nativo !== 'kt.lazy' && /^kotlin(\.|$)/.test(a.pacote ?? '');
+}
+
 export function analisarKotlin(arquivos: ArquivoKotlin[], bibliotecas: ArquivoKotlin[]): Analise {
   const a = new Analisador(arquivos, bibliotecas);
   a.rodar();
@@ -832,7 +843,7 @@ class Analisador implements Hierarquia {
     if (lambda && a.params.length) lambdas.push({ e: lambda, p: a.params.length - 1 });
     for (const { e, p } of lambdas) {
       const pt = substituir(a.params[p].tipo, s);
-      const t = this.funcaoAnonima(e as Extract<Expr, { k: 'lambda' }>, ctx, pt.k === 'fun' ? pt : undefined);
+      const t = this.funcaoAnonima(e as Extract<Expr, { k: 'lambda' }>, ctx, pt.k === 'fun' ? pt : undefined, emLinha(a));
       this.unificar(a.params[p].tipo, t, s);
     }
     /* Agora, com os `T` resolvidos, a conferência. */
@@ -1637,7 +1648,7 @@ class Analisador implements Hierarquia {
   }
 
   /** A função anônima, com os parâmetros que o lugar dela diz. */
-  private funcaoAnonima(e: Extract<Expr, { k: 'lambda' }>, ctx: Contexto, esperado: Extract<Tipo, { k: 'fun' }> | undefined): Tipo {
+  private funcaoAnonima(e: Extract<Expr, { k: 'lambda' }>, ctx: Contexto, esperado: Extract<Tipo, { k: 'fun' }> | undefined, emLinha = false): Tipo {
     const escopo = new Escopo(ctx.escopo);
     const params: Tipo[] = [];
     if (e.params === null) {
@@ -1658,7 +1669,7 @@ class Analisador implements Hierarquia {
     const retEsperado = esperado ? (contemVar(esperado.ret) ? undefined : esperado.ret) : undefined;
     const c: Contexto = {
       ...ctx, escopo, receptores,
-      funcao: { ret: ctx.funcao.ret, composable: !!esperado?.composable, lambda: true },
+      funcao: { ret: ctx.funcao.ret, composable: !!esperado?.composable || (emLinha && ctx.funcao.composable), lambda: true },
     };
     /* O `return` sem rótulo, dentro da função anônima, sai da função de fora. */
     let ret: Tipo = UNIT;
