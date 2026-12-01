@@ -41,7 +41,6 @@ const SIMBOLOS: Record<string, LucideIcon> = {
 };
 const PREENCHIDO = (s: string) => s.endsWith('.fill');
 
-export function simboloExiste(nome: string): boolean { return nome in SIMBOLOS; }
 
 export interface AcoesDoIos {
   aoTocar: (id: string) => void;

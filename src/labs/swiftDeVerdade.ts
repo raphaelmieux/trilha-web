@@ -46,8 +46,8 @@ export function rodarNoSwift(programas: { arquivos: Record<string, string>; entr
       for (const [nome, fonte] of Object.entries(p.arquivos)) writeFileSync(join(dir, nome), fonte);
       const nomes = Object.keys(p.arquivos).filter(n => n.endsWith('.swift')).sort((a, b) => (a === 'main.swift' ? -1 : b === 'main.swift' ? 1 : a.localeCompare(b)));
       const c = spawnSync('swiftc', [...nomes, '-o', 'clube'], { cwd: dir, encoding: 'utf8', timeout: 180000 });
-      const erros = `${c.stdout}${c.stderr}`.split('\n').filter(l => /^[^ ]+\.swift:\d+:\d+: error: /.test(l));
-      if (c.status !== 0) return { erros: erros.length ? erros : [`(o swiftc falhou sem linha de erro: ${c.stderr.slice(0, 300)})`], saida: '', fatal: null };
+      const erros = `${c.stdout}${c.stderr}`.split('\n').filter(l => /\.swift:\d+:\d+: error: /.test(l)).map(l => l.slice(l.search(/[^ /]+\.swift:\d+:\d+: error: /)));
+      if (c.status !== 0) return { erros: erros.length ? erros : [`(o swiftc falhou sem linha de erro: ${JSON.stringify(`${c.stdout}${c.stderr}`.slice(0, 900))})`], saida: '', fatal: null };
       const r = spawnSync('./clube', [], { cwd: dir, encoding: 'utf8', input: (p.entrada ?? []).join('\n') + ((p.entrada ?? []).length ? '\n' : ''), timeout: 60000, env: { ...process.env, SWIFT_BACKTRACE: 'enable=no' } });
       const fatal = `${r.stderr}`.split('\n').find(l => /Fatal error|Precondition failed|Assertion failed/.test(l)) ?? null;
       return { erros: [], saida: r.stdout, fatal };

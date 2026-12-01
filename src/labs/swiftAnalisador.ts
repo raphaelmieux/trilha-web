@@ -823,7 +823,7 @@ class Analisador implements Hierarquia {
         const e = new Escopo(ctx.escopo);
         this.condicoes(i.condicoes, ctx, e, true);
         const sai = this.corpo(i.senao, { ...ctx, escopo: new Escopo(ctx.escopo) });
-        if (!sai) this.erro(i.ini, i.ini + 5, "'guard' body must not fall through, consider using a 'return' or 'throw' to exit the scope");
+        if (!sai) this.erro(i.fim - 1, i.fim, "'guard' body must not fall through, consider using a 'return' or 'throw' to exit the scope");
         /* O que o `guard` desembrulhou vale até o fim do bloco de fora. */
         for (const [k, v] of e.vars) ctx.escopo.vars.set(k, v);
         return false;
@@ -980,7 +980,7 @@ class Analisador implements Hierarquia {
         }
       }
       if (t.k !== 'opc' && t.k !== 'dyn' && t.k !== 'nulo') {
-        this.erro(ini, fim, `initializer for conditional binding must have Optional type, not '${descrever(t)}'`);
+        this.erro(c.ini, fim, `initializer for conditional binding must have Optional type, not '${descrever(t)}'`);
       }
       const v = this.novaVar(t.k === 'opc' ? t.t : t, c.mutavel, c.posNome, ctx.arquivo, !ctx.topo || guarda, c.posNome + c.nome.length);
       if (ctx.topo && !guarda) v.local = false;
@@ -1141,7 +1141,9 @@ class Analisador implements Hierarquia {
       const msg = composto ? `left side of mutating operator isn't mutable: ${m.motivo}`
         : tipoDeAlvo === 'subscript' ? `cannot assign through subscript: ${m.motivo}`
           : `cannot assign to ${tipoDeAlvo}: ${m.motivo}`;
-      this.erro(m.ini, m.fim, msg);
+      /* O `swiftc` aponta o operador no `+=`, e o alvo no `=`. */
+      if (composto) this.erro(i.posOp, i.posOp + i.op.length, msg);
+      else this.erro(m.ini, m.fim, msg);
     }
     if (!composto) {
       const t = this.expr(i.valor, ctx, alvoT);
@@ -1972,7 +1974,8 @@ class Analisador implements Hierarquia {
     this.resultado.chamadas.set(e, { f, args: c.mapa });
     if (f.mutating && receptor) {
       const r = this.mutabilidade(receptor, ctx);
-      if (!r.ok) this.erro(receptor.ini, receptor.fim, `cannot use mutating member on immutable value: ${r.motivo}`);
+      const pos = e.alvo.k === 'membro' ? e.alvo.posNome : receptor.ini;
+      if (!r.ok) this.erro(pos, pos + f.nome.length, `cannot use mutating member on immutable value: ${r.motivo}`);
     }
     for (const r of f.decl?.restricoes ?? []) {
       const t = s.get(r.nome);
@@ -2030,12 +2033,13 @@ class Analisador implements Hierarquia {
         const r = faltam.map(k => `${f.params[k].rotulo}:`).join('');
         this.erro(primeiro.ini, primeiro.fim, `missing argument label${faltam.length > 1 ? 's' : ''} '${r}' in call`);
       } else if (sobram.length === c.trocados.length) {
+        /* A sobra e a troca o `swiftc` aponta no parêntese; a falta, no argumento. */
         const r = sobram.map(k => `${c.usados[k][0].rotulo}:`).join('');
-        this.erro(primeiro.ini, primeiro.fim, `extraneous argument label${sobram.length > 1 ? 's' : ''} '${r}' in call`);
+        this.erro(e.posAbre, e.posAbre + 1, `extraneous argument label${sobram.length > 1 ? 's' : ''} '${r}' in call`);
       } else {
         const tem = f.params.map((_p, k) => (c.usados[k][0] ? `${c.usados[k][0].rotulo ?? '_'}:` : '')).join('');
         const quer = f.params.map((p, k) => (c.usados[k][0] ? `${p.rotulo ?? '_'}:` : '')).join('');
-        this.erro(primeiro.ini, primeiro.fim, `incorrect argument label${c.trocados.length > 1 ? 's' : ''} in call (have '${tem}', expected '${quer}')`);
+        this.erro(e.posAbre, e.posAbre + 1, `incorrect argument label${c.trocados.length > 1 ? 's' : ''} in call (have '${tem}', expected '${quer}')`);
       }
       return true;
     }

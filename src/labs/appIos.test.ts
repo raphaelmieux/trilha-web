@@ -65,7 +65,7 @@ describe('o aplicativo de SwiftUI', () => {
 
   it('sem @State o Swift nem deixa mudar', () => {
     const erros = errosDeCompilacao(projeto(CONTADOR.replace('@State private var contador = 0', 'var contador = 0')));
-    expect(erros[0]).toBe("ContentView.swift:11:17: error: left side of mutating operator isn't mutable: 'self' is immutable");
+    expect(erros[0]).toBe("ContentView.swift:11:26: error: left side of mutating operator isn't mutable: 'self' is immutable");
   });
 
   it('girar e ir para o início não apagam o @State; encerrar apaga', () => {
