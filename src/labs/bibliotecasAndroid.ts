@@ -215,6 +215,7 @@ class SnapshotStateList<T> : MutableList<T>
 @N("estado.mutableStateOf") external fun <T> mutableStateOf(value: T): MutableState<T>
 @N("estado.mutableStateOf") external fun mutableIntStateOf(value: Int): MutableState<Int>
 @N("estado.listaDeEstado") external fun <T> mutableStateListOf(vararg elements: T): SnapshotStateList<T>
+@N("estado.paraListaDeEstado") external fun <T> Collection<T>.toMutableStateList(): SnapshotStateList<T>
 @N("estado.getValue") external operator fun <T> State<T>.getValue(thisObj: Any?, property: Any?): T
 @N("estado.setValue") external operator fun <T> MutableState<T>.setValue(thisObj: Any?, property: Any?, value: T): Unit
 

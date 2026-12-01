@@ -204,6 +204,8 @@ export class AppAndroid {
   private superChamado = false;
   private finalizando = false;
   private resultadosPendentes: (() => void)[] = [];
+  /** As listas de `mutableStateListOf`: mudam a tela quando mudam, e não cabem no `Bundle`. */
+  private listasDeEstado = new WeakSet<object>();
 
   constructor(public projeto: ProjetoAndroid, opcoes: OpcoesDoAndroid = {}) {
     this.orientacao = opcoes.orientacao ?? 'retrato';
@@ -431,6 +433,9 @@ export class AppAndroid {
     if (v instanceof KDouble) return { d: v.v };
     if (v instanceof KFloat) return { f: v.v };
     if (v instanceof KChar) return { c: v.c };
+    /* A `SnapshotStateList` não é `Serializable`: o Compose a recusa no pacote, e a lista que se quer
+       salvar vai num `ViewModel` ou num `listSaver`. A lista comum do `listOf` cabe. */
+    if (v instanceof KLista && this.listasDeEstado.has(v)) return undefined;
     if (v instanceof KLista) {
       const r: ValorSalvo[] = [];
       for (const x of v.itens) { const s = this.paraOPacote(x); if (s === undefined) return undefined; r.push(s); }
@@ -702,8 +707,17 @@ export class AppAndroid {
   /* ── Toques ─────────────────────────────────────────────────────────── */
 
   tocar(id: string): void {
+    if (this.tocarNoSistema(id)) return;
     const cb = this.callbacks.get(id);
     if (!cb || this.estado !== 'aberto' || this.dialogo) return;
+    /* A caixa do app é modal: tocar fora dela é o onDismissRequest, e não o botão de trás. */
+    const caixa = this.dialogosDoApp[0];
+    if (caixa && !idsDe(caixa).has(id)) {
+      const fechar = this.callbacks.get(caixa.id)?.aoFechar;
+      if (fechar) { this.protegido(() => this.ex!.invocar(fechar, [])); this.depoisDoEvento(); }
+      return;
+    }
+    if (!cb.aoTocar && !cb.aoMarcar) return;
     if (cb.aoTocar) this.protegido(() => this.ex!.invocar(cb.aoTocar!, []));
     else if (cb.aoMarcar) this.protegido(() => this.ex!.invocar(cb.aoMarcar!, [!(cb.marcado === true)]));
     this.depoisDoEvento();
@@ -792,13 +806,20 @@ export class AppAndroid {
     };
     const andar = (n: NoDeTela | null | undefined) => {
       if (!n) return;
-      if (this.callbacks.has(n.id) || n.id.startsWith('sistema:') || n.id.startsWith('camera:')) r.push({ id: n.id, tipo: n.tipo, texto: textoDe(n) });
+      const cb = this.callbacks.get(n.id);
+      if (cb?.aoTocar || cb?.aoMarcar || n.id.startsWith('sistema:') || n.id.startsWith('camera:')) r.push({ id: n.id, tipo: n.tipo, texto: textoDe(n) });
       for (const f of Object.values(n.filhos)) {
         if (Array.isArray(f)) f.forEach(andar);
         else andar(f);
       }
     };
-    andar(this.arvore());
+    /* Com uma caixa aberta, só o que está nela se alcança: a de cima é a do sistema, depois a do app. */
+    const a = this.arvore();
+    const dialogos = (a?.filhos.dialogos as NoDeTela[] | undefined) ?? [];
+    if (this.dialogo?.k === 'camera') andar(a?.filhos.tela as NoDeTela);
+    else if (dialogos.length) andar(dialogos[dialogos.length - 1]);
+    else andar(a);
+    if (this.dialogo?.k === 'camera') r.push({ id: 'camera:foto', tipo: 'Botao', texto: 'Tirar foto' }, { id: 'camera:cancelar', tipo: 'Botao', texto: 'Cancelar' });
     return r;
   }
 
@@ -950,7 +971,7 @@ export class AppAndroid {
       return v;
     };
 
-    const listasObservadas = new WeakSet<object>();
+    const listasObservadas = app.listasDeEstado;
     const mutantes = ['lista.add', 'lista.addEm', 'lista.remove', 'lista.removeAt', 'lista.set', 'lista.clear', 'lista.addAll', 'col.removeAll', 'col.removeLast', 'col.sort', 'col.sortBy'];
     const observados: Record<string, Nativo> = {};
     for (const nome of mutantes) {
@@ -1080,6 +1101,11 @@ export class AppAndroid {
       'estado.setValue': c => { ((c.receptor as KObjeto).interno as { valor: Valor }).valor = c.args[2] ?? null; marcarSujo(); return UNIT_V; },
       'estado.listaDeEstado': c => {
         const l = new KLista([...((c.args[0] as KLista)?.itens ?? [])], true);
+        listasObservadas.add(l);
+        return l;
+      },
+      'estado.paraListaDeEstado': c => {
+        const l = new KLista([...ex().itens(c.receptor ?? null)], true);
         listasObservadas.add(l);
         return l;
       },
@@ -1394,6 +1420,17 @@ export class AppAndroid {
     for (const [k, [t, p]] of Object.entries(tamanhos)) o.campos.set(k, estilo(t, p));
     return o;
   }
+}
+
+function idsDe(n: NoDeTela): Set<string> {
+  const r = new Set<string>();
+  const andar = (x: NoDeTela | null | undefined) => {
+    if (!x) return;
+    r.add(x.id);
+    for (const f of Object.values(x.filhos)) (Array.isArray(f) ? f : [f]).forEach(andar);
+  };
+  andar(n);
+  return r;
 }
 
 function texto(id: string, t: string): NoDeTela {
