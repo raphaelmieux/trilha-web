@@ -404,6 +404,9 @@ export class Executor {
     });
     if (!d.corpo) throw new Error('função abstrata chamada');
     this.contarPasso();
+    /* O arquivo de onde o código veio: a exceção diz a linha, e a linha é de um arquivo. */
+    const antes = this.arquivoAtual;
+    this.arquivoAtual = a.arquivo ?? a.classe?.arquivo.arquivo ?? antes;
     try {
       if (d.corpo.k === 'expr') return this.expr(d.corpo.e, q);
       this.bloco(d.corpo.corpo, { amb: new Ambiente(amb), receptores });
@@ -411,6 +414,8 @@ export class Executor {
     } catch (e) {
       if (e instanceof Retorno && !e.rotulo) return e.v;
       throw e;
+    } finally {
+      this.arquivoAtual = antes;
     }
   }
 
@@ -475,6 +480,16 @@ export class Executor {
   /** O construtor: a mãe primeiro, depois as propriedades do construtor, depois o corpo da classe na ordem do texto. */
   inicializar(o: KObjeto, c: InfoDeClasse, args: (Valor | undefined)[], a: Assinatura | undefined, ini = 0) {
     this.contarPasso();
+    const antes = this.arquivoAtual;
+    if (!c.biblioteca) this.arquivoAtual = c.arquivo.arquivo;
+    try {
+      this.inicializarSemArquivo(o, c, args, a, ini);
+    } finally {
+      this.arquivoAtual = antes;
+    }
+  }
+
+  private inicializarSemArquivo(o: KObjeto, c: InfoDeClasse, args: (Valor | undefined)[], a: Assinatura | undefined, ini: number) {
     const d = c.decl;
     if (a?.secundario !== undefined) {
       const s = d.secundarios[a.secundario];
@@ -1061,7 +1076,22 @@ export class Executor {
     const r = this.analise.res.get(e) as Extract<Resolucao, { k: 'lambda' }> | undefined;
     const fora = q.amb;
     const receptoresDeFora = q.receptores;
+    const arquivo = this.arquivoAtual;
     return new KFuncao(args => {
+      const antes = this.arquivoAtual;
+      this.arquivoAtual = arquivo;
+      try {
+        return this.rodarLambda(e, r, args, fora, receptoresDeFora);
+      } finally {
+        this.arquivoAtual = antes;
+      }
+    }, `Function${e.params?.length ?? (r?.comIt ? 1 : 0)}`);
+  }
+
+  private rodarLambda(
+    e: Extract<Expr, { k: 'lambda' }>, r: Extract<Resolucao, { k: 'lambda' }> | undefined, args: Valor[], fora: Ambiente, receptoresDeFora: Valor[],
+  ): Valor {
+    {
       const amb = new Ambiente(fora);
       let receptores = receptoresDeFora;
       let resto = args;
@@ -1087,7 +1117,7 @@ export class Executor {
         if (x instanceof Retorno && x.rotulo) return x.v;
         throw x;
       }
-    }, `Function${e.params?.length ?? (r?.comIt ? 1 : 0)}`);
+    }
   }
 
   private nome(e: Extract<Expr, { k: 'nome' }>, q: Quadro): Valor {
