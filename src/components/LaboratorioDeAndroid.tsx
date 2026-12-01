@@ -296,7 +296,7 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
       <style>{CSS_DO_LABORATORIO}</style>
 
       <div className="ide">
-        <CabecalhoDaIde arquivo={aberto || 'Android Studio'} projeto={def.assistente && !assistente ? 'Android Studio' : def.projeto} aoAvisar={setAviso} />
+        <CabecalhoDaIde arquivo={nomes.length ? aberto : 'Welcome to Android Studio'} projeto={nomes.length ? def.projeto : 'Android Studio'} aoAvisar={setAviso} />
         <div className="ide-corpo">
           {nomes.length > 0 && (
             <LateralDaIde projeto={def.projeto} arquivos={nomes.map(nome => ({ nome, problemas: problemasDe(nome.split('/').pop() ?? nome) }))}

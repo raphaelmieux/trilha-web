@@ -233,11 +233,14 @@ fun Greeting(name: String, modifier: Modifier = Modifier) {
 }
 `;
 
-/** Os modelos que o assistente oferece, e o que cada um cria. */
+/**
+ * Os modelos que o assistente oferece, e o que cada um cria. O Android Studio
+ * tem mais — os de tela em XML, o jeito antigo —, e eles ficam de fora porque
+ * o simulador não desenha XML: oferecê-los criaria um projeto que não abre.
+ */
 export const MODELOS_DO_ASSISTENTE = [
   { id: 'empty', nome: 'Empty Activity', descricao: 'Uma atividade com uma tela em Compose.' },
   { id: 'none', nome: 'No Activity', descricao: 'Só o projeto, sem atividade nenhuma.' },
-  { id: 'views', nome: 'Empty Views Activity', descricao: 'Uma atividade com tela em XML, o jeito antigo.' },
 ] as const;
 
 export const NIVEIS_DE_API = [
@@ -247,7 +250,7 @@ export const NIVEIS_DE_API = [
   { api: 34, nome: 'API 34 ("UpsideDownCake"; Android 14.0)', alcance: '41,4%' },
 ];
 
-/** Cria os arquivos que o assistente cria. A atividade em XML não é desta vereda, e o simulador não a tem. */
+/** Cria os arquivos que o assistente cria. */
 export function projetoDoAssistente(a: Assistente): ProjetoAndroid {
   const pasta = a.pacote.replace(/\./g, '/');
   const p: ProjetoAndroid = {
