@@ -1,0 +1,60 @@
+data class Membro(val nome: String, val unidade: String, val idade: Int, val pontos: Double = 0.0)
+
+enum class Classe(val idadeMinima: Int) {
+    AMIGO(10), COMPANHEIRO(11), PESQUISADOR(12);
+    fun proxima(): Classe? = entries.getOrNull(ordinal + 1)
+}
+
+fun main() {
+    val membros = listOf(
+        Membro("Ana", "Águia", 12, 9.5),
+        Membro("Bia", "Tucano", 11),
+        Membro("Caio", "Águia", 13, 7.0),
+    )
+    val nomes = membros.map { it.nome }
+    println(nomes)
+    val daAguia = membros.filter { it.unidade == "Águia" }.sortedByDescending { it.idade }
+    println(daAguia.joinToString(", ") { "${it.nome} (${it.idade})" })
+    val porUnidade = membros.groupBy { it.unidade }
+    for ((unidade, lista) in porUnidade) {
+        println("$unidade: ${lista.size}")
+    }
+    val media = membros.map { it.idade }.average()
+    println("Média: %.1f".format(media))
+    val mais = membros.maxByOrNull { it.pontos }
+    println(mais?.nome ?: "ninguém")
+    val total = membros.sumOf { it.pontos }
+    println(total)
+    var contador = 0
+    repeat(3) { contador += it }
+    println(contador)
+    val mapa = mutableMapOf("a" to 1)
+    mapa["b"] = 2
+    mapa.forEach { (k, v) -> println("$k=$v") }
+    val texto: String? = readlnOrNull()
+    val tamanho = texto?.length ?: 0
+    if (texto != null) {
+        println(texto.uppercase())
+    }
+    val classe = when (membros[0].idade) {
+        in 10..10 -> Classe.AMIGO
+        11 -> Classe.COMPANHEIRO
+        else -> Classe.PESQUISADOR
+    }
+    println("$classe ${classe.idadeMinima} $tamanho")
+    val c2 = membros[1].copy(idade = 14)
+    val (n, u) = c2
+    println("$n $u ${c2 == membros[1]}")
+    for (i in 0 until 3) print(i)
+    println()
+    for (i in 10 downTo 0 step 5) print("$i ")
+    println()
+    val numeros = mutableListOf<Int>()
+    numeros.add(3); numeros += 4
+    numeros.removeAt(0)
+    println(numeros.isEmpty())
+    val dobrar: (Int) -> Int = { x -> x * 2 }
+    println(dobrar(4))
+    val idades = membros.associate { it.nome to it.idade }
+    println(idades)
+}

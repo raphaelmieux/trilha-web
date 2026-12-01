@@ -3,6 +3,7 @@ import { MODULOS_DE_CSS } from './folhaDeEstilo';
 import { MODULOS_DE_JAVASCRIPT } from './javascript';
 import { MODULOS_DE_DART } from './dart';
 import { MODULOS_DE_FLUTTER } from './flutter';
+import { MODULOS_DE_KOTLIN } from './kotlin';
 import { MODULOS_DE_DOM } from './dom';
 import { MODULOS_DE_TYPESCRIPT } from './typescript';
 import { MODULOS_DE_REACT } from './react';
@@ -134,9 +135,9 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android';
   /**
-   * Só para `'flutter'`: os textos que o aplicativo do exemplo mostra na tela
+   * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
    * `exemplosDeFlutter.test.ts` confere que a tela mostra isso — a lição não
    * pode descrever uma tela que o código não desenha.
@@ -174,7 +175,7 @@ export interface TopicoDeVereda {
    * confere linha por linha.
    */
   exemploSaida?: string;
-  /** Só para `'python'` e `'dart'`: as linhas que o `input()` ou o `readLineSync()` do exemplo vão ler. */
+  /** Só para `'python'`, `'dart'` e `'kotlin'`: as linhas que o `input()`, o `readLineSync()` ou o `readlnOrNull()` do exemplo vão ler. */
   exemploEntrada?: string[];
   /** O engano que este tópico costuma produzir. Aparece em destaque. */
   atencao?: string;
@@ -936,6 +937,24 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/metasDaCcMb002').LicaoDaCcMb002;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O laboratório de Android da CC-MB003: o Android Studio com o projeto, o
+      emulador ao lado e o Logcat. Não é \`flutter\`, porque o que muda não é
+      só a linguagem: há manifesto, ciclo de vida da atividade, permissão e
+      sensor, e os botões do emulador são do Android. O registro em
+      \`metasDaCcMb003.ts\` diz o projeto de partida e o que se cobra — e,
+      em três lições, que a tela é outra: o console do Kotlin, o assistente
+      de projeto novo e o caderno de nativo e multiplataforma.
+    */
+    id: string;
+    tipo: 'android';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcMb003').LicaoDaCcMb003;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }
@@ -1868,8 +1887,20 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_FLUTTER,
   },
-  anunciada('CC-MB003', 'Kotlin', 'Mobile',
-    'A linguagem com que se escreve para Android sem camada nenhuma no meio.'),
+  {
+    id: 'cc-mb003',
+    code: 'CC-MB003',
+    name: 'Kotlin',
+    familia: 'Mobile',
+    description: 'A linguagem com que se escreve para Android sem camada nenhuma no meio.',
+    /* O requisito 1 pede a CC-MB002: comparar nativo e multiplataforma, no
+       requisito 3, só se faz depois de ter feito os dois. O id é o que o
+       cartão anunciado já tinha. */
+    origem: 'CC-MB002',
+    preRequisitos: ['cc-mb002'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_KOTLIN,
+  },
   anunciada('CC-MB004', 'Swift', 'Mobile',
     'A linguagem com que se escreve para iPhone sem camada nenhuma no meio.'),
   anunciada('CC-MB005', 'Projeto Mobile', 'Mobile',

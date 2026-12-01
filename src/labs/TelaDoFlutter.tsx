@@ -276,7 +276,27 @@ function Desenho({ no, acoes, limite, podeVoltar }: { no: NoDeTela | null; acoes
         <div className="fl-dialogo" role="dialog">
           {no.filhos.title && <div className="fl-dialogo-titulo">{um('title', { v: false, h: true })}</div>}
           {no.filhos.content && <div className="fl-dialogo-conteudo">{um('content', { v: false, h: true })}</div>}
-          <div className="fl-dialogo-acoes">{varios('actions', { v: false, h: false })}</div>
+          <div className={`fl-dialogo-acoes${p.empilhado ? ' fl-dialogo-pilha' : ''}`}>{varios('actions', { v: false, h: false })}</div>
+        </div>
+      );
+    case 'Imagem':
+      return (
+        <div className="fl-imagem" role="img" aria-label={(p.descricao as string | undefined) ?? 'Imagem'}>
+          <CenaDoEmulador />
+        </div>
+      );
+    case 'Tocavel':
+      return <div role="button" tabIndex={0} className="fl-tocavel fl-tocavel-caixa" onClick={() => acoes.aoTocar(no.id)}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); acoes.aoTocar(no.id); } }}>{um('child')}</div>;
+    case 'Camera':
+      return (
+        <div className="fl-camera">
+          <div className="fl-camera-visor"><CenaDoEmulador /></div>
+          <div className="fl-camera-barra">
+            <button type="button" className="fl-camera-cancelar" onClick={() => acoes.aoTocar('camera:cancelar')}>Cancelar</button>
+            <button type="button" className="fl-camera-disparo" aria-label="Tirar foto" onClick={() => acoes.aoTocar('camera:foto')} />
+            <span className="fl-camera-vazio" />
+          </div>
         </div>
       );
     case 'SnackBar': return <div className="fl-aviso">{um('content', { v: false, h: true })}</div>;
@@ -285,6 +305,25 @@ function Desenho({ no, acoes, limite, podeVoltar }: { no: NoDeTela | null; acoes
     default:
       return <div className="fl-desconhecido">{(p.classe as string) ?? no.tipo}{um('child')}</div>;
   }
+}
+
+/**
+ * A cena que a câmera do emulador mostra: o Android Studio desenha uma sala
+ * virtual, e é ela que sai na foto — o laboratório não liga a câmera de quem
+ * estuda, porque a lição é sobre pedir a permissão, e não sobre a foto.
+ */
+function CenaDoEmulador() {
+  return (
+    <svg viewBox="0 0 120 160" preserveAspectRatio="xMidYMid slice" className="fl-cena" aria-hidden>
+      <rect width="120" height="96" fill="#C9D6DF" />
+      <rect x="62" y="16" width="40" height="44" fill="#8EC5E8" stroke="#F2F2F2" strokeWidth="3" />
+      <line x1="82" y1="16" x2="82" y2="60" stroke="#F2F2F2" strokeWidth="2" />
+      <rect y="96" width="120" height="64" fill="#A47A55" />
+      <rect x="14" y="70" width="44" height="8" fill="#5B3F2A" />
+      <rect x="18" y="78" width="4" height="30" fill="#5B3F2A" /><rect x="50" y="78" width="4" height="30" fill="#5B3F2A" />
+      <circle cx="36" cy="62" r="8" fill="#2E7D32" /><rect x="33" y="62" width="6" height="8" fill="#8D6E63" />
+    </svg>
+  );
 }
 
 /** A tela do aplicativo, sem a moldura do aparelho. */
@@ -468,6 +507,17 @@ export const CSS_DO_FLUTTER = `
 .fl-dialogo-titulo { font-size: 24px; }
 .fl-dialogo-conteudo { color: #49454F; }
 .fl-dialogo-acoes { display: flex; justify-content: flex-end; gap: 8px; }
+.fl-dialogo-pilha { flex-direction: column; align-items: stretch; gap: 0; }
+.fl-dialogo-pilha .fl-botao { justify-content: center; }
+.fl-imagem { width: 100%; aspect-ratio: 3 / 4; max-height: 260px; overflow: hidden; border-radius: 12px; flex: none; }
+.fl-cena { width: 100%; height: 100%; display: block; }
+.fl-tocavel-caixa { display: flex; flex-direction: column; min-width: 0; }
+.fl-camera { position: absolute; inset: 0; background: #000; display: flex; flex-direction: column; z-index: 2; }
+.fl-camera-visor { flex: 1; min-height: 0; }
+.fl-camera-barra { height: 110px; flex: none; display: flex; align-items: center; justify-content: space-between; padding: 0 24px; }
+.fl-camera-cancelar { background: transparent; border: 0; color: #fff; font: inherit; font-size: 15px; cursor: pointer; width: 72px; text-align: left; }
+.fl-camera-disparo { width: 68px; height: 68px; border-radius: 50%; background: #fff; border: 5px solid #9E9E9E; cursor: pointer; }
+.fl-camera-vazio { width: 72px; }
 .fl-aviso-lugar { position: absolute; left: 12px; right: 12px; bottom: 12px; z-index: 4; }
 .fl-aviso { background: #322F35; color: #F5EFF7; border-radius: 4px; padding: 14px 16px; box-shadow: 0 3px 6px rgba(0,0,0,.3); }
 .fl-aviso .fl-texto { color: inherit; }

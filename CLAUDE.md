@@ -6620,6 +6620,90 @@ tela mostra nos três primeiros segundos, e `exemplosDeFlutter.test.ts` confere.
 pelo motivo da CC-MB001: duas travas as usam, e o CI as passa no Flutter de
 verdade.
 
+**A CC-MB003 roda num simulador de Kotlin, e o Android dela é escrito em
+Kotlin por cima.** É a decisão da CC-MB001, com a resposta do dono da
+plataforma: um interpretador do pedaço da linguagem que a vereda ensina
+(`kotlinLexico.ts`, `kotlinSintaxe.ts`, `kotlinTipos.ts`,
+`kotlinAnalisador.ts`, `kotlinExecucao.ts`, juntados em `kotlinSimulado.ts`),
+com as mensagens do `kotlinc` 2.0.21 — e o `ci.yml` instala esse `kotlinc` e
+roda nele os casos de `kotlinSimulado.test.ts`, cada exemplo de console da
+teoria e a referência do console (`EXIGE_KOTLIN`). Fora do CI o
+`kotlinDeVerdade.ts` acha o compilador que vem dentro do Gradle, se houver.
+
+O Android e o Compose moram em `bibliotecasAndroid.ts`, como texto Kotlin, pela
+razão das bibliotecas do Flutter: o analisador os lê como lê o programa, e a
+`@Composable` chamada fora de lugar sai com a mensagem do compilador. Os
+pacotes e os nomes são os do Android de verdade, porque o `import` que se
+escreve aqui é o que o Android Studio escreveria. E uma biblioteca escrita à
+mão erra calada, então o `ci.yml` instala o Gradle e compila cada referência,
+cada modelo e cada exemplo de Android num projeto com o Compose de verdade, e
+confere que o que o simulador recusa o Kotlin também recusa
+(`androidDeVerdade.test.ts`, `EXIGE_ANDROID`). O SDK é o que a imagem do runner
+já traz.
+
+As funções de ordem superior da biblioteca padrão herdam o contexto
+`@Composable` de quem as chama — `foto?.let { Image(...) }` e
+`nomes.forEach { Text(it) }` compilam —, porque no Kotlin elas são `inline`.
+O `lazy` é a exceção, e é só ele que a regra (`emLinha`) separa.
+
+**O hospedeiro do Android guarda cada coisa onde o Android guarda.**
+`appAndroid.ts` faz o que o Android e o Compose fazem na parte que a vereda
+ensina, e o requisito 5 inteiro está nas três saídas da tela: **girar** destrói
+a atividade e mantém o processo — o `remember` some, o `rememberSaveable` e o
+`ViewModel` ficam; o sistema **encerrar o processo** em segundo plano não chama
+método nenhum — o `ViewModel` some, o `rememberSaveable` volta pelo pacote;
+**fechar o app** descarta tudo, menos o disco. Quatro decisões erram calado se
+invertidas:
+
+- **o `remember` mora no lugar da chamada**: a chave é a posição na
+  composição — o ponto do código e quantas vezes ele já apareceu ali —, e não
+  o nome da variável. É isso que faz a marca da lista pular de pessoa sem a
+  `key`, que é a armadilha da lição de estado;
+- **recompõe quando um estado muda, e só então**: a variável comum muda no
+  `onClick` e a tela fica com o número velho;
+- **o pacote recusa o que o Compose recusa**: uma `SnapshotStateList` ou uma
+  classe própria no `rememberSaveable` derruba o app ao girar, com a mensagem
+  do `SaveableStateRegistry`. Aceitar faria a lição de `ViewModel` parecer
+  desnecessária;
+- **a permissão segue o Android de verdade**: sem a linha no manifesto o
+  pedido volta não sem caixa; a segunda recusa vira permanente; revogar nas
+  configurações mata o processo; e abrir a câmera com a permissão declarada e
+  não concedida derruba o app com `SecurityException`, que é a armadilha da
+  lição de permissão.
+
+O app quebrado vira a caixa "Clube parou" e o `FATAL EXCEPTION` no Logcat, com
+a linha do arquivo certo — o executor sabe de que arquivo é cada função,
+função anônima e classe. A caixa do app é modal: tocar fora dela é o
+`onDismissRequest`. O desenho é o de `TelaDoFlutter.tsx`, porque o Compose e o
+Flutter usam o mesmo Material 3; o Android ganhou lá a imagem, o tocável e a
+câmera do emulador.
+
+**Os nove laboratórios da CC-MB003 conferem o app rodando**, pela regra da
+CC-MB002: cada meta abre o app do zero, gira, manda para o início, deixa o
+sistema encerrar o processo, responde à caixa de permissão, mexe na luz do
+emulador, e lê o que ficou na tela. A **variante** troca o `Dados.kt`. Cada
+modelo carrega a armadilha da sua lição, e `metasDaCcMb003.test.ts` roda cada
+uma contra o modelo e confere que nenhuma meta abre verde e que a referência
+fecha todas.
+
+Três lições fogem do arranjo, e são o mesmo componente (`LaboratorioDeAndroid`):
+o **console** do Kotlin, sem emulador, porque nada se escreve para o Android
+sem a linguagem; o **projeto novo**, que começa sem projeto e sem emulador e os
+cria pelos assistentes do Android Studio — o pacote é o requisito, e o
+assistente propõe `com.example`, como o de verdade; e o **caderno** de nativo
+e multiplataforma, que é tela da plataforma, pela régua do caderno da
+CC-ES009. O caderno tem mitos ao lado das vantagens e desvantagens, e a meta
+compara por conjunto igual: marcar tudo como vantagem não fecha nada.
+
+O sensor do emulador entrega leituras a todo ouvinte registrado, inclusive ao
+de uma atividade que já morreu, e conta essas (`leiturasPerdidas`): o sensor
+registrado no `onCreate` e nunca desregistrado parece funcionar, e é a
+contagem de ouvintes embaixo do emulador que mostra o vazamento.
+
+**As soluções de referência da CC-MB003 moram em `referenciasDaCcMb003.ts`**,
+pelo motivo da CC-MB002: três travas as usam — a do motor, a que clica e a do
+Android de verdade.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7208,6 +7292,13 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/exemplosDeFlutter.test.ts` | exemplo de Flutter da teoria que não compila, que dá erro, ou cuja tela não mostra o que a lição diz |
 | `src/components/LaboratorioDeFlutter.test.tsx` | lição da CC-MB002 impossível de vencer pelos botões, ou código mudado depois de executar valendo pela execução velha |
 | `src/labs/flutterDeVerdade.test.ts` | solução ou exemplo que o `flutter analyze` de verdade recusa, ou programa que o simulador recusa e o Flutter aceita |
+| `src/labs/appAndroid.test.ts` | `remember` que sobrevive a girar, `ViewModel` que sobrevive ao processo encerrado, estado da lista que fica com a posição mesmo com a `key`, ou permissão que pergunta sem a linha no manifesto |
+| `src/labs/appAndroid.test.ts` | `rememberSaveable` que aceita o que o pacote do Android recusa, ou câmera aberta sem a permissão declarada que não derruba o app |
+| `src/labs/metasDaCcMb003.test.ts` | meta da CC-MB003 que abre verde, que a referência não fecha, ou armadilha da lição — contador sem estado, câmera sem pedir, sensor que vaza, nome no `remember` — que não acontece |
+| `src/components/LaboratorioDeAndroid.test.tsx` | lição da CC-MB003 impossível de vencer pelos botões, assistente que não cria o projeto, ou botão do emulador que não faz o que diz |
+| `src/curriculum/exemplosDeKotlin.test.ts` | exemplo de Kotlin da teoria, ou a referência do console, que o simulador ou o `kotlinc` escrevem diferente da lição |
+| `src/curriculum/exemplosDeAndroid.test.ts` | exemplo de Android da teoria que não compila, que cai, ou cuja tela não mostra o que a lição diz |
+| `src/labs/androidDeVerdade.test.ts` | referência, modelo ou exemplo que o Compose de verdade não compila, ou programa que o simulador recusa e o Kotlin aceita |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

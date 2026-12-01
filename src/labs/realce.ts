@@ -375,12 +375,45 @@ export function realcarLinhasDart(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_DART, EMBUTIDAS_DART);
 }
 
+/*
+ * O Kotlin também tem a forma do JavaScript na tela, com o texto de três
+ * aspas a mais — que no JavaScript não existe e por isso não atrapalha lá.
+ * As anotações (`@Composable`, `@Override`) saem na cor das embutidas: são
+ * nomes que a biblioteca traz, e não palavras da linguagem.
+ */
+const CHAVES_KOTLIN = new Set([
+  'abstract', 'as', 'break', 'by', 'catch', 'class', 'companion', 'const', 'continue', 'data', 'do', 'else',
+  'enum', 'false', 'finally', 'for', 'fun', 'if', 'import', 'in', 'init', 'interface', 'is', 'lateinit',
+  'null', 'object', 'open', 'override', 'package', 'private', 'protected', 'return', 'super', 'this',
+  'throw', 'true', 'try', 'val', 'var', 'when', 'while',
+]);
+const EMBUTIDAS_KOTLIN = new Set([
+  'Int', 'Long', 'Double', 'Float', 'Boolean', 'Char', 'String', 'Unit', 'Any', 'Nothing', 'List', 'MutableList',
+  'Map', 'MutableMap', 'Set', 'Pair', 'println', 'print', 'readln', 'readlnOrNull', 'listOf', 'mutableListOf',
+  'mapOf', 'mutableMapOf', 'setOf', 'Exception', 'Bundle', 'Log', 'Modifier',
+]);
+
+export function realcarLinhasKotlin(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_KOTLIN, EMBUTIDAS_KOTLIN);
+}
+
 export function realcarLinhasJavascript(codigo: string, chaves = CHAVES_JS, embutidas = EMBUTIDAS_JS): string[] {
   let saida = '';
   let i = 0;
   while (i < codigo.length) {
     const resto = codigo.slice(i);
     const c = resto[0];
+    if (resto.startsWith('"""')) {
+      const fim = codigo.indexOf('"""', i + 3);
+      const ate = fim === -1 ? codigo.length : fim + 3;
+      saida += pinta('val', codigo.slice(i, ate));
+      i = ate;
+      continue;
+    }
+    if (c === '@' && chaves === CHAVES_KOTLIN) {
+      const anot = /^@[A-Za-z_]\w*/.exec(resto);
+      if (anot) { saida += pinta('attr', anot[0]); i += anot[0].length; continue; }
+    }
     if (resto.startsWith('//')) {
       const fim = codigo.indexOf('\n', i);
       const ate = fim === -1 ? codigo.length : fim;

@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { LICOES_DA_CC_MB002 } from '../labs/metasDaCcMb002';
+import { LICOES_DA_CC_MB003 } from '../labs/metasDaCcMb003';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -607,6 +608,8 @@ describe('os modelos dos laboratórios da vereda', () => {
           LICOES_DE_REACT[l.licao].metas.map(m => [m.id, m.passos]));
         case 'flutter': return Object.fromEntries(
           LICOES_DA_CC_MB002[l.licao].metas.map(m => [m.id, m.passos]));
+        case 'android': return Object.fromEntries(
+          LICOES_DA_CC_MB003[l.licao].metas.map(m => [m.id, m.passos]));
         case 'laboratorio': return passosDe(l.linguagem);
         /* Teoria e redação não têm verificação com passo a passo. */
         case 'teoria': case 'redacao': return null;

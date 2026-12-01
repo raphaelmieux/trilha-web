@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { realcarLinhas, realcarLinhasCss, realcarLinhasDart, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasTypescript } from '../../labs/realce';
+import { realcarLinhas, realcarLinhasCss, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
 import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch';
@@ -8,6 +8,7 @@ import type { TopicoDeVereda } from '../../curriculum/veredas';
 import { PassoAPasso } from './PassoAPasso';
 
 const ExemploDeFlutter = lazy(() => import('./ExemploDeFlutter'));
+const ExemploDeAndroid = lazy(() => import('./ExemploDeAndroid'));
 import { arquivosDoExemplo, ehDaPagina, montarPagina, FONTE_DA_PAGINA, type EntradaDoConsole, type MensagemDaPagina } from '../../labs/paginaViva';
 import { respostaDaBrasilApi } from '../../labs/brasilApiGuardada';
 
@@ -388,6 +389,60 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
               <Suspense fallback={<p className="ex-saida">Abrindo o celular…</p>}>
                 <ExemploDeFlutter codigo={exemplo} />
               </Suspense>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'android') {
+    /*
+      A atividade e o emulador com ela rodando — o mesmo hospedeiro do
+      laboratório, carregado só quando um exemplo de Android aparece. Ele
+      responde ao toque e gira, porque a lição de estado e a de ciclo de vida
+      só se entendem mexendo. `exemplosDeAndroid.test.ts` confere a tela.
+    */
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={mostraResultado ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, na MainActivity.kt</p>
+            <Codigo linhas={realcarLinhasKotlin(exemplo)} />
+          </div>
+          {mostraResultado && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o emulador mostra</p>
+              <Suspense fallback={<p className="ex-saida">Abrindo o emulador…</p>}>
+                <ExemploDeAndroid codigo={exemplo} />
+              </Suspense>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'kotlin') {
+    /*
+      O terminal com o kotlinc, como no laboratório. Com erro de compilação,
+      o quadro mostra o erro e nenhuma linha de saída. `exemplosDeKotlin.test.ts`
+      roda cada exemplo no simulador e, no CI, no kotlinc de verdade.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, no clube.kt</p>
+            <Codigo linhas={realcarLinhasKotlin(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o terminal mostra</p>
+              <pre className="ex-saida">{`$ kotlinc clube.kt -include-runtime -d clube.jar && java -jar clube.jar\n${topico.exemploSaida || ''}`}</pre>
             </div>
           )}
         </div>
