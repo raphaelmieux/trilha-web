@@ -309,7 +309,7 @@ export class AppAndroid {
   /* ── O processo e a atividade ────────────────────────────────────────── */
 
   private iniciarProcesso() {
-    const nativos: Record<string, Nativo> = { ...this.nativos() };
+    const nativos: Record<string, Nativo> = { ...this.nativos(this) };
     this.ex = new Executor(this.c.leitura!.analise!, this.c.leitura!.arquivos, {
       nativos, passos: 400_000,
       aoChamarComposable: (a, ini, fazer) => this.grupo(`${a.nome}@${ini}`, fazer),
@@ -835,8 +835,9 @@ export class AppAndroid {
 
   /* ── Os nativos do Android e do Compose ─────────────────────────────── */
 
-  private nativos(): Record<string, Nativo> {
-    const app = this;
+  /* Recebe a si mesmo por parâmetro: as funções de dentro são de três tipos — setas, `function` e as do
+     executor —, e só o nome explícito vale igual nas três. */
+  private nativos(app: AppAndroid): Record<string, Nativo> {
     const ex = () => app.ex!;
     const n = (v: Valor | undefined): number => (typeof v === 'number' ? v : v instanceof KDouble || v instanceof KFloat ? v.v : typeof v === 'bigint' ? Number(v) : 0);
     const dp = (v: Valor | undefined): number => (v instanceof KObjeto ? n(v.campos.get('value') ?? null) : 0);
