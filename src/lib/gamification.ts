@@ -242,7 +242,7 @@ export async function evaluateBadges(
   */
   const { data: gravadas, error } = await supabase.from('user_badges').upsert(
     novas.map(b => ({
-      user_id: userId, badge_id: b.id as string, context: contexto as Json,
+      user_id: userId, badge_id: b.id as string, context: contexto as NonNullable<Json>,
       ...(desde(b.code as string) ? { awarded_at: desde(b.code as string) } : {}),
     })),
     { onConflict: 'user_id,badge_id', ignoreDuplicates: true, defaultToNull: false },
