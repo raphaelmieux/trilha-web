@@ -351,9 +351,12 @@ class Leitor {
   private tipo(): TipoEscrito {
     const ini = this.atual.ini;
     if (this.ehSinal('@')) {
-      const anot = this.anotacoes();
+      /* Na frente de um tipo a anotação não leva argumentos: o `(` de
+         `@Composable () -> Unit` já é o tipo de função. */
+      const nomes: string[] = [];
+      while (this.ehSinal('@')) { this.avancar(); nomes.push(this.nome().v); }
       const t = this.tipo();
-      if (t.funcao && anot.some(a => a.nome === 'Composable')) t.funcao.composable = true;
+      if (t.funcao && nomes.includes('Composable')) t.funcao.composable = true;
       return { ...t, ini };
     }
     if (this.ehSinal('(')) {

@@ -20,7 +20,8 @@
  * programa que não compila no computador do clube.
  */
 
-export const PACOTES_IMPLICITOS = ['kotlin', 'kotlin.collections', 'kotlin.ranges', 'kotlin.text', 'kotlin.io', 'kotlin.comparisons'];
+/* `java.lang` também vale sem `import` no Kotlin da JVM — é de lá que vem o `Void` do contrato da câmera. */
+export const PACOTES_IMPLICITOS = ['kotlin', 'kotlin.collections', 'kotlin.ranges', 'kotlin.text', 'kotlin.io', 'kotlin.comparisons', 'java.lang'];
 
 const KOTLIN = `package kotlin
 
@@ -101,6 +102,12 @@ class String : Comparable<String>, CharSequence {
   @N("texto.get") external operator fun get(index: Int): Char
   @N("texto.plus") external operator fun plus(other: Any?): String
   @N("texto.compareTo") external override fun compareTo(other: String): Int
+}
+
+class FloatArray {
+  @N("lista.tamanho") external val size: Int
+  @N("lista.get") external operator fun get(index: Int): Float
+  @N("lista.set") external operator fun set(index: Int, value: Float): Unit
 }
 
 class Array<T> {
@@ -425,6 +432,11 @@ class StringBuilder : CharSequence {
 @N("texto.trimIndent") external fun String.trimIndent(): String
 `;
 
+const JAVA_LANG = `package java.lang
+
+class Void
+`;
+
 const IO = `package kotlin.io
 
 class ReadAfterEOFException(message: String? = null) : RuntimeException(message)
@@ -470,6 +482,7 @@ export const BIBLIOTECAS_KOTLIN: Record<string, string> = {
   'kotlin.ranges': INTERVALOS,
   'kotlin.text': TEXTO,
   'kotlin.io': IO,
+  'java.lang': JAVA_LANG,
   'kotlin.comparisons': COMPARACOES,
   'kotlin.math': MATEMATICA,
 };

@@ -98,7 +98,8 @@ export type Entrega =
   | { k: 'padrao' }
   | { k: 'vararg'; is: number[]; espalha: boolean[] };
 
-export type Via = { k: 'nenhum' } | { k: 'alvo' } | { k: 'implicito'; nivel: number } | { k: 'super' };
+/** `companheiro`: o membro do `companion object` de uma classe do receptor — `MODE_PRIVATE` dentro da atividade. */
+export type Via = { k: 'nenhum' } | { k: 'alvo' } | { k: 'implicito'; nivel: number } | { k: 'super' } | { k: 'companheiro'; classe: InfoDeClasse };
 
 export type Resolucao =
   | { k: 'local' }
@@ -127,7 +128,8 @@ export interface Analise {
 interface Pacote {
   classes: Map<string, InfoDeClasse>;
   funcs: Map<string, Assinatura[]>;
-  props: Map<string, PropInfo>;
+  /** Lista por nome: a propriedade de extensão se sobrecarrega pelo receptor (`Int.dp`, `Double.dp`). */
+  props: Map<string, PropInfo[]>;
 }
 
 interface Variavel { tipo: Tipo; mutavel: boolean; inicializada: boolean; funcao?: Assinatura }
@@ -177,8 +179,20 @@ export function analisarKotlin(arquivos: ArquivoKotlin[], bibliotecas: ArquivoKo
   return { problemas: a.problemas, res: a.res, classes: a.classes, pacotes: a.pacotes };
 }
 
+/**
+ * Os problemas da própria biblioteca, que a análise normal cala. Existe para
+ * a trava que confere que ela não tem nenhum: um erro ali seria da
+ * plataforma, e apareceria para quem estuda como um nome que não existe.
+ */
+export function problemasDaBiblioteca(bibliotecas: ArquivoKotlin[]): Problema[] {
+  const a = new Analisador([], bibliotecas);
+  a.rodar();
+  return a.problemasDaBiblioteca;
+}
+
 class Analisador implements Hierarquia {
   problemas: Problema[] = [];
+  problemasDaBiblioteca: Problema[] = [];
   res = new Map<object, Resolucao>();
   classes = new Map<string, InfoDeClasse>();
   pacotes = new Map<string, Pacote>();
@@ -235,6 +249,18 @@ class Analisador implements Hierarquia {
       for (const c of arq.classes) this.resolverClasse(this.classes.get(this.qualificar(arq.pacote, c.nome))!);
     }
     for (const arq of [...this.bibliotecas, ...this.arquivos]) this.assinarTopo(arq);
+    /* A biblioteca passa pela análise em silêncio: o que ela tem de expressão — um
+       valor padrão `modifier: Modifier = Modifier`, um `const val` — precisa da
+       resolução para rodar, e erro ali seria da plataforma, não de quem estuda. */
+    for (const arq of this.bibliotecas) {
+      this.arquivoAtual = arq;
+      const { erros } = this.emSilencio(() => {
+        for (const c of arq.classes) this.analisarClasse(this.classes.get(this.qualificar(arq.pacote, c.nome))!);
+        for (const f of arq.funcoes) this.analisarFuncao(f, this.contextoDeTopo(arq), undefined);
+        for (const p of arq.propriedades) this.analisarPropriedadeDeTopo(p, arq);
+      });
+      this.problemasDaBiblioteca.push(...erros);
+    }
     for (const arq of this.arquivos) {
       this.arquivoAtual = arq;
       this.conferirImportacoes(arq);
@@ -416,12 +442,13 @@ class Analisador implements Hierarquia {
     }
     for (const p of arq.propriedades) {
       const pctx = { ...ctx, tiposParams: new Set(p.tipoParams) };
-      pac.props.set(p.nome, {
+      const info: PropInfo = {
         nome: p.nome, tipo: p.tipo ? this.tipo(p.tipo, pctx) : p.init ? this.tipoDeInicializador(p.init, ctx) : DYN,
         mutavel: p.mod === 'var', decl: p, nativo: this.nativo(p.anotacoes), receptor: p.receptor ? this.tipo(p.receptor, pctx) : undefined,
         tipoParams: p.tipoParams, privada: p.modificadores.includes('private'), setterPrivado: false, abstrata: false,
         pacote: arq.pacote ?? '', arquivo: arq.arquivo,
-      });
+      };
+      pac.props.set(p.nome, [...(pac.props.get(p.nome) ?? []), info]);
     }
   }
 
@@ -518,11 +545,19 @@ class Analisador implements Hierarquia {
       const c = this.pacotes.get(p)?.classes.get(nome);
       if (c) return c;
     }
+    if (this.bibliotecas.includes(arq)) {
+      for (const p of this.pacotes.values()) {
+        const c = p.classes.get(nome);
+        if (c?.biblioteca) return c;
+      }
+    }
     return undefined;
   }
 
   /** Os pacotes cujas declarações de cima um arquivo enxerga sem qualificar. */
   private pacotesVisiveis(arq: ArquivoKotlin): string[] {
+    /* O arquivo da biblioteca não escreve `import`: ele enxerga a biblioteca inteira. */
+    if (this.bibliotecas.includes(arq)) return [arq.pacote ?? '', ...this.pacotes.keys()];
     return [arq.pacote ?? '', ...arq.importacoes.filter(i => i.tudo).map(i => i.caminho), ...PACOTES_IMPLICITOS];
   }
 
@@ -570,12 +605,10 @@ class Analisador implements Hierarquia {
       if (ultimo !== nome) continue;
       const partes = imp.caminho.split('.');
       const real = partes.pop()!;
-      const p = this.pacotes.get(partes.join('.'))?.props.get(real);
-      if (p) r.push(p);
+      r.push(...(this.pacotes.get(partes.join('.'))?.props.get(real) ?? []));
     }
     for (const p of this.pacotesVisiveis(arq)) {
-      const x = this.pacotes.get(p)?.props.get(nome);
-      if (x) r.push(x);
+      r.push(...(this.pacotes.get(p)?.props.get(nome) ?? []));
     }
     return r;
   }
@@ -985,7 +1018,7 @@ class Analisador implements Hierarquia {
   }
 
   private analisarPropriedadeDeTopo(p: DeclDePropriedade, arq: ArquivoKotlin) {
-    const info = this.pacotes.get(arq.pacote ?? '')!.props.get(p.nome)!;
+    const info = this.pacotes.get(arq.pacote ?? '')!.props.get(p.nome)!.find(x => x.decl === p)!;
     const ctx = this.contextoDeTopo(arq);
     if (p.init) {
       const t = this.conferirAtribuicao(p.init, p.tipo ? info.tipo : undefined, ctx, 'init');
@@ -1025,7 +1058,8 @@ class Analisador implements Hierarquia {
     const ctx = this.contextoDeFuncao(f, a, ctxDeFora);
     f.params.forEach((p, i) => { if (p.padrao) this.conferirAtribuicao(p.padrao, a!.params[i].tipo, ctx, 'init'); });
     if (f.modificadores.includes('override') && a.classe) {
-      const temNaMae = a.classe.maes.some(m => this.funcsDe(m, f.nome).length);
+      /* As mães pela hierarquia, que põe o `Any` implícito: `toString` sobrescreve o dele. */
+      const temNaMae = this.maes(cls(a.classe.qualificado) as Extract<Tipo, { k: 'cls' }>).some(m => this.funcsDe(m, f.nome).length);
       if (!temNaMae) this.erro(f.posNome, f.posNome + f.nome.length, `'${f.nome}' overrides nothing.`);
     } else if (a.classe && !f.modificadores.includes('override') && a.classe.maes.some(m => this.funcsDe(m, f.nome).some(x => x.a.params.length === f.params.length))) {
       this.erro(f.posNome, f.posNome + f.nome.length, `'${f.nome}' hides member of supertype '${nomeCurto(a.classe.maes.find(m => this.funcsDe(m, f.nome).length)!.nome)}' and needs an 'override' modifier.`);
@@ -1684,6 +1718,26 @@ class Analisador implements Hierarquia {
         return p;
       }
     }
+    /* As constantes do companheiro da classe do receptor e das mães dela: no Kotlin,
+       `SENSOR_SERVICE` escrito solto dentro da atividade é o `Context.SENSOR_SERVICE`. */
+    for (let n = ctx.receptores.length - 1; n >= 0; n--) {
+      const r = ctx.receptores[n];
+      if (r.k !== 'cls') continue;
+      const vistos = new Set<string>();
+      const fila: Extract<Tipo, { k: 'cls' }>[] = [r];
+      while (fila.length) {
+        const x = fila.shift()!;
+        if (vistos.has(x.nome)) continue;
+        vistos.add(x.nome);
+        const comp = this.classes.get(x.nome)?.companheiro;
+        const p = comp && this.propDe(cls(comp.qualificado), nome);
+        if (comp && p) {
+          if (e) this.res.set(e, { k: 'prop', prop: p.prop, via: { k: 'companheiro', classe: comp } });
+          return p;
+        }
+        fila.push(...this.maes(x));
+      }
+    }
     const ps = this.propriedadesDeTopo(nome, ctx.arquivo).filter(p => !p.receptor);
     if (ps.length) {
       if (e) this.res.set(e, { k: 'prop', prop: ps[0], via: { k: 'nenhum' } });
@@ -1730,6 +1784,14 @@ class Analisador implements Hierarquia {
       }
       this.erro(e.posNome, e.posNome + e.nome.length, `unresolved reference '${e.nome}'.`);
       return DYN;
+    }
+    /* A classe dentro de um `object`: `ActivityResultContracts.RequestPermission`. */
+    if (t0.k === 'cls' && !t0.anulavel) {
+      const n = this.classes.get(t0.nome)?.aninhadas.get(e.nome);
+      if (n && !this.propDe(t0, e.nome)) {
+        this.res.set(e, { k: 'objeto', classe: n });
+        return n.tipo === 'object' || n.tipo === 'companion' ? cls(n.qualificado) : cls(`<classe>${n.qualificado}`);
+      }
     }
     if (ehAnulavel(t0) && !e.seguro && !(t0.k === 'cls' && t0.nome === 'kotlin.Nothing')) {
       /* A extensão de receptor anulável (`isNullOrEmpty`) aceita sem `?.`. */
@@ -1786,6 +1848,10 @@ class Analisador implements Hierarquia {
         return DYN;
       }
       const tNaoNulo = anulavel(t0, false);
+      if (tNaoNulo.k === 'cls') {
+        const n = this.classes.get(tNaoNulo.nome)?.aninhadas.get(alvo.nome);
+        if (n && !this.funcsDe(tNaoNulo, alvo.nome).length) return this.construir(e, n, ctx, esperado, alvo.posNome);
+      }
       let cands = this.funcsDe(tNaoNulo, alvo.nome);
       const exts = this.extensoes(t0, alvo.nome, ctx.arquivo, false) as Assinatura[];
       const extsNaoNulo = exts.length ? exts : this.extensoes(tNaoNulo, alvo.nome, ctx.arquivo, false) as Assinatura[];
@@ -1807,7 +1873,7 @@ class Analisador implements Hierarquia {
         this.argsSemDestino(e, ctx);
         return DYN;
       }
-      const r = this.escolher(cands, e.args, e.lambda, ctx, receptorParaExt, esperado, e.posAbre, fim, alvo.nome)!;
+      const r = this.escolher(cands.map(c => ({ a: c.a, s: this.comTiposEscritos(c.a, c.s, e, ctx) })), e.args, e.lambda, ctx, receptorParaExt, esperado, e.posAbre, fim, alvo.nome)!;
       if (this.privadaFora(r.a, ctx)) {
         this.erro(alvo.posNome, alvo.posNome + alvo.nome.length, `cannot access '${this.assinaturaNaTela(r.a)}': it is private in '/${r.a.classe ? nomeCurto(r.a.classe.qualificado) : ''}'.`);
       }
@@ -1821,6 +1887,14 @@ class Analisador implements Hierarquia {
     if (t.k !== 'dyn') this.erro(alvo.ini, alvo.fim, `expression '${this.arquivoAtual.fonte.slice(alvo.ini, alvo.fim)}' of type '${descrever(t)}' cannot be invoked as a function. Function 'invoke()' is not found.`);
     this.argsSemDestino(e, ctx);
     return DYN;
+  }
+
+  /** `viewModel<Contador>()`: os tipos escritos entre `<>` na chamada valem antes de qualquer inferência. */
+  private comTiposEscritos(a: Assinatura, s: Map<string, Tipo>, e: Extract<Expr, { k: 'chamada' }>, ctx: Contexto): Map<string, Tipo> {
+    if (!e.tipoArgs?.length || !a.tipoParams.length) return s;
+    const r = new Map(s);
+    a.tipoParams.forEach((tp, i) => { if (e.tipoArgs![i]) r.set(tp, this.tipo(e.tipoArgs![i], ctx)); });
+    return r;
   }
 
   private argsSemDestino(e: Extract<Expr, { k: 'chamada' }>, ctx: Contexto) {
@@ -1863,7 +1937,7 @@ class Analisador implements Hierarquia {
       const exts = (this.extensoes(r, nome, ctx.arquivo, false) as Assinatura[]).map(a => ({ a, s: new Map<string, Tipo>() }));
       const cands = [...membros, ...exts];
       if (cands.length) {
-        const x = this.escolher(cands, e.args, e.lambda, ctx, r, esperado, e.posAbre, e.fim, nome)!;
+        const x = this.escolher(cands.map(c => ({ a: c.a, s: this.comTiposEscritos(c.a, c.s, e, ctx) })), e.args, e.lambda, ctx, r, esperado, e.posAbre, e.fim, nome)!;
         this.conferirComposable(x.a, ctx, alvo.ini, alvo.fim);
         this.res.set(e, { k: 'funcao', assin: x.a, via: { k: 'implicito', nivel: n }, entregas: x.entregas, tipos: x.tipos });
         return x.ret;
@@ -1877,7 +1951,7 @@ class Analisador implements Hierarquia {
     const tops = this.funcoesDeTopo(nome, ctx.arquivo).filter(a => !a.receptor);
     const c = this.acharClasse(nome, ctx);
     if (tops.length && !(c && !tops.length)) {
-      const r = this.escolher(tops.map(a => ({ a, s: new Map<string, Tipo>() })), e.args, e.lambda, ctx, undefined, esperado, e.posAbre, e.fim, nome)!;
+      const r = this.escolher(tops.map(a => ({ a, s: this.comTiposEscritos(a, new Map<string, Tipo>(), e, ctx) })), e.args, e.lambda, ctx, undefined, esperado, e.posAbre, e.fim, nome)!;
       if (this.privadaFora(r.a, ctx)) {
         this.erro(alvo.ini, alvo.fim, `cannot access '${this.assinaturaNaTela(r.a)}': it is private in file.`);
       }

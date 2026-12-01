@@ -1,5 +1,5 @@
 import type { ArquivoKotlin, DeclDeFuncao, DeclDePropriedade, Expr, Instr, Arg, DeclDeClasse } from './kotlinSintaxe';
-import type { Analise, Assinatura, InfoDeClasse, PropInfo, Resolucao, Entrega } from './kotlinAnalisador';
+import type { Analise, Assinatura, InfoDeClasse, PropInfo, Resolucao, Entrega, Via } from './kotlinAnalisador';
 import { linhaEColuna } from './kotlinLexico';
 import { PACOTE_JAVA_DA_EXCECAO } from './bibliotecasKotlin';
 
@@ -154,6 +154,12 @@ interface Quadro {
 
 export interface OpcoesDaExecucao {
   entrada?: string[];
+  /**
+   * Chamado em volta de toda chamada a uma função `@Composable` do programa:
+   * é por ele que o Compose sabe **onde** na composição cada chamada mora —
+   * o lugar é o que guarda o `remember`.
+   */
+  aoChamarComposable?: (a: Assinatura, ini: number, fazer: () => Valor) => Valor;
   /** As funções nativas a mais, das bibliotecas do hospedeiro (o Compose, o Android). */
   nativos?: Record<string, Nativo>;
   passos?: number;
@@ -164,6 +170,8 @@ export interface Chamada {
   args: (Valor | undefined)[];
   ex: Executor;
   ini: number;
+  /** O que cada parâmetro de tipo da função virou: `viewModel<T>()` precisa saber que classe criar. */
+  tipos?: Record<string, string>;
 }
 export type Nativo = (c: Chamada) => Valor;
 
@@ -173,6 +181,7 @@ export class Executor {
   private passos = 0;
   private limite: number;
   private nativos: Record<string, Nativo>;
+  private aoChamarComposable?: OpcoesDaExecucao['aoChamarComposable'];
   private globais = new Map<PropInfo, { v: Valor }>();
   private objetos = new Map<InfoDeClasse, KObjeto>();
   arquivoAtual = '';
@@ -181,6 +190,7 @@ export class Executor {
     this.entrada = [...(opcoes.entrada ?? [])];
     this.limite = opcoes.passos ?? 2_000_000;
     this.nativos = { ...NATIVOS, ...(opcoes.nativos ?? {}) };
+    this.aoChamarComposable = opcoes.aoChamarComposable;
   }
 
   /* ── Erros ── */
@@ -368,13 +378,20 @@ export class Executor {
   }
 
   /** Chama uma função declarada — do programa ou da biblioteca — com o receptor e os argumentos já na ordem dos parâmetros. */
-  chamarDecl(a: Assinatura, receptor: Valor | undefined, args: (Valor | undefined)[], ini = 0, receptoresDeFora: Valor[] = []): Valor {
+  chamarDecl(a: Assinatura, receptor: Valor | undefined, args: (Valor | undefined)[], ini = 0, receptoresDeFora: Valor[] = [], tipos?: Record<string, string>): Valor {
     if (a.nativo) {
       const n = this.nativos[a.nativo];
       if (!n) throw new Error(`nativo ${a.nativo} não implementado`);
       const completos = this.completarPadroes(a, args, receptor);
-      return n({ receptor, args: completos, ex: this, ini });
+      return n({ receptor, args: completos, ex: this, ini, tipos });
     }
+    if (a.composable && this.aoChamarComposable) {
+      return this.aoChamarComposable(a, ini, () => this.corpoDe(a, receptor, args, receptoresDeFora));
+    }
+    return this.corpoDe(a, receptor, args, receptoresDeFora);
+  }
+
+  private corpoDe(a: Assinatura, receptor: Valor | undefined, args: (Valor | undefined)[], receptoresDeFora: Valor[]): Valor {
     const d = a.decl!;
     const amb = new Ambiente();
     const receptores: Valor[] = [...receptoresDeFora];
@@ -609,7 +626,7 @@ export class Executor {
     const pac = this.analise.pacotes.get(arq.pacote ?? '')!;
     for (const a of this.arquivos) {
       const p = this.analise.pacotes.get(a.pacote ?? '')!;
-      for (const d of a.propriedades) { const info = p.props.get(d.nome); if (info) this.lerProp(info, undefined); }
+      for (const d of a.propriedades) { const info = p.props.get(d.nome)?.find(x => x.decl === d); if (info && !info.receptor) this.lerProp(info, undefined); }
     }
     const main = (pac.funcs.get('main') ?? []).find(f => f.arquivo === arq.arquivo);
     if (!main) throw new Error('sem main');
@@ -781,7 +798,7 @@ export class Executor {
         if (x) { x.v = v; return; }
       }
       if (r?.k === 'prop') {
-        this.gravarProp(r.prop, r.via.k === 'implicito' ? q.receptores[r.via.nivel] : undefined, v, alvo.ini);
+        this.gravarProp(r.prop, this.receptorDaVia(r.via, q), v, alvo.ini);
         return;
       }
       throw new Error(`não sei gravar ${alvo.nome}`);
@@ -1082,11 +1099,17 @@ export class Executor {
       return null;
     }
     switch (r.k) {
-      case 'prop': return this.lerProp(r.prop, r.via.k === 'implicito' ? q.receptores[r.via.nivel] : undefined, e.ini);
+      case 'prop': return this.lerProp(r.prop, this.receptorDaVia(r.via, q), e.ini);
       case 'objeto': return this.objeto(r.classe);
       case 'enum': return new KLista(this.valoresDoEnum(r.classe), false, 'vetor');
       default: throw new Error(`nome ${e.nome} com resolução ${r.k}`);
     }
+  }
+
+  private receptorDaVia(via: Via, q: Quadro): Valor | undefined {
+    if (via.k === 'implicito') return q.receptores[via.nivel];
+    if (via.k === 'companheiro') return this.objeto(via.classe);
+    return undefined;
   }
 
   private membro(e: Extract<Expr, { k: 'membro' }>, q: Quadro): Valor {
@@ -1161,22 +1184,22 @@ export class Executor {
         } else if (r.via.k === 'implicito') receptor = q.receptores[r.via.nivel];
         else if (r.via.k === 'super') receptor = q.receptores[q.receptores.length - 1];
         const args = this.argumentos(r.entregas, e.args, e.lambda, q);
-        return this.chamarResolvida(r.assin, receptor, args, r.via.k === 'super', e.ini);
+        return this.chamarResolvida(r.assin, receptor, args, r.via.k === 'super', e.ini, r.tipos);
       }
       default: throw new Error(`chamada com resolução ${r.k}`);
     }
   }
 
   /** A chamada a uma assinatura resolvida, com a sobrescrita do objeto valendo. */
-  chamarResolvida(a: Assinatura, receptor: Valor | undefined, args: (Valor | undefined)[], doSuper: boolean, ini: number): Valor {
+  chamarResolvida(a: Assinatura, receptor: Valor | undefined, args: (Valor | undefined)[], doSuper: boolean, ini: number, tipos?: Record<string, string>): Valor {
     if (receptor === null && a.classe && !a.receptor) throw this.excecao('NullPointerException', null, ini);
     let alvo = a;
     if (!doSuper && receptor instanceof KObjeto && a.classe && !a.receptor) {
       const v = this.metodoVirtual(receptor, a.nome, a.params.length);
       if (v) alvo = v;
     }
-    if (alvo.classe && receptor instanceof KObjeto && !alvo.nativo) return this.chamarDecl(alvo, receptor, args, ini, receptor.receptoresDeFora);
-    return this.chamarDecl(alvo, receptor, args, ini);
+    if (alvo.classe && receptor instanceof KObjeto && !alvo.nativo) return this.chamarDecl(alvo, receptor, args, ini, receptor.receptoresDeFora, tipos);
+    return this.chamarDecl(alvo, receptor, args, ini, [], tipos);
   }
 
   private posicao(ini: number): string {
