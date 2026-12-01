@@ -1,0 +1,290 @@
+import { describe, it, expect } from 'vitest';
+import { AppIos, errosDeCompilacao } from './appIos';
+
+/*
+  O iPhone da CC-MB004, conferido pelo que o SwiftUI faz: o estado mora fora
+  da estrutura, só roda o corpo de quem mudou, e o ciclo de vida é da tela na
+  árvore, e não do aplicativo.
+*/
+
+const APP = `import SwiftUI
+
+@main
+struct ClubeApp: App {
+    var body: some Scene {
+        WindowGroup {
+            ContentView()
+        }
+    }
+}
+`;
+
+const projeto = (contentView: string, extras: Record<string, string> = {}) => ({
+  'Clube/ClubeApp.swift': APP, 'Clube/ContentView.swift': contentView, ...extras,
+});
+
+const CONTADOR = `import SwiftUI
+
+struct ContentView: View {
+    @State private var contador = 0
+
+    var body: some View {
+        VStack(spacing: 12) {
+            Text("Pontos: \\(contador)")
+                .font(.largeTitle)
+            Button("Somar") {
+                contador += 1
+            }
+            Button("Zerar") {
+                contador = 0
+            }
+        }
+        .padding()
+    }
+}
+`;
+
+function aberto(arquivos: Record<string, string>): AppIos {
+  const app = new AppIos(arquivos);
+  expect(app.erroDeCompilacao).toBeNull();
+  app.abrir();
+  expect(app.queda).toBeNull();
+  return app;
+}
+
+describe('o aplicativo de SwiftUI', () => {
+  it('o @State muda a tela, e o botão que zera zera', () => {
+    const app = aberto(projeto(CONTADOR));
+    expect(app.textos()).toContain('Pontos: 0');
+    app.tocar(app.acharTocavel('Somar')!);
+    app.tocar(app.acharTocavel('Somar')!);
+    expect(app.textos()).toContain('Pontos: 2');
+    app.tocar(app.acharTocavel('Zerar')!);
+    expect(app.textos()).toContain('Pontos: 0');
+  });
+
+  it('sem @State o Swift nem deixa mudar', () => {
+    const erros = errosDeCompilacao(projeto(CONTADOR.replace('@State private var contador = 0', 'var contador = 0')));
+    expect(erros[0]).toBe("ContentView.swift:11:17: error: left side of mutating operator isn't mutable: 'self' is immutable");
+  });
+
+  it('girar e ir para o início não apagam o @State; encerrar apaga', () => {
+    const app = aberto(projeto(CONTADOR));
+    app.tocar(app.acharTocavel('Somar')!);
+    app.girar();
+    expect(app.textos()).toContain('Pontos: 1');
+    app.inicio();
+    expect(app.arvore()).toBeNull();
+    app.abrir();
+    expect(app.textos()).toContain('Pontos: 1');
+    app.encerrar();
+    app.abrir();
+    expect(app.textos()).toContain('Pontos: 0');
+  });
+
+  it('o filho muda o pai pela ligação, e não por uma cópia', () => {
+    const fonte = `import SwiftUI
+
+struct Linha: View {
+    let nome: String
+    @Binding var presente: Bool
+
+    var body: some View {
+        Toggle(nome, isOn: $presente)
+    }
+}
+
+struct ContentView: View {
+    @State private var ana = false
+    @State private var bia = true
+
+    var body: some View {
+        List {
+            Linha(nome: "Ana", presente: $ana)
+            Linha(nome: "Bia", presente: $bia)
+            Text("Presentes: \\([ana, bia].filter { $0 }.count)")
+        }
+    }
+}
+`;
+    const app = aberto(projeto(fonte));
+    expect(app.textos()).toContain('Presentes: 1');
+    app.alternar(app.acharTocavel('Ana', 'Toggle')!);
+    expect(app.textos()).toContain('Presentes: 2');
+  });
+
+  it('a ligação esquecida é erro de tipo', () => {
+    const fonte = `import SwiftUI
+
+struct ContentView: View {
+    @State private var presente = false
+
+    var body: some View {
+        Toggle("Presente", isOn: presente)
+    }
+}
+`;
+    expect(errosDeCompilacao(projeto(fonte))[0]).toBe("ContentView.swift:7:34: error: cannot convert value of type 'Bool' to expected argument type 'Binding<Bool>'");
+  });
+
+  it('navegar some com a lista e voltar a traz de novo', () => {
+    const fonte = `import SwiftUI
+
+struct Detalhe: View {
+    let unidade: String
+
+    var body: some View {
+        Text("Unidade \\(unidade)")
+            .navigationTitle(unidade)
+            .onAppear { print("detalhe apareceu") }
+            .onDisappear { print("detalhe sumiu") }
+    }
+}
+
+struct ContentView: View {
+    let unidades = ["Águia", "Falcão"]
+
+    var body: some View {
+        NavigationStack {
+            List(unidades, id: \\.self) { u in
+                NavigationLink(u) {
+                    Detalhe(unidade: u)
+                }
+            }
+            .navigationTitle("Unidades")
+            .onAppear { print("lista apareceu") }
+            .onDisappear { print("lista sumiu") }
+        }
+    }
+}
+`;
+    const app = aberto(projeto(fonte));
+    expect((app.arvore()!.filhos.tela as unknown as { props: { titulo: string } }).props.titulo).toBe('Unidades');
+    app.tocar(app.acharTocavel('Falcão', 'NavigationLink')!);
+    expect(app.textos()).toContain('Unidade Falcão');
+    app.voltar();
+    expect(app.textos()).toContain('Águia');
+    expect(app.console.map(l => l.texto)).toEqual(['lista apareceu', 'lista sumiu', 'detalhe apareceu', 'detalhe sumiu', 'lista apareceu']);
+    app.inicio();
+    app.abrir();
+    expect(app.console.length).toBe(5);
+  });
+
+  it('só roda de novo o corpo de quem mudou', () => {
+    const fonte = `import SwiftUI
+
+struct Titulo: View {
+    var body: some View {
+        let _ = print("corpo do título")
+        Text("Placar")
+    }
+}
+
+struct ContentView: View {
+    @State private var pontos = 0
+
+    var body: some View {
+        VStack {
+            Titulo()
+            Text("\\(pontos)")
+            Button("Somar") { pontos += 1 }
+        }
+    }
+}
+`;
+    const app = aberto(projeto(fonte));
+    app.tocar(app.acharTocavel('Somar')!);
+    app.tocar(app.acharTocavel('Somar')!);
+    expect(app.textos()).toContain('2');
+    expect(app.corpos.get('ContentView')).toBe(3);
+    expect(app.corpos.get('Titulo')).toBe(1);
+    expect(app.console.filter(l => l.texto === 'corpo do título').length).toBe(1);
+  });
+
+  it('print solto no corpo não é tela', () => {
+    const fonte = `import SwiftUI
+
+struct ContentView: View {
+    var body: some View {
+        print("oi")
+        Text("Clube")
+    }
+}
+`;
+    expect(errosDeCompilacao(projeto(fonte))[0]).toBe("ContentView.swift:5:9: error: type '()' cannot conform to 'View'");
+  });
+
+  it('ForEach de texto sem id é erro', () => {
+    const fonte = `import SwiftUI
+
+struct ContentView: View {
+    let nomes = ["Ana", "Bia"]
+
+    var body: some View {
+        List {
+            ForEach(nomes) { n in
+                Text(n)
+            }
+        }
+    }
+}
+`;
+    expect(errosDeCompilacao(projeto(fonte))[0]).toBe("ContentView.swift:8:13: error: referencing initializer 'init(_:content:)' on 'ForEach' requires that 'String' conform to 'Identifiable'");
+  });
+
+  it('o ! no nil derruba o aplicativo com a linha do arquivo', () => {
+    const fonte = `import SwiftUI
+
+struct ContentView: View {
+    @State private var apelido: String? = nil
+
+    var body: some View {
+        Button("Mostrar") {
+            print(apelido!)
+        }
+    }
+}
+`;
+    const app = aberto(projeto(fonte));
+    app.tocar(app.acharTocavel('Mostrar')!);
+    expect(app.estado).toBe('fechado');
+    expect(app.console[app.console.length - 1]?.texto).toBe('Clube/ContentView.swift:8: Fatal error: Unexpectedly found nil while unwrapping an Optional value');
+  });
+
+  it('@Observable: a classe muda e a tela acompanha', () => {
+    const fonte = `import SwiftUI
+
+@Observable
+class Placar {
+    var pontos = 0
+}
+
+struct Botao: View {
+    let placar: Placar
+
+    var body: some View {
+        Button("Somar") { placar.pontos += 1 }
+    }
+}
+
+struct ContentView: View {
+    @State private var placar = Placar()
+
+    var body: some View {
+        VStack {
+            Text("\\(placar.pontos) pontos")
+            Botao(placar: placar)
+        }
+    }
+}
+`;
+    const app = aberto(projeto(fonte));
+    app.tocar(app.acharTocavel('Somar')!);
+    expect(app.textos()).toContain('1 pontos');
+  });
+
+  it('sem import SwiftUI as telas não existem', () => {
+    const fonte = 'struct ContentView: View {\n    var body: some View {\n        Text("x")\n    }\n}\n';
+    expect(errosDeCompilacao(projeto(fonte))).toContain("ContentView.swift:1:21: error: cannot find type 'View' in scope");
+  });
+});

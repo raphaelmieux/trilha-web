@@ -47,6 +47,7 @@ struct Double: Hashable, Comparable, CustomStringConvertible, Sendable {
     var description: String { get }
     func rounded() -> Double
     static var pi: Double { get }
+    static var infinity: Double { get }
     static func random(in intervalo: ClosedRange<Double>) -> Double
 }
 
@@ -125,7 +126,9 @@ struct Array<Element>: CustomStringConvertible {
     func sorted(by antes: (Element, Element) -> Bool) -> [Element]
     func reversed() -> [Element]
     func max() -> Element?
+    func max(by antes: (Element, Element) -> Bool) -> Element?
     func min() -> Element?
+    func min(by antes: (Element, Element) -> Bool) -> Element?
     func enumerated() -> [(offset: Int, element: Element)]
     func joined(separator: String) -> String
     func prefix(_ quantos: Int) -> [Element]
@@ -166,6 +169,9 @@ struct ClosedRange<Bound> {
     var count: Int { get }
     func contains(_ valor: Bound) -> Bool
     func map<T>(_ transformar: (Bound) -> T) -> [T]
+    func filter(_ condicao: (Bound) -> Bool) -> [Bound]
+    func max(by antes: (Bound, Bound) -> Bool) -> Bound?
+    func min(by antes: (Bound, Bound) -> Bool) -> Bound?
     func reversed() -> [Bound]
 }
 
@@ -175,6 +181,9 @@ struct Range<Bound> {
     var count: Int { get }
     func contains(_ valor: Bound) -> Bool
     func map<T>(_ transformar: (Bound) -> T) -> [T]
+    func filter(_ condicao: (Bound) -> Bool) -> [Bound]
+    func max(by antes: (Bound, Bound) -> Bool) -> Bound?
+    func min(by antes: (Bound, Bound) -> Bool) -> Bound?
     func reversed() -> [Bound]
 }
 

@@ -135,6 +135,7 @@ export interface DeclDeFuncao extends No {
   lanca: boolean;
   /** `init`, `init?`. */
   construtor?: { falhavel: boolean; conveniencia: boolean };
+  restricoes?: { nome: string; protocolo: string }[];
 }
 
 export interface DeclDeVar extends No {
@@ -392,13 +393,21 @@ class Leitor {
     throw this.erro('expected declaration');
   }
 
+  /** As restrições do último `<T: Protocolo>` lido: `ForEach` pede `Data: Identifiable`. */
+  private ultimasRestricoes: { nome: string; protocolo: string }[] = [];
+
   private genericos(): string[] {
     const r: string[] = [];
+    this.ultimasRestricoes = [];
     if (this.eh('<') && this.p.colado) {
       this.avancar();
       do {
-        r.push(this.nomeDeId('expected an identifier to name generic parameter').v);
-        if (this.aceitar(':')) this.tipo();
+        const n = this.nomeDeId('expected an identifier to name generic parameter').v;
+        r.push(n);
+        if (this.aceitar(':')) {
+          const t = this.tipo();
+          if (t.k === 'nome') this.ultimasRestricoes.push({ nome: n, protocolo: t.nome });
+        }
       } while (this.aceitar(','));
       this.esperar('>', 'expected \'>\' to complete generic parameter list');
     }
@@ -412,6 +421,7 @@ class Leitor {
     else if (this.p.t === 'sinal' && PRECEDENCIA[this.p.v] !== undefined) nomeP = this.avancar();
     else throw this.erro('expected identifier in function declaration');
     const genericos = this.genericos();
+    const restricoes = this.ultimasRestricoes;
     const params = this.parametros();
     let lanca = false;
     if (this.aceitar('throws')) lanca = true;
@@ -420,7 +430,7 @@ class Leitor {
     if (this.aceitar('where')) this.pularOnde();
     let corpo: Instr[] | undefined;
     if (this.eh('{')) corpo = this.bloco();
-    return { ini, fim: this.anterior().fim, nome: nomeP.v, posNome: nomeP.ini, genericos, params, ret, corpo, mod, atributos, lanca };
+    return { ini, fim: this.anterior().fim, nome: nomeP.v, posNome: nomeP.ini, genericos, params, ret, corpo, mod, atributos, lanca, restricoes };
   }
 
   private pularOnde() {
@@ -435,13 +445,14 @@ class Leitor {
     let falhavel = false;
     if (this.eh('?') && this.p.colado) { this.avancar(); falhavel = true; }
     const genericos = this.genericos();
+    const restricoes = this.ultimasRestricoes;
     const params = this.parametros();
     const lanca = this.aceitar('throws');
     let corpo: Instr[] | undefined;
     if (this.eh('{')) corpo = this.bloco();
     return {
       ini, fim: this.anterior().fim, nome: 'init', posNome: p.ini, genericos, params, corpo, mod, atributos, lanca,
-      construtor: { falhavel, conveniencia: false },
+      construtor: { falhavel, conveniencia: false }, restricoes,
     };
   }
 
@@ -450,6 +461,9 @@ class Leitor {
     const r: Param[] = [];
     while (!this.eh(')')) {
       const ini = this.p.ini;
+      /* `@ViewBuilder content: () -> some View`: o atributo vem antes do nome. */
+      const atributosDoParam: string[] = [];
+      while (this.eh('@')) { this.avancar(); atributosDoParam.push(this.nomeDeId('expected an attribute name').v); }
       let primeiro: Peca;
       if (this.p.t === 'id' || this.p.t === 'chave') primeiro = this.avancar();
       else throw this.erro('expected parameter name followed by \':\'');
@@ -463,6 +477,7 @@ class Leitor {
       let inout = false;
       if (this.aceitar('inout')) inout = true;
       const tipo = this.tipo();
+      if (tipo.k === 'fun' && atributosDoParam.includes('ViewBuilder')) tipo.montaTela = true;
       let variadico = false;
       if (this.aceitar('...')) variadico = true;
       let padrao: Expr | undefined;

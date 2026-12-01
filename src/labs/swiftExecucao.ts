@@ -25,7 +25,7 @@ import { type Tipo, semOpcional } from './swiftTipos';
 
 export const NIL = Symbol('nil');
 
-export interface Lista { k: 'lista'; itens: Valor[] }
+export interface Lista { k: 'lista'; itens: Valor[]; /** O que um corpo de tela juntou: as telas, na ordem. */ tela?: boolean }
 export interface Dic { k: 'dic'; mapa: Map<string, [Valor, Valor]> }
 export interface Conjunto { k: 'conjunto'; mapa: Map<string, Valor> }
 export interface Obj { k: 'obj'; tipo: InfoDeTipo; campos: Map<string, Valor>; id: number; dados?: Record<string, unknown> }
@@ -160,7 +160,11 @@ export class Executor {
   /** O host fica sabendo de toda escrita num `@State` e num objeto `@Observable`. */
   aoMudar?: (o: Estado | Obj) => void;
 
-  constructor(public analise: Analise, public arquivos: ArquivoSwift[], opcoes: { entrada?: string[]; nativos?: Record<string, Nativo>; passos?: number } = {}) {
+  /** O nome do módulo: `clube` no console, o nome do produto no aplicativo. */
+  modulo: string;
+
+  constructor(public analise: Analise, public arquivos: ArquivoSwift[], opcoes: { entrada?: string[]; nativos?: Record<string, Nativo>; passos?: number; modulo?: string } = {}) {
+    this.modulo = opcoes.modulo ?? MODULO;
     this.entrada = [...(opcoes.entrada ?? [])];
     this.limite = opcoes.passos ?? 2_000_000;
     this.nativos = { ...NATIVOS_DA_BIBLIOTECA, ...(opcoes.nativos ?? {}) };
@@ -219,11 +223,46 @@ export class Executor {
     return undefined;
   }
 
-  private corpoComRetorno(is: Instr[], amb: Ambiente, q: Quadro): Valor {
+  corpoComRetorno(is: Instr[], amb: Ambiente, q: Quadro): Valor {
+    if (this.analise.corposDeTela.has(is)) return { k: 'lista', itens: this.juntarTelas(is, amb, q), tela: true };
     if (is.length === 1 && is[0].k === 'expr') return this.expr(is[0].e, amb, q);
     const s = this.bloco(is, amb, q);
     if (s && typeof s === 'object') return s.v;
     return { k: 'tupla', itens: [], rotulos: [] };
+  }
+
+  /**
+   * O corpo de tela: cada expressão solta é uma tela, o `if` escolhe as de
+   * um ramo, e a declaração só roda. É o `@ViewBuilder` do SwiftUI.
+   */
+  private juntarTelas(is: Instr[], amb: Ambiente, q: Quadro): Valor[] {
+    const r: Valor[] = [];
+    for (const i of is) {
+      this.passo();
+      switch (i.k) {
+        case 'expr': r.push(this.expr(i.e, amb, q)); break;
+        case 'se': {
+          const a = new Ambiente(amb);
+          if (this.condicoes(i.condicoes, a, q)) r.push(...this.juntarTelas(i.entao, a, q));
+          else if (i.senao) r.push(...this.juntarTelas(i.senao.k === 'bloco' ? i.senao.corpo : [i.senao], amb, q));
+          break;
+        }
+        case 'escolha': {
+          const v = this.expr(i.sujeito, amb, q);
+          for (const c of i.casos) {
+            const a = new Ambiente(amb);
+            if (!(c.padrao || c.padroes.some(p => this.casarPadrao(p, v, a, q)))) continue;
+            if (c.onde && !this.expr(c.onde, a, q)) continue;
+            r.push(...this.juntarTelas(c.corpo.filter(x => x.k !== 'pare'), a, q));
+            break;
+          }
+          break;
+        }
+        case 'bloco': r.push(...this.juntarTelas(i.corpo, new Ambiente(amb), q)); break;
+        default: this.instr(i, amb, q);
+      }
+    }
+    return r;
   }
 
   instr(i: Instr, amb: Ambiente, q: Quadro): Sinal {
@@ -314,7 +353,7 @@ export class Executor {
     }
   }
 
-  private condicoes(cs: Condicao[], amb: Ambiente, q: Quadro): boolean {
+  condicoes(cs: Condicao[], amb: Ambiente, q: Quadro): boolean {
     for (const c of cs) {
       if (c.k === 'bool') { if (!this.expr(c.e, amb, q)) return false; continue; }
       const v = c.valor ? this.expr(c.valor, amb, q) : this.lerNome(c.nome, amb, q, c.posNome);
@@ -324,7 +363,7 @@ export class Executor {
     return true;
   }
 
-  private casarPadrao(p: Padrao, v: Valor, amb: Ambiente, q: Quadro): boolean {
+  casarPadrao(p: Padrao, v: Valor, amb: Ambiente, q: Quadro): boolean {
     switch (p.k) {
       case 'curinga': return true;
       case 'liga': amb.vars.set(p.nome, new Caixa(copiar(v))); return true;
@@ -858,6 +897,15 @@ export class Executor {
   private indice(base: Valor, e: Extract<Expr, { k: 'indice' }>, amb: Ambiente, q: Quadro): Valor {
     if (base === NIL) throw new Falha('Fatal error: Unexpectedly found nil while unwrapping an Optional value', q.arquivo, e.ini);
     const ix = this.expr(e.args[0].e, amb, q);
+    if (typeof base === 'object' && base.k === 'ligacao') {
+      const lig = base;
+      const n = Number(ix);
+      return {
+        k: 'ligacao',
+        ler: () => { const l = lig.ler() as Lista; if (n < 0 || n >= l.itens.length) throw new Falha('Fatal error: Index out of range', null, e.ini); return l.itens[n]; },
+        escrever: v => { const l = copiar(lig.ler()) as Lista; l.itens[n] = copiar(v); lig.escrever(l); },
+      };
+    }
     if (typeof base === 'object' && base.k === 'lista') {
       if (typeof ix === 'object' && ix !== null && ix.k === 'intervalo') {
         const a = Number(ix.ini);
@@ -1227,7 +1275,7 @@ export class Executor {
       case 'caso': {
         const desc = this.descricaoPropria(v);
         if (desc !== null) return desc;
-        const nome = dentro ? `${MODULO}.${v.tipo.nome}.${v.nome}` : v.nome;
+        const nome = dentro ? `${this.modulo}.${v.tipo.nome}.${v.nome}` : v.nome;
         if (!v.assoc.length) return nome;
         const c = v.tipo.casos.get(v.nome);
         return `${nome}(${v.assoc.map((x, i) => (c?.associados[i]?.rotulo ? `${c.associados[i].rotulo}: ` : '') + this.descrever(x, c?.associados[i]?.tipo, true)).join(', ')})`;
@@ -1239,14 +1287,14 @@ export class Executor {
           const nat = this.nativos[`${v.tipo.nome}.description`];
           if (nat) return String(nat(v, [], this));
         }
-        if (v.tipo.tipo === 'class') return `${MODULO}.${v.tipo.nome}`;
+        if (v.tipo.tipo === 'class') return `${this.modulo}.${v.tipo.nome}`;
         const campos = [...v.tipo.props.values()].filter(p => p.armazenada && !p.estatica);
         const corpo = campos.map(p => {
           const x = v.campos.get(p.nome);
           if (x !== undefined && typeof x === 'object' && x !== null && x.k === 'estado') return `_${p.nome}: SwiftUI.State<${p.tipo.k === 'nom' ? p.tipo.nome : '?'}>(...)`;
           return `${p.nome}: ${this.descrever(x ?? NIL, p.tipo, true)}`;
         }).join(', ');
-        return `${dentro ? `${MODULO}.` : ''}${v.tipo.nome}(${corpo})`;
+        return `${dentro ? `${this.modulo}.` : ''}${v.tipo.nome}(${corpo})`;
       }
     }
   }
@@ -1339,6 +1387,7 @@ const NATIVOS_DA_BIBLIOTECA: Record<string, Nativo> = {
   'Double.description': s => textoDoDouble(s as number),
   'Double.rounded()': s => { const n = s as number; return n < 0 ? -Math.round(-n) : Math.round(n); },
   'Double.pi': () => Math.PI,
+  'Double.infinity': () => Infinity,
   'Double.random(in:)': (_s, [r]) => { const i = r as Intervalo; return numero(i.ini) + Math.random() * (numero(i.fim) - numero(i.ini)); },
 
   /* Bool */
@@ -1418,6 +1467,8 @@ const NATIVOS_DA_BIBLIOTECA: Record<string, Nativo> = {
   'Array.sorted(by:)': (s, [f], ex) => lista(ordenar(ex, L(s).itens, F(f)).map(copiar)),
   'Array.reversed()': s => lista([...L(s).itens].reverse().map(copiar)),
   'Array.max()': s => L(s).itens.reduce<Valor>((m, x) => (m === NIL || comparar(x, m) > 0 ? x : m), NIL),
+  'Array.max(by:)': (s, [f]) => L(s).itens.reduce<Valor>((m, x) => (m === NIL || F(f!).chamar([m, x]) ? x : m), NIL),
+  'Array.min(by:)': (s, [f]) => L(s).itens.reduce<Valor>((m, x) => (m === NIL || F(f!).chamar([x, m]) ? x : m), NIL),
   'Array.min()': s => L(s).itens.reduce<Valor>((m, x) => (m === NIL || comparar(x, m) < 0 ? x : m), NIL),
   'Array.enumerated()': s => lista(L(s).itens.map((x, i) => ({ k: 'tupla', itens: [BigInt(i), x], rotulos: ['offset', 'element'] }) as Tupla)),
   'Array.joined(separator:)': (s, [sep]) => L(s).itens.join(sep as string),
@@ -1463,6 +1514,12 @@ const NATIVOS_DA_BIBLIOTECA: Record<string, Nativo> = {
   'Range.map(_:)': (s, [f], ex) => lista(ex.iterar(s!).map(x => F(f).chamar([x]))),
   'Range.reversed()': (s, _a, ex) => lista(ex.iterar(s!).reverse()),
 
+  'ClosedRange.filter(_:)': (s, [f], ex) => lista(ex.iterar(s!).filter(x => !!F(f!).chamar([x]))),
+  'ClosedRange.max(by:)': (s, [f], ex) => ex.iterar(s!).reduce<Valor>((m, x) => (m === NIL || F(f!).chamar([m, x]) ? x : m), NIL),
+  'ClosedRange.min(by:)': (s, [f], ex) => ex.iterar(s!).reduce<Valor>((m, x) => (m === NIL || F(f!).chamar([x, m]) ? x : m), NIL),
+  'Range.filter(_:)': (s, [f], ex) => lista(ex.iterar(s!).filter(x => !!F(f!).chamar([x]))),
+  'Range.max(by:)': (s, [f], ex) => ex.iterar(s!).reduce<Valor>((m, x) => (m === NIL || F(f!).chamar([m, x]) ? x : m), NIL),
+  'Range.min(by:)': (s, [f], ex) => ex.iterar(s!).reduce<Valor>((m, x) => (m === NIL || F(f!).chamar([x, m]) ? x : m), NIL),
   'UUID.init()': (_s, _a, ex) => {
     const t = ex.analise.tipos.get('UUID')!;
     const o = ex.novoObjeto(t);

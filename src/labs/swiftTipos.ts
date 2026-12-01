@@ -19,7 +19,7 @@
  */
 
 export type Tipo =
-  | { k: 'nom'; nome: string; args: Tipo[] }
+  | { k: 'nom'; nome: string; args: Tipo[]; /** O protocolo usado como tipo: o `swiftc` 6 o escreve `any Atividade`. */ existencial?: boolean }
   | { k: 'opc'; t: Tipo }
   | { k: 'fun'; params: Tipo[]; ret: Tipo; montaTela?: boolean; inout?: boolean[] }
   | { k: 'tupla'; itens: Tipo[]; rotulos: (string | null)[] }
@@ -68,6 +68,7 @@ export function descrever(t: Tipo): string {
     case 'nom':
       if (t.nome === 'Array' && t.args.length === 1) return `[${descrever(t.args[0])}]`;
       if (t.nome === 'Dictionary' && t.args.length === 2) return `[${descrever(t.args[0])} : ${descrever(t.args[1])}]`;
+      if (t.existencial) return `any ${t.nome}`;
       return t.args.length ? `${t.nome}<${t.args.map(descrever).join(', ')}>` : t.nome;
   }
 }

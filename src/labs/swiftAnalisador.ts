@@ -83,6 +83,8 @@ export interface InfoDeTipo {
   arquivo: string;
   atributos: Set<string>;
   brutoDo?: Tipo;
+  /** `Swift`, `SwiftUI` ou o módulo do programa: o SwiftUI só se enxerga com `import SwiftUI`. */
+  modulo: string;
 }
 
 export interface ChamadaResolvida {
@@ -99,8 +101,10 @@ export interface Analise {
   comoDouble: Set<Expr>;
   implicitos: Map<Expr, string>;
   chamadas: Map<Expr, ChamadaResolvida>;
-  /** O tipo que o analisador deu a cada expressão de corpo de tela: o host desenha por ele. */
+  /** O tipo que o analisador deu a cada expressão: é por ele que o `print` sabe que era opcional. */
   tipoDe: Map<Expr, Tipo>;
+  /** Os corpos que juntam as expressões numa tela (`@ViewBuilder`): o executor os roda juntando, e não devolvendo a última. */
+  corposDeTela: Set<Instr[]>;
 }
 
 interface Variavel {
@@ -171,7 +175,7 @@ export function analisarSwift(arquivos: ArquivoSwift[], bibliotecas: ArquivoSwif
 class Analisador implements Hierarquia {
   resultado: Analise = {
     problemas: [], avisos: [], tipos: new Map(), globais: new Map(), comoDouble: new Set(), implicitos: new Map(),
-    chamadas: new Map(), tipoDe: new Map(),
+    chamadas: new Map(), tipoDe: new Map(), corposDeTela: new Set(),
   };
   private tipos = this.resultado.tipos;
   private globais = this.resultado.globais;
@@ -292,7 +296,7 @@ class Analisador implements Hierarquia {
     this.tipos.set(nome, {
       nome, tipo: d.tipo as InfoDeTipo['tipo'], genericos: d.genericos, protocolos: new Set(), props: new Map(), metodos: new Map(),
       inits: [], casos: new Map(), decls: [d], extensoes: [], biblioteca: arq.biblioteca, arquivo: arq.arquivo,
-      atributos: new Set(d.atributos.map(a => a.nome)),
+      atributos: new Set(d.atributos.map(a => a.nome)), modulo: arq.biblioteca ? arq.arquivo.replace(/[<>]/g, '') : 'clube',
     });
     for (const t of d.tipos) this.registrar(t, arq, `${nome}.`);
   }
@@ -323,15 +327,19 @@ class Analisador implements Hierarquia {
         if (livres.includes(t.nome) || dono?.genericos.includes(t.nome)) return { k: 'var', nome: t.nome };
         if (t.nome === 'Void') return VOID;
         if (t.nome === 'Any' || t.nome === 'AnyObject') return ANY;
+        if (t.nome === 'CGFloat') return DOUBLE;
         if (t.nome === 'Self' && dono) return this.tipoDe(dono);
         let nome = t.nome;
         if (!this.tipos.has(nome) && dono && this.tipos.has(`${dono.nome}.${nome}`)) nome = `${dono.nome}.${nome}`;
-        if (!this.tipos.has(nome)) {
-          if (['ID', 'Body', 'Content', 'Label', 'Destination', 'Wrapped'].includes(nome)) return DYN;
+        if (!this.tipos.has(nome) || !this.visivel(this.tipos.get(nome)!)) {
+          if (['ID', 'Body', 'Content', 'Destination', 'Wrapped'].includes(nome)) return DYN;
           this.erro(t.ini, t.fim, `cannot find type '${t.nome}' in scope`);
           return DYN;
         }
-        return nom(nome, t.args.map(x => this.tipo(x, livres, dono)));
+        const info = this.tipos.get(nome)!;
+        const r = nom(nome, t.args.map(x => this.tipo(x, livres, dono)));
+        if (info.tipo === 'protocol' && !info.biblioteca) return { ...r, existencial: true } as Tipo;
+        return r;
       }
     }
   }
@@ -718,6 +726,7 @@ class Analisador implements Hierarquia {
   }
 
   private corpo(corpo: Instr[], ctx: Contexto): boolean {
+    if (ctx.montaTela) this.resultado.corposDeTela.add(corpo);
     let sai = false;
     for (const i of corpo) {
       if (this.instrucao(i, ctx)) sai = true;
@@ -1341,7 +1350,17 @@ class Analisador implements Hierarquia {
 
   private acharTipo(nome: string, ctx: Contexto): InfoDeTipo | undefined {
     if (ctx.tipo && this.tipos.has(`${ctx.tipo.nome}.${nome}`)) return this.tipos.get(`${ctx.tipo.nome}.${nome}`);
-    return this.tipos.get(nome);
+    const t = this.tipos.get(nome);
+    return t && this.visivel(t) ? t : undefined;
+  }
+
+  /** O tipo de um módulo só se enxerga no arquivo que o importa; o do Swift, sempre. */
+  private visivel(t: InfoDeTipo): boolean {
+    const arq = this.arquivoAtual;
+    if (!arq || arq.biblioteca || t.modulo === 'Swift' || t.modulo === 'clube') return true;
+    const importa = (m: string) => arq.importacoes.some(i => i.modulo === m);
+    if (t.modulo === 'SwiftUI') return importa('SwiftUI');
+    return importa(t.modulo) || importa('SwiftUI');
   }
 
   private propriedadePorNome(nome: string, ctx: Contexto): { prop: PropInfo; tipo: Tipo } | undefined {
@@ -1486,7 +1505,16 @@ class Analisador implements Hierarquia {
   }
 
   private indice(e: Extract<Expr, { k: 'indice' }>, ctx: Contexto): Tipo {
-    const t = this.expr(e.alvo, ctx);
+    const t0 = this.expr(e.alvo, ctx);
+    if (t0.k === 'nom' && t0.nome === 'Binding') {
+      /* `$presentes[i]`: a ligação de um item, pela ligação da lista. */
+      const dentro = t0.args[0] ?? DYN;
+      if (dentro.k === 'nom' && dentro.nome === 'Array') {
+        for (const a of e.args) this.expr(a.e, ctx, INT);
+        return nom('Binding', [dentro.args[0] ?? DYN]);
+      }
+    }
+    const t = t0;
     if (t.k === 'dyn') { for (const a of e.args) this.expr(a.e, ctx); return DYN; }
     if (t.k === 'opc') {
       this.erro(e.alvo.ini, e.alvo.fim, `value of optional type '${descrever(t)}' must be unwrapped to refer to member 'subscript' of wrapped base type '${descrever(t.t)}'`);
@@ -1946,7 +1974,15 @@ class Analisador implements Hierarquia {
       const r = this.mutabilidade(receptor, ctx);
       if (!r.ok) this.erro(receptor.ini, receptor.fim, `cannot use mutating member on immutable value: ${r.motivo}`);
     }
-    if (construindo && f.sintetizado === 'membros') void 0;
+    for (const r of f.decl?.restricoes ?? []) {
+      const t = s.get(r.nome);
+      if (t && t.k !== 'dyn' && !this.conformaAo(t, r.protocolo)) {
+        const rotulos = f.params.map(p => `${p.rotulo ?? '_'}:`).join('');
+        const quem = f.nome === 'init' ? `initializer 'init(${rotulos})'` : `${f.estatico ? 'static method' : f.dono ? 'instance method' : 'global function'} '${f.nome}(${rotulos})'`;
+        this.erro(e.ini, e.fim, `${quem.startsWith('init') ? 'referencing ' + quem : 'referencing ' + quem} on '${f.dono?.nome ?? ''}' requires that '${descrever(t)}' conform to '${r.protocolo}'`);
+      }
+    }
+    void construindo;
     let ret = substituir(f.ret, s);
     if (this.temVarLivre(ret, livres)) ret = this.semVariaveisLivres(ret, livres);
     if (f.falhavel) ret = opc(ret);
