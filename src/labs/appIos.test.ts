@@ -124,7 +124,7 @@ struct ContentView: View {
     }
 }
 `;
-    expect(errosDeCompilacao(projeto(fonte))[0]).toBe("ContentView.swift:7:34: error: cannot convert value of type 'Bool' to expected argument type 'Binding<Bool>'");
+    expect(errosDeCompilacao(projeto(fonte))[0]).toBe("ContentView.swift:7:34: error: cannot convert value 'presente' of type 'Bool' to expected type 'Binding<Bool>', use wrapper instead");
   });
 
   it('navegar some com a lista e voltar a traz de novo', () => {
@@ -211,7 +211,7 @@ struct ContentView: View {
     }
 }
 `;
-    expect(errosDeCompilacao(projeto(fonte))[0]).toBe("ContentView.swift:5:9: error: type '()' cannot conform to 'View'");
+    expect(errosDeCompilacao(projeto(fonte))[0]).toBe("ContentView.swift:5:9: error: 'buildExpression' is unavailable: this expression does not conform to 'View'");
   });
 
   it('ForEach de texto sem id é erro', () => {

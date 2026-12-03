@@ -882,7 +882,7 @@ class Analisador implements Hierarquia {
   private conferirTelaNoCorpo(e: Expr, t: Tipo) {
     this.resultado.tipoDe.set(e, t);
     if (t.k === 'dyn') return;
-    if (ehVoid(t)) { this.erro(e.ini, e.fim, "type '()' cannot conform to 'View'"); return; }
+    if (ehVoid(t)) { this.erro(e.ini, e.fim, "'buildExpression' is unavailable: this expression does not conform to 'View'"); return; }
     if (!this.conformaAo(t, 'View')) this.erro(e.ini, e.fim, `type '${descrever(t)}' cannot conform to 'View'`);
   }
 
@@ -1061,6 +1061,12 @@ class Analisador implements Hierarquia {
       const m = onde === 'arg' ? `argument type '${descrever(t)}' does not conform to expected type '${d}'`
         : `value of type '${descrever(t)}' does not conform to specified type '${d}'`;
       this.erro(e.ini, e.fim, m);
+      return false;
+    }
+    /* O valor de um @State passado onde se espera a ligação: o compilador diz
+       o nome da variável e manda usar o "wrapper", que é o $. */
+    if (onde === 'arg' && e.k === 'nome' && esperado.k === 'nom' && esperado.nome === 'Binding' && esperado.args.length === 1 && this.cabe(t, esperado.args[0])) {
+      this.erro(e.ini, e.fim, `cannot convert value '${e.nome}' of type '${descrever(t)}' to expected type '${d}', use wrapper instead`);
       return false;
     }
     const dt = descrever(t);
