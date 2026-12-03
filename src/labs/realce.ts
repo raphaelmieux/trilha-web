@@ -397,6 +397,22 @@ export function realcarLinhasKotlin(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_KOTLIN, EMBUTIDAS_KOTLIN);
 }
 
+/* O Swift: as palavras reservadas, e os tipos e as telas que a CC-MB004 usa. */
+const CHAVES_SWIFT = new Set([
+  'let', 'var', 'func', 'struct', 'class', 'enum', 'protocol', 'extension', 'init', 'return', 'if', 'else', 'guard',
+  'switch', 'case', 'default', 'for', 'in', 'while', 'repeat', 'break', 'continue', 'true', 'false', 'nil', 'self',
+  'Self', 'import', 'static', 'mutating', 'private', 'some', 'any', 'inout', 'is', 'as', 'where', 'override', 'final',
+]);
+const EMBUTIDAS_SWIFT = new Set([
+  'Int', 'Double', 'String', 'Bool', 'Character', 'Array', 'Dictionary', 'Set', 'Optional', 'print', 'readLine',
+  'View', 'App', 'Scene', 'WindowGroup', 'Text', 'Image', 'Label', 'Button', 'VStack', 'HStack', 'ZStack', 'List',
+  'ForEach', 'Section', 'NavigationStack', 'NavigationLink', 'Toggle', 'TextField', 'Spacer', 'Divider', 'Color',
+]);
+
+export function realcarLinhasSwift(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_SWIFT, EMBUTIDAS_SWIFT);
+}
+
 export function realcarLinhasJavascript(codigo: string, chaves = CHAVES_JS, embutidas = EMBUTIDAS_JS): string[] {
   let saida = '';
   let i = 0;
@@ -410,7 +426,7 @@ export function realcarLinhasJavascript(codigo: string, chaves = CHAVES_JS, embu
       i = ate;
       continue;
     }
-    if (c === '@' && chaves === CHAVES_KOTLIN) {
+    if (c === '@' && (chaves === CHAVES_KOTLIN || chaves === CHAVES_SWIFT)) {
       const anot = /^@[A-Za-z_]\w*/.exec(resto);
       if (anot) { saida += pinta('attr', anot[0]); i += anot[0].length; continue; }
     }

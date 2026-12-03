@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { realcarLinhas, realcarLinhasCss, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasTypescript } from '../../labs/realce';
+import { realcarLinhas, realcarLinhasCss, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
 import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch';
@@ -9,6 +9,7 @@ import { PassoAPasso } from './PassoAPasso';
 
 const ExemploDeFlutter = lazy(() => import('./ExemploDeFlutter'));
 const ExemploDeAndroid = lazy(() => import('./ExemploDeAndroid'));
+const ExemploDeSwiftUI = lazy(() => import('./ExemploDeSwiftUI'));
 import { arquivosDoExemplo, ehDaPagina, montarPagina, FONTE_DA_PAGINA, type EntradaDoConsole, type MensagemDaPagina } from '../../labs/paginaViva';
 import { respostaDaBrasilApi } from '../../labs/brasilApiGuardada';
 
@@ -417,6 +418,60 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
               <Suspense fallback={<p className="ex-saida">Abrindo o emulador…</p>}>
                 <ExemploDeAndroid codigo={exemplo} />
               </Suspense>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'swiftui') {
+    /*
+      A tela e o simulador de iPhone com ela rodando — o mesmo hospedeiro do
+      laboratório, carregado só quando um exemplo de SwiftUI aparece. Ele
+      responde ao toque e gira, porque a lição de estado só se entende
+      mexendo. `exemplosDeSwiftUI.test.ts` confere a tela.
+    */
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={mostraResultado ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, na ContentView.swift</p>
+            <Codigo linhas={realcarLinhasSwift(exemplo)} />
+          </div>
+          {mostraResultado && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o simulador mostra</p>
+              <Suspense fallback={<p className="ex-saida">Abrindo o simulador…</p>}>
+                <ExemploDeSwiftUI codigo={exemplo} />
+              </Suspense>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'swift') {
+    /*
+      O terminal com o swiftc, como no laboratório. Com erro de compilação, o
+      quadro mostra o erro e nenhuma linha de saída. `exemplosDeSwift.test.ts`
+      roda cada exemplo no simulador e, no CI, no Swift de verdade.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, no main.swift</p>
+            <Codigo linhas={realcarLinhasSwift(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o terminal mostra</p>
+              <pre className="ex-saida">{`$ swiftc main.swift -o clube && ./clube\n${topico.exemploSaida || ''}`}</pre>
             </div>
           )}
         </div>

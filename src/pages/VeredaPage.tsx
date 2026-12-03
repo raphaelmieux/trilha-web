@@ -24,6 +24,7 @@ import LaboratorioDeTypescript from '../components/LaboratorioDeTypescript';
 import LaboratorioDeReact from '../components/LaboratorioDeReact';
 import LaboratorioDeFlutter from '../components/LaboratorioDeFlutter';
 import LaboratorioDeAndroid from '../components/LaboratorioDeAndroid';
+import LaboratorioDeXcode from '../components/LaboratorioDeXcode';
 import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
@@ -574,6 +575,13 @@ export default function VeredaPage() {
   }
 
   /* A CC-FE006: o projeto do Vite, com a página de React rodando ao lado. */
+  /* A CC-MB004: o terminal do swiftc, ou o Xcode com o simulador de iPhone. */
+  if (licaoAberta?.tipo === 'swift' && profile?.id) {
+    return (
+      <LaboratorioDeXcode vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
   /* A CC-MB003: o Android Studio, com o emulador e o Logcat. */
   if (licaoAberta?.tipo === 'android' && profile?.id) {
     return (

@@ -107,6 +107,20 @@ jobs:
         with:
           gradle-version: '8.10.2'
 
+      # The Swift labs of CC-MB004 run on a simulator written for the platform,
+      # for the reason the Dart and Kotlin ones do. The official toolchain is
+      # downloaded at a fixed version, rather than taken from the runner image,
+      # so a compiler message changing is a deliberate update and not a red
+      # build on an unrelated PR. The tests compile and run every documented
+      # mistake, example and reference solution with `swiftc main.swift -o
+      # clube`, the command the lab's terminal shows.
+      - name: Swift
+        run: |
+          curl -sSfL -o "$RUNNER_TEMP/swift.tar.gz" https://download.swift.org/swift-6.0.3-release/ubuntu2404/swift-6.0.3-RELEASE/swift-6.0.3-RELEASE-ubuntu24.04.tar.gz
+          tar -xzf "$RUNNER_TEMP/swift.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/swift-6.0.3-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
+      - run: swiftc --version 2>&1 | tee /dev/stderr | grep -q 'Swift version 6.0.3'
+
       - run: npm run lint
       - run: npm run typecheck
       # EXIGE_DART turns the real-Dart comparison from optional into required:
@@ -114,12 +128,40 @@ jobs:
       # this workflow sets it -- deploy.yml runs the same tests without Dart,
       # on a commit that already passed here.
       # EXIGE_FLUTTER does the same for the real `flutter analyze`,
-      # EXIGE_KOTLIN for the real kotlinc, and EXIGE_ANDROID for the real
-      # Gradle build.
+      # EXIGE_KOTLIN for the real kotlinc, EXIGE_ANDROID for the real
+      # Gradle build, and EXIGE_SWIFT for the real swiftc.
       - run: npm test
         env:
           EXIGE_DART: '1'
           EXIGE_FLUTTER: '1'
           EXIGE_KOTLIN: '1'
           EXIGE_ANDROID: '1'
+          EXIGE_SWIFT: '1'
       - run: npm run build
+
+  # The SwiftUI labs of CC-MB004 run on a SwiftUI written by hand for the
+  # platform, in Swift, on top of the Swift simulator. The iOS SDK only exists
+  # on a Mac, so this job type-checks every reference solution, every lab
+  # template and every lesson example against the real SwiftUI there -- and
+  # checks that every program the simulator rejects is rejected by Xcode with
+  # the same first error. Xcode is pinned for the reason the compilers above
+  # are: a message changing should be a deliberate update.
+  swiftui:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Xcode 16.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.2.app
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-path
+      # EXIGE_SWIFTUI turns the comparison from optional into required, for
+      # the reason EXIGE_SWIFT does in the job above.
+      - run: npx vitest run src/labs/swiftuiDeVerdade.test.ts
+        env:
+          EXIGE_SWIFTUI: '1'
