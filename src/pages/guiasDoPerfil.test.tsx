@@ -34,12 +34,30 @@ vi.mock('../context/AuthContext', () => ({
 vi.mock('../hooks/useBadges', () => ({ useBadges: () => ({ badges: [], loading: false }) }));
 
 const { default: ProfilePage } = await import('./ProfilePage');
+const { supabase } = await import('../lib/supabase');
+
+/*
+  A página do perfil só se desenha depois de ler as preferências de
+  privacidade — os interruptores mudariam sozinhos debaixo dos olhos de quem
+  lê. Aqui elas respondem vazio na hora; as outras tabelas seguem com o
+  cliente de sempre.
+*/
+const fromOriginal = supabase.from.bind(supabase);
+vi.spyOn(supabase, 'from').mockImplementation(((tabela: string) => {
+  if (tabela !== 'privacy_preferences') return fromOriginal(tabela as never);
+  const cadeia = {
+    select: () => cadeia,
+    eq: () => cadeia,
+    maybeSingle: async () => ({ data: null, error: null }),
+  };
+  return cadeia;
+}) as unknown as typeof supabase.from);
 
 let container: HTMLDivElement;
 let root: Root;
 
-const desenhar = (rota: string) => {
-  act(() => {
+const desenhar = async (rota: string) => {
+  await act(async () => {
     root.render(
       <MemoryRouter initialEntries={[rota]}>
         <Routes>
@@ -71,23 +89,23 @@ const guiaAcesa = () => [...container.querySelectorAll('[role="tab"][aria-select
 describe('as guias do perfil', () => {
   /* Uma guia só não é guia: com uma opção, a fileira vira enfeite que ocupa
      altura e não decide nada. */
-  it('não desenha fileira de guias para quem não administra', () => {
-    desenhar('/perfil');
+  it('não desenha fileira de guias para quem não administra', async () => {
+    await desenhar('/perfil');
     expect(guias()).toEqual([]);
     expect(container.textContent).toContain('Dados Pessoais');
   });
 
-  it('mostra as duas para quem administra, com a do perfil acesa', () => {
+  it('mostra as duas para quem administra, com a do perfil acesa', async () => {
     auth.profile = { id: 'u1', display_name: 'Raphael Mieux', is_admin: true };
-    desenhar('/perfil');
+    await desenhar('/perfil');
     expect(guias()).toEqual(['Perfil', 'Administração']);
     expect(guiaAcesa()).toEqual(['Perfil']);
     expect(container.textContent).toContain('Dados Pessoais');
   });
 
-  it('abre a administração no endereço dela', () => {
+  it('abre a administração no endereço dela', async () => {
     auth.profile = { id: 'u1', display_name: 'Raphael Mieux', is_admin: true };
-    desenhar('/perfil/admin');
+    await desenhar('/perfil/admin');
     expect(guiaAcesa()).toEqual(['Administração']);
     expect(container.textContent, 'o painel não apareceu na guia dele')
       .toContain('Certificados emitidos');
@@ -98,10 +116,10 @@ describe('as guias do perfil', () => {
 
   /* Um `h1` por página. Dois dizem ao leitor de tela que começou outra página,
      e repetem na tela o que a guia acesa já diz. */
-  it('tem um título só, em qualquer das guias', () => {
+  it('tem um título só, em qualquer das guias', async () => {
     auth.profile = { id: 'u1', display_name: 'Raphael Mieux', is_admin: true };
     for (const rota of ['/perfil', '/perfil/admin']) {
-      desenhar(rota);
+      await desenhar(rota);
       const titulos = [...container.querySelectorAll('h1')].map(e => e.textContent?.trim());
       expect(titulos, `${rota} tem mais de um h1`).toEqual(['Meu Perfil']);
     }
@@ -114,8 +132,8 @@ describe('as guias do perfil', () => {
     deve é explicar, em vez de mostrar um painel vazio com zero em toda linha,
     que é indistinguível de um clube que ainda não certificou ninguém.
   */
-  it('explica em vez de mostrar painel vazio a quem não administra', () => {
-    desenhar('/perfil/admin');
+  it('explica em vez de mostrar painel vazio a quem não administra', async () => {
+    await desenhar('/perfil/admin');
     expect(container.textContent).toContain('Acesso Restrito');
     expect(container.textContent).not.toContain('Certificados emitidos');
   });
