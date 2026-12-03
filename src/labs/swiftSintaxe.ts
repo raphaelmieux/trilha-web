@@ -22,11 +22,12 @@ export type TipoEscrito = No & (
   | { k: 'opc'; t: TipoEscrito; implicito: boolean }
   | { k: 'arr'; t: TipoEscrito }
   | { k: 'dic'; chave: TipoEscrito; valor: TipoEscrito }
-  | { k: 'fun'; params: TipoEscrito[]; ret: TipoEscrito; escapa: boolean; montaTela?: boolean }
+  | { k: 'fun'; params: TipoEscrito[]; ret: TipoEscrito; escapa: boolean; montaTela?: boolean; assincrona?: boolean; lanca?: boolean }
   | { k: 'tupla'; itens: TipoEscrito[] }
   | { k: 'some'; t: TipoEscrito }
   | { k: 'any'; t: TipoEscrito }
   | { k: 'inout'; t: TipoEscrito }
+  | { k: 'meta'; t: TipoEscrito }
 );
 
 export interface Arg extends No { rotulo?: string; e: Expr }
@@ -66,6 +67,9 @@ export type Expr = No & (
   | { k: 'endereco'; e: Expr }
   /** `[Int]()`, `[String: Int]()`: um tipo escrito chamado como construtor. */
   | { k: 'tipo'; tipo: TipoEscrito }
+  /** `try`, `try?` e `try!`: cobrem a expressão inteira à direita. */
+  | { k: 'tente'; e: Expr; modo: '' | '?' | '!' }
+  | { k: 'espere'; e: Expr }
 );
 
 export type Padrao = No & (
@@ -73,7 +77,14 @@ export type Padrao = No & (
   | { k: 'caso'; nome: string; ligacoes: (Padrao)[] | null }
   | { k: 'curinga' }
   | { k: 'liga'; nome: string; mutavel: boolean }
+  /** `catch let erro as URLError`. */
+  | { k: 'comoTipo'; nome: string; tipo: TipoEscrito }
+  /** `catch is ErroDaFicha`. */
+  | { k: 'ehTipo'; tipo: TipoEscrito }
 );
+
+/** Um `catch`: sem padrão, o erro chega como `error`. */
+export interface Captura extends No { padrao: Padrao | null; corpo: Instr[] }
 
 export interface Caso extends No { padroes: Padrao[]; onde?: Expr; corpo: Instr[]; padrao: boolean }
 
@@ -98,6 +109,8 @@ export type Instr = No & (
   | { k: 'continue' }
   | { k: 'funcaoLocal'; decl: DeclDeFuncao }
   | { k: 'tipoLocal'; decl: DeclDeTipo }
+  | { k: 'faca'; corpo: Instr[]; capturas: Captura[] }
+  | { k: 'lance'; e: Expr }
 );
 
 export interface Atributo extends No { nome: string; args: Arg[] }
@@ -133,6 +146,7 @@ export interface DeclDeFuncao extends No {
   mod: Modificadores;
   atributos: Atributo[];
   lanca: boolean;
+  assincrona?: boolean;
   /** `init`, `init?`. */
   construtor?: { falhavel: boolean; conveniencia: boolean };
   restricoes?: { nome: string; protocolo: string }[];
@@ -150,6 +164,8 @@ export interface DeclDeVar extends No {
   /** No protocolo: `{ get }` ou `{ get set }`. */
   exigencia?: { escreve: boolean };
   observadores?: { antes?: { nome: string; corpo: Instr[] }; depois?: { nome: string; corpo: Instr[] } };
+  /** \`let (dados, resposta) = ...\`: um nome por item da tupla, \`_\` para o que se joga fora. */
+  nomes?: { nome: string; pos: number }[];
   mod: Modificadores;
   atributos: Atributo[];
 }
@@ -423,6 +439,7 @@ class Leitor {
     const genericos = this.genericos();
     const restricoes = this.ultimasRestricoes;
     const params = this.parametros();
+    const assincrona = this.aceitarContextual('async');
     let lanca = false;
     if (this.aceitar('throws')) lanca = true;
     let ret: TipoEscrito | undefined;
@@ -430,7 +447,7 @@ class Leitor {
     if (this.aceitar('where')) this.pularOnde();
     let corpo: Instr[] | undefined;
     if (this.eh('{')) corpo = this.bloco();
-    return { ini, fim: this.anterior().fim, nome: nomeP.v, posNome: nomeP.ini, genericos, params, ret, corpo, mod, atributos, lanca, restricoes };
+    return { ini, fim: this.anterior().fim, nome: nomeP.v, posNome: nomeP.ini, genericos, params, ret, corpo, mod, atributos, lanca, assincrona, restricoes };
   }
 
   private pularOnde() {
@@ -447,11 +464,12 @@ class Leitor {
     const genericos = this.genericos();
     const restricoes = this.ultimasRestricoes;
     const params = this.parametros();
+    const assincrona = this.aceitarContextual('async');
     const lanca = this.aceitar('throws');
     let corpo: Instr[] | undefined;
     if (this.eh('{')) corpo = this.bloco();
     return {
-      ini, fim: this.anterior().fim, nome: 'init', posNome: p.ini, genericos, params, corpo, mod, atributos, lanca,
+      ini, fim: this.anterior().fim, nome: 'init', posNome: p.ini, genericos, params, corpo, mod, atributos, lanca, assincrona,
       construtor: { falhavel, conveniencia: false }, restricoes,
     };
   }
@@ -491,7 +509,21 @@ class Leitor {
 
   private variavel(atributos: Atributo[], mod: Modificadores, ini: number): DeclDeVar {
     const mutavel = this.avancar().v === 'var';
-    if (this.eh('(')) throw new NaoSuportado(this.p.ini, this.p.fim, 'desestruturar tupla numa declaração');
+    if (this.eh('(')) {
+      this.avancar();
+      const nomes: { nome: string; pos: number }[] = [];
+      while (!this.eh(')')) {
+        const n = this.nomeDeId('expected pattern');
+        nomes.push({ nome: n.v, pos: n.ini });
+        if (!this.aceitar(',')) break;
+      }
+      this.esperar(')', "expected ')' in tuple pattern");
+      const d: DeclDeVar = { ini, fim: 0, mutavel, nome: '_', posNome: ini, mod, atributos, nomes };
+      if (this.aceitar(':')) d.tipo = this.tipo();
+      if (this.aceitar('=')) d.valor = this.expressao();
+      d.fim = this.anterior().fim;
+      return d;
+    }
     const nomeP = this.nomeDeId('expected pattern');
     const d: DeclDeVar = { ini, fim: 0, mutavel, nome: nomeP.v, posNome: nomeP.ini, mod, atributos };
     if (this.aceitar(':')) d.tipo = this.tipo();
@@ -660,10 +692,11 @@ class Leitor {
         if (!this.aceitar(',')) break;
       }
       this.esperar(')', 'expected \')\' in tuple type');
-      this.aceitar('throws');
+      const assincrona = this.aceitarContextual('async');
+      const lanca = this.aceitar('throws');
       if (this.aceitar('->')) {
         const ret = this.tipo();
-        t = { k: 'fun', params: itens, ret, escapa: false, ini, fim: this.anterior().fim };
+        t = { k: 'fun', params: itens, ret, escapa: false, assincrona, lanca, ini, fim: this.anterior().fim };
       } else if (itens.length === 1) {
         t = itens[0];
       } else {
@@ -680,7 +713,7 @@ class Leitor {
           this.esperarFechaGenerico();
           continue;
         }
-        if (this.eh('.') && this.olhar().t === 'id' && this.p.colado) {
+        if (this.eh('.') && this.olhar().t === 'id' && this.olhar().v !== 'Type' && this.p.colado) {
           this.avancar();
           nome += '.' + this.avancar().v;
           continue;
@@ -696,6 +729,12 @@ class Leitor {
       if ((this.eh('?') || this.eh('!')) && this.p.colado) {
         const impl = this.avancar().v === '!';
         t = { k: 'opc', t, implicito: impl, ini, fim: this.anterior().fim };
+        continue;
+      }
+      /* `T.Type`: o tipo do próprio tipo, que é o que `[Feriado].self` vale. */
+      if (this.eh('.') && this.p.colado && this.olhar().t === 'id' && this.olhar().v === 'Type') {
+        this.avancar(); this.avancar();
+        t = { k: 'meta', t, ini, fim: this.anterior().fim };
         continue;
       }
       if (this.eh('->') && t.k !== 'fun') {
@@ -792,9 +831,22 @@ class Leitor {
       this.avancar();
       if (this.eh('{')) {
         const corpo = this.bloco();
-        if (this.eh('catch')) throw new NaoSuportado(this.p.ini, this.p.fim, '`do`/`catch`');
-        return { k: 'bloco', corpo, ini, fim: this.anterior().fim };
+        const capturas: Captura[] = [];
+        while (this.eh('catch')) {
+          const iniC = this.avancar().ini;
+          let padrao: Padrao | null = null;
+          if (!this.eh('{')) padrao = this.semFecho(() => this.padraoDeCaptura());
+          const corpoC = this.bloco();
+          capturas.push({ padrao, corpo: corpoC, ini: iniC, fim: this.anterior().fim });
+        }
+        if (!capturas.length) return { k: 'bloco', corpo, ini, fim: this.anterior().fim };
+        return { k: 'faca', corpo, capturas, ini, fim: this.anterior().fim };
       }
+    }
+    if (this.eh('throw')) {
+      this.avancar();
+      const e = this.expressao();
+      return { k: 'lance', e, ini, fim: this.anterior().fim };
     }
     if (this.eh('return')) {
       this.avancar();
@@ -806,7 +858,7 @@ class Leitor {
     if (this.eh('continue')) { this.avancar(); return { k: 'continue', ini, fim: this.anterior().fim }; }
     if (this.eh('fallthrough')) throw new NaoSuportado(this.p.ini, this.p.fim, '`fallthrough`');
     if (this.eh('defer')) throw new NaoSuportado(this.p.ini, this.p.fim, '`defer`');
-    if (this.eh('throw') || this.eh('try') || this.eh('catch')) throw new NaoSuportado(this.p.ini, this.p.fim, 'tratamento de erro com `throw`');
+    if (this.eh('catch')) throw this.erro("'catch' must appear after a 'do' block");
     if (this.eh('{')) {
       throw this.erro('closure expression is unused');
     }
@@ -940,7 +992,54 @@ class Leitor {
   /* ── expressões ── */
 
   expressao(): Expr {
+    /* `try` e `await` cobrem tudo o que vem à direita: `try a + b` marca as duas. */
+    if (this.eh('try')) {
+      const ini = this.avancar().ini;
+      let modo: '' | '?' | '!' = '';
+      if ((this.eh('?') || this.eh('!')) && this.p.colado) modo = this.avancar().v as '?' | '!';
+      const e = this.expressao();
+      return { k: 'tente', e, modo, ini, fim: e.fim };
+    }
+    if (this.ehAwait()) {
+      const ini = this.avancar().ini;
+      const e = this.expressao();
+      return { k: 'espere', e, ini, fim: e.fim };
+    }
     return this.ternario();
+  }
+
+  /* `await` também não: é a palavra quando o que vem depois começa uma expressão na mesma linha. */
+  private ehAwait(): boolean {
+    if (this.p.t !== 'id' || this.p.v !== 'await') return false;
+    const d = this.olhar();
+    if (d.t === 'fim' || d.quebra) return false;
+    if (d.t === 'sinal') return ['(', '[', '!', '-', '"', '\\'].includes(d.v) && !d.colado;
+    return true;
+  }
+
+  /* `async` não é palavra reservada: é nome comum fora do lugar dela. */
+  private aceitarContextual(v: string): boolean {
+    if (this.p.t === 'id' && this.p.v === v) { this.avancar(); return true; }
+    return false;
+  }
+
+  private padraoDeCaptura(): Padrao {
+    const ini = this.p.ini;
+    if (this.eh('let') || this.eh('var')) {
+      this.avancar();
+      const nome = this.nomeDeId('expected pattern').v;
+      if (this.aceitar('as')) {
+        const tipo = this.tipo();
+        return { k: 'comoTipo', nome, tipo, ini, fim: this.anterior().fim };
+      }
+      return { k: 'liga', nome, mutavel: false, ini, fim: this.anterior().fim };
+    }
+    if (this.aceitar('is')) {
+      const tipo = this.tipo();
+      return { k: 'ehTipo', tipo, ini, fim: this.anterior().fim };
+    }
+    const e = this.expressao();
+    return { k: 'valor', e, ini, fim: this.anterior().fim };
   }
 
   private ternario(): Expr {
@@ -1160,8 +1259,7 @@ class Leitor {
           case 'init': this.avancar(); return { k: 'nome', nome: 'init', ini, fim: p.fim };
           case 'if': case 'switch':
             throw new NaoSuportado(p.ini, p.fim, `\`${p.v}\` usado como expressão`);
-          case 'try':
-            throw new NaoSuportado(p.ini, p.fim, 'tratamento de erro com `try`');
+          case 'try': return this.expressao();
         }
         break;
       case 'sinal':

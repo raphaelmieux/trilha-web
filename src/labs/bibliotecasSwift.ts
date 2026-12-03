@@ -26,7 +26,9 @@ protocol Identifiable {
 protocol CaseIterable {}
 protocol Sendable {}
 protocol Error {}
-protocol Codable {}
+protocol Decodable {}
+protocol Encodable {}
+protocol Codable: Decodable, Encodable {}
 
 struct Int: Hashable, Comparable, CustomStringConvertible, Sendable {
     init(_ v: Int)
@@ -188,6 +190,24 @@ struct Range<Bound> {
 }
 
 struct Never {}
+
+/**
+ * A tarefa: \`Task { }\` começa um trabalho \`async\` que roda depois, por
+ * conta própria. Não é genérica aqui — o simulador não devolve o valor da
+ * tarefa, e as lições não o pedem.
+ */
+struct Task {
+    init(operation: @escaping () async throws -> Void)
+    func cancel()
+    static func sleep(nanoseconds duracao: UInt64) async throws
+    static func sleep(for duracao: Duration) async throws
+}
+
+struct UInt64 {}
+struct Duration {
+    static func seconds(_ s: Int) -> Duration
+    static func milliseconds(_ ms: Int) -> Duration
+}
 struct UUID: Hashable, CustomStringConvertible {
     init()
     var uuidString: String { get }
@@ -202,5 +222,79 @@ func abs<T>(_ x: T) -> T
 func fatalError(_ mensagem: String = "") -> Never
 func precondition(_ condicao: Bool, _ mensagem: String = "")
 func assert(_ condicao: Bool, _ mensagem: String = "")
+`,
+  Foundation: `
+/** Os bytes que chegaram: da rede, do disco. O simulador guarda o texto. */
+struct Data: CustomStringConvertible {
+    var count: Int { get }
+    var description: String { get }
+    var isEmpty: Bool { get }
+}
+
+extension String {
+    init?(data: Data, encoding: String.Encoding)
+    func data(using encoding: String.Encoding) -> Data?
+    enum Encoding {
+        case utf8
+    }
+}
+
+struct URL: Hashable, CustomStringConvertible {
+    init?(string: String)
+    var absoluteString: String { get }
+    var description: String { get }
+}
+
+extension Error {
+    var localizedDescription: String { get }
+}
+
+struct URLError: Error, CustomStringConvertible {
+    enum Code {
+        case notConnectedToInternet
+        case timedOut
+        case cannotFindHost
+        case badServerResponse
+    }
+    var code: Code { get }
+    var description: String { get }
+}
+
+class URLResponse {}
+
+class HTTPURLResponse: URLResponse {
+    var statusCode: Int { get }
+}
+
+class URLSession {
+    static var shared: URLSession { get }
+    func data(from url: URL) async throws -> (Data, URLResponse)
+}
+
+class JSONDecoder {
+    init()
+    func decode<T>(_ tipo: T.Type, from dados: Data) throws -> T
+}
+
+class JSONEncoder {
+    init()
+    func encode<T>(_ valor: T) throws -> Data
+}
+
+struct DecodingError: Error, CustomStringConvertible {
+    var description: String { get }
+}
+
+class UserDefaults {
+    static var standard: UserDefaults { get }
+    func set(_ valor: Any?, forKey chave: String)
+    func string(forKey chave: String) -> String?
+    func integer(forKey chave: String) -> Int
+    func bool(forKey chave: String) -> Bool
+    func double(forKey chave: String) -> Double
+    func stringArray(forKey chave: String) -> [String]?
+    func data(forKey chave: String) -> Data?
+    func removeObject(forKey chave: String)
+}
 `,
 };
