@@ -48,7 +48,10 @@ export function rodarNoSwift(programas: { arquivos: Record<string, string>; entr
       const c = spawnSync('swiftc', [...nomes, '-o', 'clube'], { cwd: dir, encoding: 'utf8', timeout: 180000 });
       const erros = `${c.stdout}${c.stderr}`.split('\n').filter(l => /\.swift:\d+:\d+: error: /.test(l)).map(l => l.slice(l.search(/[^ /]+\.swift:\d+:\d+: error: /)));
       if (c.status !== 0) return { erros: erros.length ? erros : [`(o swiftc falhou sem linha de erro: ${JSON.stringify(`${c.stdout}${c.stderr}`.slice(0, 900))})`], saida: '', fatal: null };
-      const r = spawnSync('./clube', [], { cwd: dir, encoding: 'utf8', input: (p.entrada ?? []).join('\n') + ((p.entrada ?? []).length ? '\n' : ''), timeout: 60000, env: { ...process.env, SWIFT_BACKTRACE: 'enable=no' } });
+      /* Num terminal a saída vai linha a linha; num pipe, ela espera o buffer
+         encher — e o programa que cai leva junto o que já tinha escrito. O
+         laboratório imita o terminal, então o stdbuf põe a saída por linha. */
+      const r = spawnSync('stdbuf', ['-oL', './clube'], { cwd: dir, encoding: 'utf8', input: (p.entrada ?? []).join('\n') + ((p.entrada ?? []).length ? '\n' : ''), timeout: 60000, env: { ...process.env, SWIFT_BACKTRACE: 'enable=no' } });
       const fatal = `${r.stderr}`.split('\n').find(l => /Fatal error|Precondition failed|Assertion failed/.test(l)) ?? null;
       return { erros: [], saida: r.stdout, fatal };
     });
