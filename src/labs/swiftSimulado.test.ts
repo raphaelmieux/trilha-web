@@ -11,6 +11,10 @@ import { swiftDisponivel, rodarNoSwift } from './swiftDeVerdade';
   escrever o mesmo — e o Swift de verdade também, rodando o mesmo programa no
   CI. Se discordam, a lição ensina a reconhecer uma mensagem que o computador
   do clube não vai mostrar.
+
+  O parêntese esquecido no fim do arquivo ficou de fora: o swiftc 6.0.3 o
+  descreve só com a nota "to match this opening '('", sem linha de erro
+  nenhuma que se compare — conferido no CI, que é onde ele roda.
 */
 
 export interface CasoSwift {
@@ -60,7 +64,6 @@ export const CASOS_DE_COMPILACAO: CasoSwift[] = [
   { nome: 'opcional como condição', fonte: 'let s: String? = nil\nif s {\n    print("tem")\n}\n', erro: "main.swift:2:4: error: optional type 'String?' cannot be used as a boolean; test for '!= nil' instead" },
   { nome: 'argumento de outro tipo', fonte: 'func dobro(_ x: Int) -> Int {\n    x * 2\n}\nprint(dobro("3"))\n', erro: "main.swift:4:13: error: cannot convert value of type 'String' to expected argument type 'Int'" },
   { nome: 'opcional no argumento', fonte: 'func saudar(_ nome: String) {\n    print(nome)\n}\nlet n: String? = "Ana"\nsaudar(n)\n', erro: "main.swift:5:8: error: value of optional type 'String?' must be unwrapped to a value of type 'String'" },
-  { nome: 'parêntese esquecido', fonte: 'print("oi"\n', erro: "main.swift:1:11: error: expected ')' in expression list" },
   { nome: 'elemento que não é do protocolo', fonte: 'protocol Atividade {\n    var nome: String { get }\n}\nstruct Corrida {\n    var nome: String\n}\nlet lista: [Atividade] = [Corrida(nome: "x")]\n', erro: "main.swift:7:27: error: cannot convert value of type 'Corrida' to expected element type 'any Atividade'" },
   { nome: 'atribuir na estrutura sem mutating', fonte: 'struct Placar {\n    var pontos = 0\n    func zerar() {\n        pontos = 0\n    }\n}\n', erro: "main.swift:4:9: error: cannot assign to property: 'self' is immutable" },
   { nome: 'texto sem fechar', fonte: 'let s = "abc\n', erro: 'main.swift:1:9: error: unterminated string literal' },

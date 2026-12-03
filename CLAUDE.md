@@ -6704,6 +6704,70 @@ contagem de ouvintes embaixo do emulador que mostra o vazamento.
 pelo motivo da CC-MB002: três travas as usam — a do motor, a que clica e a do
 Android de verdade.
 
+**A CC-MB004 roda num simulador de Swift, e o SwiftUI dela é escrito em Swift
+por cima.** É a decisão da CC-MB001 e da CC-MB003, com a resposta do dono da
+plataforma: um interpretador do pedaço da linguagem que a vereda ensina
+(`swiftLexico.ts`, `swiftSintaxe.ts`, `swiftTipos.ts`, `swiftAnalisador.ts`,
+`swiftExecucao.ts`, juntados em `swiftSimulado.ts`), com as mensagens do
+`swiftc` 6.0.3 — e o `ci.yml` baixa esse `swiftc` e roda nele os casos de
+`swiftSimulado.test.ts`, cada exemplo de console da teoria e as três
+referências de console (`EXIGE_SWIFT`). O módulo do programa é `clube`,
+porque o terminal do laboratório compila com `swiftc main.swift -o clube`, e
+é por isso que o erro fatal sai `clube/main.swift:3: Fatal error: …`.
+
+O SwiftUI mora em `bibliotecasSwiftUI.ts`, como texto Swift, pela razão das
+bibliotecas do Flutter e do Android. O SDK do iOS só existe no Mac, então a
+conferência dele é um **job de macOS** no `ci.yml` (`swiftui`, Xcode 16.2,
+`EXIGE_SWIFTUI`): `swiftuiDeVerdade.test.ts` passa no `swiftc -typecheck` do
+Xcode cada referência, cada modelo de laboratório e cada exemplo da teoria, e
+os enganos que as lições mostram, cobrando o mesmo destino e o mesmo
+primeiro erro. É `-typecheck`, e não build: o que pode divergir é o que o
+compilador aceita, e montar o app pediria assinatura sem conferir nada a mais.
+
+O parêntese esquecido no fim do arquivo ficou fora dos casos: o `swiftc`
+6.0.3 o descreve só com uma nota, sem linha de erro que se compare.
+
+**O hospedeiro do iPhone guarda cada coisa onde o iOS guarda.** `appIos.ts`
+faz o que o SwiftUI faz na parte que a vereda ensina, e a lição de estado
+está nas três saídas da tela: **girar** não recria nada — é a diferença para
+o Android da CC-MB003, onde girar destrói a atividade —; **ir para o início**
+deixa o app em segundo plano com tudo; **fechar pelo seletor** acaba com o
+`@State`. Três decisões erram calado se invertidas:
+
+- **o `@State` mora pela identidade na árvore**, o caminho mais o tipo, e não
+  pelo nome da variável: a tela coberta pela navegação continua viva, e a
+  que sai da pilha perde o dela;
+- **o `body` só roda de novo quando o que ele lê mudou** — um estado dele, um
+  objeto observado, ou o que a mãe passou. Rodar todos a cada toque daria o
+  mesmo desenho e outro console, e a lição do ciclo de vida mostraria uma
+  ordem que o SwiftUI não tem;
+- **o `onAppear` e o `onDisappear` saem de comparar a árvore** antes e depois
+  de cada desenho, e não de um evento do app: a tela que a navegação cobriu
+  some, e a que volta aparece.
+
+O print escreve `Optional(12)` porque o executor guarda o opcional achatado,
+com um símbolo para o `nil`, e quem decide escrever a caixa é o tipo
+estático — o mesmo que o compilador viu. Guardar caixas de verdade obrigaria
+toda conta a abri-las, e o `if let` passaria a ser a única coisa que funciona.
+
+**Os sete laboratórios são um componente só** (`LaboratorioDeXcode`): o
+terminal do `swiftc` nas três lições da linguagem, com a entrada do
+`readLine()` em cima, e o Xcode com o simulador de iPhone nas quatro do app,
+pela régua do `LaboratorioDeAndroid`. A lição do projeto começa sem projeto,
+e o assistente compõe o identificador do pacote com a organização e o nome,
+como o Xcode — é ele que a App Store usa para dizer que dois envios são o
+mesmo app. O console do Xcode recebe o `print` do app, e o app que cai mostra
+a faixa vermelha "Thread 1" no editor, como no Xcode.
+
+O requisito 3 — o que se exige para publicar — mora na teoria do módulo 4, e
+não num laboratório: Mac, Xcode, Apple ID para rodar no próprio aparelho, e o
+Apple Developer Program, pago por ano e assinado por um adulto, para a loja.
+Não há programa que se imite para isso.
+
+**As soluções de referência da CC-MB004 moram em `referenciasDaCcMb004.ts`**,
+pelo motivo da CC-MB003: as travas do motor, a que clica, a do `swiftc` e a
+do Xcode as usam.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7299,6 +7363,13 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/exemplosDeKotlin.test.ts` | exemplo de Kotlin da teoria, ou a referência do console, que o simulador ou o `kotlinc` escrevem diferente da lição |
 | `src/curriculum/exemplosDeAndroid.test.ts` | exemplo de Android da teoria que não compila, que cai, ou cuja tela não mostra o que a lição diz |
 | `src/labs/androidDeVerdade.test.ts` | referência, modelo ou exemplo que o Compose de verdade não compila, ou programa que o simulador recusa e o Kotlin aceita |
+| `src/labs/swiftSimulado.test.ts` | simulador de Swift escrevendo saída, erro de compilação ou erro fatal diferente do `swiftc` 6.0.3 |
+| `src/labs/appIos.test.ts` | `@State` que some ao girar ou sobrevive a fechar o app, `body` que roda sem nada mudar, ou ciclo de vida fora da ordem da navegação |
+| `src/labs/metasDaCcMb004.test.ts` | meta da CC-MB004 que abre verde, que a referência não fecha, ou armadilha da lição — o `!` no nil, a classe que copia, o contador sem `@State` — que não acontece |
+| `src/components/LaboratorioDeXcode.test.tsx` | lição da CC-MB004 impossível de vencer pelos botões, assistente que não compõe o pacote, ou botão do simulador que não faz o que diz |
+| `src/curriculum/exemplosDeSwift.test.ts` | exemplo de Swift da teoria, ou referência de console, que o simulador ou o `swiftc` escrevem diferente da lição |
+| `src/curriculum/exemplosDeSwiftUI.test.ts` | exemplo de SwiftUI da teoria que não compila, que cai, ou cuja tela não mostra o que a lição diz |
+| `src/labs/swiftuiDeVerdade.test.ts` | referência, modelo ou exemplo que o Xcode recusa, ou programa que o simulador recusa com outro erro ou que o Xcode aceita |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

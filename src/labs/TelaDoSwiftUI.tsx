@@ -275,6 +275,7 @@ export const CSS_DO_IOS = `
 .ios-passo-botoes button { width: 47px; height: 32px; border: 0; background: none; color: #000000; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; }
 .ios-passo-botoes button + button { border-left: 1px solid rgba(60,60,67,0.18); }
 .ios-lista { align-self: stretch; padding: 0 16px 16px; display: flex; flex-direction: column; gap: 18px; overflow: auto; }
+.ios-secao { display: flex; flex-direction: column; }
 .ios-secao-titulo { font-size: 13px; text-transform: uppercase; color: rgba(60,60,67,0.6); padding: 0 16px 6px; letter-spacing: 0.02em; }
 .ios-grupo { background: #FFFFFF; border-radius: 10px; overflow: hidden; }
 .ios-linha { min-height: 44px; padding: 10px 16px; display: flex; align-items: center; position: relative; }

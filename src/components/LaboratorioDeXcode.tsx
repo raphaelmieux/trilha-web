@@ -257,7 +257,7 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
     );
   }
 
-  const queda = a?.queda ?? (app.current === null && rodadoNoSimulador ? null : null);
+  const queda = a?.queda ?? null;
 
   return (
     <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`} titulo={licao.titulo}

@@ -138,3 +138,30 @@ jobs:
           EXIGE_ANDROID: '1'
           EXIGE_SWIFT: '1'
       - run: npm run build
+
+  # The SwiftUI labs of CC-MB004 run on a SwiftUI written by hand for the
+  # platform, in Swift, on top of the Swift simulator. The iOS SDK only exists
+  # on a Mac, so this job type-checks every reference solution, every lab
+  # template and every lesson example against the real SwiftUI there -- and
+  # checks that every program the simulator rejects is rejected by Xcode with
+  # the same first error. Xcode is pinned for the reason the compilers above
+  # are: a message changing should be a deliberate update.
+  swiftui:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Xcode 16.2
+        run: |
+          sudo xcode-select -s /Applications/Xcode_16.2.app
+          xcodebuild -version
+          xcrun --sdk iphonesimulator --show-sdk-path
+      # EXIGE_SWIFTUI turns the comparison from optional into required, for
+      # the reason EXIGE_SWIFT does in the job above.
+      - run: npx vitest run src/labs/swiftuiDeVerdade.test.ts
+        env:
+          EXIGE_SWIFTUI: '1'

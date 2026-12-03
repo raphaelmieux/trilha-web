@@ -4,6 +4,7 @@ import { MODULOS_DE_JAVASCRIPT } from './javascript';
 import { MODULOS_DE_DART } from './dart';
 import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_KOTLIN } from './kotlin';
+import { MODULOS_DE_SWIFT } from './swift';
 import { MODULOS_DE_DOM } from './dom';
 import { MODULOS_DE_TYPESCRIPT } from './typescript';
 import { MODULOS_DE_REACT } from './react';
@@ -1918,8 +1919,20 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_KOTLIN,
   },
-  anunciada('CC-MB004', 'Swift', 'Mobile',
-    'A linguagem com que se escreve para iPhone sem camada nenhuma no meio.'),
+  {
+    id: 'cc-mb004',
+    code: 'CC-MB004',
+    name: 'Swift',
+    familia: 'Mobile',
+    description: 'A linguagem com que se escreve para iPhone sem camada nenhuma no meio.',
+    /* O requisito 1 pede a CC-MB002: quem chega já fez um app que roda no
+       iPhone, e aqui faz o mesmo caminho na língua dele. O id é o que o
+       cartão anunciado já tinha. */
+    origem: 'CC-MB002',
+    preRequisitos: ['cc-mb002'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_SWIFT,
+  },
   anunciada('CC-MB005', 'Projeto Mobile', 'Mobile',
     'Um aplicativo de verdade, instalado no telefone e usado por alguém do clube.'),
 
