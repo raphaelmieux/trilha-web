@@ -1,10 +1,18 @@
 import type { ReactNode } from 'react';
 import { AlertCircle, Inbox } from 'lucide-react';
+import { Esqueleto, LinhasEsqueleto } from './Esqueleto';
 
 // Every page hand-rolled its own "Carregando..." / empty-state / error block with
 // slightly different markup. One shared shape for all three.
+/* A espera de um pedaço de tela é um esqueleto de texto, e não a frase
+   "Carregando...": o rótulo continua existindo, mas para o leitor de tela —
+   ver `Esqueleto`. */
 export function LoadingState({ label = 'Carregando...' }: { label?: string }) {
-  return <p className="text-sm py-4" style={{ color: 'var(--color-text-dim)' }}>{label}</p>;
+  return (
+    <Esqueleto rotulo={label} className="py-4">
+      <LinhasEsqueleto linhas={3} />
+    </Esqueleto>
+  );
 }
 
 export function EmptyState({ icon, title, description }: { icon?: ReactNode; title: string; description?: string }) {

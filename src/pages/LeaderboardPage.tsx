@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
 import { getPublicName, LEADERBOARD_PERIODS, umDe, FORMAS_DE_NOME, type LeaderboardEntry, type LeaderboardPeriod } from '../types';
-import { LoadingState, EmptyState } from '../components/ui/PageState';
+import { EmptyState } from '../components/ui/PageState';
+import { ListaEsqueleto } from '../components/ui/Esqueleto';
 import { Podium, Flame, Award, Medal, MapPin } from 'lucide-react';
 
 const RANK_COLORS = ['var(--color-secondary)', '#b0b0b4', '#c17f45'];
@@ -85,7 +86,7 @@ export default function LeaderboardPage() {
 
       <div className="card p-6">
         {loading ? (
-          <LoadingState />
+          <ListaEsqueleto linhas={6} rotulo="Carregando o ranking..." />
         ) : entries.length === 0 ? (
           <EmptyState
             icon={<Podium className="w-10 h-10 mx-auto mb-3" style={{ color: 'var(--color-border-hover)' }} />}

@@ -10,12 +10,15 @@ import { useBadges } from '../hooks/useBadges';
 import { useMinhasPosicoes } from '../hooks/useMinhasPosicoes';
 import { useOfensiva } from '../hooks/useOfensiva';
 import { useXp } from '../hooks/useXp';
+import { useVeredas } from '../hooks/useVeredas';
+import { useLicoesConcluidas } from '../hooks/useLicoesConcluidas';
 import { getPublicName, nomeCompleto, ROTULO_DO_NIVEL, type Specialty, type Certification, type Tabela } from '../types';
 import { coresDoProgresso, corDoPercentual } from '../lib/coresDoProgresso';
 import { descreverAtividade } from '../lib/atividade';
 import ProgressBar from '../components/ui/ProgressBar';
 import Emblema from '../components/ui/Emblema';
-import { LoadingState, EmptyState } from '../components/ui/PageState';
+import { EmptyState } from '../components/ui/PageState';
+import { EsqueletoDoPainel } from '../components/ui/Esqueleto';
 import SecaoDeVeredas from '../components/SecaoDeVeredas';
 import ContinueAprendendo from '../components/ContinueAprendendo';
 import type { ProgressMap } from '../lib/progress';
@@ -137,17 +140,22 @@ type MatriculaComTrilha = Tabela<'enrollments'> & {
 
 export default function DashboardPage() {
   const { profile } = useAuth();
-  const { progress } = useRequirementProgress(profile?.id);
-  const { certifications, getByCurriculum } = useCertifications(profile?.id);
-  const { badges } = useBadges(profile?.id);
+  const { progress, loading: carregandoProgresso } = useRequirementProgress(profile?.id);
+  const { certifications, getByCurriculum, loading: carregandoCertificados } = useCertifications(profile?.id);
+  const { badges, loading: carregandoInsignias } = useBadges(profile?.id);
   const [enrollments, setEnrollments] = useState<MatriculaComTrilha[]>([]);
   const [recentEvents, setRecentEvents] = useState<Tabela<'activity_events'>[]>([]);
   const [noRanking, setNoRanking] = useState(false);
   const [loading, setLoading] = useState(true);
-  const { posicoes } = useMinhasPosicoes(profile?.id, noRanking);
-  const { ofensiva } = useOfensiva(profile?.id);
+  const { posicoes, loading: carregandoPosicoes } = useMinhasPosicoes(profile?.id, noRanking);
+  const { ofensiva, loading: carregandoOfensiva } = useOfensiva(profile?.id);
   /* O XP das vitórias, o mesmo do ranking — ver `useXp`. */
-  const { xp } = useXp(profile?.id);
+  const { xp, loading: carregandoXp } = useXp(profile?.id);
+  /* O andamento das veredas e as lições vencidas moravam dentro das duas
+     seções que os usam, cada uma com a sua consulta e o seu tempo de chegar.
+     Aqui eles são buscados uma vez, e entram na mesma espera do resto. */
+  const veredas = useVeredas(profile?.id);
+  const { licoesFeitas, loading: carregandoLicoes } = useLicoesConcluidas(profile?.id);
 
   useEffect(() => {
     if (!profile) return;
@@ -179,7 +187,22 @@ export default function DashboardPage() {
     return () => { vivo = false; };
   }, [profile]);
 
-  if (!profile) return null;
+  /*
+    O painel aparece inteiro, ou não aparece.
+
+    Cada parte chegava no seu tempo: as trilhas logo, o "Continue aprendendo"
+    bem depois — e ele nasce **em cima** das trilhas, então chegava empurrando
+    para baixo a lista que a pessoa já estava lendo, às vezes no instante do
+    clique. Os contadores do topo trocavam de 0 para o número de verdade, e a
+    colocação no ranking surgia embaixo do nome.
+
+    Enquanto qualquer consulta falta, a tela é o esqueleto dela. Quando a
+    última chega, a página entra de uma vez, e nada muda de lugar depois.
+  */
+  const pronto = !!profile && !loading && !carregandoProgresso && !carregandoCertificados
+    && !carregandoInsignias && !carregandoPosicoes && !carregandoOfensiva && !carregandoXp
+    && !veredas.carregando && !carregandoLicoes;
+  if (!profile || !pronto) return <EsqueletoDoPainel />;
 
   /*
     Tudo o que a tela precisa saber vem do currículo.
@@ -264,11 +287,13 @@ export default function DashboardPage() {
           que a pessoa deixou pela metade e o próximo passo de cada grupo
           parado — ver ContinueAprendendo. */}
       <ContinueAprendendo
-        userId={profile.id}
         progress={progress}
         ultimaAtividade={ultimaAtividade}
         liberada={e => preRequisitoCumprido(e, concluiu)}
-        carregando={loading}
+        andamento={veredas.andamento}
+        percursoDe={veredas.percursoDe}
+        concluida={veredas.concluida}
+        licoesFeitas={licoesFeitas}
       />
 
       {/*
@@ -302,7 +327,8 @@ export default function DashboardPage() {
           percurso como os de cima, e por isso fica junto deles — depois, porque
           é o extra. Ficou uma vez no pé da página, atrás do mural de atividade,
           onde ninguém procura um curso. */}
-      <SecaoDeVeredas userId={profile?.id} />
+      <SecaoDeVeredas andamento={veredas.andamento} concluida={veredas.concluida}
+        getByCurriculum={getByCurriculum} />
 
       {/* O mesmo painel da Estante, pelo mesmo componente — ver PainelDeTokens. */}
       <PainelDeTokens certifications={certifications} />
@@ -311,9 +337,7 @@ export default function DashboardPage() {
         <h2 className="font-bold mb-3 flex items-center gap-2">
           <Clock className="w-5 h-5" style={{ color: 'var(--color-success)' }} /> Atividade Recente
         </h2>
-        {loading ? (
-          <LoadingState />
-        ) : recentEvents.length === 0 ? (
+        {recentEvents.length === 0 ? (
           <EmptyState title="Nenhuma atividade ainda" description="Comece a estudar para ver seu progresso aqui!" />
         ) : (
           <ul className="space-y-2">

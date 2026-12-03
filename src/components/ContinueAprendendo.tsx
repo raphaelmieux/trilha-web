@@ -2,8 +2,8 @@ import { Link } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { getFamilias } from '../curriculum';
 import { veredasPorFamilia, veredasQueFaltamAntes } from '../curriculum/veredas';
-import { useVeredas } from '../hooks/useVeredas';
-import { useLicoesConcluidas } from '../hooks/useLicoesConcluidas';
+import type { AndamentoDeVereda } from '../hooks/useVeredas';
+import type { PercursoDeVereda } from '../lib/veredas';
 import { continueAprendendo, type ParaContinuar } from '../lib/continuar';
 import { trilhaTravada } from '../lib/recomendacoes';
 import { coresDoProgresso, corDoPercentual } from '../lib/coresDoProgresso';
@@ -37,10 +37,15 @@ import MarcaDaLicao from './ui/MarcaDaLicao';
  * segundo destino dentro deles, e cada um pode ser um `<Link>` inteiro sem
  * âncora dentro de âncora.
  *
- * ── Espera tudo chegar ───────────────────────────────────────────────────
+ * ── Quem espera é o painel ───────────────────────────────────────────────
  * Desenhar com metade dos dados poria a ordem errada na tela por um instante,
  * ou ofereceria para começar uma vereda que a pessoa já tem pela metade — e
  * ela clicaria no cartão que estava no lugar do outro.
+ *
+ * A seção buscava os próprios dados e aparecia quando eles voltavam, que era
+ * depois das trilhas: ela nascia em cima de uma lista que a pessoa já estava
+ * lendo, e empurrava tudo para baixo. Hoje ela recebe tudo pronto do painel,
+ * que só se desenha inteiro — ver `Esqueleto`.
  */
 
 /*
@@ -142,22 +147,20 @@ function CartaoParaComecar({ c }: { c: ParaContinuar }) {
 }
 
 export default function ContinueAprendendo({
-  userId, progress, ultimaAtividade, liberada, carregando,
+  progress, ultimaAtividade, liberada, andamento, percursoDe, concluida, licoesFeitas,
 }: {
-  userId?: string;
   progress: ProgressMap;
   /** Quando cada trilha recebeu atividade pela última vez, pelo código dela. */
   ultimaAtividade: Record<string, string>;
   /** A trilha já passou do pré-requisito? A mesma regra dos cartões do painel. */
   liberada: (e: Specialty) => boolean;
-  /** O painel ainda está buscando as matrículas, que dão a ordem das trilhas. */
-  carregando: boolean;
+  /** O andamento de cada vereda — o mesmo `useVeredas` das veredas do painel. */
+  andamento: AndamentoDeVereda[];
+  percursoDe: (id: string) => PercursoDeVereda | undefined;
+  concluida: (id: string) => boolean;
+  /** As lições de trilha já vencidas, por código. */
+  licoesFeitas: Set<string>;
 }) {
-  const { andamento, percursoDe, concluida, carregando: carregandoVeredas } = useVeredas(userId);
-  const { licoesFeitas, loading: carregandoLicoes } = useLicoesConcluidas(userId);
-
-  if (carregando || carregandoVeredas || carregandoLicoes) return null;
-
   /* Liberada é a regra da tela da trilha inteira: o pré-requisito **e** as
      veredas essenciais. Oferecer para começar uma trilha que abriria trancada
      seria o cartão de "Começar" levando a um cadeado. */

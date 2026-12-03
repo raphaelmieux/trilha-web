@@ -18,15 +18,16 @@ import MarcaDaLicao from '../components/ui/MarcaDaLicao';
 import Emblema from '../components/ui/Emblema';
 import BotaoDeRequisitos from '../components/ui/BotaoDeRequisitos';
 import { CheckCircle2, Award, HardHat, Signpost } from 'lucide-react';
+import { EsqueletoDoPercurso } from '../components/ui/Esqueleto';
 import { MarcaEmTexto } from '../components/ui/BrandMark';
 
 export default function SpecialtyPage() {
   const { code } = useParams<{ code: string }>();
   const { profile } = useAuth();
   const specialty = code ? getSpecialty(code) : undefined;
-  const { progress } = useRequirementProgress(profile?.id);
-  const { licoesFeitas: feitas } = useLicoesConcluidas(profile?.id);
-  const { getByCurriculum } = useCertifications(profile?.id);
+  const { progress, loading: carregandoProgresso } = useRequirementProgress(profile?.id);
+  const { licoesFeitas: feitas, loading: carregandoLicoes } = useLicoesConcluidas(profile?.id);
+  const { getByCurriculum, loading: carregandoCertificados } = useCertifications(profile?.id);
   const cert = specialty ? getByCurriculum(specialty.code) : undefined;
 
   /*
@@ -53,7 +54,7 @@ export default function SpecialtyPage() {
     não tem — só vale onde o requisito supõe um conhecimento que a trilha não
     ensina em lugar nenhum. Ver `curriculum/recomendacoes.ts`.
   */
-  const { andamento } = useVeredas(profile?.id);
+  const { andamento, carregando: carregandoVeredas } = useVeredas(profile?.id);
   const veredasFeitas = andamento.filter(a => a.concluida).map(a => a.id);
   const recomendadas = specialty ? recomendacoesDaTrilha(specialty.code) : [];
   const faltando = specialty ? veredasQueFaltam(specialty.code, veredasFeitas) : [];
@@ -103,7 +104,17 @@ export default function SpecialtyPage() {
       <Link to="/" className="btn-primary mt-6 inline-flex">Voltar ao Início</Link>
     </div>
   );
-  if (!profile) return null;
+  /*
+    A trilha aparece inteira, ou não aparece.
+
+    Cada parte chegava no seu tempo: as lições marcadas como feitas, o
+    certificado no cabeçalho e o aviso de vereda que segura a trilha surgiam
+    depois da página, e o aviso empurrava a lista para baixo. Enquanto falta
+    alguma coisa, a tela é o esqueleto dela — ver `Esqueleto`.
+  */
+  if (!profile || carregandoProgresso || carregandoLicoes || carregandoCertificados || carregandoVeredas) {
+    return <EsqueletoDoPercurso rotulo="Abrindo a trilha..." />;
+  }
 
   /*
     A trava por vereda usa a mesma tela do pré-requisito de trilha, e não uma

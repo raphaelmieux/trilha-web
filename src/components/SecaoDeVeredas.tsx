@@ -4,8 +4,7 @@ import { ChevronDown, ChevronUp, HardHat, Lock } from 'lucide-react';
 import {
   VEREDAS, veredasAbertas, veredasPorFamilia, licoesDaVereda,
   veredasQueFaltamAntes, type Vereda, textoDaOrigem } from '../curriculum/veredas';
-import { useVeredas, type AndamentoDeVereda } from '../hooks/useVeredas';
-import { useCertifications } from '../hooks/useCertifications';
+import type { AndamentoDeVereda } from '../hooks/useVeredas';
 import { nomeCompleto } from '../types';
 import { coresDoProgresso, corDoPercentual } from '../lib/coresDoProgresso';
 import Emblema from './ui/Emblema';
@@ -151,11 +150,20 @@ function CardDaVereda({ v, andamento, faltam, cert }: {
 */
 const NO_RESUMO = 4;
 
-export default function SecaoDeVeredas({ userId }: { userId?: string }) {
-  const { andamento, concluida } = useVeredas(userId);
-  /* O mesmo gancho do painel: a vereda emite Token.Web() pela mesma tabela, e
+/*
+  Os dados chegam do painel, e não de ganchos próprios.
+
+  A seção buscava o andamento e os certificados sozinha, e aparecia quando a
+  sua consulta voltava — com o painel já desenhado em volta dela. Hoje o painel
+  busca uma vez, espera tudo, e só então se desenha inteiro.
+*/
+export default function SecaoDeVeredas({ andamento, concluida, getByCurriculum }: {
+  andamento: AndamentoDeVereda[];
+  concluida: (id: string) => boolean;
+  /* O mesmo de todo o painel: a vereda emite Token.Web() pela mesma tabela, e
      `getByCurriculum` acha o dela pelo `code`, que é o que a emissão grava. */
-  const { getByCurriculum } = useCertifications(userId);
+  getByCurriculum: (code: string) => Certification | undefined;
+}) {
   /*
     ── Trinta e duas de uma vez é um muro, não um convite ───────────────────
 

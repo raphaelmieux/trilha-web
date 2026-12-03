@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
@@ -7,13 +7,15 @@ import { getOpenSpecialties } from '../curriculum';
 import { veredasAbertas, licoesDaVereda } from '../curriculum/veredas';
 import { percursoVazio, type PercursoDeVereda } from '../lib/veredas';
 import type { ProgressMap } from '../lib/progress';
+/* Os dados chegam prontos do painel — é ele quem espera tudo, ver
+   `DashboardPage.test.tsx`. */
+import ContinueAprendendo from './ContinueAprendendo';
 
 /*
   A seção do topo do painel, desenhada.
 
   A regra mora em `lib/continuar.ts` e tem as travas dela. Aqui fica o que só a
-  tela pode errar: aparecer vazia para quem nunca começou, aparecer antes de os
-  dados chegarem (com a ordem errada por um instante), o cartão levar a outro
+  tela pode errar: aparecer vazia para quem nunca começou, o cartão levar a outro
   lugar que não a próxima lição, e o grupo com algo pela metade ganhar também
   um cartão de começar.
 */
@@ -23,24 +25,9 @@ declare global {
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const estado = vi.hoisted(() => ({
+const estado = {
   percurso: {} as Record<string, PercursoDeVereda>,
-  carregandoVeredas: false,
-}));
-
-vi.mock('../hooks/useVeredas', () => ({
-  useVeredas: () => ({
-    andamento: [],
-    percursoDe: (id: string) => estado.percurso[id],
-    concluida: () => true,
-    carregando: estado.carregandoVeredas,
-  }),
-}));
-vi.mock('../hooks/useLicoesConcluidas', () => ({
-  useLicoesConcluidas: () => ({ licoesFeitas: new Set<string>(), loading: false }),
-}));
-
-const { default: ContinueAprendendo } = await import('./ContinueAprendendo');
+};
 
 const trilha = getOpenSpecialties()[0];
 const vereda = veredasAbertas().find(v => licoesDaVereda(v).length > 1)!;
@@ -49,13 +36,14 @@ const [primeira, segunda] = licoesDaVereda(vereda);
 let container: HTMLDivElement;
 let root: Root;
 
-const desenhar = (props: { ultimaAtividade?: Record<string, string>; carregando?: boolean; progress?: ProgressMap } = {}) => {
+const desenhar = (props: { ultimaAtividade?: Record<string, string>; progress?: ProgressMap } = {}) => {
   act(() => {
     root.render(
       <MemoryRouter>
-        <ContinueAprendendo userId="u1" progress={props.progress ?? {}}
+        <ContinueAprendendo progress={props.progress ?? {}}
           ultimaAtividade={props.ultimaAtividade ?? {}} liberada={() => true}
-          carregando={props.carregando ?? false} />
+          andamento={[]} percursoDe={id => estado.percurso[id]} concluida={() => true}
+          licoesFeitas={new Set<string>()} />
       </MemoryRouter>,
     );
   });
@@ -66,7 +54,6 @@ beforeEach(() => {
   document.body.appendChild(container);
   root = createRoot(container);
   estado.percurso = {};
-  estado.carregandoVeredas = false;
 });
 
 afterEach(() => {
@@ -92,12 +79,6 @@ describe('Continue aprendendo', () => {
     expect(cartaoDe(vereda.code)?.getAttribute('href'))
       .toBe(`/vereda/${vereda.code}?licao=${encodeURIComponent(primeira.id)}`);
     expect(container.textContent).toContain('Começar');
-  });
-
-  it('não aparece enquanto o painel carrega, mesmo com algo pela metade', () => {
-    estado.percurso = { [vereda.id]: { ...percursoVazio(), licoes: new Set([primeira.id]) } };
-    desenhar({ carregando: true });
-    expect(container.textContent).toBe('');
   });
 
   it('leva a vereda pela metade direto à próxima lição', () => {

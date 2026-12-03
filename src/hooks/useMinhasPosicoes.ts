@@ -24,12 +24,23 @@ export interface PosicaoNoRanking {
  */
 export function useMinhasPosicoes(userId: string | undefined, participando: boolean) {
   const [posicoes, setPosicoes] = useState<PosicaoNoRanking[]>([]);
-  const [loading, setLoading] = useState(true);
+  /*
+    Para qual pergunta a resposta guardada vale.
+
+    Um `loading` solto mentia por um quadro: o painel descobre se a pessoa
+    participa do ranking **depois** de montar, e no quadro em que
+    `participando` vira verdadeiro o `loading` ainda era o `false` da
+    pergunta anterior ("não participa, nada a buscar"). O painel, que espera
+    tudo chegar para se desenhar inteiro, se desenhava sem a colocação e logo
+    em seguida voltava ao esqueleto. Comparar a chave fecha esse quadro.
+  */
+  const chave = `${userId ?? ''}:${participando}`;
+  const [respondida, setRespondida] = useState<string | null>(null);
+  const loading = respondida !== chave;
 
   useEffect(() => {
-    if (!userId || !participando) { setPosicoes([]); setLoading(false); return; }
+    if (!userId || !participando) { setPosicoes([]); setRespondida(chave); return; }
     let ativo = true;
-    setLoading(true);
 
     (async () => {
       const resultados = await Promise.all(
@@ -42,11 +53,11 @@ export function useMinhasPosicoes(userId: string | undefined, participando: bool
       );
       if (!ativo) return;
       setPosicoes(resultados);
-      setLoading(false);
+      setRespondida(chave);
     })();
 
     return () => { ativo = false; };
-  }, [userId, participando]);
+  }, [userId, participando, chave]);
 
   return { posicoes, loading };
 }

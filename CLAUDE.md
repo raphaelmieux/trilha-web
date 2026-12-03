@@ -5065,6 +5065,16 @@ o pedido que o componente faz e com que argumentos, com a propriedade declarada
 no teste para a guarda ter o que escrever. Quem viu o defeito foi o Chromium,
 como no `float` em item de flex e no `\t` colapsado.
 
+**E a tela que troca sem trocar de caminho chama o mesmo conserto.** A lição
+da vereda abre por estado dentro de `/vereda/:code`, então nem a entrada nem
+a saída mudam o caminho, e o `AoTopoAoNavegar` nunca disparava ali: quem
+terminava uma teoria lida até o fim voltava para a lista da vereda rolada até
+a metade, e quem abria uma lição do pé da lista entrava nela pela metade. A
+conta saiu do componente para `useAoTopo(chave)`, com os três detalhes
+escritos lá, e a `VeredaPage` a chama com a lição aberta. Tela nova que troca
+de conteúdo por estado chama `useAoTopo` com a chave do que está aberto — o
+`App` não tem como saber dela.
+
 **"Continue aprendendo" é uma fila só, e leva à lição.** O painel lista tudo
 o que existe — treze trilhas por família, cinquenta e uma veredas —, e quem
 está no meio de três coisas tinha de achar as três ali e, dentro de cada uma,
@@ -5079,8 +5089,35 @@ que ele promete. A próxima é a **primeira por fazer** na ordem do currículo, 
 não a seguinte à última feita — quem pulou a lição 1 tem a 1 por fazer. Na
 vereda, que abre lição por estado, o endereço ganhou `?licao=<id>`, lido só na
 montagem e tirado ao sair: sem isso, recarregar reabriria a lição de que a
-pessoa acabou de sair. E a seção some enquanto o painel carrega, porque
-desenhar com metade dos dados poria a ordem errada na tela por um instante.
+pessoa acabou de sair.
+
+**A tela de carregamento é o esqueleto da tela, e a página entra inteira.**
+O painel se desenhava aos pedaços: as trilhas logo, e o "Continue
+aprendendo" — que mora **em cima** delas — bem depois, empurrando para baixo
+a lista que a pessoa já estava lendo, às vezes no instante do clique. Os
+contadores trocavam de 0 para o número de verdade, e a colocação no ranking
+surgia embaixo do nome. Nada estourava: toda parte terminava certa, e o
+caminho até lá era o defeito.
+
+Hoje toda espera é um esqueleto (`components/ui/Esqueleto.tsx`): blocos
+cinzas na forma do que vem, com o rótulo para o leitor de tela e o brilho
+parado para quem pediu menos movimento. E a tela que depende de várias
+consultas espera **todas** antes de se desenhar: o painel, a trilha, a
+vereda, a Faixa, o relatório e o perfil. Por isso o "Continue aprendendo" e
+as veredas do painel deixaram de buscar os próprios dados — recebem do
+painel, que busca uma vez e põe tudo na mesma conta de `pronto`. Gancho novo
+no painel entra nessa conta, senão a seção dele volta a chegar atrasada;
+`DashboardPage.test.tsx` cobra uma por uma.
+
+O `loading` de um gancho tem de valer para a pergunta de agora. O de
+`useMinhasPosicoes` era o `false` da pergunta anterior no quadro em que o
+painel descobria que a pessoa participa do ranking, e o painel se desenhava
+sem a colocação e voltava ao esqueleto no quadro seguinte. Ele guarda para
+qual chave a resposta vale.
+
+A espera é só a primeira: o `recarregar` da vereda e o `refresh` dos
+certificados não ligam `loading` de novo, e é de propósito — voltar de um
+laboratório não deve apagar a lista para redesenhá-la.
 
 **E o grupo parado oferece o próximo passo.** Só o que está pela metade
 deixava de fora quem terminou uma coisa e não começou a seguinte: concluir a
@@ -7084,8 +7121,11 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/lib/relatorioEmPdf.test.ts` | conquista sem data dizendo-se a primeira, ou sumário reservando menos folhas do que tem entradas |
 | `src/lib/continuar.test.ts` | trilha terminada na fila, próxima lição que pula a que faltou, ou a mais antiga no topo |
 | `src/lib/continuar.test.ts` | grupo parado sem o próximo passo, próximo passo trancado, grupo de trilha e de vereda de mesmo nome contados como um, o rótulo Fina Arte mudando a família e o código do Mestrado, ou divergindo do nome do Mestrado |
-| `src/components/ContinueAprendendo.test.tsx` | seção que aparece antes de os dados chegarem, cartão que não leva à próxima lição, ou grupo com algo pela metade ganhando também um de começar |
+| `src/components/ContinueAprendendo.test.tsx` | cartão que não leva à próxima lição, ou grupo com algo pela metade ganhando também um de começar |
+| `src/pages/DashboardPage.test.tsx` | painel desenhado com alguma consulta ainda no ar, ou "Continue aprendendo" chegando depois das trilhas |
+| `src/hooks/useMinhasPosicoes.test.tsx` | posição no ranking dizendo "pronto" com a resposta da pergunta anterior |
 | `src/pages/VeredaPage.test.tsx` | `?licao=` ignorado, que manda o "Continuar" para a lista, ou deixado no endereço depois de sair |
+| `src/pages/VeredaPage.test.tsx` | lição da vereda que abre ou fecha sem voltar ao topo, ou lista desenhada antes de o percurso chegar |
 | `src/components/AoTopoAoNavegar.test.tsx` | tela que abre na rolagem da anterior, com o título acima da dobra |
 | `src/components/AoTopoAoNavegar.test.tsx` | troca de página que desliza, ou que vai ao topo quando só a busca muda |
 | `src/components/AoTopoAoNavegar.test.tsx` | ir ao topo escrito numa página em vez do `App`, que conserta uma e deixa doze |
