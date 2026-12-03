@@ -4,7 +4,8 @@ import { supabase } from '../lib/supabase';
 import { type CertificadoVerificado } from '../types';
 import { Download, ArrowLeft, Loader2 } from 'lucide-react';
 import StatusBadge from '../components/ui/StatusBadge';
-import { LoadingState, ErrorState } from '../components/ui/PageState';
+import { ErrorState } from '../components/ui/PageState';
+import { EsqueletoDePagina } from '../components/ui/Esqueleto';
 import CertificateCanvas from '../components/CertificateCanvas';
 import { exportCertificatePdf } from '../lib/pdf';
 import { comoCertificadoVerificado } from '../lib/certificados';
@@ -49,7 +50,7 @@ export default function CertificatePage() {
     return () => { vivo = false; };
   }, [code]);
 
-  if (loading) return <LoadingState label="Carregando certificado..." />;
+  if (loading) return <EsqueletoDePagina rotulo="Carregando certificado..." blocos={2} />;
   if (error) return (
     <div className="text-center py-8">
       <ErrorState message={error} />

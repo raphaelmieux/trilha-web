@@ -4,6 +4,7 @@ import AvisoDeVersao from './components/ui/AvisoDeVersao';
 import AvisoDeConquista from './components/AvisoDeConquista';
 import CodigoFonte from './components/ui/CodigoFonte';
 import AoTopoAoNavegar from './components/AoTopoAoNavegar';
+import { EsqueletoDePagina } from './components/ui/Esqueleto';
 import { AuthProvider } from './context/AuthProvider';
 import { useAuth } from './context/AuthContext';
 import { percursoAtual } from './lib/navegacao';
@@ -24,13 +25,11 @@ import { useEffect, useRef, useState } from 'react';
 import { LogOut, Home, Map, FileText, Award, ShieldCheck, User, Podium, Ribbon, Menu, X, ChevronDown } from 'lucide-react';
 
 /* Enquanto a sessão guardada ainda está sendo lida, as duas guardas abaixo
-   esperam com a mesma tela — decidir antes seria decidir sem saber. */
+   esperam com a mesma tela — decidir antes seria decidir sem saber. A espera
+   é o esqueleto de uma página, como toda espera da plataforma: ver
+   `Esqueleto`. */
 function Carregando() {
-  return (
-    <div className="min-h-screen flex items-center justify-center">
-      <p style={{ color: 'var(--color-text-dim)' }}>Carregando...</p>
-    </div>
-  );
+  return <EsqueletoDePagina rotulo="Carregando..." />;
 }
 
 function ProtectedRoute({ children }: { children: React.ReactNode }) {

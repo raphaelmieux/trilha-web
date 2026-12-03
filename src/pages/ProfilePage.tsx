@@ -11,6 +11,7 @@ import { mensagemDoErro } from '../lib/authErrors';
 import AdminPage from './AdminPage';
 import type { FormaDeNome } from '../types';
 import MeuDicionario from '../components/MeuDicionario';
+import { EsqueletoDePagina } from '../components/ui/Esqueleto';
 
 /* A união mora em types/index.ts, ao lado do CHECK que a sustenta. */
 type PrivacyForm = FormaDeNome;
@@ -65,6 +66,10 @@ export default function ProfilePage() {
   const [profileSaved, setProfileSaved] = useState(false);
   const [passwordSaved, setPasswordSaved] = useState(false);
   const [error, setError] = useState('');
+  /* As duas chaves de privacidade nasciam desligadas e ligavam quando a
+     consulta voltava — quem as tinha ligado via o interruptor mudar sozinho.
+     A página espera por elas, ver o esqueleto logo abaixo. */
+  const [preferenciasLidas, setPreferenciasLidas] = useState(false);
 
   useEffect(() => {
     if (profile) {
@@ -92,11 +97,16 @@ export default function ProfilePage() {
       if (!vivo) return;
       setShowOnLeaderboard(data?.show_on_leaderboard || false);
       setShowClub(data?.show_club_publicly || false);
+      setPreferenciasLidas(true);
     })();
     return () => { vivo = false; };
   }, [profile]);
 
-  if (!profile) return null;
+  /* A página aparece inteira, ou não aparece: os interruptores e a contagem
+     de conquistas mudariam debaixo dos olhos de quem já estava lendo. */
+  if (!profile || !preferenciasLidas || badgesLoading) {
+    return <EsqueletoDePagina rotulo="Abrindo o perfil..." blocos={4} />;
+  }
 
   const handleToggleClub = async (value: boolean) => {
     setSavingLeaderboard(true);
@@ -499,11 +509,9 @@ export default function ProfilePage() {
           <Medal className="w-5 h-5" style={{ color: 'var(--color-secondary)' }} /> Minhas Conquistas
         </span>
         <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
-          {badgesLoading
-            ? 'contando...'
-            : badges.length === 0
-              ? 'ver a faixa'
-              : `${badges.length} na faixa`}
+          {badges.length === 0
+            ? 'ver a faixa'
+            : `${badges.length} na faixa`}
         </span>
       </Link>
 

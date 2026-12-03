@@ -1,5 +1,5 @@
-import { useLayoutEffect } from 'react';
 import { useLocation } from 'react-router-dom';
+import { useAoTopo } from '../hooks/useAoTopo';
 
 /**
  * Toda tela abre no começo dela.
@@ -24,44 +24,18 @@ import { useLocation } from 'react-router-dom';
  * lugar nenhum — só quem vem rolado a vê. E já havia começado a acontecer: a
  * `LessonPage` tinha a conta dela sozinha (no "refazer", que é outra coisa e
  * continua lá) e as outras doze telas não tinham nenhuma.
- *
- * ── Três detalhes que erram calado ───────────────────────────────────────
  */
 export default function AoTopoAoNavegar() {
   /*
     Só o caminho, e não a busca. Mudar um filtro ou uma aba pela query não é
     trocar de página, e jogar a pessoa para o topo a cada ajuste faria ela
     perder o lugar em que estava lendo — é o contrário do conserto.
+
+    A tela que troca de conteúdo sem trocar de caminho — a lição da vereda,
+    que abre por estado — chama `useAoTopo` ela mesma, com a chave do que
+    está aberto. Os três detalhes que erram calado moram lá.
   */
   const { pathname } = useLocation();
-
-  /*
-    `useLayoutEffect`, e não `useEffect`: o layout corre **antes** de pintar.
-    Com o efeito comum há um quadro em que a tela nova aparece na rolagem
-    antiga e salta em seguida — um pisca que parece defeito, e que aparece
-    justamente nas páginas longas, que são as que precisam do conserto.
-  */
-  useLayoutEffect(() => {
-    /*
-      `scrollRestoration: 'manual'` tira do navegador a restauração do voltar.
-      Sem isso ele devolve a rolagem antiga **depois** do nosso efeito, e o
-      conserto funcionaria para a frente e falharia no botão voltar — de
-      maneira intermitente, que é a pior forma de falhar.
-    */
-    if ('scrollRestoration' in window.history) window.history.scrollRestoration = 'manual';
-
-    /*
-      `behavior: 'instant'` escrito, e não omitido: omitido, ele obedece ao
-      `scroll-behavior` da folha, e o dia em que alguém escrever
-      `scroll-behavior: smooth` ali a troca de página passa a **deslizar**
-      dois mil pixels por um conteúdo que já não é o da tela em que se está.
-      Instantâneo também é o certo para quem pediu menos movimento.
-
-      Suave continua certo onde é gesto da pessoa dentro da mesma página — o
-      "refazer" da lição —, e é por isso que aquele não vem para cá.
-    */
-    window.scrollTo?.({ top: 0, left: 0, behavior: 'instant' });
-  }, [pathname]);
-
+  useAoTopo(pathname);
   return null;
 }

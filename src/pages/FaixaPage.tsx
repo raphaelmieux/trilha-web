@@ -7,7 +7,7 @@ import Faixa from '../components/faixa/Faixa';
 import CertificadoNaParede from '../components/faixa/CertificadoNaParede';
 import ExplicacaoDaInsignia from '../components/ui/ExplicacaoDaInsignia';
 import LugarVazioNaFaixa from '../components/faixa/LugarVazioNaFaixa';
-import { LoadingState } from '../components/ui/PageState';
+import { EsqueletoDePagina } from '../components/ui/Esqueleto';
 import { Download } from 'lucide-react';
 import { gruposDaFaixa } from '../lib/faixa/catalogoDaFaixa';
 import { empacotarFaixa, type PecaPosta } from '../lib/faixa/empacotarFaixa';
@@ -53,7 +53,9 @@ export default function FaixaPage() {
   useEmissaoDoMe006(profile?.id, conquistadas.has(INSIGNIA_DO_ME006), certifications.filter(c => c.curriculum_code === ME006).length > 0,
     carregandoCerts, refresh);
 
-  if (loading) return <LoadingState label="Abrindo a faixa..." />;
+  /* Os certificados entram na espera: sem eles o patch de uma trilha revogada
+     nasceria aceso e apagaria em seguida. */
+  if (loading || carregandoCerts) return <EsqueletoDePagina rotulo="Abrindo a faixa..." blocos={2} />;
 
   /* A peça vazia abre o que falta; a cheia, o que rendeu. A pergunta é a do
      desenho — o estado —, e não "há certificado?": uma trilha concluída e

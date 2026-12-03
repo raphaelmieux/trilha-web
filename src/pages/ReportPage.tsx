@@ -14,7 +14,7 @@ import { comMarca } from '../components/ui/comMarca';
 import { montarRelatorioDeVeredas } from '../lib/relatorioDeVeredas';
 import { montarSecaoDoMe006, notaDeAnexo } from '../lib/relatorioDoMestrado';
 import { buildSpecialtyNarrative, buildClosingParagraph, buildBadgeParagraph, type LabEvidence } from '../lib/reportNarrative';
-import { LoadingState } from '../components/ui/PageState';
+import { EsqueletoDePagina } from '../components/ui/Esqueleto';
 import CertificateCanvas from '../components/CertificateCanvas';
 import BadgeIcon from '../components/ui/BadgeIcon';
 import { exportReportPdf, type ReportSection } from '../lib/pdf';
@@ -36,7 +36,7 @@ export default function ReportPage() {
   const { progress, loading: progressLoading } = useRequirementProgress(profile?.id);
   const { certifications, loading: certsLoading } = useCertifications(profile?.id);
   const { badges, loading: badgesLoading } = useBadges(profile?.id);
-  const { andamento, percursoDe } = useVeredas(profile?.id);
+  const { andamento, percursoDe, carregando: veredasLoading } = useVeredas(profile?.id);
   const [lessonAttempts, setLessonAttempts] = useState<Pick<Tabela<'lesson_attempts'>, 'score' | 'total'>[]>([]);
   const [evidence, setEvidence] = useState<LabEvidence>({});
   /* Os relatórios escritos nos laboratórios de redação, por código de trilha.
@@ -50,7 +50,9 @@ export default function ReportPage() {
   const [attemptsLoading, setAttemptsLoading] = useState(true);
   const [exporting, setExporting] = useState(false);
   const [exportError, setExportError] = useState('');
-  const loading = progressLoading || certsLoading || attemptsLoading || badgesLoading;
+  /* As veredas entram na espera: sem elas a seção de veredas do relatório
+     nasceria vazia e apareceria depois, empurrando o resto do documento. */
+  const loading = progressLoading || certsLoading || attemptsLoading || badgesLoading || veredasLoading;
 
   useEffect(() => {
     if (!profile) return;
@@ -168,8 +170,7 @@ export default function ReportPage() {
       return base.includes(code) ? base.filter(c => c !== code) : [...base, code];
     });
 
-  if (!profile) return null;
-  if (loading) return <LoadingState label="Montando relatório..." />;
+  if (!profile || loading) return <EsqueletoDePagina rotulo="Montando relatório..." blocos={4} />;
 
   const today = new Date().toLocaleDateString('pt-BR', {
     day: '2-digit', month: 'long', year: 'numeric',

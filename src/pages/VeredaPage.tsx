@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CircleAlert, Play, Lock, HardHat } from 'lucide-react';
 import { useFecharAoNavegar } from '../hooks/useFecharAoNavegar';
+import { useAoTopo } from '../hooks/useAoTopo';
+import { EsqueletoDoPercurso } from '../components/ui/Esqueleto';
 import { useAuth } from '../context/AuthContext';
 import { NOME_DO_TIPO, nomeCompleto } from '../types';
 import {
@@ -113,6 +115,29 @@ export default function VeredaPage() {
     trocar. Ver `useFecharAoNavegar`.
   */
   useFecharAoNavegar(() => { if (aberta !== null) void fechar(); });
+
+  /*
+    Abrir e fechar uma lição é trocar de tela, e a tela nova começa no topo.
+
+    A lição não tem endereço próprio — abre por estado aqui dentro —, então o
+    `AoTopoAoNavegar` do `App`, que olha o caminho, não via nem a entrada nem a
+    saída. Quem terminava uma teoria lida até o fim e voltava caía na lista da
+    vereda rolada até a metade, com o título e o progresso acima da dobra; e
+    quem abria uma lição do pé da lista entrava nela pela metade.
+  */
+  useAoTopo(aberta);
+
+  /*
+    E a vereda aparece inteira, ou não aparece.
+
+    Enquanto o percurso e os certificados não voltam, a lista desenhava toda
+    lição por fazer, o percentual em "—" e nenhum Token.Web(), e depois trocava
+    tudo de uma vez — quem já tinha vencido metade via a vereda zerada por um
+    instante. A lição aberta pelo endereço espera junto: o que ela grava ao ser
+    vencida parte do percurso que ainda não chegou.
+  */
+  const esperando = !!vereda && !vereda.emConstrucao && !!profile?.id && (carregando || carregandoTokens);
+  if (esperando) return <EsqueletoDoPercurso rotulo="Abrindo a vereda..." />;
 
   if (!vereda) {
     return (
