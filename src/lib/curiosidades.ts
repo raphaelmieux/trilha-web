@@ -113,15 +113,92 @@ export { EVENTOS_DAS_CURIOSIDADES };
 
 interface Lido { e: EventoDeAtividade; quando: string; t: number; dia: string; m: Record<string, unknown> }
 
+/** Os eventos em ordem, cada um já com o dia de Brasília e a metadata lida. */
+function lerHistoria(entrada: EntradaDasCuriosidades) {
+  const lidos: Lido[] = entrada.eventos
+    .filter(e => !!e.created_at)
+    .map(e => ({ e, quando: e.created_at as string, t: Date.parse(e.created_at as string), dia: diaEmBrasilia(e.created_at as string), m: objeto(e.metadata) }))
+    .sort((a, b) => a.t - b.t);
+  const daVereda = (x: Lido) => {
+    if (x.e.event_type !== 'vereda_teoria' && x.e.event_type !== 'vereda_laboratorio') return undefined;
+    const vereda = texto(x.m.vereda) ?? texto(x.m.trilha), licao = texto(x.m.licao);
+    return vereda && licao ? LICAO.get(`${vereda}/${licao}`) : undefined;
+  };
+  const labDeVereda = (x: Lido) => (x.e.event_type === 'vereda_laboratorio' ? daVereda(x) : undefined);
+  return { lidos, daVereda, labDeVereda };
+}
+
+/*
+  As curiosidades que se enchem aos poucos: um conjunto que cresce evento a
+  evento até chegar a um número.
+
+  Moram numa tabela só porque duas perguntas leem a mesma conta — "já chegou?",
+  que é a regra, e "quanto falta?", que é o lugar vazio da Faixa. Escritas
+  duas vezes, a Faixa diria "faltam dois dias da semana" a quem a regra já
+  tinha dado a insígnia, ou o contrário.
+*/
+interface Contagem {
+  alvo: number;
+  /** O que se conta, no plural, para a tela dizer "faltam 4 dias da semana". */
+  unidade: string;
+  chave: (x: Lido) => string | undefined;
+  filtro?: (x: Lido) => boolean;
+  /** Quando o conjunto é fechado e do tamanho do alvo: cada item, com o nome que a tela escreve. */
+  universo?: readonly (readonly [chave: string, nome: string])[];
+}
+
+const DIAS_DA_SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+
+function contagens({ daVereda, labDeVereda }: ReturnType<typeof lerHistoria>): Record<string, Contagem> {
+  const programas = Object.entries(VEREDA_DO_PROGRAMA);
+  return {
+    semana_inteira: {
+      alvo: 7, unidade: 'dias da semana', chave: x => String(diaDaSemanaEmBrasilia(x.quando)),
+      universo: DIAS_DA_SEMANA.map((nome, i) => [String(i), nome] as const),
+    },
+    doze_meses: {
+      alvo: 12, unidade: 'meses', chave: x => x.dia.slice(5, 7),
+      universo: MESES.map((nome, i) => [String(i + 1).padStart(2, '0'), nome] as const),
+    },
+    mao_no_teclado: { alvo: 5, unidade: 'atalhos', chave: x => texto(x.m.atalho), filtro: x => x.e.event_type === EVENTOS_DAS_CURIOSIDADES.atalho },
+    rosa_dos_ventos: {
+      alvo: FAMILIAS_DE_VEREDA.size, unidade: 'famílias de vereda', chave: x => daVereda(x)?.familia,
+      universo: [...FAMILIAS_DE_VEREDA].map(f => [f, f] as const),
+    },
+    todas_as_janelas: {
+      alvo: programas.length, unidade: 'programas',
+      chave: x => { const l = labDeVereda(x); return l ? programas.find(([, vereda]) => vereda === l.vereda)?.[0] : undefined; },
+      universo: programas.map(([nome]) => [nome, nome] as const),
+    },
+    poliglota: { alvo: 5, unidade: 'linguagens', chave: x => { const l = labDeVereda(x); return l ? LINGUAGEM_DA_VEREDA[l.vereda] : undefined; } },
+  };
+}
+
+/** Quantas trilhas diferentes avançaram em cada semana, de domingo a sábado. */
+function frentesPorSemana(lidos: readonly Lido[]): { quando: string; quantas: number }[] {
+  const porSemana = new Map<number, Set<string>>();
+  const marcas: { quando: string; quantas: number }[] = [];
+  for (const x of lidos) {
+    if (!eventoDeModuloVencido(x.e)) continue;
+    const trilha = trilhaDoEvento(x.e);
+    if (!trilha) continue;
+    const domingo = instanteDoDia(x.dia) - diaDaSemanaEmBrasilia(x.quando) * DIA;
+    const s = porSemana.get(domingo) ?? new Set<string>();
+    s.add(trilha);
+    porSemana.set(domingo, s);
+    marcas.push({ quando: x.quando, quantas: s.size });
+  }
+  return marcas;
+}
+
 /**
  * As curiosidades alcançadas, cada uma com o instante em que foi alcançada
  * (`null` quando não há data que se possa afirmar).
  */
 export function curiosidadesConquistadas(entrada: EntradaDasCuriosidades): Map<string, string | null> {
-  const lidos: Lido[] = entrada.eventos
-    .filter(e => !!e.created_at)
-    .map(e => ({ e, quando: e.created_at as string, t: Date.parse(e.created_at as string), dia: diaEmBrasilia(e.created_at as string), m: objeto(e.metadata) }))
-    .sort((a, b) => a.t - b.t);
+  const historia = lerHistoria(entrada);
+  const { lidos, daVereda } = historia;
 
   const primeiro = (pred: (x: Lido) => boolean): Quando => lidos.find(pred)?.quando;
   const doTipo = (...tipos: string[]) => primeiro(x => tipos.includes(x.e.event_type));
@@ -137,14 +214,9 @@ export function curiosidadesConquistadas(entrada: EntradaDasCuriosidades): Map<s
     }
     return undefined;
   };
-  const daVereda = (x: Lido) => {
-    if (x.e.event_type !== 'vereda_teoria' && x.e.event_type !== 'vereda_laboratorio') return undefined;
-    const vereda = texto(x.m.vereda) ?? texto(x.m.trilha), licao = texto(x.m.licao);
-    return vereda && licao ? LICAO.get(`${vereda}/${licao}`) : undefined;
-  };
-  const labDeVereda = (x: Lido) => (x.e.event_type === 'vereda_laboratorio' ? daVereda(x) : undefined);
 
   const regras: Record<string, () => Quando> = {};
+  for (const [code, c] of Object.entries(contagens(historia))) regras[code] = () => quandoChegaA(c.alvo, c.chave, c.filtro);
 
   for (const [code, naData] of Object.entries(DATAS)) regras[code] = () => primeiro(x => naData(x.dia));
 
@@ -154,8 +226,6 @@ export function curiosidadesConquistadas(entrada: EntradaDasCuriosidades): Map<s
   regras.pessoa_da_tarde = () => primeiro(x => hora(x) >= 12 && hora(x) < 18);
   regras.noturno = () => primeiro(x => hora(x) >= 18);
   regras.fim_de_semana = () => primeiro(x => [0, 6].includes(diaDaSemanaEmBrasilia(x.quando)));
-  regras.semana_inteira = () => quandoChegaA(7, x => String(diaDaSemanaEmBrasilia(x.quando)));
-  regras.doze_meses = () => quandoChegaA(12, x => x.dia.slice(5, 7));
   regras.pausa_boa = () => {
     let anterior: Lido | undefined;
     for (const x of lidos) {
@@ -219,39 +289,16 @@ export function curiosidadesConquistadas(entrada: EntradaDasCuriosidades): Map<s
     return undefined;
   };
   regras.palavra_propria = () => entrada.primeiraPalavra ?? undefined;
-  regras.mao_no_teclado = () => quandoChegaA(5, x => texto(x.m.atalho), x => x.e.event_type === EVENTOS_DAS_CURIOSIDADES.atalho);
   regras.botao_direito = () => doTipo(EVENTOS_DAS_CURIOSIDADES.menu);
   regras.na_parede = () => doTipo(EVENTOS_DAS_CURIOSIDADES.tokenBaixado, EVENTOS_DAS_CURIOSIDADES.tokenImpresso);
   regras.relatorio_entregue = () => doTipo(EVENTOS_DAS_CURIOSIDADES.relatorio);
   regras.conferido = () => doTipo(EVENTOS_DAS_CURIOSIDADES.verificacao);
 
-  regras.rosa_dos_ventos = () => quandoChegaA(FAMILIAS_DE_VEREDA.size, x => daVereda(x)?.familia);
-  regras.tres_frentes = () => {
-    const porSemana = new Map<number, Set<string>>();
-    for (const x of lidos) {
-      if (!eventoDeModuloVencido(x.e)) continue;
-      const trilha = trilhaDoEvento(x.e);
-      if (!trilha) continue;
-      const domingo = instanteDoDia(x.dia) - diaDaSemanaEmBrasilia(x.quando) * DIA;
-      const s = porSemana.get(domingo) ?? new Set<string>();
-      s.add(trilha);
-      porSemana.set(domingo, s);
-      if (s.size >= 3) return x.quando;
-    }
-    return undefined;
-  };
+  regras.tres_frentes = () => frentesPorSemana(lidos).find(m => m.quantas >= 3)?.quando;
   regras.ponte = () => {
     const concluidas = new Set([...entrada.trilhasConcluidas, ...VEREDAS.filter(v => entrada.veredasConcluidas.includes(v.id)).map(v => v.code)]);
     return VEREDAS.some(v => entrada.veredasConcluidas.includes(v.id) && v.origem && concluidas.has(v.origem)) ? null : undefined;
   };
-  regras.todas_as_janelas = () => {
-    const programas = Object.entries(VEREDA_DO_PROGRAMA);
-    return quandoChegaA(programas.length, x => {
-      const l = labDeVereda(x);
-      return l ? programas.find(([, vereda]) => vereda === l.vereda)?.[0] : undefined;
-    });
-  };
-  regras.poliglota = () => quandoChegaA(5, x => { const l = labDeVereda(x); return l ? LINGUAGEM_DA_VEREDA[l.vereda] : undefined; });
 
   for (const s of CURIOSIDADES.filter(x => x.tema === 'segredo'))
     regras[s.code] = () => primeiro(x => x.e.event_type === EVENTOS_DAS_CURIOSIDADES.segredo && x.m.segredo === s.code);
@@ -264,3 +311,89 @@ export function curiosidadesConquistadas(entrada: EntradaDasCuriosidades): Map<s
   return alcancadas;
 }
 
+/* ── O que falta ────────────────────────────────────────────────────────── */
+
+export interface ContagemDaCuriosidade {
+  feito: number;
+  alvo: number;
+  unidade: string;
+  /** O conjunto inteiro, com o que já veio marcado — quando ele é fechado. */
+  itens?: { nome: string; feito: boolean }[];
+  /** O que já veio, quando o conjunto é aberto (as linguagens, os atalhos). */
+  vistos?: string[];
+}
+
+/**
+ * Quanto cada curiosidade de contagem já andou — a mesma conta da regra, lida
+ * até o fim em vez de parar no alvo. O lugar vazio da Faixa a usa para dizer
+ * o que falta: "faltam terça e sábado" é uma meta, "estude em todos os dias da
+ * semana" é só a definição.
+ *
+ * A das três frentes conta a semana de `hoje`, e não a melhor que já houve: a
+ * conta recomeça no domingo, e a pergunta útil é quantas faltam **nesta**.
+ */
+export function contagensDasCuriosidades(entrada: EntradaDasCuriosidades, hoje: string = diaEmBrasilia(new Date().toISOString())): Map<string, ContagemDaCuriosidade> {
+  const historia = lerHistoria(entrada);
+  const saida = new Map<string, ContagemDaCuriosidade>();
+  for (const [code, c] of Object.entries(contagens(historia))) {
+    const vistos = new Set<string>();
+    for (const x of historia.lidos) {
+      if (c.filtro && !c.filtro(x)) continue;
+      const k = c.chave(x);
+      if (k !== undefined) vistos.add(k);
+    }
+    saida.set(code, c.universo
+      ? { feito: Math.min(vistos.size, c.alvo), alvo: c.alvo, unidade: c.unidade, itens: c.universo.map(([k, nome]) => ({ nome, feito: vistos.has(k) })) }
+      : { feito: Math.min(vistos.size, c.alvo), alvo: c.alvo, unidade: c.unidade, vistos: [...vistos].sort((a, b) => a.localeCompare(b, 'pt-BR')) });
+  }
+  const domingo = instanteDoDia(hoje) - new Date(instanteDoDia(hoje)).getUTCDay() * DIA;
+  const nestaSemana = new Set<string>();
+  for (const x of historia.lidos) {
+    if (!eventoDeModuloVencido(x.e)) continue;
+    const t = instanteDoDia(x.dia);
+    if (t < domingo || t >= domingo + 7 * DIA) continue;
+    const trilha = trilhaDoEvento(x.e);
+    if (trilha) nestaSemana.add(trilha);
+  }
+  saida.set('tres_frentes', { feito: Math.min(nestaSemana.size, 3), alvo: 3, unidade: 'trilhas nesta semana', vistos: [...nestaSemana].sort() });
+  return saida;
+}
+
+const paraDia = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/**
+ * A próxima janela de uma curiosidade de calendário — a de hoje, se hoje já
+ * está dentro dela. Lida da mesma `DATAS` que a regra usa, dia a dia: escrever
+ * as datas de novo para a Faixa daria duas respostas no primeiro ajuste de
+ * semana.
+ *
+ * Varre quatro anos e um dia, que é o que o 29 de fevereiro pede. A do
+ * aniversário de faixa depende do primeiro dia de estudo, e por isso vem de
+ * `janelaDoAniversario`.
+ */
+export function proximaJanela(code: string, hoje: string): { de: string; ate: string } | undefined {
+  const naData = DATAS[code];
+  if (!naData) return undefined;
+  const inicio = instanteDoDia(hoje);
+  for (let i = 0; i <= 4 * 366; i++) {
+    const t = inicio + i * DIA;
+    if (!naData(paraDia(t))) continue;
+    let fim = t;
+    while (naData(paraDia(fim + DIA))) fim += DIA;
+    return { de: paraDia(t), ate: paraDia(fim) };
+  }
+  return undefined;
+}
+
+/** A janela do próximo aniversário de faixa: três dias para cada lado do dia em que se começou. */
+export function janelaDoAniversario(entrada: EntradaDasCuriosidades, hoje: string): { de: string; ate: string } | undefined {
+  const { lidos } = lerHistoria(entrada);
+  if (lidos.length === 0) return undefined;
+  const base = new Date(instanteDoDia(lidos[0].dia));
+  const agora = instanteDoDia(hoje);
+  for (let n = 1; n < 100; n++) {
+    const dia = Date.UTC(base.getUTCFullYear() + n, base.getUTCMonth(), base.getUTCDate());
+    if (dia + 3 * DIA >= agora) return { de: paraDia(Math.max(dia - 3 * DIA, agora)), ate: paraDia(dia + 3 * DIA) };
+  }
+  return undefined;
+}

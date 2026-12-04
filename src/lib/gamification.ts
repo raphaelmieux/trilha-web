@@ -3,7 +3,7 @@ import { getOpenSpecialties } from '../curriculum';
 import { laboratorioDoEvento } from './atividade';
 import { insigniasConquistadas, type ResumoDoDesbravador } from './insignias';
 import { veredasConcluidas, conquistasNasVeredas } from './veredas';
-import { curiosidadesConquistadas } from './curiosidades';
+import { curiosidadesConquistadas, type EntradaDasCuriosidades } from './curiosidades';
 import { xpDasVitorias } from './xp';
 import {
   diaEmBrasilia, horaEmBrasilia, diaDaSemanaEmBrasilia,
@@ -40,6 +40,18 @@ async function getCompletedRequirementCodes(userId: string): Promise<Set<string>
  * ou obrigaria a inventar histórico para essas pessoas.
  */
 export async function montarResumo(userId: string): Promise<ResumoDoDesbravador> {
+  return (await montarResumoEHistoria(userId)).resumo;
+}
+
+/**
+ * O resumo e a história de onde as curiosidades o tiraram.
+ *
+ * O lugar vazio da Faixa precisa das duas: o resumo diz quanto cada escada
+ * andou, e a história diz quanto cada curiosidade de contagem andou. As duas
+ * saem desta passada, e não de outra consulta, porque o "falta um" da Faixa e
+ * o "chegou" de `evaluateBadges` têm de ler a mesma coisa.
+ */
+export async function montarResumoEHistoria(userId: string): Promise<{ resumo: ResumoDoDesbravador; historia: EntradaDasCuriosidades }> {
   const completed = await getCompletedRequirementCodes(userId);
 
   const [tentativas, eventos, certificados, dicionario] = await Promise.all([
@@ -128,7 +140,7 @@ export async function montarResumo(userId: string): Promise<ResumoDoDesbravador>
   */
   const naVereda = conquistasNasVeredas(eventos.data ?? []);
   const veredas = veredasConcluidas(eventos.data ?? []);
-  const curiosidades = curiosidadesConquistadas({
+  const historia: EntradaDasCuriosidades = {
     eventos: eventos.data ?? [],
     tentativas: (tentativas.data ?? []).map(t => ({
       lesson_id: t.lesson_id as string, passed: !!t.passed,
@@ -137,9 +149,10 @@ export async function montarResumo(userId: string): Promise<ResumoDoDesbravador>
     primeiraPalavra: (dicionario.data?.[0]?.criada_em as string | undefined) ?? null,
     trilhasConcluidas: trilhas,
     veredasConcluidas: veredas,
-  });
+  };
+  const curiosidades = curiosidadesConquistadas(historia);
 
-  return {
+  const resumo: ResumoDoDesbravador = {
     requisitos: completed.size + naVereda.requisitos,
     licoes: licoes.size + naVereda.licoes,
     /* A teoria de vereda feita sem errar conta junto, como a lição de trilha. */
@@ -171,6 +184,7 @@ export async function montarResumo(userId: string): Promise<ResumoDoDesbravador>
     curiosidades,
     laboratoriosDeVereda: naVereda.laboratoriosDeVereda,
   };
+  return { resumo, historia };
 }
 
 // Called after every lesson/lab/exam completion and every streak update (see
