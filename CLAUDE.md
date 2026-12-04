@@ -501,6 +501,29 @@ forma dele seria metade da resposta —, e o cartão dele diz "Segredo" e a dica
 sem nome, sem família e sem caminho. `lugarVazio.test.ts` confere todo segredo
 do catálogo.
 
+**E o lugar vazio diz quanto falta, e não só o que é.** "Concluir a trilha
+inteira" era a mesma frase para quem tinha feito onze das doze lições e para
+quem nunca abriu a trilha, e "quanto falta?" ficava para a pessoa contar
+abrindo trilha por trilha. Com o progresso da pessoa (`useProgressoDaFaixa`),
+o cartão mostra a barra com o número, os módulos com o que falta em cada um
+(cada um é link para a primeira lição que falta nele), o que tranca antes —
+pré-requisito, veredas essenciais, veredas exigidas — e um botão até a
+**próxima lição**, e não até a capa. Com tranca, o botão some: levaria a uma
+lição que abre fechada. O laboratório leva à lição dele; o degrau, ao número
+da escada; o Mestrado, a cada trilha que falta; a curiosidade de contagem, ao
+que já veio ("faltam terça e sábado"); a de calendário, à próxima janela.
+
+Nenhuma conta é escrita de novo. A da trilha e da vereda é a de `continuar.ts`,
+a do degrau é a `medir` da escada, e a da curiosidade é a da própria regra: as
+contagens moram numa tabela só em `curiosidades.ts`, lida por
+`curiosidadesConquistadas` ("chegou?") e por `contagensDasCuriosidades`
+("quanto falta?"), e a janela de calendário (`proximaJanela`) varre a mesma
+`DATAS`. Duas cópias diriam "falta um" a quem a regra já premiou. O resumo e
+a história saem de `montarResumoEHistoria`, a mesma passada de
+`evaluateBadges`. Sem o progresso — antes de ele chegar, ou sem ninguém
+entrado — o cartão diz o que dizia, e nenhum número é inventado; o segredo
+continua sem número nenhum.
+
 **A arte dos pins de curiosidade mora em `public/assets/pins/<code>.png`**, e o
 nome do arquivo é o código, com sublinhado: a primeira leva chegou com
 `arquivo-escondido.png`, que a Faixa nunca pediria. Todo pin cabe num quadrado
@@ -7492,6 +7515,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/lib/formaDoPin.test.ts` | arte de pin com nome que não é código de curiosidade, segredo sem arte, arte maior que a tela regular sem o tamanho declarado, ou declarado diferente do arquivo, ou menor que o pin-padrão, ou pin com destaque que ninguém decidiu |
 | `src/lib/faixa/empacotarFaixa.test.ts` | pin de curiosidade encostando no vizinho do mesmo cacho |
 | `src/lib/faixa/lugarVazio.test.ts` | lugar vazio sem dizer como se conquista, segredo vazio que entrega o nome, ou Mestrado que não lista o que falta |
+| `src/lib/faixa/lugarVazio.test.ts` | lugar vazio que não leva à próxima lição, que oferece lição atrás de uma tranca, que inventa número sem progresso, ou janela de calendário errada |
+| `src/lib/curiosidades.test.ts` | contagem do "quanto falta" divergindo da regra que concede a curiosidade |
 | `src/lib/mestrados.test.ts` | lista ou mínimo do ME006 diferente entre o aplicativo e a Edge Function que emite o certificado |
 | `src/lib/logActivity.test.ts` | laboratório de trilha concluído que não avalia as insígnias depois de gravar o evento, ou avaliação concorrente que derruba o lote inteiro no UNIQUE |
 | `src/lib/logActivity.test.ts` | tabela de lição para insígnia ou lista de eventos da `20261115190000` divergindo do código |

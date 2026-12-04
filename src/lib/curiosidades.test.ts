@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { curiosidadesConquistadas, EVENTOS_DAS_CURIOSIDADES, type EntradaDasCuriosidades } from './curiosidades';
+import { curiosidadesConquistadas, contagensDasCuriosidades, proximaJanela, janelaDoAniversario, DATAS, EVENTOS_DAS_CURIOSIDADES, type EntradaDasCuriosidades } from './curiosidades';
 import { CURIOSIDADES, CODIGOS_DAS_CURIOSIDADES } from './catalogoDeCuriosidades';
 import { VEREDAS, licoesDaVereda } from '../curriculum/veredas';
 import type { EventoDeAtividade } from './atividade';
@@ -190,5 +190,45 @@ describe('o que não alcança', () => {
     const todasAsAbertas = VEREDAS.filter(v => licoesDaVereda(v).length > 0)
       .map((v, i) => ev('vereda_teoria', `2026-11-10T1${i % 10}:00:00Z`, { vereda: v.id, licao: licoesDaVereda(v)[0].id }));
     expect(so(...todasAsAbertas).has('rosa_dos_ventos')).toBe(FAMILIAS_SEM_LICAO.length === 0);
+  });
+});
+
+/*
+  O "quanto falta" da Faixa lê a mesma conta da regra. Se as duas divergissem,
+  o cartão diria "falta um dia" a quem a regra já premiou, ou o contrário.
+*/
+describe('o que falta nas curiosidades', () => {
+  const vazia = { eventos: [], tentativas: [], primeiraPalavra: null, trilhasConcluidas: [], veredasConcluidas: [] };
+  const evento = (created_at: string) => ({ event_type: 'lesson_completed', created_at, metadata: {} });
+
+  it('a contagem chega ao alvo junto com a regra', () => {
+    const semana = ['2026-11-29', '2026-11-30', '2026-12-01', '2026-12-02', '2026-12-03', '2026-12-04']
+      .map(d => evento(`${d}T15:00:00Z`));
+    const seis = { ...vazia, eventos: semana };
+    expect(contagensDasCuriosidades(seis, '2026-12-04').get('semana_inteira')).toMatchObject({ feito: 6, alvo: 7 });
+    expect(curiosidadesConquistadas(seis).has('semana_inteira')).toBe(false);
+    const sete = { ...vazia, eventos: [...semana, evento('2026-12-05T15:00:00Z')] };
+    expect(contagensDasCuriosidades(sete, '2026-12-05').get('semana_inteira')).toMatchObject({ feito: 7, alvo: 7 });
+    expect(curiosidadesConquistadas(sete).has('semana_inteira')).toBe(true);
+  });
+
+  it('toda curiosidade de contagem tem conta, e nenhuma de calendário tem', () => {
+    const contas = contagensDasCuriosidades(vazia, '2026-12-04');
+    for (const code of ['semana_inteira', 'doze_meses', 'mao_no_teclado', 'rosa_dos_ventos', 'todas_as_janelas', 'poliglota', 'tres_frentes'])
+      expect(contas.get(code)?.feito, code).toBe(0);
+    for (const code of Object.keys(DATAS)) expect(contas.has(code), code).toBe(false);
+  });
+
+  it('a janela de hoje começa hoje, e a seguinte vem inteira', () => {
+    expect(proximaJanela('seguranca_da_informacao', '2026-12-01')).toEqual({ de: '2026-12-01', ate: '2026-12-03' });
+    expect(proximaJanela('seguranca_da_informacao', '2026-12-04')).toEqual({ de: '2027-11-27', ate: '2027-12-03' });
+    expect(proximaJanela('dia_que_quase_nao_existe', '2026-12-04')).toEqual({ de: '2028-02-29', ate: '2028-02-29' });
+    for (const code of Object.keys(DATAS)) expect(proximaJanela(code, '2026-12-04'), code).toBeDefined();
+  });
+
+  it('o aniversário de faixa conta do primeiro dia de estudo', () => {
+    expect(janelaDoAniversario(vazia, '2026-12-04')).toBeUndefined();
+    const comecou = { ...vazia, eventos: [evento('2026-03-10T15:00:00Z')] };
+    expect(janelaDoAniversario(comecou, '2026-12-04')).toEqual({ de: '2027-03-07', ate: '2027-03-13' });
   });
 });

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useAuth } from '../context/AuthContext';
 import { useBadges } from '../hooks/useBadges';
 import { useCertifications } from '../hooks/useCertifications';
+import { useProgressoDaFaixa } from '../hooks/useProgressoDaFaixa';
 import { useMontado } from '../hooks/useMontado';
 import Faixa from '../components/faixa/Faixa';
 import CertificadoNaParede from '../components/faixa/CertificadoNaParede';
@@ -35,6 +36,7 @@ export default function FaixaPage() {
   const { profile } = useAuth();
   const { badges, loading } = useBadges(profile?.id);
   const { certifications, loading: carregandoCerts, refresh } = useCertifications(profile?.id);
+  const progresso = useProgressoDaFaixa(profile?.id);
   const [aberta, setAberta] = useState<PecaPosta | null>(null);
   const moldura = useRef<HTMLDivElement>(null);
   const [baixando, setBaixando] = useState(false);
@@ -127,7 +129,7 @@ export default function FaixaPage() {
         />
       )}
       {aberta && insignia && <ExplicacaoDaInsignia insignia={insignia} aoFechar={() => setAberta(null)} />}
-      {aberta && vazia && <LugarVazioNaFaixa lugar={explicarLugarVazio(aberta, conquistadas)} aoFechar={() => setAberta(null)} />}
+      {aberta && vazia && <LugarVazioNaFaixa lugar={explicarLugarVazio(aberta, conquistadas, progresso)} aoFechar={() => setAberta(null)} />}
     </div>
   );
 }
