@@ -123,7 +123,7 @@ function semAcento(s: string): string {
 
 /* ── O que uma mensagem é ─────────────────────────────────────────────────── */
 
-export type Pasta = 'entrada' | 'arquivadas' | 'enviadas' | 'lixeira';
+export type Pasta = 'entrada' | 'arquivadas' | 'enviadas' | 'spam' | 'lixeira';
 
 export interface Anexo {
   nome: string;
@@ -328,21 +328,25 @@ export const paraAEntrada = (c: Caixa, id: string): Caixa =>
 export const paraALixeira = (c: Caixa, id: string): Caixa =>
   trocar(c, id, m => ({ ...m, pasta: 'lixeira' }));
 
+/** Mover para qualquer pasta — é o "Mover para" do correio. */
+export const paraAPasta = (c: Caixa, id: string, pasta: Pasta): Caixa =>
+  (pasta === 'arquivadas' ? arquivar(c, id) : trocar(c, id, m => ({ ...m, pasta })));
+
 export const marcarLida = (c: Caixa, id: string, lida = true): Caixa =>
   trocar(c, id, m => ({ ...m, lida }));
 
 /**
  * A busca, que é a razão de arquivar não ser perder.
  *
- * Ela lê assunto, corpo e remetente — e **não** lê a lixeira, como não lê em
- * provedor nenhum. É essa assimetria que separa as duas: o que foi arquivado
+ * Ela lê assunto, corpo e remetente — e **não** lê a lixeira nem o spam, como
+ * não lê em provedor nenhum. É essa assimetria que separa as duas: o que foi arquivado
  * se acha, o que foi excluído não. Sem ela as duas seriam a mesma coisa com
  * dois nomes, e a lição do requisito 4.3 não teria o que mostrar.
  */
 export function buscar(c: Caixa, termo: string): Mensagem[] {
   const t = termo.trim().toLowerCase();
   if (!t) return [];
-  return c.mensagens.filter(m => m.pasta !== 'lixeira' && (
+  return c.mensagens.filter(m => m.pasta !== 'lixeira' && m.pasta !== 'spam' && (
     m.assunto.toLowerCase().includes(t)
     || m.corpo.toLowerCase().includes(t)
     || m.deNome.toLowerCase().includes(t)

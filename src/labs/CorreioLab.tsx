@@ -2,18 +2,18 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import CampoComOrtografia from '../components/ui/CampoComOrtografia';
 import {
-  Inbox, Send, Archive, Paperclip, Users, Trash2,
+  Inbox, Send, Archive, Paperclip, Users, Trash2, Star, OctagonAlert,
   FileCheck2, RotateCcw, AlertTriangle, Check,
 } from 'lucide-react';
 import LaboratorioEmTelaCheia from '../components/LaboratorioEmTelaCheia';
 import {
-  CSS_DO_CORREIO, TopoDoCorreio, LateralDoCorreio, ListaDoCorreio, LinhaDaLista,
-  BarraDaMensagem, LeituraDaMensagem, JanelinhaDeEscrever, CampoDeEndereco,
-  CaixaDeConfiguracoes,
+  CSS_DO_CORREIO, JanelinhaDeEscrever, CampoDeEndereco, CaixaDeConfiguracoes, PeDeEscrever,
 } from './correio';
+import { CaixaDeEntrada, type MensagemNaCaixa, type PastaDaCaixa } from './caixaDeEntrada';
+import { useCaixaDoCorreio } from './caixaDoCorreio';
 import {
   CORREIO_INICIAL, METAS_DO_CORREIO, FAMILIAS, DIRETOR, SECRETARIA,
-  ANEXOS_DISPONIVEIS, naCaixaDeEntrada, enderecosVisiveis,
+  ANEXOS_DISPONIVEIS, enderecosVisiveis,
   type Correio, type Enviada, type Mensagem,
 } from './correioDoClube';
 import {
@@ -52,8 +52,20 @@ import type { PropsDeLaboratorio as Props } from './tipos';
  * trilho.
  */
 
-type Pasta = 'entrada' | 'enviados' | 'arquivados';
-type Tela = 'lista' | 'mensagem' | 'configuracoes';
+type Tela = 'lista' | 'configuracoes';
+
+/** Quem está usando o correio — o desbravador, com a conta que o clube deu. */
+const EU = 'voce@clubepioneiros.org.br';
+const HOJE = '2026-06-23';
+
+const PASTAS: PastaDaCaixa[] = [
+  { id: 'entrada', nome: 'Caixa de entrada', icone: Inbox },
+  { id: 'estrela', nome: 'Com estrela', icone: Star },
+  { id: 'enviados', nome: 'Enviados', icone: Send },
+  { id: 'arquivados', nome: 'Arquivados', icone: Archive },
+  { id: 'spam', nome: 'Spam', icone: OctagonAlert },
+  { id: 'lixeira', nome: 'Lixeira', icone: Trash2 },
+];
 
 interface Rascunho {
   para: string;
@@ -78,9 +90,9 @@ const lista = (texto: string) =>
 
 export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, requirementCodes, userId }: Props) {
   const [correio, setCorreio] = useState<Correio>(CORREIO_INICIAL);
-  const [pasta, setPasta] = useState<Pasta>('entrada');
   const [tela, setTela] = useState<Tela>('lista');
-  const [aberta, setAberta] = useState<string | null>(null);
+  const [rodada, setRodada] = useState(0);
+  const memoria = useCaixaDoCorreio();
   const [rascunho, setRascunho] = useState<Rascunho | null>(null);
   const [conferindo, setConferindo] = useState(false);
   const [rascunhoDaAssinatura, setRascunhoDaAssinatura] = useState('');
@@ -94,8 +106,6 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
     passos: m.passos, feita: m.feita(correio),
   }));
   const tudoFeito = tarefas.every(t => t.feita);
-
-  const mensagem = correio.caixa.find(m => m.id === aberta) ?? null;
 
   const escrever = (base?: Partial<Rascunho>) => {
     setRascunho({ ...RASCUNHO_VAZIO, ...base });
@@ -118,13 +128,6 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
       historico: `--- Mensagem encaminhada ---\nDe: ${m.deNome} <${m.de}>\nAssunto: ${m.assunto}\n\n${m.corpo}`,
     });
     setAviso('Encaminhar leva tudo o que está embaixo. Releia antes de escolher para quem vai.');
-  };
-
-  const arquivar = (m: Mensagem) => {
-    setCorreio(c => ({ ...c, caixa: c.caixa.map(x => (x.id === m.id ? { ...x, arquivada: true } : x)) }));
-    setAberta(null);
-    setTela('lista');
-    setAviso('Arquivada. Ela saiu da caixa de entrada e continua guardada — não foi para a lixeira, e a busca continua achando.');
   };
 
   const trazerFamilias = () => {
@@ -163,9 +166,9 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
 
   const recomecar = () => {
     setCorreio(CORREIO_INICIAL);
-    setPasta('entrada');
     setTela('lista');
-    setAberta(null);
+    memoria.recomecar();
+    setRodada(r => r + 1);
     setRascunho(null);
     setConferindo(false);
     setAviso('');
@@ -232,14 +235,37 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
     </div>
   );
 
-  const daPasta = pasta === 'entrada' ? naCaixaDeEntrada(correio)
-    : pasta === 'arquivados' ? correio.caixa.filter(m => m.arquivada)
-      : [];
+  /* A pasta de cada mensagem: o arquivamento é do exercício, e o Spam e a
+     Lixeira, que nenhuma tarefa lê, ficam na memória do correio. */
+  const pastaDe = (m: Mensagem) => {
+    const local = memoria.pastaDe(m.id, '');
+    if (local === 'spam' || local === 'lixeira') return local;
+    return m.arquivada ? 'arquivados' : 'entrada';
+  };
+
+  const recebidas: MensagemNaCaixa[] = correio.caixa.map(m => ({
+    id: m.id, deNome: m.deNome, de: m.de, assunto: m.assunto, corpo: m.corpo,
+    quando: m.quando, pasta: pastaDe(m),
+  }));
+  /* A enviada se abre, e mostra o que foi de verdade: quem estava no Para e
+     no Cc à vista de todos, e quantos no Cco. É ali que se confere o estrago
+     de uma lista grande no campo errado, depois que ele já aconteceu. */
+  const enviadas: MensagemNaCaixa[] = correio.enviadas.map((e, i) => ({
+    id: `enviada-${i}`, deNome: 'Você', de: EU,
+    naLista: `Para: ${e.para[0] ?? e.cc[0] ?? `${e.cco.length} em cópia oculta`}`,
+    assunto: e.assunto,
+    corpo: [e.corpo, e.comAssinatura ? correio.assinatura : '', e.historico ?? '']
+      .filter(Boolean).join('\n\n'),
+    para: e.para, cc: e.cc, cco: e.cco.length,
+    anexos: e.anexos, quando: 'agora',
+    pasta: memoria.pastaDe(`enviada-${i}`, '') === 'lixeira' ? 'lixeira' : 'enviados',
+  })).reverse();
 
   const rascunhoAtual = rascunho;
   const vazamento = rascunhoAtual
     ? [...lista(rascunhoAtual.para), ...lista(rascunhoAtual.cc)].length
     : 0;
+  const descartar = () => { setRascunho(null); setConferindo(false); };
 
   return (
     <LaboratorioEmTelaCheia
@@ -253,13 +279,41 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
     >
       <style>{CSS_DO_CORREIO}</style>
 
-      <div className="co-janela" style={{ position: 'relative' }}>
-        <TopoDoCorreio aoAbrirConfiguracoes={() => {
+      <CaixaDeEntrada
+        key={rodada}
+        mensagens={[...recebidas, ...enviadas]}
+        pastas={PASTAS}
+        caixa={memoria}
+        conta={{ nome: 'Você', endereco: EU }}
+        hoje={HOJE}
+        aoEscrever={() => escrever()}
+        aoResponder={m => { const x = correio.caixa.find(c => c.id === m.id); if (x) responder(x); }}
+        aoEncaminhar={m => {
+          const x = correio.caixa.find(c => c.id === m.id);
+          if (x) encaminhar(x);
+          else encaminhar({ id: m.id, de: m.de, deNome: m.deNome, assunto: m.assunto, corpo: m.corpo, arquivada: false, quando: '' });
+        }}
+        aoMover={(ids, para) => {
+          for (const id of ids) {
+            memoria.mover([id], para === 'spam' || para === 'lixeira' ? para : '');
+          }
+          setCorreio(c => ({
+            ...c,
+            caixa: c.caixa.map(m => (ids.includes(m.id) ? { ...m, arquivada: para === 'arquivados' } : m)),
+          }));
+          if (para === 'arquivados') {
+            setAviso('Arquivada. Ela saiu da caixa de entrada e continua guardada — não foi para a lixeira, e a busca continua achando.');
+          }
+        }}
+        vazia={p => (p === 'enviados' ? 'Nada enviado ainda.'
+          : p === 'arquivados' ? 'Nada arquivado ainda.'
+            : p === 'entrada' ? 'A caixa de entrada está vazia.' : undefined)}
+        direitaDaLinha={m => (m.cco ? `Cco: ${m.cco}` : undefined)}
+        aoAbrirConfiguracoes={() => {
           setRascunhoDaAssinatura(correio.assinatura);
           setTela('configuracoes');
-        }} />
-
-        {tela === 'configuracoes' ? (
+        }}
+        tela={tela === 'configuracoes' ? (
           <CaixaDeConfiguracoes
             titulo="Assinatura"
             explica={'Este texto entra sozinho no fim de toda mensagem que você escrever. '
@@ -277,83 +331,11 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
               Salvar alterações
             </button>
           </CaixaDeConfiguracoes>
-        ) : (
-          <div className="co-corpo">
-            <LateralDoCorreio
-              atual={pasta}
-              aoEscrever={() => escrever()}
-              aoTrocar={id => {
-                if (id === 'lixeira') {
-                  setAviso('A lixeira existe no correio de verdade, e está aqui para a lateral ficar igual — mas não faz parte deste exercício. Repare que arquivar não põe nada nela.');
-                  return;
-                }
-                setPasta(id as Pasta);
-                setTela('lista');
-              }}
-              pastas={[
-                { id: 'entrada', nome: 'Caixa de entrada', icone: Inbox, quantas: naCaixaDeEntrada(correio).length },
-                { id: 'enviados', nome: 'Enviados', icone: Send, quantas: correio.enviadas.length },
-                { id: 'arquivados', nome: 'Arquivados', icone: Archive, quantas: correio.caixa.filter(m => m.arquivada).length },
-                /* A lixeira entra sem contagem: ela existe em todo correio, e
-                   uma lateral sem ela seria outra lateral. Clicar avisa. */
-                { id: 'lixeira', nome: 'Lixeira', icone: Trash2 },
-              ]}
-            />
-
-            {tela === 'mensagem' && mensagem ? (
-              <LeituraDaMensagem
-                assunto={mensagem.assunto}
-                deNome={mensagem.deNome}
-                de={mensagem.de}
-                corpo={mensagem.corpo}
-              >
-                <BarraDaMensagem acoes={{
-                  aoVoltar: () => { setTela('lista'); setAberta(null); },
-                  aoArquivar: () => arquivar(mensagem),
-                  aoResponder: () => responder(mensagem),
-                  aoEncaminhar: () => encaminhar(mensagem),
-                  aoMarcarEstrela: () => setAviso('A estrela existe no correio de verdade, e não faz parte deste exercício.'),
-                }} />
-              </LeituraDaMensagem>
-            ) : (
-              <ListaDoCorreio vazia={
-                pasta === 'enviados' && correio.enviadas.length === 0 ? 'Nada enviado ainda.'
-                  : pasta !== 'enviados' && daPasta.length === 0
-                    ? (pasta === 'arquivados' ? 'Nada arquivado ainda.' : 'A caixa de entrada está vazia.')
-                    : undefined
-              }>
-                {pasta === 'enviados'
-                  ? correio.enviadas.map((e, i) => (
-                    /* Sem `aoAbrir`: enviada não se abre, e uma linha que
-                       parecesse clicável prometeria um gesto que não existe. */
-                    <LinhaDaLista
-                      key={i}
-                      de={`Para: ${e.para[0] ?? e.cc[0] ?? `${e.cco.length} em cópia oculta`}`}
-                      assunto={e.assunto}
-                      previa={e.corpo.slice(0, 48)}
-                      direita={<>
-                        {e.anexos.length > 0 && <Paperclip className="w-3 h-3 inline" />}
-                        {' '}{e.cco.length > 0 ? `Cco: ${e.cco.length}` : ''}
-                      </>}
-                    />
-                  ))
-                  : daPasta.map(m => (
-                    <LinhaDaLista
-                      key={m.id}
-                      de={m.deNome}
-                      assunto={m.assunto}
-                      previa={`${m.corpo.slice(0, 52)}…`}
-                      aoAbrir={() => { setAberta(m.id); setTela('mensagem'); }}
-                    />
-                  ))}
-              </ListaDoCorreio>
-            )}
-          </div>
-        )}
-
+        ) : undefined}
+      >
         {/* A janelinha de escrever, no canto — como no correio de verdade. */}
         {rascunhoAtual && (
-          <JanelinhaDeEscrever aoDescartar={() => { setRascunho(null); setConferindo(false); }}>
+          <JanelinhaDeEscrever titulo={rascunhoAtual.assunto || 'Nova mensagem'} aoDescartar={descartar}>
             <CampoDeEndereco rotulo="Para" valor={rascunhoAtual.para}
               aoMudar={v => setRascunho(r => r && ({ ...r, para: v }))}
               extra={!rascunhoAtual.mostrarCopias && (
@@ -383,6 +365,14 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
             {correio.assinatura && <div className="co-assinatura">{correio.assinatura}</div>}
             {rascunhoAtual.historico && <div className="co-historico">{rascunhoAtual.historico}</div>}
 
+            {rascunhoAtual.anexos.length > 0 && (
+              <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', padding: '0 14px 8px' }}>
+                {rascunhoAtual.anexos.map(a => (
+                  <span key={a} className="co-anexo"><Paperclip className="w-3 h-3" /> {a}</span>
+                ))}
+              </div>
+            )}
+
             {conferindo && (
               <div className={`co-previa ${vazamento >= 3 ? 'perigo' : ''}`}>
                 <p style={{ fontWeight: 700, display: 'flex', alignItems: 'center', gap: 6, marginBottom: 4 }}>
@@ -398,43 +388,40 @@ export default function CorreioLab({ specialtyCode, lessonCode, lessonTitle, req
               </div>
             )}
 
-            <div className="co-pe">
-              <button type="button" className="co-bt primario" aria-label="Enviar" onClick={enviar}>
-                <Send className="w-4 h-4" /> Enviar
-              </button>
-              <button type="button" className="co-bt" aria-label="Anexar arquivo"
-                onClick={() => setRascunho(r => r && ({
-                  ...r,
-                  anexos: r.anexos.includes(ANEXOS_DISPONIVEIS[0]) ? r.anexos : [...r.anexos, ANEXOS_DISPONIVEIS[0]],
-                }))}>
-                <Paperclip className="w-4 h-4" />
-              </button>
-              <button type="button" className="co-bt" aria-label="Trazer a lista do clube"
-                onClick={trazerFamilias}>
-                <Users className="w-4 h-4" /> Lista do clube ({FAMILIAS.length})
-              </button>
-              <button type="button" className="co-bt" aria-label="Conferir antes de enviar"
-                onClick={() => setConferindo(true)}>
-                Conferir
-              </button>
-              {rascunhoAtual.anexos.map(a => (
-                <span key={a} className="co-anexo"><Paperclip className="w-3 h-3" /> {a}</span>
-              ))}
-            </div>
+            <PeDeEscrever
+              aoEnviar={enviar}
+              aoAnexar={() => setRascunho(r => r && ({
+                ...r,
+                anexos: r.anexos.includes(ANEXOS_DISPONIVEIS[0]) ? r.anexos : [...r.anexos, ANEXOS_DISPONIVEIS[0]],
+              }))}
+              aoDescartar={descartar}
+              extra={(
+                <>
+                  <button type="button" className="co-copias" aria-label="Trazer a lista do clube"
+                    onClick={trazerFamilias}>
+                    <Users className="w-4 h-4 inline" /> Lista do clube ({FAMILIAS.length})
+                  </button>
+                  <button type="button" className="co-copias" aria-label="Conferir antes de enviar"
+                    onClick={() => setConferindo(true)}>
+                    Conferir
+                  </button>
+                </>
+              )}
+            />
           </JanelinhaDeEscrever>
         )}
 
         {/* Os endereços que o exercício usa, à mão — como um papel ao lado do
             computador. Sem eles, a tarefa viraria adivinhar endereço. */}
-        {tela === 'lista' && pasta === 'entrada' && !rascunho && (
+        {tela === 'lista' && !rascunho && (
           <div style={{
-            position: 'absolute', left: 200, bottom: 8, fontSize: 11.5, color: '#5F6368',
+            position: 'absolute', right: 24, bottom: 24, fontSize: 11.5, color: '#5F6368', zIndex: 3,
             background: '#FFFDE7', border: '1px solid #F0E6A6', borderRadius: 6, padding: '6px 10px',
           }}>
             Anotado no papel ao lado: secretaria <strong>{SECRETARIA}</strong> · direção <strong>{DIRETOR}</strong>
           </div>
         )}
-      </div>
+      </CaixaDeEntrada>
     </LaboratorioEmTelaCheia>
   );
 }

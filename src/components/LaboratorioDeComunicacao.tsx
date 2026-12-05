@@ -2,20 +2,22 @@ import { useState } from 'react';
 import type React from 'react';
 import CampoComOrtografia from './ui/CampoComOrtografia';
 import {
-  Archive, Inbox, Mic, Send, Trash2, Undo2, Users, Video,
+  Archive, Inbox, Mic, OctagonAlert, Send, Star, Trash2, Undo2, Users, Video,
 } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import {
   AbasDasConfiguracoes, AvisoDoCorreio, BotaoDoCorreio, CaixaDeConfiguracoes,
   CampoDeDestinatarios, CampoDeEndereco, CSS_DO_CORREIO, JanelinhaDeEscrever,
-  LateralDoCorreio, LeituraDaMensagem, LinhaDaLista, ListaDoCorreio, PeDeEscrever,
-  TopoDoCorreio, VinculoDaMensagem,
+  PeDeEscrever, VinculoDaMensagem,
 } from '../labs/correio';
+import { useAvisoDoCorreio } from '../labs/comportamentoDoCorreio';
+import { CaixaDeEntrada, type MensagemNaCaixa, type PastaDaCaixa } from '../labs/caixaDeEntrada';
+import { useCaixaDoCorreio } from '../labs/caixaDoCorreio';
 import {
   type Caixa, type Contato, type Lista, type Rascunho,
   AGUIA, CONSELHEIROS_DO_CLUBE, DIRECAO, DOMINIO, FALCAO, FAMILIAS, HOJE, LIMITE_DE_ANEXO,
-  arquivar, buscar, cabeNoAnexo, criarLista, enviar, mudarMembros, naPasta, nomeDe,
-  paraAEntrada, paraALixeira, rascunhoVazio,
+  cabeNoAnexo, criarLista, enviar, marcarLida, mudarMembros, nomeDe, paraAPasta,
+  rascunhoVazio, type Pasta, VOCE,
 } from '../labs/correspondencia';
 import {
   AcessoAoCalendario, AvisoDoCalendario, BotaoDoCalendario, CaixaDeEvento,
@@ -167,12 +169,14 @@ const anotar = (c: ContextoDaComunicacao, o: string): ContextoDaComunicacao =>
    O correio — módulos 1 a 6 e 12
    ──────────────────────────────────────────────────────────────────────── */
 
-const PASTAS = [
+const PASTAS: PastaDaCaixa[] = [
   { id: 'entrada', nome: 'Caixa de entrada', icone: Inbox },
-  { id: 'arquivadas', nome: 'Arquivadas', icone: Archive },
+  { id: 'estrela', nome: 'Com estrela', icone: Star },
   { id: 'enviadas', nome: 'Enviados', icone: Send },
+  { id: 'arquivadas', nome: 'Arquivadas', icone: Archive },
+  { id: 'spam', nome: 'Spam', icone: OctagonAlert },
   { id: 'lixeira', nome: 'Lixeira', icone: Trash2 },
-] as const;
+];
 
 const ABAS_DAS_CONFIGURACOES = [
   { id: 'geral', nome: 'Geral' },
@@ -189,38 +193,39 @@ const GRUPOS = [
 function NoCorreio({ contexto, mudar, rascunhoInicial, ...c }: Comum & {
   rascunhoInicial?: Rascunho;
 }) {
-  const [pasta, setPasta] = useState<string>('entrada');
-  const [aberta, setAberta] = useState<string>('');
-  const [termo, setTermo] = useState('');
   const [config, setConfig] = useState<string>('');
   const [rascunho, setRascunho] = useState<Rascunho | undefined>(rascunhoInicial);
   const [comCopia, setComCopia] = useState(false);
   const [recusa, setRecusa] = useState('');
   const [novaLista, setNovaLista] = useState('');
+  const [rodada, setRodada] = useState(0);
 
   const caixa = contexto.caixa;
   const grande = c.outra?.arquivoGrande ?? FOTOS;
-  const mensagem = caixa.mensagens.find(m => m.id === aberta);
-  const lista = termo.trim() ? buscar(caixa, termo) : naPasta(caixa, pasta as never);
 
   const mexer = (f: (x: Caixa) => Caixa) => mudar(ctx => ({ ...ctx, caixa: f(ctx.caixa) }));
 
-  const abrir = (id: string) => {
-    setAberta(id);
-    mexer(x => ({ ...x, mensagens: x.mensagens.map(m => (m.id === id ? { ...m, lida: true } : m)) }));
-    /* O vazamento do requisito 3 não é uma hipótese: é a mensagem de terça, e
-       vê-lo é abrir a mensagem e contar a linha do Cc. */
-    if (id === 'regional') mudar(ctx => anotar(ctx, VIU_O_VAZAMENTO));
-  };
+  /* A lida é do exercício — ela mora no contexto, e arquivar a marca —, então
+     o correio a lê de lá, em vez de guardar uma segunda cópia que divergiria
+     no primeiro clique. */
+  const memoria = useCaixaDoCorreio({}, {
+    ehLida: id => caixa.mensagens.find(m => m.id === id)?.lida ?? true,
+    marcar: (ids, lida) => mexer(x => ids.reduce((acc, id) => marcarLida(acc, id, lida), x)),
+  });
+  const aviso = useAvisoDoCorreio();
 
-  const buscarNa = (t: string) => {
-    setTermo(t);
-    /* Achar na busca o que foi arquivado é a diferença entre arquivar e
-       excluir — e é o gesto, e não a existência da caixa, que a mede. */
-    if (t.trim() && buscar(caixa, t).some(m => m.pasta === 'arquivadas')) {
-      mudar(ctx => anotar(ctx, ACHOU_NA_BUSCA));
-    }
-  };
+  const mensagens: MensagemNaCaixa[] = caixa.mensagens.map(m => ({
+    id: m.id, deNome: m.deNome, de: m.de, assunto: m.assunto, corpo: m.corpo,
+    quando: m.quando, para: m.para, cc: m.cc, cco: m.cco.length,
+    anexos: m.anexos.map(a => ({ nome: a.nome, tamanho: `${a.mb} MB` })),
+    pasta: m.pasta,
+    naLista: m.pasta === 'enviadas'
+      ? `Para: ${[...m.para, ...m.cc].map(e => nomeDe(caixa, e))[0] ?? `${m.cco.length} em Cco`}`
+      : undefined,
+  }))
+    /* A mais nova em cima, como em todo correio; o empate fica na ordem em
+       que chegou, porque o `sort` é estável. */
+    .sort((a, b) => (b.quando ?? '').localeCompare(a.quando ?? ''));
 
   const mandar = () => {
     if (!rascunho) return;
@@ -238,7 +243,7 @@ function NoCorreio({ contexto, mudar, rascunhoInicial, ...c }: Comum & {
     mexer(x => enviar(x, rascunho, HOJE));
     setRascunho(undefined);
     setRecusa('');
-    setPasta('enviadas');
+    aviso.avisar('Mensagem enviada. Ela está em Enviados, e de lá não volta.');
   };
 
   const campo = (k: 'para' | 'cc' | 'cco', rotulo: string) => (
@@ -264,15 +269,38 @@ function NoCorreio({ contexto, mudar, rascunhoInicial, ...c }: Comum & {
   return (
     <Moldura
       {...c} contexto={contexto} programa="correio"
-      recomecar={() => { c.recomecar(); setRascunho(rascunhoInicial); setPasta('entrada'); setAberta(''); setTermo(''); setConfig(''); setRecusa(''); }}
+      recomecar={() => {
+        c.recomecar(); setRascunho(rascunhoInicial); setConfig(''); setRecusa('');
+        memoria.recomecar(); setRodada(r => r + 1);
+      }}
     >
       <style>{CSS_DO_CORREIO}</style>
       <style>{CSS_DO_LABORATORIO}</style>
-      <div className="co-janela">
-        <TopoDoCorreio busca={termo} aoBuscar={buscarNa}
-          aoAbrirConfiguracoes={() => { setConfig('geral'); setAberta(''); }} />
-        {config
-          ? (
+      <CaixaDeEntrada
+        key={rodada}
+        mensagens={mensagens}
+        pastas={PASTAS}
+        papeis={{ arquivo: 'arquivadas', enviados: 'enviadas' }}
+        caixa={memoria}
+        aviso={aviso}
+        conta={{ nome: 'Secretaria do Clube', endereco: VOCE }}
+        hoje={HOJE}
+        aoEscrever={() => setRascunho(rascunhoVazio())}
+        aoAbrir={m => {
+          /* O vazamento do requisito 3 não é uma hipótese: é a mensagem de
+             terça, e vê-lo é abrir a mensagem e contar os destinatários. */
+          if (m.id === 'regional') mudar(ctx => anotar(ctx, VIU_O_VAZAMENTO));
+        }}
+        aoBuscar={(_t, achadas) => {
+          /* Achar na busca o que foi arquivado é a diferença entre arquivar e
+             excluir — e é o gesto, e não a existência da caixa, que a mede. */
+          if (achadas.some(m => m.pasta === 'arquivadas')) mudar(ctx => anotar(ctx, ACHOU_NA_BUSCA));
+        }}
+        aoMover={(ids, para) => {
+          mexer(x => ids.reduce((acc, id) => paraAPasta(acc, id, para as Pasta), x));
+        }}
+        aoAbrirConfiguracoes={() => setConfig('geral')}
+        tela={config ? (
             <CaixaDeConfiguracoes titulo="Configurações" aoVoltar={() => setConfig('')}>
               <AbasDasConfiguracoes abas={ABAS_DAS_CONFIGURACOES} atual={config}
                 aoTrocar={setConfig} />
@@ -363,70 +391,8 @@ function NoCorreio({ contexto, mudar, rascunhoInicial, ...c }: Comum & {
                 </div>
               )}
             </CaixaDeConfiguracoes>
-          )
-          : (
-            <div className="co-corpo">
-              <LateralDoCorreio
-                pastas={PASTAS.map(p => ({ ...p, quantas: naPasta(caixa, p.id).length }))}
-                atual={termo.trim() ? '' : pasta}
-                aoTrocar={id => { setPasta(id); setTermo(''); setAberta(''); }}
-                aoEscrever={() => { setRascunho(rascunhoVazio()); setAberta(''); }}
-              />
-              {mensagem
-                ? (
-                  <LeituraDaMensagem
-                    assunto={mensagem.assunto} deNome={mensagem.deNome} de={mensagem.de}
-                    corpo={mensagem.corpo}
-                    anexos={mensagem.anexos.map(a => `${a.nome} (${a.mb} MB)`)}
-                    rodape={(
-                      <div className="co-acoes" style={{ marginTop: 16 }}>
-                        <BotaoDoCorreio onClick={() => setAberta('')}>Voltar</BotaoDoCorreio>
-                        {mensagem.pasta === 'entrada' && (
-                          <BotaoDoCorreio onClick={() => mexer(x => arquivar(x, mensagem.id))}>
-                            Arquivar
-                          </BotaoDoCorreio>
-                        )}
-                        {mensagem.pasta === 'arquivadas' && (
-                          <BotaoDoCorreio onClick={() => mexer(x => paraAEntrada(x, mensagem.id))}>
-                            Voltar para a entrada
-                          </BotaoDoCorreio>
-                        )}
-                        {mensagem.pasta !== 'lixeira' && (
-                          <BotaoDoCorreio onClick={() => mexer(x => paraALixeira(x, mensagem.id))}>
-                            Excluir
-                          </BotaoDoCorreio>
-                        )}
-                      </div>
-                    )}
-                  >
-                    <p className="co-cabecalho-enderecos">
-                      <strong>Para:</strong> {mensagem.para.map(e => nomeDe(caixa, e)).join(', ') || '—'}
-                      {mensagem.cc.length > 0 && (
-                        <>
-                          <br /><strong>Cc:</strong> {mensagem.cc.join(', ')}
-                        </>
-                      )}
-                      {mensagem.cco.length > 0 && (
-                        <>
-                          <br /><strong>Cco:</strong> {mensagem.cco.length} destinatário
-                          {mensagem.cco.length > 1 ? 's' : ''} em cópia oculta
-                        </>
-                      )}
-                    </p>
-                  </LeituraDaMensagem>
-                )
-                : (
-                  <ListaDoCorreio vazia={lista.length === 0 ? 'Nada aqui.' : undefined}>
-                    {lista.map(m => (
-                      <LinhaDaLista key={m.id} de={m.deNome} assunto={m.assunto}
-                        previa={m.corpo.slice(0, 60)}
-                        direita={m.quando}
-                        aoAbrir={() => abrir(m.id)} />
-                    ))}
-                  </ListaDoCorreio>
-                )}
-            </div>
-          )}
+        ) : undefined}
+      >
         {rascunho && (
           <JanelinhaDeEscrever titulo="Nova mensagem" aoDescartar={() => setRascunho(undefined)}>
             {campo('para', 'Para')}
@@ -469,13 +435,14 @@ function NoCorreio({ contexto, mudar, rascunhoInicial, ...c }: Comum & {
             {recusa && <AvisoDoCorreio tom="ruim">{recusa}</AvisoDoCorreio>}
             <PeDeEscrever
               aoEnviar={mandar}
+              aoDescartar={() => setRascunho(undefined)}
               aoAnexar={() => setRascunho(r => (r ? { ...r, anexos: [{ ...grande }] } : r))}
               aoInserirVinculo={() => setRascunho(r => (r
                 ? { ...r, vinculos: [{ ...grande, quemAbre: 'so-voce' }], anexos: [] } : r))}
             />
           </JanelinhaDeEscrever>
         )}
-      </div>
+      </CaixaDeEntrada>
     </Moldura>
   );
 }

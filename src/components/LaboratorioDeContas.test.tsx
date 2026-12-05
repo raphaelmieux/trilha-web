@@ -256,14 +256,14 @@ describe('módulo 5 — configurações de privacidade', () => {
 
 describe('módulo 6 — mensagem fraudulenta', () => {
   const analisar = (m: typeof CAIXA_DO_CLUBE[number]) => {
-    clicar(todos('button.co-linha').find(b => b.textContent?.includes(m.deNome)));
+    clicar(todos('button.co-linha-abrir').find(b => b.textContent?.includes(m.deNome)));
     for (const i of m.indicios as Indicio[]) {
       clicar(todos('button.co-indicio').find(b => b.textContent?.includes(INDICIOS[i].nome)));
     }
     /* Toda mensagem pede um veredito: sem um gesto para "li e é verdadeira",
        não ter opinião seria indistinguível de nunca ter aberto a mensagem. */
     clicar(porTexto(m.indicios.length > 0 ? 'É golpe' : 'É verdadeira'));
-    clicar(porTexto('Voltar à caixa de entrada'));
+    clicar(porRotulo('Voltar'));
   };
 
   it('apontar os indícios de cada uma e denunciar só as três fecha a lição', () => {
@@ -276,16 +276,48 @@ describe('módulo 6 — mensagem fraudulenta', () => {
   it('e denunciar a mensagem verdadeira deixa a segunda tarefa vermelha', () => {
     montar('golpes');
     for (const m of CAIXA_DO_CLUBE) analisar(m);
-    clicar(todos('button.co-linha').find(b => b.textContent?.includes('Marta')));
+    clicar(todos('button.co-linha-abrir').find(b => b.textContent?.includes('Marta')));
     clicar(porTexto('É golpe'));
     expect(faltam(), 'acusar a mensagem verdadeira passou').toBe(1);
+  });
+
+  it('a mensagem aberta deixa de ser não lida, e o veredito de golpe a leva para o Spam', () => {
+    /*
+      É o correio de verdade: a não lida sai em negrito até ser aberta, e
+      denunciar como golpe é o mesmo gesto de mandar para o Spam. O "É
+      verdadeira" a devolve, para a pasta e o veredito nunca discordarem.
+    */
+    montar('golpes');
+    const linha = () => todos<HTMLElement>('.co-linha')
+      .find(l => l.textContent?.includes('Banco do Brasil'));
+    expect(linha()!.dataset.lida).toBe('false');
+    clicar(linha()!.querySelector('button.co-linha-abrir'));
+    clicar(porTexto('É golpe'));
+    clicar(porRotulo('Voltar'));
+    expect(linha(), 'a mensagem denunciada continua na Caixa de entrada').toBeUndefined();
+    clicar(todos('button.co-pasta').find(b => b.textContent?.includes('Spam')));
+    expect(linha()!.dataset.lida).toBe('true');
+    clicar(linha()!.querySelector('button.co-linha-abrir'));
+    clicar(porTexto('É verdadeira'));
+    clicar(porRotulo('Voltar'));
+    expect(linha(), 'a verdadeira ficou no Spam').toBeUndefined();
+  });
+
+  it('e o Desfazer do Denunciar spam desfaz o veredito junto', () => {
+    montar('golpes');
+    const antes = faltam();
+    clicar(todos('button.co-linha-abrir')[0]);
+    clicar(porRotulo('Denunciar spam'));
+    clicar(porTexto('Desfazer'));
+    expect(faltam()).toBe(antes);
+    expect(todos('.co-linha').length, 'a mensagem não voltou à Caixa de entrada').toBe(CAIXA_DO_CLUBE.length);
   });
 
   it('e o destino de verdade do link aparece ao apontá-lo', () => {
     /* É o único indício que não se vê sem parar o ponteiro em cima. Sem esta
        barra, o requisito 5 pediria para apontar o que não está à vista. */
     montar('golpes');
-    clicar(todos('button.co-linha').find(b => b.textContent?.includes('Banco do Brasil')));
+    clicar(todos('button.co-linha-abrir').find(b => b.textContent?.includes('Banco do Brasil')));
     const link = container.querySelector('a.co-link')!;
     act(() => { link.dispatchEvent(new MouseEvent('mouseover', { bubbles: true })); });
     expect(container.querySelector('.co-destino')?.textContent)
@@ -404,9 +436,9 @@ describe('o Recomeçar devolve a lição ao estado de partida', () => {
         clicar(todos('button.ct-metodo')[1]);
         clicar(porTexto('Ativar'));
       } else {
-        clicar(todos('button.co-linha')[0]);
+        clicar(todos('button.co-linha-abrir')[0]);
         clicar(todos('button.co-indicio')[0]);
-        clicar(porTexto('Voltar à caixa de entrada'));
+        clicar(porRotulo('Voltar'));
       }
       clicar(porTexto('Recomeçar'));
       expect(faltam(), `${id}: Recomeçar não voltou ao começo`).toBe(antes);

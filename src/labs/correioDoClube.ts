@@ -30,6 +30,8 @@ export interface Mensagem {
   corpo: string;
   /** Está na caixa de entrada; arquivar tira daqui sem apagar. */
   arquivada: boolean;
+  /** O dia em que chegou, AAAA-MM-DD — é a data que a linha mostra na ponta. */
+  quando: string;
 }
 
 export interface Enviada {
@@ -71,19 +73,19 @@ export const CAIXA_INICIAL: Mensagem[] = [
     id: 'm1', de: SECRETARIA, deNome: 'Secretaria do Clube',
     assunto: 'Confirmação do ônibus',
     corpo: 'O ônibus está confirmado para sexta às 6h, saindo da igreja. Precisamos do número final de inscritos até quarta.',
-    arquivada: false,
+    arquivada: false, quando: '2026-06-22',
   },
   {
     id: 'm2', de: DIRETOR, deNome: 'Direção do Clube',
     assunto: 'Escala das unidades — já resolvido',
     corpo: 'A escala saiu e está afixada no mural. Obrigado a todos que ajudaram.',
-    arquivada: false,
+    arquivada: false, quando: '2026-06-20',
   },
   {
     id: 'm3', de: 'tesouraria@clubepioneiros.org.br', deNome: 'Tesouraria',
     assunto: 'Valor das diárias',
     corpo: 'A diária ficou em R$ 45. Quem for pagar em duas vezes precisa avisar até o dia 20.',
-    arquivada: false,
+    arquivada: false, quando: '2026-06-18',
   },
 ];
 

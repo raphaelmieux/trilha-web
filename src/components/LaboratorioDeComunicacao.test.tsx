@@ -185,7 +185,7 @@ describe('as lições de correio se fecham clicando', () => {
     expect(faltam()).toBe(3);
 
     abrirMensagem('Datas do campori regional');
-    clicar(porTexto('Voltar'));
+    clicar(porRotulo('Voltar'));
 
     escrever_mensagem({
       comCopia: true, grupo: 'No Cco, trazer as 52 famílias',
@@ -258,8 +258,9 @@ describe('as lições de correio se fecham clicando', () => {
       'Datas do campori regional',
     ]) {
       abrirMensagem(assunto);
-      clicar(porTexto('Arquivar'));
-      clicar(porTexto('Voltar'));
+      /* Arquivar a mensagem aberta volta sozinho para a lista, como no
+         correio de verdade. */
+      clicar(porRotulo('Arquivar'));
     }
 
     escrever(campo('Pesquisar no correio'), 'salão');
@@ -313,8 +314,7 @@ describe('as lições de correio se fecham clicando', () => {
     expect(faltam()).toBe(2);
 
     abrirMensagem('Confirmação da reserva do ônibus');
-    clicar(porTexto('Arquivar'));
-    clicar(porTexto('Voltar'));
+    clicar(porRotulo('Arquivar'));
 
     escrever_mensagem({
       grupo: 'No Para, trazer a direção',
