@@ -3422,10 +3422,65 @@ analisar três mensagens fraudulentas —, então `correio.tsx` saiu de
 `CorreioLab.tsx` pelo motivo escrito em `word.tsx`, `excel.tsx`, `explorer.tsx`
 e `leitorDePdf.tsx`: extrair **antes** de a cópia existir.
 
-O laboratório de correio da AP034 ficou de fora, e não é esquecimento: ele é
-cartão da plataforma, não imita programa nenhum e não tem janela para
-compartilhar. Vesti-lo com esta moldura mudaria uma trilha já entregue, e não
-é disto que a vereda trata. Havia **uma** cópia do Gmail aqui, e não duas.
+O laboratório de correio da AP034 ficou de fora por um tempo, como cartão da
+plataforma que não imitava programa nenhum. Depois entrou: ver logo abaixo.
+
+**Os quatro correios são uma caixa de entrada só, e ela é um correio de
+verdade.** A janela tinha as peças e não tinha memória: a mensagem aberta
+continuava igual à que ninguém abriu, não havia barra em cima da lista, não
+havia como escolher várias, a estrela só avisava que não fazia parte do
+exercício, e o MailLab da AP034 nem janela era — eram três cartões da
+plataforma. Quem saía dali não reconhecia o correio do clube. Nada disso
+estourava: as lições fechavam, e o que faltava era o programa.
+
+Hoje a AP034, a AP044, a CC-ES005 e a CC-ES007 abrem a mesma caixa, e ela tem
+o que todo correio de navegador tem: a não lida em negrito e contada na
+lateral, a caixinha de cima com o menu de critérios, a barra que troca pelos
+comandos da escolha quando há escolha, a estrela e a pasta Com estrela, o
+Spam, a data na ponta da linha (a hora, se foi hoje), as ações que aparecem
+ao passar o ponteiro, a mensagem com o círculo de quem mandou, o "para mim"
+que abre os detalhes do envio, as setas para a vizinha com "2 de 5", os
+anexos em cartão, Responder e Encaminhar embaixo, a janelinha que minimiza e
+maximiza, o aviso com Desfazer e os atalhos de uma letra.
+
+São três arquivos, e cada um tem um papel. `correio.tsx` desenha as peças e
+só exporta componentes. `caixaDoCorreio.ts` guarda as regras puras e a
+memória de cada mensagem — lida, estrela, escolhida, pasta. `caixaDeEntrada.tsx`
+liga as duas: o que abrir faz com a lida, o que a caixinha escolhe, para onde
+o `j` leva, o que volta com o Desfazer. São quarenta decisões pequenas, e
+quatro laboratórios tomando cada uma do seu jeito dariam quatro correios. O
+gancho do teclado e o do aviso moram em `comportamentoDoCorreio.ts`.
+
+O laboratório entrega as mensagens já com a pasta em que estão, porque é o
+exercício que sabe onde ela está: a AP044 guarda o arquivamento, a CC-ES007
+guarda a pasta e a lida no contexto, a CC-ES005 e a AP034 guardam na memória
+do correio. E `aoMover` é a única porta por onde uma mensagem muda de pasta,
+que é por onde o laboratório decide as consequências. Quatro decisões erram
+calado se invertidas:
+
+- **a lida pode vir de fora** (`controle`): na CC-ES007 ela é do contexto, e
+  arquivar a marca. Uma segunda cópia na memória do correio divergiria no
+  primeiro clique;
+- **nos dois laboratórios de golpe, denunciar spam é dar o veredito.** O
+  "É golpe" do painel e o botão da barra levam a mensagem ao Spam; o "É
+  verdadeira" a tira de lá. A pasta e o veredito discordando seria a pior
+  lição possível sobre o que o Spam é. E o Desfazer devolve os dois juntos;
+- **abrir não é ler, para a tarefa.** O MailLab registra a abertura à parte
+  da marca de lida: marcar como não lida de novo, que é gesto de todo dia, não
+  pode desfazer o "leu as cinco";
+- **os atalhos nunca valem dentro de campo de texto**: o `e` de quem escreve
+  "enviei" arquivaria a mensagem aberta.
+
+Enviar continua sem Desfazer, de propósito: a lição da AP044 é que o que sai
+não volta. Arquivar a mensagem aberta volta sozinho à lista, como no correio
+de verdade. E o aviso fica no meio, embaixo, e não no canto esquerdo onde o
+correio o põe: ali mora a cápsula de volta da moldura, numa camada acima, que
+o cobriria inteiro.
+
+Um tropeço do caminho: o MailLab nasceu com classes `ml-`, e esse é também o
+prefixo do `ml-auto` do Tailwind. `classesDoPrograma.test.ts` passou a ler
+`ml-` como prefixo de programa e acusou dez telas que usam `ml-auto`. É o caso
+do `pl-` da planilha, e o MailLab trocou para `cm-`.
 
 **A mensagem mostra o endereço inteiro, e é premissa da lição seguinte.** O
 primeiro indício de uma mensagem fraudulenta é o domínio de quem a mandou —
@@ -6860,6 +6915,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/salaDeReuniao.test.tsx` | palco que desenha a sua janela em foco em vez do que a sala vê |
 | `src/labs/salaDeReuniao.test.tsx` | abas de apresentar que não dizem o que cada uma leva junto |
 | `src/labs/correio.test.tsx` | campo de endereço que despeja os cinquenta e dois, ou busca que vira campo sem `aoBuscar` |
+| `src/labs/caixaDeEntrada.test.tsx` | correio que não marca a lida ao abrir, sem a barra da lista, sem estrela, sem a vizinha, sem Desfazer, ou atalho que vale dentro de campo de texto |
+| `src/labs/caixaDoCorreio.test.ts` | "Todas" que escolhe o que não está à vista, data que não mostra a hora de hoje, ou Cco aparecendo para quem recebeu |
+| `src/labs/MailLab.test.tsx` | correio da AP034 impossível de vencer clicando, golpe denunciado fora do Spam, ou "não lida" desfazendo a tarefa de ler |
+| `src/components/LaboratorioDeContas.test.tsx` | golpe marcado que não vai para o Spam, verdadeira que fica lá, ou Desfazer que deixa o veredito de golpe |
 | `src/labs/metasDaCcEs007.test.ts` | meta da CC-ES007 que abre verde, ou que a solução de referência não fecha |
 | `src/labs/metasDaCcEs007.test.ts` | mensagem da caixa que ninguém classificou como pedindo ação ou não |
 | `src/labs/metasDaCcEs007.test.ts` | esvaziar a entrada ou mandar para a lixeira valendo por arrumar |

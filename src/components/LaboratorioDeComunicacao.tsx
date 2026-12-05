@@ -286,6 +286,17 @@ function NoCorreio({ contexto, mudar, rascunhoInicial, ...c }: Comum & {
         conta={{ nome: 'Secretaria do Clube', endereco: VOCE }}
         hoje={HOJE}
         aoEscrever={() => setRascunho(rascunhoVazio())}
+        /* Responder volta só para quem escreveu, e o encaminhamento leva a
+           mensagem inteira embaixo — os dois existem porque um correio tem,
+           e nenhuma tarefa os mede. */
+        aoResponder={m => setRascunho({
+          ...rascunhoVazio(), para: [m.de], respondeA: m.id,
+          assunto: m.assunto.startsWith('Re: ') ? m.assunto : `Re: ${m.assunto}`,
+        })}
+        aoEncaminhar={m => setRascunho({
+          ...rascunhoVazio(), assunto: `Enc: ${m.assunto}`,
+          corpo: `\n\n--- Mensagem encaminhada ---\nDe: ${m.deNome} <${m.de}>\nAssunto: ${m.assunto}\n\n${m.corpo}`,
+        })}
         aoAbrir={m => {
           /* O vazamento do requisito 3 não é uma hipótese: é a mensagem de
              terça, e vê-lo é abrir a mensagem e contar os destinatários. */

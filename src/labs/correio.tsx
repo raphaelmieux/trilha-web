@@ -346,11 +346,14 @@ button.co-cartao-anexo:hover { box-shadow: 0 1px 3px rgba(60,64,67,.3); }
   background: #F1F3F4; border-color: #E0E0E0; color: #9AA0A6; cursor: not-allowed;
 }
 
-/* O aviso do programa, no canto de baixo — onde o correio de verdade diz
-   "Conversa arquivada" com o Desfazer ao lado. É dele, e não da plataforma:
-   o que ele diz é o que o programa fez, e não se a tarefa está cumprida. */
+/* O aviso do programa, embaixo — "Conversa arquivada", com o Desfazer ao
+   lado. É dele, e não da plataforma: o que ele diz é o que o programa fez, e
+   não se a tarefa está cumprida. Fica no meio, e não no canto esquerdo onde o
+   correio de verdade o põe, porque ali mora a cápsula de volta da moldura, que
+   está numa camada acima e o cobriria inteiro. */
 .co-lanchinho {
-  position: absolute; left: 24px; bottom: 24px; z-index: 6; max-width: calc(100% - 48px);
+  position: absolute; left: 50%; transform: translateX(-50%); bottom: 24px; z-index: 6;
+  max-width: calc(100% - 48px); width: max-content;
   display: flex; align-items: center; gap: 16px; padding: 12px 16px;
   background: #303030; color: #F2F2F2; border-radius: 4px; font-size: 13.5px;
   box-shadow: 0 3px 5px -1px rgba(0,0,0,.2), 0 6px 10px rgba(0,0,0,.14);
@@ -412,6 +415,11 @@ button.co-cartao-anexo:hover { box-shadow: 0 1px 3px rgba(60,64,67,.3); }
   .co-de { width: auto; }
   .co-msg { padding: 14px; }
   .co-assunto, .co-detalhes, .co-texto-msg, .co-links, .co-anexos, .co-responder { margin-left: 0; }
+  /* A data desce para baixo do remetente: ao lado, ela espremia o endereço em
+     três linhas, e o endereço é o que as lições mandam ler. */
+  .co-cabecalho { flex-wrap: wrap; }
+  .co-cab-direita { width: 100%; padding-left: 52px; }
+  .co-lanchinho { bottom: 72px; }
   .co-janelinha { right: 0; width: 100%; }
 }
 `;
