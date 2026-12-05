@@ -21,7 +21,7 @@
 export type Tipo =
   | { k: 'nom'; nome: string; args: Tipo[]; /** O protocolo usado como tipo: o `swiftc` 6 o escreve `any Atividade`. */ existencial?: boolean }
   | { k: 'opc'; t: Tipo }
-  | { k: 'fun'; params: Tipo[]; ret: Tipo; montaTela?: boolean; inout?: boolean[] }
+  | { k: 'fun'; params: Tipo[]; ret: Tipo; montaTela?: boolean; inout?: boolean[]; assincrona?: boolean; lanca?: boolean }
   | { k: 'tupla'; itens: Tipo[]; rotulos: (string | null)[] }
   | { k: 'some'; p: string }
   | { k: 'meta'; t: Tipo }
@@ -191,6 +191,7 @@ export function unificar(p: Tipo, a: Tipo, s: Map<string, Tipo>, livres: Set<str
     return;
   }
   if (p.k === 'tupla' && a.k === 'tupla') p.itens.forEach((x, i) => a.itens[i] && unificar(x, a.itens[i], s, livres));
+  if (p.k === 'meta' && a.k === 'meta') unificar(p.t, a.t, s, livres);
 }
 
 export function semOpcional(t: Tipo): Tipo { return t.k === 'opc' ? t.t : t; }

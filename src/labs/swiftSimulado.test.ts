@@ -67,6 +67,12 @@ export const CASOS_DE_COMPILACAO: CasoSwift[] = [
   { nome: 'elemento que não é do protocolo', fonte: 'protocol Atividade {\n    var nome: String { get }\n}\nstruct Corrida {\n    var nome: String\n}\nlet lista: [Atividade] = [Corrida(nome: "x")]\n', erro: "main.swift:7:27: error: cannot convert value of type 'Corrida' to expected element type 'any Atividade'" },
   { nome: 'atribuir na estrutura sem mutating', fonte: 'struct Placar {\n    var pontos = 0\n    func zerar() {\n        pontos = 0\n    }\n}\n', erro: "main.swift:4:9: error: cannot assign to property: 'self' is immutable" },
   { nome: 'texto sem fechar', fonte: 'let s = "abc\n', erro: 'main.swift:1:9: error: unterminated string literal' },
+  { nome: 'chamada que lança sem try', fonte: 'func ler() throws -> Int { 1 }\nprint(ler())\n', erro: "main.swift:2:7: error: call can throw but is not marked with 'try'" },
+  { nome: 'try sem quem pegue', fonte: 'func ler() throws -> Int { 1 }\nfunc usar() {\n    print(try ler())\n}\n', erro: 'main.swift:3:15: error: errors thrown from here are not handled' },
+  { nome: 'throw fora de função que lança', fonte: 'enum E: Error { case x }\nfunc f() {\n    throw E.x\n}\n', erro: "main.swift:3:5: error: error is not handled because the enclosing function is not declared 'throws'" },
+  { nome: 'lançar o que não é erro', fonte: 'func f() throws {\n    throw "x"\n}\n', erro: "main.swift:2:11: error: thrown expression type 'String' does not conform to 'Error'" },
+  { nome: 'async sem await', fonte: 'func f() async -> Int { 1 }\nfunc g() async {\n    print(f())\n}\n', erro: "main.swift:3:11: error: expression is 'async' but is not marked with 'await'" },
+  { nome: 'await fora de async', fonte: 'func f() async -> Int { 1 }\nfunc g() {\n    print(await f())\n}\n', erro: "main.swift:3:17: error: 'async' call in a function that does not support concurrency" },
 ];
 
 export const CASOS_DE_SAIDA: CasoSwift[] = [
@@ -92,12 +98,17 @@ export const CASOS_DE_SAIDA: CasoSwift[] = [
   { nome: 'herança', fonte: 'class Animal {\n    var nome: String\n    init(nome: String) {\n        self.nome = nome\n    }\n    func som() -> String { "..." }\n}\nclass Gato: Animal {\n    override func som() -> String { "miau" }\n}\nlet bichos: [Animal] = [Animal(nome: "x"), Gato(nome: "Mimi")]\nfor b in bichos {\n    print(b.nome, b.som())\n}\n', saida: 'x ...\nMimi miau\n' },
   { nome: 'readLine', fonte: 'if let nome = readLine() {\n    print("Oi, \\(nome)")\n}\nlet idade = Int(readLine() ?? "") ?? 0\nprint(idade + 1)\n', entrada: ['Ana', '11'], saida: 'Oi, Ana\n12\n' },
   { nome: 'Equatable sintetizado', fonte: 'struct Ponto: Equatable {\n    var x: Int\n    var y: Int\n}\nprint(Ponto(x: 1, y: 2) == Ponto(x: 1, y: 2))\n', saida: 'true\n' },
+  { nome: 'do e catch', fonte: 'enum ErroDaFicha: Error {\n    case semNome\n    case idadeInvalida(String)\n}\nfunc ler(_ nome: String, _ idade: String) throws -> String {\n    guard !nome.isEmpty else { throw ErroDaFicha.semNome }\n    guard let n = Int(idade) else { throw ErroDaFicha.idadeInvalida(idade) }\n    return "\\(nome), \\(n)"\n}\ndo {\n    print(try ler("Ana", "12"))\n    print(try ler("Bia", "doze"))\n} catch ErroDaFicha.semNome {\n    print("sem nome")\n} catch {\n    print("erro: \\(error)")\n}\nlet x = try? ler("", "1")\nprint(x ?? "nada")\n', saida: 'Ana, 12\nerro: idadeInvalida("doze")\nnada\n' },
+  { nome: 'async e await no topo', fonte: 'func dobro(_ x: Int) async -> Int {\n    x * 2\n}\nprint("antes")\nlet v = await dobro(21)\nprint(v)\n', saida: 'antes\n42\n' },
+  { nome: 'Task.sleep espera', fonte: 'print("1")\ntry await Task.sleep(nanoseconds: 1_000_000)\nprint("2")\n', saida: '1\n2\n' },
   { nome: 'ternário e ??', fonte: 'let idade = 9\nprint(idade >= 10 ? "Desbravador" : "Aventureiro")\nlet lista: [Int] = []\nprint(lista.first ?? -1)\n', saida: 'Aventureiro\n-1\n' },
 ];
 
 export const CASOS_DE_FALHA: CasoSwift[] = [
   { nome: '! no nil', fonte: 'let apelido: String? = nil\nprint(apelido!)\n', fatal: 'clube/main.swift:2: Fatal error: Unexpectedly found nil while unwrapping an Optional value' },
   { nome: 'índice fora', fonte: 'let nomes = ["Ana"]\nprint(nomes[3])\n', fatal: 'Fatal error: Index out of range' },
+  { nome: 'try! que lança', fonte: 'enum E: Error { case x }\nfunc f() throws -> Int { throw E.x }\nprint(try! f())\n', fatal: "clube/main.swift:3: Fatal error: 'try!' expression unexpectedly raised an error: clube.E.x" },
+  { nome: 'erro que chega ao topo', fonte: 'enum E: Error { case x }\nfunc f() throws { throw E.x }\ntry f()\n', fatal: 'Fatal error: Error raised at top level: clube.E.x' },
   { nome: 'fatalError', fonte: 'func dividir(_ a: Int, _ b: Int) -> Int {\n    if b == 0 {\n        fatalError("divisão por zero")\n    }\n    return a / b\n}\nprint(dividir(1, 0))\n', fatal: 'clube/main.swift:3: Fatal error: divisão por zero' },
 ];
 

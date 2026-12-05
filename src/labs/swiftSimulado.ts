@@ -1,6 +1,6 @@
 import { lerArquivoSwift, ErroDeSintaxe, NaoSuportado, type ArquivoSwift } from './swiftSintaxe';
 import { analisarSwift, type Analise, type Problema } from './swiftAnalisador';
-import { Executor, Falha, SemFim, MODULO, type Nativo } from './swiftExecucao';
+import { Executor, Falha, Lancado, SemFim, MODULO, type Nativo } from './swiftExecucao';
 import { linhaEColuna } from './swiftLexico';
 import { BIBLIOTECAS_SWIFT } from './bibliotecasSwift';
 
@@ -125,6 +125,10 @@ export function executarProgramaSwift(
     }
     if (e instanceof Falha) {
       return { saida: ex.saida, erro: falhaNoTerminal(e, pasta), avisos, problemas: [], semFim: false, caiu: true, leitura };
+    }
+    /* O erro que ninguém pegou sobe até o topo, e o Swift o escreve como erro fatal. */
+    if (e instanceof Lancado) {
+      return { saida: ex.saida, erro: `Swift/ErrorType.swift:200: Fatal error: Error raised at top level: ${ex.descrever(e.valor, undefined, true)}`, avisos, problemas: [], semFim: false, caiu: true, leitura };
     }
     if (e instanceof RangeError) {
       return { saida: ex.saida, erro: '[simulador] O programa caiu: uma função chamou a si mesma sem parar.', avisos, problemas: [], semFim: false, caiu: true, leitura };

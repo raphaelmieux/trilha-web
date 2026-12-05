@@ -1,6 +1,7 @@
 import type { ArquivoSwift, DeclDeFuncao, DeclDeVar, Expr, Instr, Padrao, Condicao, FechoFinal, Arg } from './swiftSintaxe';
 import type { Analise, FuncInfo, InfoDeTipo, PropInfo } from './swiftAnalisador';
 import { type Tipo, semOpcional } from './swiftTipos';
+import { respostaDaBrasilApi } from './brasilApiGuardada';
 
 /**
  * O executor do Swift da plataforma: anda pela árvore e roda.
@@ -50,6 +51,25 @@ export class Falha extends Error {
   constructor(public mensagem: string, public arquivo: string | null, public ini: number) { super(mensagem); }
 }
 export class SemFim extends Error {}
+
+/** Um erro do Swift atravessando o programa até o \`catch\` que o pega. */
+export class Lancado extends Error {
+  constructor(public valor: Valor, public arquivo: string | null, public ini: number) { super('erro do Swift'); }
+}
+
+/**
+ * O que uma função \`async\` devolve enquanto não termina. O \`await\` de
+ * quem a chamou espera por ele; o host e o laço de eventos o completam.
+ */
+export class Futuro {
+  estado: 'pendente' | 'ok' | 'erro' = 'pendente';
+  valor: Valor = NIL;
+  erro: Lancado | null = null;
+  ouvintes: (() => void)[] = [];
+}
+
+/** O \`await\` que terminou em erro: o erro é lançado quando a expressão em volta for avaliada, para \`try?\` e \`try!\` o verem. */
+class ErroEsperado { constructor(public lancado: Lancado) {} }
 class Curto { }
 const CURTO = new Curto();
 
@@ -163,6 +183,15 @@ export class Executor {
   /** O nome do módulo: `clube` no console, o nome do produto no aplicativo. */
   modulo: string;
 
+  /** A rede que o host deixa: sem ela, a BrasilAPI guardada responde. */
+  semRede = false;
+  /** Quanto a resposta da rede leva, no relógio de mentira. */
+  demoraDaRede = 900;
+  /** O \`UserDefaults\`: o host o guarda entre uma abertura e outra do app. */
+  disco = new Map<string, Valor>();
+  /** A chamada que está rodando: o \`decode\` lê dela o tipo estático do que decodificar. */
+  chamadaAtual?: Expr;
+
   constructor(public analise: Analise, public arquivos: ArquivoSwift[], opcoes: { entrada?: string[]; nativos?: Record<string, Nativo>; passos?: number; modulo?: string } = {}) {
     this.modulo = opcoes.modulo ?? MODULO;
     this.entrada = [...(opcoes.entrada ?? [])];
@@ -181,11 +210,21 @@ export class Executor {
     const arq = this.arquivos.find(a => a.arquivo === principal);
     if (!arq) return;
     const q: Quadro = { arquivo: arq.arquivo };
+    if (arq.topo.some(i => this.temEspera(i))) {
+      /* Com \`await\` no topo, o \`main.swift\` inteiro é uma tarefa, e o programa termina quando ela termina. */
+      for (const i of arq.topo) if (i.k === 'decl' && !this.temEspera(i)) this.declararGlobal(i.decl, arq);
+      const topo = arq.topo.filter(i => !(i.k === 'decl' && !this.temEspera(i)));
+      const f = this.iniciar(this.corpoAssincrono(topo, this.globais, q));
+      this.rodarLaco();
+      if (f.estado === 'erro') throw f.erro!;
+      return;
+    }
     for (const i of arq.topo) {
       if (i.k === 'decl') { this.declararGlobal(i.decl, arq); continue; }
       const s = this.instr(i, this.globais, q);
       if (s && typeof s === 'object') break;
     }
+    this.rodarLaco();
   }
 
   prepararGlobais() {
@@ -193,14 +232,26 @@ export class Executor {
   }
 
   private declararGlobal(v: DeclDeVar, arq: ArquivoSwift) {
-    if (this.globais.vars.has(v.nome)) return;
+    if (!v.nomes && this.globais.vars.has(v.nome)) return;
     const q: Quadro = { arquivo: arq.arquivo };
     if (v.leitura) {
       const leitura = v.leitura;
       this.globais.vars.set(v.nome, new Caixa(NIL, () => this.corpoComRetorno(leitura, new Ambiente(this.globais), q)));
       return;
     }
-    this.globais.vars.set(v.nome, new Caixa(v.valor ? copiar(this.expr(v.valor, this.globais, q)) : NIL));
+    const valor = v.valor ? copiar(this.expr(v.valor, this.globais, q)) : NIL;
+    if (v.nomes) { this.ligarDecl(v, valor, this.globais); return; }
+    this.globais.vars.set(v.nome, new Caixa(valor));
+  }
+
+  /** A declaração liga o nome ao valor, ou cada nome a um item da tupla. */
+  private ligarDecl(d: DeclDeVar, v: Valor, amb: Ambiente) {
+    if (d.nomes) {
+      const itens = typeof v === 'object' && v !== null && v.k === 'tupla' ? v.itens : [];
+      d.nomes.forEach((n, k) => { if (n.nome !== '_') amb.vars.set(n.nome, new Caixa(copiar(itens[k] ?? NIL))); });
+      return;
+    }
+    if (d.nome !== '_') amb.vars.set(d.nome, new Caixa(v));
   }
 
   private passo() {
@@ -277,7 +328,7 @@ export class Executor {
           return undefined;
         }
         const v = d.valor ? copiar(this.expr(d.valor, amb, q)) : NIL;
-        if (d.nome !== '_') amb.vars.set(d.nome, new Caixa(v));
+        this.ligarDecl(d, v, amb);
         return undefined;
       }
       case 'funcaoLocal': {
@@ -350,7 +401,36 @@ export class Executor {
         }
         return undefined;
       }
+      case 'lance': throw new Lancado(this.expr(i.e, amb, q), q.arquivo, i.ini);
+      case 'faca': {
+        try {
+          return this.bloco(i.corpo, new Ambiente(amb), q);
+        } catch (x) {
+          if (!(x instanceof Lancado)) throw x;
+          const c = this.capturaQuePega(i.capturas, x, amb, q);
+          if (!c) throw x;
+          return this.bloco(c.corpo, c.amb, q);
+        }
+      }
     }
+  }
+
+  /** O primeiro \`catch\` que casa com o erro, com o ambiente que ele liga. */
+  private capturaQuePega(cs: Extract<Instr, { k: 'faca' }>['capturas'], x: Lancado, amb: Ambiente, q: Quadro): { corpo: Instr[]; amb: Ambiente } | null {
+    for (const c of cs) {
+      const a = new Ambiente(amb);
+      const p = c.padrao;
+      if (!p) { a.vars.set('error', new Caixa(x.valor)); return { corpo: c.corpo, amb: a }; }
+      if (p.k === 'liga') { a.vars.set(p.nome, new Caixa(x.valor)); return { corpo: c.corpo, amb: a }; }
+      if (p.k === 'comoTipo') {
+        if (!this.ehDoTipo(x.valor, p.tipo.k === 'nome' ? p.tipo.nome : '')) continue;
+        a.vars.set(p.nome, new Caixa(x.valor));
+        return { corpo: c.corpo, amb: a };
+      }
+      if (p.k === 'ehTipo') { if (this.ehDoTipo(x.valor, p.tipo.k === 'nome' ? p.tipo.nome : '')) return { corpo: c.corpo, amb: a }; continue; }
+      if (this.casarPadrao(p, x.valor, a, q)) return { corpo: c.corpo, amb: a };
+    }
+    return null;
   }
 
   condicoes(cs: Condicao[], amb: Ambiente, q: Quadro): boolean {
@@ -377,6 +457,11 @@ export class Executor {
         if (typeof x === 'object' && x !== null && x.k === 'intervalo') return this.dentroDoIntervalo(x, v);
         return iguaisV(x, v);
       }
+      case 'comoTipo':
+        if (!this.ehDoTipo(v, p.tipo.k === 'nome' ? p.tipo.nome : '')) return false;
+        amb.vars.set(p.nome, new Caixa(copiar(v)));
+        return true;
+      case 'ehTipo': return this.ehDoTipo(v, p.tipo.k === 'nome' ? p.tipo.nome : '');
     }
   }
 
@@ -710,7 +795,285 @@ export class Executor {
         const t = this.analise.tipos.get(nome);
         return t ? { k: 'meta', tipo: t } : NIL;
       }
+      case 'tente': {
+        if (e.modo === '') return this.expr(e.e, amb, q);
+        try {
+          return this.expr(e.e, amb, q);
+        } catch (x) {
+          if (!(x instanceof Lancado)) throw x;
+          if (e.modo === '?') return NIL;
+          throw new Falha(`Fatal error: 'try!' expression unexpectedly raised an error: ${this.descrever(x.valor, undefined, true)}`, q.arquivo, e.ini);
+        }
+      }
+      case 'espere': {
+        if (!this.esperas.has(e)) return this.expr(e.e, amb, q);
+        const r = this.esperas.get(e);
+        if (r instanceof ErroEsperado) throw r.lancado;
+        return r as Valor;
+      }
     }
+  }
+
+  /* ── async e await, e o laço de eventos ───────────────────────────────
+
+     Uma função \`async\` roda até o primeiro \`await\` na hora da chamada, e o
+     resto quando o valor esperado chega. O executor é uma árvore de chamadas
+     comuns do JavaScript, e para parar no meio só o corpo da função \`async\`
+     é percorrido por um gerador (\`instrG\` e \`expG\`): é a decisão do Dart
+     simulado da CC-MB002, pelo motivo escrito lá. Os \`await\` de uma
+     expressão são esperados antes dela, na ordem do texto, e a expressão roda
+     depois com os valores que chegaram — o erro de um \`await\` é lançado
+     ali, para o \`try?\` e o \`do\`/\`catch\` em volta o pegarem.
+
+     O tempo é de mentira: a rede, o \`Task.sleep\` e a notificação marcam um
+     instante no relógio, e o laço salta de um ao seguinte. */
+
+  private esperas = new Map<Expr, Valor | ErroEsperado>();
+  private microtarefas: (() => void)[] = [];
+  private temporizadores: { quando: number; seq: number; fn: () => void }[] = [];
+  relogio = 0;
+  private seq = 0;
+  private comEspera = new WeakMap<object, boolean>();
+  /** O host fica sabendo de um erro que nenhuma tarefa pegou. */
+  aoErroNaoTratado?: (texto: string) => void;
+
+  /** Há um \`await\` aqui dentro? O de um fecho de dentro é do fecho. */
+  temEspera(n: unknown): boolean {
+    if (!n || typeof n !== 'object') return false;
+    const o = n as Record<string, unknown>;
+    const lembrado = this.comEspera.get(o);
+    if (lembrado !== undefined) return lembrado;
+    let r = false;
+    if (o.k === 'espere') r = true;
+    else if (o.k !== 'fecho' && o.k !== 'funcaoLocal') {
+      for (const [ch, v] of Object.entries(o)) {
+        if (ch === 'ini' || ch === 'fim') continue;
+        if (Array.isArray(v) ? v.some(x => this.temEspera(x)) : this.temEspera(v)) { r = true; break; }
+      }
+    }
+    this.comEspera.set(o, r);
+    return r;
+  }
+
+  private esperasEm(e: unknown, saida: Expr[] = []): Expr[] {
+    if (!e || typeof e !== 'object') return saida;
+    const o = e as Record<string, unknown>;
+    if (o.k === 'fecho') return saida;
+    if (o.k === 'espere') { saida.push(e as Expr); return saida; }
+    for (const [ch, v] of Object.entries(o)) {
+      if (ch === 'ini' || ch === 'fim') continue;
+      if (Array.isArray(v)) v.forEach(x => this.esperasEm(x, saida));
+      else this.esperasEm(v, saida);
+    }
+    return saida;
+  }
+
+  private comEsperas<T>(m: Map<Expr, Valor | ErroEsperado>, fazer: () => T): T {
+    const antes = this.esperas;
+    this.esperas = new Map([...antes, ...m]);
+    try { return fazer(); } finally { this.esperas = antes; }
+  }
+
+  /** Completa um futuro, e avisa quem espera por ele. */
+  completar(f: Futuro, ok: boolean, v: Valor | Lancado) {
+    if (f.estado !== 'pendente') return;
+    if (ok) { f.estado = 'ok'; f.valor = v as Valor; } else { f.estado = 'erro'; f.erro = v as Lancado; }
+    const os = f.ouvintes;
+    f.ouvintes = [];
+    for (const o of os) this.microtarefas.push(o);
+  }
+
+  /** Um futuro que se completa daqui a \`ms\` do relógio de mentira. */
+  depois(ms: number, fazer: () => Valor): Futuro {
+    const f = new Futuro();
+    this.agendar(ms, () => {
+      try { this.completar(f, true, fazer()); } catch (x) { if (x instanceof Lancado) this.completar(f, false, x); else throw x; }
+    });
+    return f;
+  }
+
+  /** Uma microtarefa: roda depois do trabalho de agora, antes de o relógio andar. */
+  emSeguida(fn: () => void) { this.microtarefas.push(fn); }
+
+  agendar(ms: number, fn: () => void) {
+    this.temporizadores.push({ quando: this.relogio + ms, seq: this.seq++, fn });
+  }
+
+  /** Começa um corpo \`async\`: roda até o primeiro \`await\`, e o resto quando o valor chega. */
+  iniciar(gen: Generator<Futuro, Valor, { ok: boolean; v: Valor | Lancado }>): Futuro {
+    const f = new Futuro();
+    const passo = (entrada: { ok: boolean; v: Valor | Lancado }) => {
+      let r: IteratorResult<Futuro, Valor>;
+      try {
+        r = gen.next(entrada);
+      } catch (x) {
+        if (x instanceof Lancado) { this.completar(f, false, x); return; }
+        throw x;
+      }
+      if (r.done) { this.completar(f, true, r.value); return; }
+      const esperado = r.value;
+      const continuar = () => passo(esperado.estado === 'ok' ? { ok: true, v: esperado.valor } : { ok: false, v: esperado.erro! });
+      if (esperado.estado === 'pendente') esperado.ouvintes.push(continuar);
+      else this.microtarefas.push(continuar);
+    };
+    passo({ ok: true, v: NIL });
+    return f;
+  }
+
+  /** Uma tarefa solta (\`Task { }\`, \`.task { }\`): o erro que ninguém pegou vai para o host. */
+  tarefa(f: Futuro) {
+    const avisar = () => {
+      if (f.estado === 'erro' && this.aoErroNaoTratado) this.aoErroNaoTratado(this.descrever(f.erro!.valor));
+    };
+    if (f.estado === 'pendente') f.ouvintes.push(avisar); else avisar();
+  }
+
+  /** Roda as microtarefas; com \`avancar\`, salta o relógio de temporizador em temporizador até \`ate\`. */
+  rodarLaco(ate = Infinity) {
+    for (;;) {
+      while (this.microtarefas.length) { this.passo(); this.microtarefas.shift()!(); }
+      if (!this.temporizadores.length) break;
+      this.temporizadores.sort((a, b) => a.quando - b.quando || a.seq - b.seq);
+      const t = this.temporizadores[0];
+      if (t.quando > ate) break;
+      this.temporizadores.shift();
+      this.relogio = Math.max(this.relogio, t.quando);
+      t.fn();
+    }
+    if (ate !== Infinity && this.relogio < ate) this.relogio = ate;
+  }
+
+  get ocioso(): boolean { return !this.microtarefas.length && !this.temporizadores.length; }
+
+  private *esperarEm(e: Expr, amb: Ambiente, q: Quadro, m: Map<Expr, Valor | ErroEsperado>): Generator<Futuro, void, { ok: boolean; v: Valor | Lancado }> {
+    for (const w of this.esperasEm(e)) {
+      const operando = yield* this.expG((w as Extract<Expr, { k: 'espere' }>).e, amb, q);
+      if (operando instanceof Futuro) {
+        const r = yield operando;
+        m.set(w, r.ok ? r.v as Valor : new ErroEsperado(r.v as Lancado));
+      } else {
+        m.set(w, operando);
+      }
+    }
+  }
+
+  *expG(e: Expr, amb: Ambiente, q: Quadro): Generator<Futuro, Valor, { ok: boolean; v: Valor | Lancado }> {
+    if (!this.temEspera(e)) return this.expr(e, amb, q);
+    const m = new Map<Expr, Valor | ErroEsperado>();
+    yield* this.esperarEm(e, amb, q, m);
+    return this.comEsperas(m, () => this.expr(e, amb, q));
+  }
+
+  /** O que uma instrução espera nas expressões de cabeça — condição, valor, sujeito —, antes de rodá-la. */
+  private *cabeca(es: (Expr | null | undefined)[], amb: Ambiente, q: Quadro): Generator<Futuro, Map<Expr, Valor | ErroEsperado>, { ok: boolean; v: Valor | Lancado }> {
+    const m = new Map<Expr, Valor | ErroEsperado>();
+    for (const e of es) if (e) yield* this.esperarEm(e, amb, q, m);
+    return m;
+  }
+
+  *blocoG(is: Instr[], amb: Ambiente, q: Quadro): Generator<Futuro, Sinal, { ok: boolean; v: Valor | Lancado }> {
+    for (const i of is) {
+      const s = yield* this.instrG(i, amb, q);
+      if (s) return s;
+    }
+    return undefined;
+  }
+
+  *instrG(i: Instr, amb: Ambiente, q: Quadro): Generator<Futuro, Sinal, { ok: boolean; v: Valor | Lancado }> {
+    if (!this.temEspera(i)) return this.instr(i, amb, q);
+    this.passo();
+    const exprsDe = (cs: Condicao[]) => cs.map(c => (c.k === 'bool' ? c.e : c.valor));
+    switch (i.k) {
+      case 'bloco': return yield* this.blocoG(i.corpo, new Ambiente(amb), q);
+      case 'decl': {
+        const d = i.decl;
+        const v = d.valor ? copiar(yield* this.expG(d.valor, amb, q)) : NIL;
+        this.ligarDecl(d, v, amb);
+        return undefined;
+      }
+      case 'expr': yield* this.expG(i.e, amb, q); return undefined;
+      case 'atrib': {
+        const m = yield* this.cabeca([i.alvo, i.valor], amb, q);
+        this.comEsperas(m, () => this.atribuir(i, amb, q));
+        return undefined;
+      }
+      case 'retorne': return { k: 'ret', v: i.e ? yield* this.expG(i.e, amb, q) : { k: 'tupla', itens: [], rotulos: [] } };
+      case 'lance': throw new Lancado(yield* this.expG(i.e, amb, q), q.arquivo, i.ini);
+      case 'se': {
+        const a = new Ambiente(amb);
+        const m = yield* this.cabeca(exprsDe(i.condicoes), amb, q);
+        if (this.comEsperas(m, () => this.condicoes(i.condicoes, a, q))) return yield* this.blocoG(i.entao, a, q);
+        if (i.senao) return yield* this.instrG(i.senao, amb, q);
+        return undefined;
+      }
+      case 'guarda': {
+        const m = yield* this.cabeca(exprsDe(i.condicoes), amb, q);
+        if (this.comEsperas(m, () => this.condicoes(i.condicoes, amb, q))) return undefined;
+        return yield* this.blocoG(i.senao, new Ambiente(amb), q);
+      }
+      case 'escolha': {
+        const v = yield* this.expG(i.sujeito, amb, q);
+        for (const c of i.casos) {
+          const a = new Ambiente(amb);
+          if (!(c.padrao || c.padroes.some(p => this.casarPadrao(p, v, a, q)))) continue;
+          if (c.onde && !this.expr(c.onde, a, q)) continue;
+          const s = yield* this.blocoG(c.corpo, a, q);
+          if (s === 'pare') return undefined;
+          return s;
+        }
+        return undefined;
+      }
+      case 'para': {
+        const col = yield* this.expG(i.iteravel, amb, q);
+        for (const item of this.iterar(col)) {
+          const a = new Ambiente(amb);
+          if (i.nomes && typeof item === 'object' && item !== null && item.k === 'tupla') {
+            i.nomes.forEach((n, k) => { if (n !== '_') a.vars.set(n, new Caixa(copiar(item.itens[k]))); });
+          } else if (i.nome !== '_') a.vars.set(i.nome, new Caixa(copiar(item)));
+          if (i.onde && !this.expr(i.onde, a, q)) continue;
+          const s = yield* this.blocoG(i.corpo, a, q);
+          if (s === 'pare') break;
+          if (s && typeof s === 'object') return s;
+        }
+        return undefined;
+      }
+      case 'enquanto': {
+        for (;;) {
+          this.passo();
+          const a = new Ambiente(amb);
+          const m = yield* this.cabeca(exprsDe(i.condicoes), amb, q);
+          if (!this.comEsperas(m, () => this.condicoes(i.condicoes, a, q))) break;
+          const s = yield* this.blocoG(i.corpo, a, q);
+          if (s === 'pare') break;
+          if (s && typeof s === 'object') return s;
+        }
+        return undefined;
+      }
+      case 'faca': {
+        try {
+          return yield* this.blocoG(i.corpo, new Ambiente(amb), q);
+        } catch (x) {
+          if (!(x instanceof Lancado)) throw x;
+          const c = this.capturaQuePega(i.capturas, x, amb, q);
+          if (!c) throw x;
+          return yield* this.blocoG(c.corpo, c.amb, q);
+        }
+      }
+      default: return this.instr(i, amb, q);
+    }
+  }
+
+  /** O corpo de uma função \`async\`, como gerador: devolve o valor do \`return\`. */
+  private *corpoAssincrono(is: Instr[], amb: Ambiente, q: Quadro): Generator<Futuro, Valor, { ok: boolean; v: Valor | Lancado }> {
+    if (is.length === 1 && is[0].k === 'expr') return yield* this.expG(is[0].e, amb, q);
+    const s = yield* this.blocoG(is, amb, q);
+    if (s && typeof s === 'object') return s.v;
+    return { k: 'tupla', itens: [], rotulos: [] };
+  }
+
+  /** Roda um corpo como \`async\` e devolve o futuro dele. */
+  rodarAssincrono(is: Instr[], amb: Ambiente, q: Quadro): Futuro {
+    return this.iniciar(this.corpoAssincrono(is, amb, q));
   }
 
   tipoDaExpr(e: Expr): Tipo | undefined { return this.analise.tipoDe.get(e); }
@@ -1031,6 +1394,7 @@ export class Executor {
         const a = new Ambiente(amb);
         if (e.params) e.params.forEach((p, k) => { if (p.nome !== '_') a.vars.set(p.nome, new Caixa(copiar(args[k] ?? NIL))); });
         else args.forEach((v, k) => a.vars.set(`$${k}`, new Caixa(v)));
+        if (e.corpo.some(i => this.temEspera(i))) return this.rodarAssincrono(e.corpo, a, q) as unknown as Valor;
         return this.corpoComRetorno(e.corpo, a, q);
       },
     };
@@ -1046,6 +1410,7 @@ export class Executor {
       else a.vars.set(p.nome, new Caixa(copiar(args[k] ?? NIL)));
     });
     if (!f.corpo) return NIL;
+    if (f.assincrona) return this.rodarAssincrono(f.corpo, a, q) as unknown as Valor;
     return this.corpoComRetorno(f.corpo, a, q);
   }
 
@@ -1133,6 +1498,8 @@ export class Executor {
       }
       const mutante = MUTANTES_PRIMITIVOS[sig];
       if (mutante && lugarDoSelf) { lugarDoSelf.set(mutante(self!, args)); return { k: 'tupla', itens: [], rotulos: [] }; }
+      const chamadaAntes = this.chamadaAtual;
+      this.chamadaAtual = e;
       try {
         return this.chamarFuncInfo(r.f, self, args, q, refs);
       } catch (x) {
@@ -1141,6 +1508,7 @@ export class Executor {
         throw x;
       } finally {
         this.tiposDoPrint = undefined;
+        this.chamadaAtual = chamadaAntes;
       }
     }
     /* Sem resolução: o analisador não soube o tipo, então se procura rodando. */
@@ -1344,7 +1712,156 @@ function ordenar(ex: Executor, itens: Valor[], antes?: Fn): Valor[] {
 
 function numero(v: Valor): number { return typeof v === 'bigint' ? Number(v) : v as number; }
 
+/* ── Foundation: dados, JSON, rede e disco ── */
+
+const objetoDe = (ex: Executor, tipo: string, dados: Record<string, unknown>): Obj => {
+  const o = ex.novoObjeto(ex.analise.tipos.get(tipo)!);
+  o.dados = dados;
+  return o;
+};
+const dadosDe = (texto: string, ex: Executor) => objetoDe(ex, 'Data', { texto });
+const textoDosDados = (v: Valor) => String((v as Obj).dados?.texto ?? '');
+
+/** O erro de decodificação, com a frase que o \`localizedDescription\` do Foundation escreve. */
+const erroDeDecodificacao = (ex: Executor, faltou: boolean, detalhe: string) =>
+  new Lancado(objetoDe(ex, 'DecodingError', {
+    descricao: detalhe,
+    frase: faltou ? 'The data couldn’t be read because it is missing.' : 'The data couldn’t be read because it isn’t in the correct format.',
+  }), null, 0);
+
+/** O JSON lido para o tipo pedido: o \`Decodable\` que o Swift escreve sozinho, pelo nome de cada propriedade. */
+function deJson(j: unknown, t: Tipo, ex: Executor, caminho: string): Valor {
+  if (t.k === 'opc') return j === null || j === undefined ? NIL : deJson(j, t.t, ex, caminho);
+  if (j === undefined) throw erroDeDecodificacao(ex, true, `keyNotFound: ${caminho}`);
+  if (j === null) throw erroDeDecodificacao(ex, true, `valueNotFound: ${caminho}`);
+  if (t.k === 'dyn') return typeof j === 'string' || typeof j === 'boolean' ? j : typeof j === 'number' ? j : NIL;
+  if (t.k === 'nom') {
+    switch (t.nome) {
+      case 'Int': if (typeof j === 'number' && Number.isInteger(j)) return BigInt(j); break;
+      case 'Double': if (typeof j === 'number') return j; break;
+      case 'String': if (typeof j === 'string') return j; break;
+      case 'Bool': if (typeof j === 'boolean') return j; break;
+      case 'Array': if (Array.isArray(j)) return lista(j.map((x, i) => deJson(x, t.args[0] ?? DYN_T, ex, `${caminho}[${i}]`))); break;
+      default: {
+        const info = ex.analise.tipos.get(t.nome);
+        if (!info || typeof j !== 'object' || Array.isArray(j)) break;
+        const o = ex.novoObjeto(info);
+        for (const p of info.props.values()) {
+          if (!p.armazenada || p.estatica) continue;
+          o.campos.set(p.nome, deJson((j as Record<string, unknown>)[p.nome], p.tipo, ex, p.nome));
+        }
+        return o;
+      }
+    }
+    throw erroDeDecodificacao(ex, false, `typeMismatch: ${caminho}`);
+  }
+  throw erroDeDecodificacao(ex, false, `typeMismatch: ${caminho}`);
+}
+const DYN_T: Tipo = { k: 'dyn' };
+
+function paraJson(v: Valor): unknown {
+  if (v === NIL) return null;
+  if (typeof v === 'bigint') return Number(v);
+  if (typeof v !== 'object' || v === null) return v;
+  if (v.k === 'lista') return v.itens.map(paraJson);
+  if (v.k === 'obj') return Object.fromEntries([...v.campos].map(([c, x]) => [c, paraJson(x)]));
+  if (v.k === 'dic') return Object.fromEntries([...v.mapa.values()].map(([c, x]) => [String(c), paraJson(x)]));
+  return null;
+}
+
+const NATIVOS_DO_FOUNDATION: Record<string, Nativo> = {
+  'Data.count': s => BigInt(new TextEncoder().encode(textoDosDados(s!)).length),
+  'Data.isEmpty': s => textoDosDados(s!).length === 0,
+  'Data.description': s => `${new TextEncoder().encode(textoDosDados(s!)).length} bytes`,
+  'String.init(data:encoding:)': (_s, [d]) => textoDosDados(d),
+  'String.data(using:)': (s, _a, ex) => dadosDe(s as string, ex),
+  'URL.init(string:)': (_s, [t], ex) => {
+    const texto = t as string;
+    if (!texto || /\s/.test(texto)) return NIL;
+    return objetoDe(ex, 'URL', { texto });
+  },
+  'URL.absoluteString': s => String((s as Obj).dados?.texto ?? ''),
+  'URL.description': s => String((s as Obj).dados?.texto ?? ''),
+  'URLSession.shared': (_s, _a, ex) => objetoDe(ex, 'URLSession', {}),
+  'URLSession.data(from:)': (_s, [u], ex) => {
+    const endereco = String((u as Obj).dados?.texto ?? '');
+    return ex.depois(ex.demoraDaRede, () => {
+      if (ex.semRede) throw new Lancado(objetoDe(ex, 'URLError', { codigo: 'notConnectedToInternet' }), null, 0);
+      const r = respostaDaBrasilApi(endereco);
+      if (!r) throw new Lancado(objetoDe(ex, 'URLError', { codigo: 'cannotFindHost' }), null, 0);
+      const resposta = objetoDe(ex, 'HTTPURLResponse', { status: r.status });
+      return { k: 'tupla', itens: [dadosDe(typeof r.corpo === 'string' ? r.corpo : JSON.stringify(r.corpo), ex), resposta], rotulos: [null, null] };
+    }) as unknown as Valor;
+  },
+  'HTTPURLResponse.statusCode': s => BigInt(Number((s as Obj).dados?.status ?? 200)),
+  'URLError.code': (s, _a, ex) => {
+    const t = ex.analise.tipos.get('URLError.Code')!;
+    return { k: 'caso', tipo: t, nome: String((s as Obj).dados?.codigo), assoc: [] };
+  },
+  'URLError.description': s => `URLError(${String((s as Obj).dados?.codigo)})`,
+  'Error.localizedDescription': (s, _a, ex) => {
+    if (s && typeof s === 'object' && s.k === 'obj') {
+      const d = s.dados ?? {};
+      if (s.tipo.nome === 'URLError') {
+        return ({
+          notConnectedToInternet: 'The Internet connection appears to be offline.',
+          timedOut: 'The request timed out.',
+          cannotFindHost: 'A server with the specified hostname could not be found.',
+          badServerResponse: 'The server returned a bad response.',
+        } as Record<string, string>)[String(d.codigo)] ?? 'The operation couldn’t be completed.';
+      }
+      if (s.tipo.nome === 'DecodingError') return String(d.frase);
+    }
+    if (s && typeof s === 'object' && s.k === 'caso') {
+      const i = [...s.tipo.casos.keys()].indexOf(s.nome);
+      return `The operation couldn’t be completed. (${ex.modulo}.${s.tipo.nome} error ${i}.)`;
+    }
+    return 'The operation couldn’t be completed.';
+  },
+  'DecodingError.description': s => String((s as Obj).dados?.descricao ?? ''),
+  'JSONDecoder.init()': (_s, _a, ex) => objetoDe(ex, 'JSONDecoder', {}),
+  'JSONEncoder.init()': (_s, _a, ex) => objetoDe(ex, 'JSONEncoder', {}),
+  'JSONDecoder.decode(_:from:)': (_s, [, d], ex) => {
+    const c = ex.chamadaAtual ? ex.analise.chamadas.get(ex.chamadaAtual as Extract<Expr, { k: 'chamada' }>) : undefined;
+    const arg = c?.args[0];
+    const meta = arg && !Array.isArray(arg) ? ex.tipoDaExpr(arg) : undefined;
+    const alvo: Tipo = meta?.k === 'meta' ? meta.t : DYN_T;
+    let j: unknown;
+    try { j = JSON.parse(textoDosDados(d)); } catch { throw erroDeDecodificacao(ex, false, 'dataCorrupted'); }
+    return deJson(j, alvo, ex, '');
+  },
+  'JSONEncoder.encode(_:)': (_s, [v], ex) => dadosDe(JSON.stringify(paraJson(v)), ex),
+  'UserDefaults.standard': (_s, _a, ex) => objetoDe(ex, 'UserDefaults', {}),
+  'UserDefaults.set(_:forKey:)': (_s, [v, k], ex) => {
+    if (v === NIL) ex.disco.delete(k as string); else ex.disco.set(k as string, copiar(v));
+    return vazio();
+  },
+  'UserDefaults.string(forKey:)': (_s, [k], ex) => { const v = ex.disco.get(k as string); return typeof v === 'string' ? v : NIL; },
+  'UserDefaults.integer(forKey:)': (_s, [k], ex) => { const v = ex.disco.get(k as string); return typeof v === 'bigint' ? v : 0n; },
+  'UserDefaults.bool(forKey:)': (_s, [k], ex) => ex.disco.get(k as string) === true,
+  'UserDefaults.double(forKey:)': (_s, [k], ex) => { const v = ex.disco.get(k as string); return typeof v === 'number' ? v : typeof v === 'bigint' ? Number(v) : 0; },
+  'UserDefaults.stringArray(forKey:)': (_s, [k], ex) => {
+    const v = ex.disco.get(k as string);
+    return v && typeof v === 'object' && v.k === 'lista' && v.itens.every(x => typeof x === 'string') ? copiar(v) : NIL;
+  },
+  'UserDefaults.data(forKey:)': (_s, [k], ex) => { const v = ex.disco.get(k as string); return v && typeof v === 'object' && v.k === 'obj' && v.tipo.nome === 'Data' ? v : NIL; },
+  'UserDefaults.removeObject(forKey:)': (_s, [k], ex) => { ex.disco.delete(k as string); return vazio(); },
+  'Task.init(operation:)': (_s, [op], ex) => {
+    ex.emSeguida(() => {
+      const r = F(op).chamar([]);
+      if (r instanceof Futuro) ex.tarefa(r);
+    });
+    return objetoDe(ex, 'Task', {});
+  },
+  'Task.cancel()': () => vazio(),
+  'Task.sleep(nanoseconds:)': (_s, [n], ex) => ex.depois(Number(n as bigint) / 1e6, () => vazio()) as unknown as Valor,
+  'Task.sleep(for:)': (_s, [d], ex) => ex.depois(Number(d), () => vazio()) as unknown as Valor,
+  'Duration.seconds(_:)': (_s, [n]) => Number(n as bigint) * 1000,
+  'Duration.milliseconds(_:)': (_s, [n]) => Number(n as bigint),
+};
+
 const NATIVOS_DA_BIBLIOTECA: Record<string, Nativo> = {
+  ...NATIVOS_DO_FOUNDATION,
   /* globais */
   'print(_:separator:terminator:)': (_s, [itens, sep, fim], ex) => {
     const tipos = ex.tiposDoPrint ?? [];
