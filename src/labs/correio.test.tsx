@@ -115,28 +115,45 @@ describe('a peça só aparece quando o laboratório a entrega', () => {
 /* ── A barra da mensagem ───────────────────────────────────────────────────── */
 
 describe('a barra da mensagem traz todos os comandos, sempre', () => {
-  const TODOS = ['Voltar', 'Arquivar', 'Responder', 'Encaminhar', 'Marcar com estrela'];
+  const DA_BARRA = [
+    'Voltar', 'Arquivar', 'Denunciar spam', 'Excluir', 'Marcar como não lida',
+    'Mover para', 'Mais', 'Mais recente', 'Mais antiga',
+  ];
+  const DA_MENSAGEM = ['Responder', 'Encaminhar', 'Marcar com estrela', 'Responder rápido'];
 
-  it('os cinco aparecem mesmo quando o laboratório não entrega função nenhuma', () => {
+  it('aparecem mesmo quando o laboratório não entrega função nenhuma', () => {
     /*
       Eles ficam **desligados**, e não escondidos. É a decisão do leitor de
       PDF e da faixa do Explorador: esconder o botão ensinaria que o programa
       muda de tamanho conforme a tarefa.
     */
-    montar(<BarraDaMensagem acoes={{}} />);
-    for (const r of TODOS) {
+    montar(<LeituraDaMensagem assunto="a" deNome="b" de="c@d.e" corpo="f" acoes={{}} />);
+    for (const r of [...DA_BARRA, ...DA_MENSAGEM]) {
       const b = porRotulo(r);
-      expect(b, `${r} sumiu da barra`).toBeDefined();
+      expect(b, `${r} sumiu`).toBeDefined();
       expect(b!.disabled, `${r} deveria estar desligado`).toBe(true);
     }
   });
 
   it('e ligam quando ela chega', () => {
-    montar(<BarraDaMensagem acoes={{
-      aoVoltar: () => {}, aoArquivar: () => {}, aoResponder: () => {},
-      aoEncaminhar: () => {}, aoMarcarEstrela: () => {},
+    montar(<LeituraDaMensagem assunto="a" deNome="b" de="c@d.e" corpo="f" acoes={{
+      aoVoltar: () => {}, aoArquivar: () => {}, aoDenunciar: () => {}, aoExcluir: () => {},
+      aoMarcarNaoLida: () => {}, aoMover: () => {}, destinos: [{ id: 'x', nome: 'X' }],
+      aoResponder: () => {}, aoEncaminhar: () => {}, aoMarcarEstrela: () => {},
+      aoMaisRecente: () => {}, aoMaisAntiga: () => {},
     }} />);
-    for (const r of TODOS) expect(porRotulo(r)!.disabled, r).toBe(false);
+    for (const r of [...DA_BARRA, ...DA_MENSAGEM]) expect(porRotulo(r)!.disabled, r).toBe(false);
+  });
+
+  it('a mensagem arquivada troca o Arquivar pelo caminho de volta', () => {
+    montar(<BarraDaMensagem acoes={{ aoRestaurar: () => {} }} />);
+    expect(porRotulo('Arquivar')).toBeUndefined();
+    expect(porRotulo('Mover para a caixa de entrada')!.disabled).toBe(false);
+  });
+
+  it('e diz em qual da lista ela está', () => {
+    montar(<BarraDaMensagem acoes={{}} posicao={{ atual: 2, total: 5 }} />);
+    expect(texto()).toContain('2 de 5');
   });
 });
 
@@ -176,14 +193,14 @@ describe('a mensagem aberta mostra o endereço inteiro', () => {
 describe('a linha da lista é botão só quando dá para abrir', () => {
   it('com aoAbrir, é botão', () => {
     montar(<ListaDoCorreio><LinhaDaLista de="Secretaria" assunto="Escala" aoAbrir={() => {}} /></ListaDoCorreio>);
-    expect(container.querySelector('button.co-linha')).not.toBeNull();
+    expect(container.querySelector('button.co-linha-abrir')).not.toBeNull();
   });
 
   it('sem aoAbrir, não é', () => {
     /* A pasta de enviados não abre mensagem. Uma linha com cara de clicável
        prometeria um gesto que o programa não tem ali. */
     montar(<ListaDoCorreio><LinhaDaLista de="Para: alguém" assunto="Aviso" /></ListaDoCorreio>);
-    expect(container.querySelector('button.co-linha')).toBeNull();
+    expect(container.querySelector('button.co-linha-abrir')).toBeNull();
     expect(container.querySelector('div.co-linha')).not.toBeNull();
   });
 

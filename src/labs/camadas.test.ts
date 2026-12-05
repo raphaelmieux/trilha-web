@@ -3,6 +3,7 @@ import { CSS_EXCEL } from './excel';
 import { CSS_POWERPOINT } from './powerpoint';
 import { CSS_WINDOWS } from './windows';
 import { CSS_DA_NUVEM } from './nuvem';
+import { CSS_DO_CORREIO } from './correio';
 import { CAMADA_DA_PLATAFORMA } from './camadas';
 
 /*
@@ -25,6 +26,8 @@ const CASOS: [string, string, string][] = [
   ['PowerPoint', CSS_POWERPOINT, '.pp-veu'],
   ['Windows', CSS_WINDOWS, '.win-menu'],
   ['nuvem', CSS_DA_NUVEM, '.nv-menu'],
+  ['correio', CSS_DO_CORREIO, '.co-menu'],
+  ['correio', CSS_DO_CORREIO, '.co-veu'],
 ];
 
 function camadaDe(css: string, seletor: string): number | null {

@@ -38,10 +38,10 @@ const app = (nome: string) => `.ct-item:has(.ct-item-nome:text-is("${nome}"))`;
 
 /* O correio */
 const mensagem = (assunto: string) => `.co-linha:has-text("${assunto}")`;
-const REMETENTE = '.co-msg > p >> nth=0';
+const REMETENTE = '.co-quem';
 const LINK = '.co-link';
 const DESTINO = '.co-destino';
-const VOLTAR = '.co-voltar-lista';
+const VOLTAR = '.co-barra [aria-label="Voltar"]';
 
 const r = (topico: string, cena: string, acoes: Acao[], altura = A): Roteiro =>
   ({ vereda: V, topico, cena: `aventureiros-${cena}`, largura: L, altura, acoes });
@@ -165,11 +165,11 @@ export const ROTEIROS_DE_CONTAS: Roteiro[] = [
     { foto: true, destaque: [LINK, DESTINO] },
     { clicar: VOLTAR },
     { clicar: mensagem('kit de brinquedos') },
-    { foto: true, destaque: ['.co-anexo'] },
+    { foto: true, destaque: ['.co-cartao-anexo'] },
   ]),
   r('o-que-nao-e-indicio', 'golpes', [
     { clicar: mensagem('Lanche do passeio') },
-    { foto: true, destaque: [REMETENTE, '.co-msg > p >> nth=1'] },
+    { foto: true, destaque: [REMETENTE, '.co-texto-msg'] },
     { clicar: VOLTAR },
     { clicar: mensagem('três reuniões') },
     { apontar: LINK },

@@ -74,7 +74,7 @@ const COPIA_OCULTA: TopicoDeVereda[] = [
     [
       [
         'Um convite de outro clube chega com 23 endereços de clubes no Cc: quem abre a mensagem lê todos eles.',
-        'O correio com a mensagem Convite: Encontro de Fanfarras da Região aberta, e o cabeçalho de endereços circulado: no Para a secretaria, e no Cc uma fileira de endereços secretaria@clube02 até secretaria@clube24.',
+        'O correio com a mensagem Convite: Encontro de Fanfarras da Região aberta e os detalhes do envio abertos e circulados: no para a secretaria, e no cc uma fileira de endereços secretaria@clube02 até secretaria@clube24.',
       ],
       [
         'Na mensagem nova, Cc Cco abre os dois campos. No Cco, "+ os clubes da região" põe os 24 endereços onde ninguém os lê.',
@@ -214,8 +214,8 @@ const A_CAIXA: TopicoDeVereda[] = [
     ['arquivar', 'excluir', 'busca', 'lixeira'],
     [
       [
-        'Aberta a mensagem das baquetas, os dois botões ficam lado a lado: Arquivar guarda, Excluir manda para a lixeira.',
-        'O correio com a mensagem Baquetas novas aberta e os botões Arquivar e Excluir circulados, embaixo do texto.',
+        'Aberta a mensagem das baquetas, os dois botões ficam na barra de cima: Arquivar guarda, Excluir manda para a lixeira.',
+        'O correio com a mensagem Baquetas novas aberta e os botões Arquivar e Excluir circulados, na barra em cima dela.',
       ],
       [
         'Uma mensagem de maio, arquivada, aparece na busca por "violão". A lixeira a busca não lê.',

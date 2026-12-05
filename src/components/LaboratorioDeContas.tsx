@@ -23,10 +23,10 @@ import {
   trocarRecuperacao, tirarEncaminhamento, vazamentosDe, portasAbertas,
   ENDERECO_DO_INTRUSO, contaInvadida, type Vazamento,
 } from '../labs/contaOnline';
-import {
-  CSS_DO_CORREIO, TopoDoCorreio, LateralDoCorreio, ListaDoCorreio, LinhaDaLista,
-  LeituraDaMensagem, DestinoDoLink,
-} from '../labs/correio';
+import { CSS_DO_CORREIO } from '../labs/correio';
+import { useAvisoDoCorreio } from '../labs/comportamentoDoCorreio';
+import { CaixaDeEntrada, type MensagemNaCaixa, type PastaDaCaixa } from '../labs/caixaDeEntrada';
+import { useCaixaDoCorreio } from '../labs/caixaDoCorreio';
 import {
   type AnaliseDaMensagem, type Indicio, type MensagemDoCorreio,
   INDICIOS, apontar, denunciar,
@@ -36,7 +36,7 @@ import {
   LICOES_DA_CC_ES005,
 } from '../labs/metasDaCcEs005';
 import type { LicaoDeVereda, Vereda } from '../curriculum/veredas';
-import { Inbox, Send, Archive, Trash2 } from 'lucide-react';
+import { Inbox, Send, Archive, Trash2, Star, OctagonAlert } from 'lucide-react';
 
 /*
  * CC-ES005 — as oito lições, numa tela só.
@@ -576,135 +576,153 @@ function NaConta({ inicial, metas, ...c }: Comum & {
    O correio — módulo 6
    ──────────────────────────────────────────────────────────────────────── */
 
-const PASTAS_DO_CORREIO = [
+const PASTAS_DO_CORREIO: PastaDaCaixa[] = [
   { id: 'entrada', nome: 'Caixa de entrada', icone: Inbox },
+  { id: 'estrela', nome: 'Com estrela', icone: Star },
   { id: 'enviados', nome: 'Enviados', icone: Send },
   { id: 'arquivados', nome: 'Arquivados', icone: Archive },
+  { id: 'spam', nome: 'Spam', icone: OctagonAlert },
   { id: 'lixeira', nome: 'Lixeira', icone: Trash2 },
 ];
 
 const TODOS_OS_INDICIOS = Object.keys(INDICIOS) as Indicio[];
 
+/*
+  A caixa da CC-ES005 é a caixa inteira de `caixaDeEntrada.tsx`, e o que é do
+  exercício entra por duas portas: o painel de análise, no pé da mensagem, e o
+  que mover para o Spam quer dizer.
+
+  Denunciar spam **é** dar o veredito de golpe, e por isso as duas portas
+  levam ao mesmo lugar: o botão da barra e o "É golpe" do painel denunciam a
+  mensagem e a põem no Spam; o "É verdadeira" a tira de lá. Duas maneiras de
+  dizer a mesma coisa que discordassem — a mensagem no Spam e o painel dizendo
+  que ela é verdadeira — seriam a pior lição possível sobre o que o Spam é.
+
+  O resto — arquivar, excluir, estrela, lida, mover — é do programa, e nenhuma
+  tarefa lê: está aqui porque um correio tem, e a caixa que só abria e fechava
+  mensagens era o simulador pobre que esta vereda não merecia.
+*/
 function NoCorreio({ caixa: montarCaixa, metas, ...c }: Comum & {
   caixa: () => MensagemDoCorreio[];
   metas: Meta<ContextoDoCorreio>[];
 }) {
   const [caixa] = useState<MensagemDoCorreio[]>(montarCaixa);
   const [analises, setAnalises] = useState<AnaliseDaMensagem[]>([]);
-  const [aberta, setAberta] = useState<string | null>(null);
-  const [destino, setDestino] = useState<string>();
-  const [pasta, setPasta] = useState('entrada');
+  const [rodada, setRodada] = useState(0);
+  const memoria = useCaixaDoCorreio();
+  const aviso = useAvisoDoCorreio();
 
-  const msg = caixa.find(m => m.id === aberta);
-  const analise = analises.find(a => a.id === aberta);
-  const pastas = PASTAS_DO_CORREIO.map(p =>
-    (p.id === 'entrada' ? { ...p, quantas: caixa.length } : p));
+  const endereco = c.outra?.enderecoDoClube ?? 'clubepioneiros@gmail.com';
+  const mensagens: MensagemNaCaixa[] = caixa.map(m => ({
+    ...m, pasta: memoria.pastaDe(m.id),
+  }));
+
+  /** O veredito e a pasta andam juntos, nos dois sentidos. */
+  const julgar = (id: string, golpe: boolean) => {
+    setAnalises(a => denunciar(a, id, golpe));
+    if (golpe && memoria.pastaDe(id) !== 'spam') {
+      memoria.mover([id], 'spam');
+      aviso.avisar('Mensagem denunciada como spam e movida para Spam.');
+    }
+    if (!golpe && memoria.pastaDe(id) === 'spam') {
+      memoria.mover([id], 'entrada');
+      aviso.avisar('Mensagem marcada como não spam e devolvida à Caixa de entrada.');
+    }
+  };
 
   return (
     <Moldura
       {...c} metas={metas} contexto={{ caixa, analises }}
       programa="correio"
-      recomecar={() => { setAnalises([]); setAberta(null); setDestino(undefined); }}
+      recomecar={() => { setAnalises([]); memoria.recomecar(); setRodada(r => r + 1); }}
     >
       <style>{CSS_DO_CORREIO}</style>
-      <div className="co-janela">
-        <TopoDoCorreio />
-        <div className="co-corpo" style={{ position: 'relative' }}>
-          <LateralDoCorreio pastas={pastas} atual={pasta} aoTrocar={setPasta} />
-
-          {!msg && (
-            <ListaDoCorreio vazia={pasta === 'entrada' ? undefined : 'Nada nesta pasta.'}>
-              {pasta === 'entrada' && caixa.map(m => (
-                <LinhaDaLista
-                  key={m.id} de={m.deNome} assunto={m.assunto}
-                  direita={<span style={{ fontSize: 11.5, color: '#5F6368' }}>{m.quando}</span>}
-                  aoAbrir={() => { setAberta(m.id); setDestino(undefined); }}
-                />
-              ))}
-            </ListaDoCorreio>
-          )}
-
-          {msg && (
-            <LeituraDaMensagem
-              assunto={msg.assunto} deNome={msg.deNome} de={msg.de} corpo={msg.corpo}
-              links={msg.links} anexos={msg.anexos}
-              aoApontarLink={setDestino}
-              rodape={(
-                /*
-                  O painel de análise mora **dentro da mensagem**, e não num
-                  formulário da plataforma logo abaixo. É a mesma decisão do
-                  polegar do laboratório de IA e do painel de Problemas do de
-                  Python: a leitura crítica acontece onde a mensagem está.
-                */
-                <div className="co-analise">
-                  <h3>O que você encontrou nesta mensagem?</h3>
-                  <p>
-                    Marque só o que ela de fato tem. Mensagem verdadeira também
-                    chega aqui — e marcar indício numa delas é errar do jeito que
-                    mais custa.
-                  </p>
-                  <div className="co-indicios">
-                    {TODOS_OS_INDICIOS.map(i => {
-                      const marcado = analise?.apontados.includes(i) ?? false;
-                      return (
-                        <button
-                          type="button" key={i} className="co-indicio"
-                          aria-pressed={marcado}
-                          onClick={() => setAnalises(a => apontar(a, msg.id, i))}
-                        >
-                          <span className="co-indicio-nome">
-                            {marcado && <Check size={13} aria-hidden />} {INDICIOS[i].nome}
-                          </span>
-                          <span className="co-indicio-diz">{INDICIOS[i].explica}</span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                  {/*
-                    São **dois** botões, e não um que alterna.
-
-                    A trava que clica achou isto: sem um gesto para "li e é
-                    verdadeira", a mensagem honesta ficava sem análise nenhuma,
-                    e não ter opinião era indistinguível de nunca ter aberto a
-                    mensagem. Quem passasse direto pelas duas verdadeiras
-                    teria feito exatamente o que a lição pede e não.
-
-                    Com dois botões, toda mensagem pede um veredito — que é o
-                    que se faz na caixa de entrada de verdade, todo dia, cinco
-                    vezes por hora.
-                  */}
-                  <div className="co-analise-acoes">
+      <CaixaDeEntrada
+        key={rodada}
+        mensagens={mensagens}
+        pastas={PASTAS_DO_CORREIO}
+        caixa={memoria}
+        aviso={aviso}
+        conta={{ nome: endereco, endereco }}
+        vazia={p => (p === 'spam' ? 'Nada no Spam. Muito bem — ou ainda falta denunciar.'
+          : p === 'enviados' ? 'Nada enviado desta conta.' : undefined)}
+        aoMover={(ids, para) => {
+          const antes = analises;
+          const pastas = ids.map(id => [id, memoria.pastaDe(id)] as const);
+          memoria.mover(ids, para);
+          if (para === 'spam') {
+            setAnalises(a => ids.reduce((acc, id) => denunciar(acc, id, true), a));
+          }
+          /* O Desfazer devolve a pasta **e** o veredito: denunciar por engano
+             e desfazer não pode deixar a mensagem marcada como golpe. */
+          return () => {
+            setAnalises(antes);
+            for (const [id, p] of pastas) memoria.mover([id], p);
+          };
+        }}
+        rodapeDaMensagem={msg => {
+          const analise = analises.find(a => a.id === msg.id);
+          return (
+            /*
+              O painel de análise mora **dentro da mensagem**, e não num
+              formulário da plataforma logo abaixo. É a mesma decisão do
+              polegar do laboratório de IA e do painel de Problemas do de
+              Python: a leitura crítica acontece onde a mensagem está.
+            */
+            <div className="co-analise">
+              <h3>O que você encontrou nesta mensagem?</h3>
+              <p>
+                Marque só o que ela de fato tem. Mensagem verdadeira também
+                chega aqui — e marcar indício numa delas é errar do jeito que
+                mais custa.
+              </p>
+              <div className="co-indicios">
+                {TODOS_OS_INDICIOS.map(i => {
+                  const marcado = analise?.apontados.includes(i) ?? false;
+                  return (
                     <button
-                      type="button" className="co-denunciar"
-                      aria-pressed={analise?.denunciada === true}
-                      onClick={() => setAnalises(a => denunciar(a, msg.id, true))}
+                      type="button" key={i} className="co-indicio"
+                      aria-pressed={marcado}
+                      onClick={() => setAnalises(a => apontar(a, msg.id, i))}
                     >
-                      <Flag size={14} aria-hidden />
-                      {analise?.denunciada === true ? 'Marcada como golpe' : 'É golpe'}
+                      <span className="co-indicio-nome">
+                        {marcado && <Check size={13} aria-hidden />} {INDICIOS[i].nome}
+                      </span>
+                      <span className="co-indicio-diz">{INDICIOS[i].explica}</span>
                     </button>
-                    <button
-                      type="button" className="co-confiar"
-                      aria-pressed={analise?.denunciada === false}
-                      onClick={() => setAnalises(a => denunciar(a, msg.id, false))}
-                    >
-                      <Check size={14} aria-hidden />
-                      {analise?.denunciada === false ? 'Marcada como verdadeira' : 'É verdadeira'}
-                    </button>
-                    <button
-                      type="button" className="co-voltar-lista"
-                      onClick={() => { setAberta(null); setDestino(undefined); }}
-                    >
-                      Voltar à caixa de entrada
-                    </button>
-                  </div>
-                </div>
-              )}
-            />
-          )}
+                  );
+                })}
+              </div>
+              {/*
+                São **dois** botões, e não um que alterna.
 
-          <DestinoDoLink para={destino} />
-        </div>
-      </div>
+                A trava que clica achou isto: sem um gesto para "li e é
+                verdadeira", a mensagem honesta ficava sem análise nenhuma, e
+                não ter opinião era indistinguível de nunca ter aberto a
+                mensagem.
+              */}
+              <div className="co-analise-acoes">
+                <button
+                  type="button" className="co-denunciar"
+                  aria-pressed={analise?.denunciada === true}
+                  onClick={() => julgar(msg.id, true)}
+                >
+                  <Flag size={14} aria-hidden />
+                  {analise?.denunciada === true ? 'Marcada como golpe' : 'É golpe'}
+                </button>
+                <button
+                  type="button" className="co-confiar"
+                  aria-pressed={analise?.denunciada === false}
+                  onClick={() => julgar(msg.id, false)}
+                >
+                  <Check size={14} aria-hidden />
+                  {analise?.denunciada === false ? 'Marcada como verdadeira' : 'É verdadeira'}
+                </button>
+              </div>
+            </div>
+          );
+        }}
+      />
       <style>{CSS_DA_ANALISE}</style>
     </Moldura>
   );
@@ -714,8 +732,9 @@ function NoCorreio({ caixa: montarCaixa, metas, ...c }: Comum & {
    não em `correio.tsx`, que é do programa. */
 const CSS_DA_ANALISE = `
 .co-analise {
-  margin-top: 20px; padding-top: 16px; border-top: 1px solid #E0E0E0;
+  margin: 26px 0 0 52px; padding-top: 16px; border-top: 1px solid #E0E0E0;
 }
+@media (max-width: 720px) { .co-analise { margin-left: 0; } }
 .co-analise h3 { font-size: 14px; font-weight: 600; color: #202124; margin: 0 0 4px; }
 .co-analise > p { font-size: 12.5px; color: #5F6368; margin: 0 0 12px; max-width: 62ch; }
 .co-indicios {
@@ -735,13 +754,13 @@ const CSS_DA_ANALISE = `
 .co-indicio-diz { font-size: 11.5px; color: #5F6368; line-height: 1.45; }
 
 .co-analise-acoes { display: flex; flex-wrap: wrap; gap: 9px; margin-top: 14px; }
-.co-denunciar, .co-confiar, .co-voltar-lista {
+.co-denunciar, .co-confiar {
   display: inline-flex; align-items: center; gap: 6px;
   padding: 7px 14px; border-radius: 999px; font-size: 12.5px; font-weight: 500;
   border: 1px solid #DADCE0; background: #FFFFFF; color: #202124; cursor: pointer;
 }
-.co-denunciar:hover, .co-confiar:hover, .co-voltar-lista:hover { background: #F8F9FA; }
-.co-denunciar:focus-visible, .co-confiar:focus-visible, .co-voltar-lista:focus-visible {
+.co-denunciar:hover, .co-confiar:hover { background: #F8F9FA; }
+.co-denunciar:focus-visible, .co-confiar:focus-visible {
   outline: 2px solid #1A73E8; outline-offset: 1px;
 }
 /* Forma e cor: o veredito escolhido muda de **fundo e de palavra**, e não só

@@ -12,7 +12,11 @@ const A = 800;
 
 /* O correio */
 const linha = (assunto: string) => `.co-linha:has-text("${assunto}")`;
-const ENDERECOS = '.co-cabecalho-enderecos';
+const ENDERECOS = '.co-detalhes';
+const DETALHES = '[aria-label="Mostrar detalhes"]';
+const VOLTAR = '.co-barra [aria-label="Voltar"]';
+const ARQUIVAR = '.co-barra [aria-label="Arquivar"]';
+const EXCLUIR = '.co-barra [aria-label="Excluir"]';
 const ESCREVER = '[aria-label="Escrever"]';
 const JANELINHA = '.co-janelinha';
 const COPIAS = '.co-copias:has-text("Cc")';
@@ -49,8 +53,9 @@ export const ROTEIROS_DA_COMUNICACAO: Roteiro[] = [
   /* ── Módulo 1 — cópia oculta ── */
   r('os-tres-campos', 'correio', [
     { clicar: linha('Encontro de Fanfarras') },
+    { clicar: DETALHES },
     { foto: true, destaque: [ENDERECOS] },
-    { clicar: BOTAO('Voltar') },
+    { clicar: VOLTAR },
     { clicar: ESCREVER },
     { clicar: COPIAS },
     { clicar: trazer('Cco', 'os clubes da região') },
@@ -99,16 +104,16 @@ export const ROTEIROS_DA_COMUNICACAO: Roteiro[] = [
   /* ── Módulo 4 — a caixa que se usa ── */
   r('arquivar-nao-e-excluir', 'correio', [
     { clicar: linha('Baquetas novas') },
-    { foto: true, destaque: [BOTAO('Arquivar'), BOTAO('Excluir')] },
-    { clicar: BOTAO('Arquivar') },
-    { clicar: BOTAO('Voltar') },
+    { foto: true, destaque: [ARQUIVAR, EXCLUIR] },
+    /* Arquivar a mensagem aberta já volta à lista, como no correio de verdade. */
+    { clicar: ARQUIVAR },
     { clicar: BUSCA }, { digitar: 'violão' },
     { foto: true, destaque: [BUSCA, linha('Empréstimo do violão')] },
   ]),
   r('a-entrada-e-uma-lista', 'correio', [
     { foto: true, destaque: [linha('Baquetas novas'), linha('Horário dos ensaios')] },
-    { clicar: linha('Baquetas novas') }, { clicar: BOTAO('Arquivar') }, { clicar: BOTAO('Voltar') },
-    { clicar: linha('Horário dos ensaios') }, { clicar: BOTAO('Arquivar') }, { clicar: BOTAO('Voltar') },
+    { clicar: linha('Baquetas novas') }, { clicar: ARQUIVAR },
+    { clicar: linha('Horário dos ensaios') }, { clicar: ARQUIVAR },
     { foto: true, destaque: ['.co-lista'] },
   ]),
 
