@@ -39,6 +39,62 @@
     pendentes: 0,
   };
 
+  /* ── O trabalho curto que a página agenda ───────────────────────────────
+     O roteador do React troca de tela numa transição, e o React desenha a
+     transição em fatias: cada fatia é uma tarefa curta, um setTimeout de zero
+     (no jsdom) ou uma mensagem de MessageChannel (no navegador), e a tela nova
+     só entra no DOM com a última. Esperar um número fixo de milissegundos
+     lia a tela de antes sempre que a máquina estava ocupada — a conferência
+     da CC-FE007 reprovou no CI com "A tela do evento mudou", com a página
+     certa, e num computador lento do clube a pessoa veria o mesmo recado. Por
+     isso o bastidor conta o trabalho curto agendado, e `assentar` espera ele
+     acabar. Este bloco roda antes do React, que guarda o setTimeout que acha
+     ao carregar. */
+  var temporizador = window.setTimeout.bind(window);
+  var cancelarOriginal = window.clearTimeout.bind(window);
+  var curtosNaFila = {};
+  var quantosCurtos = 0;
+  window.setTimeout = function (fn, ms) {
+    if (typeof fn !== 'function' || Number(ms) > 4) return temporizador.apply(window, arguments);
+    var resto = Array.prototype.slice.call(arguments, 2);
+    var id = temporizador(function () {
+      if (curtosNaFila[id]) { delete curtosNaFila[id]; quantosCurtos--; }
+      return fn.apply(window, resto);
+    }, ms);
+    curtosNaFila[id] = true;
+    quantosCurtos++;
+    return id;
+  };
+  window.clearTimeout = function (id) {
+    if (curtosNaFila[id]) { delete curtosNaFila[id]; quantosCurtos--; }
+    return cancelarOriginal(id);
+  };
+  /* A mensagem não tem como ser pareada com quem a recebe sem mexer em quem
+     ouve; basta contar quantas a página já mandou. `assentar` manda a sua
+     pela mesma fila e vê se a página mandou outra enquanto ela andava — a fila
+     é na ordem de chegada, então a dele só chega depois da fatia que estava
+     na frente. */
+  var mensagensDaPagina = 0;
+  var PortaDeMensagem = window.MessagePort;
+  var mandarMensagem = PortaDeMensagem && PortaDeMensagem.prototype.postMessage;
+  if (mandarMensagem) {
+    PortaDeMensagem.prototype.postMessage = function () {
+      if (!this.__trilhaInterna) mensagensDaPagina++;
+      return mandarMensagem.apply(this, arguments);
+    };
+  }
+  var canalDeEspera = null;
+  function pingDeMensagem() {
+    if (!mandarMensagem || typeof window.MessageChannel !== 'function') return Promise.resolve();
+    if (!canalDeEspera) {
+      canalDeEspera = new window.MessageChannel();
+      canalDeEspera.port2.__trilhaInterna = true;
+      canalDeEspera.fila = [];
+      canalDeEspera.port1.onmessage = function () { var r = canalDeEspera.fila.shift(); if (r) r(); };
+    }
+    return new Promise(function (r) { canalDeEspera.fila.push(r); canalDeEspera.port2.postMessage(null); });
+  }
+
   function avisar(msg) {
     if (!anfitriao) return;
     msg.fonte = FONTE;
@@ -202,7 +258,7 @@
       var id = proximoPedido++;
       pedidos[id] = resolve;
       avisar({ tipo: 'pedido', id: id, url: url });
-      setTimeout(function () { if (pedidos[id]) { delete pedidos[id]; resolve(null); } }, 2000);
+      temporizador(function () { if (pedidos[id]) { delete pedidos[id]; resolve(null); } }, 2000);
     });
   }
 
@@ -248,7 +304,7 @@
     return new Promise(function (resolve, reject) {
       /* Uma pausa, como a rede tem: sem ela, o "Carregando…" nunca chegaria a
          aparecer, e a lição de mostrar a espera não teria o que mostrar. */
-      setTimeout(function () {
+      temporizador(function () {
         if (estado.offline) {
           req.estado = 'falha';
           req.erro = 'net::ERR_INTERNET_DISCONNECTED';
@@ -429,8 +485,8 @@
     new MutationObserver(function (lista) {
       var nossas = lista.every(function (m) { return interno(m.target) || Array.prototype.every.call(m.addedNodes, interno); });
       if (nossas) return;
-      clearTimeout(mudou);
-      mudou = setTimeout(function () { avisar({ tipo: 'arvore', arvore: arvore() }); }, 120);
+      cancelarOriginal(mudou);
+      mudou = temporizador(function () { avisar({ tipo: 'arvore', arvore: arvore() }); }, 120);
     }).observe(document.documentElement, { subtree: true, childList: true, attributes: true, characterData: true });
   }
 
@@ -459,15 +515,24 @@
 
   /* ── O cenário ────────────────────────────────────────────────────────── */
 
-  function tique(ms) { return new Promise(function (r) { setTimeout(r, ms || 0); }); }
+  function tique(ms) { return new Promise(function (r) { temporizador(r, ms || 0); }); }
 
-  /* Espera a rede responder e as promessas assentarem — com teto, porque um
-     laço que pede de novo a cada resposta nunca deixaria de ter pendência. */
+  /* Espera a rede responder, o trabalho curto da página acabar e as
+     promessas assentarem — com teto, porque um laço que pede de novo a cada
+     resposta nunca deixaria de ter pendência. Ao fim, olha de novo: o efeito
+     que roda depois de a tela entrar pode pedir mais rede ou mais trabalho. */
   function assentar() {
     var limite = Date.now() + 3000;
+    function ocupada() { return estado.pendentes > 0 || quantosCurtos > 0; }
     function volta() {
-      if (estado.pendentes > 0 && Date.now() < limite) return tique(20).then(volta);
-      return tique(0).then(function () { return tique(0); }).then(function () { return tique(10); });
+      if (Date.now() >= limite) return Promise.resolve();
+      if (ocupada()) return tique(estado.pendentes > 0 ? 20 : 0).then(volta);
+      var antes = mensagensDaPagina;
+      return pingDeMensagem().then(function () {
+        if (mensagensDaPagina !== antes) return volta();
+        return tique(0).then(function () { return tique(0); }).then(function () { return tique(10); })
+          .then(function () { return ocupada() ? volta() : undefined; });
+      });
     }
     return volta();
   }

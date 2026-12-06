@@ -47,6 +47,39 @@ describe('a página montada', () => {
   });
 });
 
+/* O React desenha a troca de tela em fatias curtas, cada uma um setTimeout
+   de zero no jsdom, e a tela nova só entra com a última. Com a máquina
+   ocupada as fatias demoram, e esperar um número fixo de milissegundos lia a
+   tela de antes: a conferência da CC-FE007 reprovou no CI assim, com a página
+   certa. Aqui as fatias demoram de propósito, cada uma ocupando a CPU. */
+describe('esperar', () => {
+  const FATIAS = `
+    function ocupar(ms) { const fim = Date.now() + ms; while (Date.now() < fim) {} }
+    function fatia(n) {
+      ocupar(8);
+      if (n > 0) setTimeout(() => fatia(n - 1), 0);
+      else document.querySelector('#p').textContent = 'tela nova';
+    }
+    document.querySelector('#b').addEventListener('click', () => setTimeout(() => fatia(8), 0));
+  `;
+
+  it('espera o trabalho curto que a página agendou, e não só a rede', async () => {
+    const r = await rodarNoJsdom({ 'index.html': PAGINA, 'estilo.css': '', 'script.js': FATIAS }, [
+      { acao: 'clicar', seletor: '#b' },
+      { acao: 'esperar' },
+      { acao: 'ler', chave: 'p', seletor: '#p', como: 'texto' },
+    ]);
+    expect(r.leituras.p).toBe('tela nova');
+  });
+
+  it('o temporizador longo da página não segura a espera', async () => {
+    const inicio = Date.now();
+    await rodarNoJsdom({ 'index.html': PAGINA, 'estilo.css': '',
+      'script.js': "setTimeout(() => { document.querySelector('#p').textContent = 'depois'; }, 60000);" }, [{ acao: 'esperar' }]);
+    expect(Date.now() - inicio).toBeLessThan(2000);
+  });
+});
+
 describe('as paradas', () => {
   const CODIGO = `let total = 0;
 const campo = 3;
