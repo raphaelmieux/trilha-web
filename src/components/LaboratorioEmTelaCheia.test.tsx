@@ -187,10 +187,37 @@ describe('o passo a passo de quem travou', () => {
     desmontar();
   });
 
+  it('o passo a passo de qualquer tarefa por fazer está a um clique desde o começo', () => {
+    /*
+      O convite era só da primeira tarefa por fazer, e só depois de noventa
+      segundos: quem empacava na segunda nunca via ajuda nenhuma. Hoje cada
+      uma tem o seu, recolhido — convite, e não despejo.
+    */
+    montar(comPassos());
+    const deImprimir = [...container.querySelectorAll<HTMLButtonElement>('aside [data-tarefa="t2"] button')]
+      .find(b => b.textContent?.includes('Como fazer?'));
+    expect(deImprimir, 'a segunda tarefa não oferece o passo a passo').toBeTruthy();
+    expect(container.textContent, 'abriu sozinho').not.toContain('Menu Arquivo, Imprimir.');
+    act(() => { deImprimir!.click(); });
+    expect(container.textContent).toContain('Menu Arquivo, Imprimir.');
+    desmontar();
+  });
+
+  it('a tarefa feita de partes diz quanto já foi feito', () => {
+    montar([
+      { id: 't1', titulo: 'Analisar três mensagens', feita: false, andamento: '2 de 3 conferem' },
+      { id: 't2', titulo: 'Outra', feita: true, andamento: 'não aparece' },
+    ] as never);
+    expect(container.textContent).toContain('2 de 3 conferem');
+    expect(container.textContent, 'tarefa feita não precisa de andamento').not.toContain('não aparece');
+    desmontar();
+  });
+
   it('não oferece nada quando a tarefa não trouxe passos', () => {
     montar([{ id: 't1', titulo: 'Fazer alguma coisa', feita: false }]);
     correr(95_000);
     expect(container.textContent).not.toContain('Travou?');
+    expect(container.textContent).not.toContain('Como fazer?');
     desmontar();
   });
 });

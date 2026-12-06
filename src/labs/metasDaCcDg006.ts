@@ -21,6 +21,7 @@ import {
   contrasteFunciona, mesmaPeca, umaPrancha,
   type Arte, type Prancha,
 } from './design';
+import { andamentoDoConjunto } from './andamentoDoConjunto';
 import { exportarPdf, type Documento as Diagramacao, type Pdf } from './diagramacao';
 import type { Documento as Foto } from './raster';
 import { imagemDo } from './raster';
@@ -101,6 +102,8 @@ export interface MetaDoProjetoDeDesign {
   onde: string;
   passos: string[];
   feita: (c: ContextoDoProjetoDeDesign) => boolean;
+  /** Quanto falta, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDoProjetoDeDesign) => string;
 }
 
 const mesmoConjunto = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
@@ -407,6 +410,7 @@ const METAS_DO_RETORNO: MetaDoProjetoDeDesign[] = [
     onde: 'Caderno → Retorno',
     passos: ['Leia quem é cada pessoa.', 'Marque só as que são do público que a proposta escolheu.'],
     feita: c => mesmoConjunto(c.caderno.doPublico, doPublico.map(r => r.id)),
+    andamento: c => andamentoDoConjunto(c.caderno.doPublico, doPublico.map(r => r.id)),
   },
   {
     id: 'leu-cada-um',

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   type Indicio,
   INDICIOS, CAIXA_DO_CLUBE, analiseCerta, apontar, denunciar,
-  golpesDaCaixa, verdadeirasDaCaixa,
+  golpesDaCaixa, verdadeirasDaCaixa, conferir, dicasPendentes,
 } from './golpesDoClube';
 
 /*
@@ -220,5 +220,100 @@ describe('apontar e denunciar', () => {
     a = denunciar(a, 'banco', true);
     expect(a[0].apontados).toEqual(['dominio']);
     expect(a[0].denunciada).toBe(true);
+  });
+});
+
+/* ── Nenhuma leitura certa é reprovada ─────────────────────────────────────── */
+
+describe('a mensagem não tem indício que se leia nela sem estar no gabarito', () => {
+  /*
+    A lição cobra o conjunto exato, e por isso cada mensagem precisa deixar uma
+    leitura só. Três não deixavam: o boleto abria com "Prezados," e a
+    associação com "Olá!" — as duas, saudação genérica que o gabarito dizia não
+    ter —, e o banco e o boleto pediam para "confirmar" e "conferir os dados",
+    que se lê como pedir dados. Quem lia direito era reprovado, sem a tela
+    dizer em qual das três mensagens, e desistia da vereda ali.
+  */
+  const primeiraLinha = (m: typeof CAIXA_DO_CLUBE[number]) =>
+    m.corpo.split(/[\n,!.]/)[0].toLowerCase();
+
+  it('a que não tem saudação genérica chama o clube pelo nome na abertura', () => {
+    for (const m of CAIXA_DO_CLUBE.filter(x => !x.indicios.includes('saudacao-generica'))) {
+      expect(m.corpo.slice(0, 60), m.assunto).toMatch(/Pioneiros/);
+    }
+  });
+
+  it('e a que tem não sabe o nome de ninguém', () => {
+    for (const m of CAIXA_DO_CLUBE.filter(x => x.indicios.includes('saudacao-generica'))) {
+      expect(primeiraLinha(m), m.assunto).not.toContain('pioneiros');
+    }
+  });
+
+  it('e só pede dado, senha ou código a que tem esse indício', () => {
+    for (const m of CAIXA_DO_CLUBE.filter(x => !x.indicios.includes('pede-senha'))) {
+      expect(m.corpo.toLowerCase(), m.assunto).not.toMatch(/\bdados\b|senha|código|codigo de verifica/);
+    }
+  });
+});
+
+/* ── As dicas ──────────────────────────────────────────────────────────────── */
+
+describe('quem erra uma mensagem recebe dica sobre o que errou, e só quando pede', () => {
+  const acharM = (id: string) => CAIXA_DO_CLUBE.find(m => m.id === id)!;
+
+  it('toda mensagem da caixa do clube tem dica para os sete indícios', () => {
+    /* Para o que está nela, onde olhar; para o que não está, por que não. Sem
+       a dica específica, quem marcou a mais receberia uma frase genérica que
+       não diz nada sobre a mensagem aberta. */
+    for (const m of CAIXA_DO_CLUBE) {
+      for (const i of TODOS) {
+        expect(m.dicas?.[i]?.length ?? 0, `${m.id} sem dica para ${i}`).toBeGreaterThan(20);
+      }
+    }
+  });
+
+  it('a análise certa não tem dica nenhuma pendente', () => {
+    for (const m of CAIXA_DO_CLUBE) {
+      const certa = { id: m.id, apontados: m.indicios, denunciada: m.indicios.length > 0 };
+      expect(dicasPendentes(m, certa), m.id).toEqual([]);
+      expect(conferir(m, certa).certa).toBe(true);
+    }
+  });
+
+  it('o que foi marcado a mais vem antes do que falta, com o nome do que foi marcado', () => {
+    const m = acharM('boleto');
+    const a = { id: m.id, apontados: ['dominio', 'saudacao-generica'] as Indicio[], denunciada: true };
+    const c = conferir(m, a);
+    expect(c.sobram).toEqual(['saudacao-generica']);
+    expect(c.faltam.sort()).toEqual(['anexo-inesperado', 'erro-de-escrita']);
+    const dicas = dicasPendentes(m, a);
+    expect(dicas).toHaveLength(3);
+    expect(dicas[0]).toContain(INDICIOS['saudacao-generica'].nome);
+    expect(dicas[0]).toContain(m.dicas!['saudacao-generica']);
+  });
+
+  it('e o veredito errado só vira dica quando os indícios já estão certos', () => {
+    const m = acharM('marta');
+    const a = { id: m.id, apontados: [] as Indicio[], denunciada: true };
+    const c = conferir(m, a);
+    expect(c.vereditoErrado).toBe(true);
+    expect(dicasPendentes(m, a)).toHaveLength(1);
+    expect(dicasPendentes(m, a)[0]).toContain('É verdadeira');
+  });
+
+  it('antes do veredito a conferência diz que ele falta, e não que errou', () => {
+    const m = acharM('banco');
+    expect(conferir(m, undefined).semVeredito).toBe(true);
+    expect(conferir(m, { id: m.id, apontados: m.indicios }).semVeredito).toBe(true);
+  });
+
+  it('a dica do que está na mensagem diz onde olhar, e não o nome do indício', () => {
+    /* "Este é o domínio" seria a resposta; "compare o nome com o endereço
+       depois do @" é onde ela está. */
+    for (const m of CAIXA_DO_CLUBE) {
+      for (const i of m.indicios) {
+        expect(m.dicas![i], `${m.id}/${i}`).not.toContain(INDICIOS[i].nome);
+      }
+    }
   });
 });

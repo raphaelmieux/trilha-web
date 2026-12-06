@@ -25,6 +25,8 @@
  * no relatório (`ai-gateway/redacao.ts`, projeto `AP045-bug-do-milenio`).
  */
 
+import { andamentoDoConjunto } from './andamentoDoConjunto';
+
 /* ── As perguntas do recorte ───────────────────────────────────────────── */
 
 export type PerguntaId =
@@ -432,6 +434,8 @@ export interface MetaDaPesquisa {
   onde: string;
   passos: string[];
   feita: (c: Caderno) => boolean;
+  /** Quanto falta, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: Caderno) => string;
 }
 
 export const METAS_DA_PESQUISA: MetaDaPesquisa[] = [
@@ -448,6 +452,7 @@ export const METAS_DA_PESQUISA: MetaDaPesquisa[] = [
     /* Conjunto igual, e não "contém": marcar as sete deixaria o recorte
        sem recorte nenhum. */
     feita: c => mesmoConjunto(c.recorte, PERGUNTAS_DO_RECORTE),
+    andamento: c => andamentoDoConjunto(c.recorte, PERGUNTAS_DO_RECORTE),
   },
   {
     id: 'fontes',

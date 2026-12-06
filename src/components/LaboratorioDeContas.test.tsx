@@ -313,6 +313,40 @@ describe('módulo 6 — mensagem fraudulenta', () => {
     expect(todos('.co-linha').length, 'a mensagem não voltou à Caixa de entrada').toBe(CAIXA_DO_CLUBE.length);
   });
 
+  it('depois do veredito, a mensagem diz se a análise confere e dá dica a quem pede', () => {
+    /*
+      A lição cobrava o conjunto exato nas três mensagens numa tarefa só, e a
+      tela não dizia qual estava errada. Hoje a própria mensagem diz, depois do
+      veredito, e a tarefa conta quantas conferem.
+    */
+    montar('golpes');
+    const banco = CAIXA_DO_CLUBE.find(m => m.id === 'banco')!;
+    clicar(todos('button.co-linha-abrir').find(b => b.textContent?.includes(banco.deNome)));
+    expect(container.querySelector('.co-retorno-espera'), 'sem veredito, ela já julgou').toBeTruthy();
+
+    /* Marca um a mais e esquece um. */
+    for (const i of ['dominio', 'urgencia', 'saudacao-generica', 'pede-senha'] as Indicio[]) {
+      clicar(todos('button.co-indicio').find(b => b.textContent?.includes(INDICIOS[i].nome)));
+    }
+    clicar(porTexto('É golpe'));
+    const retorno = () => container.querySelector('.co-retorno')?.textContent ?? '';
+    expect(retorno()).toContain('Ainda não confere');
+    expect(retorno()).toContain('1 indício marcado que ela não tem');
+    expect(retorno()).toContain('falta marcar 1 indício');
+    expect(retorno(), 'a dica apareceu antes de ser pedida').not.toContain(banco.dicas!['pede-senha']);
+
+    clicar(porTexto('Quero uma dica'));
+    expect(retorno(), 'a primeira dica é sobre o que sobrou').toContain(banco.dicas!['pede-senha']);
+    clicar(porTexto('Quero outra dica'));
+    expect(retorno(), 'a segunda, sobre o que falta').toContain(banco.dicas!['link-disfarcado']);
+
+    clicar(todos('button.co-indicio').find(b => b.textContent?.includes(INDICIOS['pede-senha'].nome)));
+    clicar(todos('button.co-indicio').find(b => b.textContent?.includes(INDICIOS['link-disfarcado'].nome)));
+    expect(retorno()).toContain('Sua análise desta mensagem confere');
+    expect(container.querySelector('[data-tarefa="tres-analisadas"] [data-andamento]')?.textContent)
+      .toContain('1 de 3 conferem');
+  });
+
   it('e o destino de verdade do link aparece ao apontá-lo', () => {
     /* É o único indício que não se vê sem parar o ponteiro em cima. Sem esta
        barra, o requisito 5 pediria para apontar o que não está à vista. */

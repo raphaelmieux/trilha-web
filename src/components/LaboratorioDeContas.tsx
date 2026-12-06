@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Undo2, ShieldAlert, Flag, Check } from 'lucide-react';
+import { Undo2, ShieldAlert, Flag, Check, CircleCheck, CircleAlert, Lightbulb } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import {
   CSS_DO_COFRE, TopoDoCofre, ListaDoCofre, LinhaDoCofre, CampoDoCofre,
@@ -29,7 +29,7 @@ import { CaixaDeEntrada, type MensagemNaCaixa, type PastaDaCaixa } from '../labs
 import { useCaixaDoCorreio } from '../labs/caixaDoCorreio';
 import {
   type AnaliseDaMensagem, type Indicio, type MensagemDoCorreio,
-  INDICIOS, apontar, denunciar,
+  INDICIOS, apontar, denunciar, conferir, dicasPendentes,
 } from '../labs/golpesDoClube';
 import {
   type Meta, type ContextoDoCofre, type ContextoDaConta, type ContextoDoCorreio,
@@ -88,6 +88,7 @@ function Moldura<C>({
     .map(m => ({
       id: m.id, titulo: m.titulo, detalhe: m.detalhe,
       onde: m.onde, passos: m.passos, feita: m.feita(contexto),
+      andamento: m.andamento?.(contexto),
     }));
   const faltam = tarefas.filter(t => !t.feita).length;
 
@@ -608,6 +609,9 @@ function NoCorreio({ caixa: montarCaixa, metas, ...c }: Comum & {
 }) {
   const [caixa] = useState<MensagemDoCorreio[]>(montarCaixa);
   const [analises, setAnalises] = useState<AnaliseDaMensagem[]>([]);
+  /* Quantas dicas cada mensagem já deu. É por mensagem, porque a dica pedida
+     na do banco não diz nada sobre a do boleto. */
+  const [dicasPedidas, setDicasPedidas] = useState<Record<string, number>>({});
   const [rodada, setRodada] = useState(0);
   const memoria = useCaixaDoCorreio();
   const aviso = useAvisoDoCorreio();
@@ -634,7 +638,9 @@ function NoCorreio({ caixa: montarCaixa, metas, ...c }: Comum & {
     <Moldura
       {...c} metas={metas} contexto={{ caixa, analises }}
       programa="correio"
-      recomecar={() => { setAnalises([]); memoria.recomecar(); setRodada(r => r + 1); }}
+      recomecar={() => {
+        setAnalises([]); setDicasPedidas({}); memoria.recomecar(); setRodada(r => r + 1);
+      }}
     >
       <style>{CSS_DO_CORREIO}</style>
       <CaixaDeEntrada
@@ -719,12 +725,91 @@ function NoCorreio({ caixa: montarCaixa, metas, ...c }: Comum & {
                   {analise?.denunciada === false ? 'Marcada como verdadeira' : 'É verdadeira'}
                 </button>
               </div>
+              <RetornoDaAnalise
+                msg={caixa.find(m => m.id === msg.id)!} analise={analise}
+                pedidas={dicasPedidas[msg.id] ?? 0}
+                pedirDica={() => setDicasPedidas(d => ({ ...d, [msg.id]: (d[msg.id] ?? 0) + 1 }))}
+              />
             </div>
           );
         }}
       />
       <style>{CSS_DA_ANALISE}</style>
     </Moldura>
+  );
+}
+
+/*
+  O retorno da análise, no pé da mensagem.
+
+  A lição cobrava o conjunto exato de indícios das três mensagens numa tarefa
+  só, e a tela não dizia nada além de "não feita": quem tinha acertado duas e
+  errado um indício na terceira relia as três, achava tudo certo, e desistia.
+  É o laboratório que ninguém consegue vencer, que esta casa já registrou como
+  pior do que o que abre resolvido.
+
+  Depois do veredito a mensagem diz se a análise confere, e quantos indícios
+  sobram ou faltam — nunca quais. Quem quiser mais pede uma dica, e ela vem
+  uma de cada vez, sobre o que a pessoa de fato errou, com o porquê: o que
+  foi marcado a mais diz por que não está ali, o que falta diz onde olhar. É
+  a mesma regra do `porque` das alternativas erradas das questões — o erro
+  vira explicação, e não tentativa.
+
+  Antes do veredito ela não diz nada. Corrigir enquanto a pessoa ainda está
+  marcando seria responder por ela.
+*/
+function RetornoDaAnalise({ msg, analise, pedidas, pedirDica }: {
+  msg: MensagemDoCorreio;
+  analise?: AnaliseDaMensagem;
+  pedidas: number;
+  pedirDica: () => void;
+}) {
+  const c = conferir(msg, analise);
+  const dicas = dicasPendentes(msg, analise);
+  const vistas = dicas.slice(0, pedidas);
+
+  if (c.semVeredito) {
+    return (
+      <p className="co-retorno co-retorno-espera" role="status">
+        Quando terminar de marcar, dê o veredito: <b>É golpe</b> ou <b>É verdadeira</b>.
+        Aí esta mensagem diz se a sua análise confere.
+      </p>
+    );
+  }
+
+  if (c.certa) {
+    return (
+      <p className="co-retorno co-retorno-certo" role="status">
+        <CircleCheck size={15} aria-hidden /> Sua análise desta mensagem confere.
+      </p>
+    );
+  }
+
+  const partes = [
+    c.sobram.length === 1 ? '1 indício marcado que ela não tem'
+      : c.sobram.length > 1 ? `${c.sobram.length} indícios marcados que ela não tem` : '',
+    c.faltam.length === 1 ? 'falta marcar 1 indício'
+      : c.faltam.length > 1 ? `faltam ${c.faltam.length} indícios` : '',
+    c.vereditoErrado && !c.sobram.length && !c.faltam.length ? 'o veredito não combina com os indícios' : '',
+  ].filter(Boolean);
+
+  return (
+    <div className="co-retorno co-retorno-falta" role="status">
+      <p className="co-retorno-titulo">
+        <CircleAlert size={15} aria-hidden /> Ainda não confere: {partes.join(' e ')}.
+      </p>
+      {vistas.length > 0 && (
+        <ul className="co-dicas">
+          {vistas.map(d => <li key={d}><Lightbulb size={13} aria-hidden /> {d}</li>)}
+        </ul>
+      )}
+      {vistas.length < dicas.length && (
+        <button type="button" className="co-pedir-dica" onClick={pedirDica}>
+          <Lightbulb size={14} aria-hidden />
+          {vistas.length === 0 ? 'Quero uma dica' : 'Quero outra dica'}
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -771,6 +856,26 @@ const CSS_DA_ANALISE = `
 .co-confiar[aria-pressed="true"] {
   background: #E6F4EA; border-color: #A8D5B5; color: #0D652D;
 }
+
+/* O retorno: forma e cor de novo — ícone e palavra mudam, e não só a cor. */
+.co-retorno { margin: 14px 0 0; font-size: 12.5px; line-height: 1.5; border-radius: 8px; }
+.co-retorno-espera { color: #5F6368; }
+.co-retorno-certo {
+  display: flex; align-items: center; gap: 6px;
+  padding: 8px 12px; background: #E6F4EA; color: #0D652D; font-weight: 600;
+}
+.co-retorno-falta { padding: 10px 12px; background: #FEF7E0; color: #5C3D00; }
+.co-retorno-titulo { display: flex; align-items: center; gap: 6px; font-weight: 600; margin: 0; }
+.co-dicas { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.co-dicas li { display: flex; gap: 6px; align-items: flex-start; max-width: 70ch; }
+.co-dicas li svg { flex: none; margin-top: 3px; }
+.co-pedir-dica {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 9px;
+  padding: 6px 12px; border-radius: 999px; font-size: 12.5px; font-weight: 600;
+  border: 1px solid #E3C77A; background: #FFFFFF; color: #5C3D00; cursor: pointer;
+}
+.co-pedir-dica:hover { background: #FFF8E1; }
+.co-pedir-dica:focus-visible { outline: 2px solid #1A73E8; outline-offset: 1px; }
 `;
 
 /* ── O despacho ───────────────────────────────────────────────────────────── */

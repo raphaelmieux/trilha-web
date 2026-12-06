@@ -56,6 +56,15 @@ export interface TarefaDoLaboratorio {
    * quem não está achando.
    */
   passos?: string[];
+  /**
+   * Quanto da tarefa já está feito, quando ela tem partes — "2 de 3
+   * conferem". Aparece só enquanto a tarefa não está feita.
+   *
+   * Tarefa vermelha que cobre três coisas não diz se falta uma ou as três, e
+   * quem já acertou duas relê as três, acha tudo certo e desiste. O andamento
+   * conta partes; dizer **quais** é do programa, onde a coisa está.
+   */
+  andamento?: string;
   feita: boolean;
 }
 
@@ -138,15 +147,20 @@ const CHAVE_AVISO = 'trilha:aviso-tela-pequena:';
 /*
   Quanto tempo sem ninguém concluir nada até a moldura oferecer o passo a passo.
 
-  Um minoto e meio é o que separa "está lendo a tela" de "está tentando a mesma
-  coisa de novo". Menos que isso atropela quem só está lendo com calma, e para
-  um desbravador de dez anos ler com calma é o normal.
+  Era um minuto e meio, e para a tarefa da vez só. As duas coisas custaram
+  gente: noventa segundos olhando uma lista vermelha sem saber o que fazer é
+  o tempo em que um desbravador de dez anos fecha a aba, e quem empacava na
+  terceira tarefa nunca recebia ajuda, porque o convite era sempre da
+  primeira. Hoje o passo a passo de **toda** tarefa por fazer está a um clique
+  desde o começo, recolhido ("Como fazer?"), e o que o tempo faz é chamar a
+  atenção para o da tarefa da vez. Continua sendo convite, e não despejo:
+  nada abre sozinho.
 
   Por que tempo, e não contar erro: o laboratório usa o mesmo `aviso` para
   corrigir e para explicar o que deu certo. Contar aviso ofereceria ajuda a
   quem está acertando, que é o contrário do que se quer.
 */
-const SEGUNDOS_ATE_OFERECER = 90;
+const SEGUNDOS_ATE_OFERECER = 45;
 
 function jaAvisado(programa: string): boolean {
   try { return localStorage.getItem(CHAVE_AVISO + programa) === '1'; } catch { return false; }
@@ -224,7 +238,14 @@ export default function LaboratorioEmTelaCheia({
      num celular são um só borrão, e o aviso vem antes da lista de tarefas. */
   const [bolhaAberta, setBolhaAberta] = useState(() => !imitaPrograma || jaAvisado(programa));
   const [ajudaOferecida, setAjudaOferecida] = useState(false);
-  const [ajudaAberta, setAjudaAberta] = useState(false);
+  /* Quais passos a passo estão abertos, por tarefa: dá para abrir o de
+     qualquer uma, e não só o da tarefa da vez. */
+  const [ajudasAbertas, setAjudasAbertas] = useState<ReadonlySet<string>>(() => new Set());
+  const alternarAjuda = (id: string) => setAjudasAbertas(atual => {
+    const nova = new Set(atual);
+    if (nova.has(id)) nova.delete(id); else nova.add(id);
+    return nova;
+  });
 
   const feitas = tarefas.filter(t => t.feita).length;
   const proporcao = tarefas.length ? feitas / tarefas.length : 0;
@@ -236,7 +257,7 @@ export default function LaboratorioEmTelaCheia({
 
   useEffect(() => {
     setAjudaOferecida(false);
-    setAjudaAberta(false);
+    setAjudasAbertas(new Set());
     if (!passos.length) return;
     const conta = setTimeout(() => setAjudaOferecida(true), SEGUNDOS_ATE_OFERECER * 1000);
     return () => clearTimeout(conta);
@@ -267,28 +288,36 @@ export default function LaboratorioEmTelaCheia({
   /*
     O convite e o passo a passo. Convite, e não abertura automática: quem está
     tentando merece a chance de achar sozinho — o que não pode é ficar sem
-    saída. Some junto com a tarefa, quando ela é concluída.
+    saída. Toda tarefa por fazer tem o seu, recolhido; a da vez ganha o
+    destaque amarelo depois de um tempo sem nada concluído. Some junto com a
+    tarefa, quando ela é concluída.
   */
-  const Ajuda = ({ escuro }: { escuro?: boolean }) => {
-    if (!ajudaOferecida || !passos.length) return null;
-    const cor = escuro ? 'var(--color-secondary)' : '#8A5700';
-    const fundo = escuro ? 'rgba(255,255,255,0.06)' : '#FFF8E1';
+  const Ajuda = ({ tarefa, escuro }: { tarefa: TarefaDoLaboratorio; escuro?: boolean }) => {
+    const seus = tarefa.passos ?? [];
+    if (tarefa.feita || !seus.length) return null;
+    const aberta = ajudasAbertas.has(tarefa.id);
+    const destaque = ajudaOferecida && tarefa.id === daVez?.id;
+    const cor = escuro ? 'var(--color-secondary)' : (destaque ? '#8A5700' : '#2B579A');
+    const fundo = destaque || aberta ? (escuro ? 'rgba(255,255,255,0.06)' : '#FFF8E1') : 'transparent';
+    const rotulo = aberta
+      ? 'Esconder o passo a passo'
+      : destaque ? 'Travou? Veja o passo a passo' : 'Como fazer?';
 
     return (
-      <div style={{ marginTop: 8, background: fundo, borderRadius: 6, padding: '8px 10px' }}>
-        <button onClick={() => setAjudaAberta(a => !a)}
+      <div style={{ marginTop: 6, background: fundo, borderRadius: 6, padding: destaque || aberta ? '8px 10px' : '2px 0' }}>
+        <button onClick={() => alternarAjuda(tarefa.id)}
           className="flex items-center gap-1.5 w-full text-left"
-          aria-expanded={ajudaAberta}
-          style={{ fontSize: 11.5, fontWeight: 700, color: cor }}>
+          aria-expanded={aberta}
+          style={{ fontSize: 11.5, fontWeight: destaque || aberta ? 700 : 600, color: cor }}>
           <LifeBuoy className="w-3.5 h-3.5 flex-none" />
-          {ajudaAberta ? 'Esconder o passo a passo' : 'Travou? Veja o passo a passo'}
-          {ajudaAberta
+          {rotulo}
+          {aberta
             ? <ChevronUp className="w-3.5 h-3.5 ml-auto flex-none" />
             : <ChevronDown className="w-3.5 h-3.5 ml-auto flex-none" />}
         </button>
-        {ajudaAberta && (
+        {aberta && (
           <ol style={{ marginTop: 6, paddingLeft: 16, listStyle: 'decimal', fontSize: 11.5, color: escuro ? 'var(--color-text-muted)' : '#3B3A39' }}>
-            {passos.map((passo, i) => (
+            {seus.map((passo, i) => (
               <li key={i} style={{ marginBottom: 4 }}>{passo}</li>
             ))}
           </ol>
@@ -296,6 +325,16 @@ export default function LaboratorioEmTelaCheia({
       </div>
     );
   };
+
+  const Andamento = ({ tarefa, escuro }: { tarefa: TarefaDoLaboratorio; escuro?: boolean }) =>
+    tarefa.feita || !tarefa.andamento ? null : (
+      <p data-andamento style={{
+        marginTop: 3, fontSize: 10.5, fontWeight: 700,
+        color: escuro ? 'var(--color-secondary)' : '#0B5A2A',
+      }}>
+        Andamento: {tarefa.andamento}
+      </p>
+    );
 
   const Marca = ({ feita }: { feita: boolean }) => (
     <span aria-hidden="true" style={{
@@ -357,10 +396,11 @@ export default function LaboratorioEmTelaCheia({
                     {!t.feita && t.detalhe && (
                       <p style={{ marginTop: 2, color: '#605E5C' }}>{t.detalhe}</p>
                     )}
+                    <Andamento tarefa={t} />
                     {!t.feita && t.onde && (
                       <p style={{ marginTop: 3, color: '#2B579A', fontSize: 10.5 }}>{t.onde}</p>
                     )}
-                    {t.id === daVez?.id && <Ajuda />}
+                    <Ajuda tarefa={t} />
                   </div>
                 </div>
               ))}
@@ -462,10 +502,11 @@ export default function LaboratorioEmTelaCheia({
                   </span>
                   <div className="min-w-0">
                     <p style={{ color: t.feita ? 'var(--color-success)' : 'var(--color-text)' }}>{t.titulo}</p>
+                    <Andamento tarefa={t} escuro />
                     {!t.feita && t.onde && (
                       <p style={{ fontSize: 11, color: 'var(--color-secondary)' }}>{t.onde}</p>
                     )}
-                    {t.id === daVez?.id && <Ajuda escuro />}
+                    <Ajuda tarefa={t} escuro />
                   </div>
                 </li>
               ))}

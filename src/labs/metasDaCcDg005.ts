@@ -21,6 +21,7 @@ import {
   pdfParaGrafica, ppiEfetivo, sangraPor, temFormatacaoDireta, PPI_DE_IMPRESSAO, SANGRIA_DA_GRAFICA,
   type Documento, type Papel, type Pdf, type QuadroDeImagem,
 } from './diagramacao';
+import { andamentoDoConjunto } from './andamentoDoConjunto';
 import { HISTORIA_ARRUMADA, IMAGENS_COMO_CHEGARAM, MALHA_FEITA, boletim, quadrosDaMalha } from './boletimDoClube';
 
 /* ── A lição, e o que viaja com ela ───────────────────────────────────────── */
@@ -100,6 +101,8 @@ export interface MetaDaDiagramacao {
   onde: string;
   passos: string[];
   feita: (c: ContextoDaDiagramacao) => boolean;
+  /** Quanto falta, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDaDiagramacao) => string;
 }
 
 /* Módulo 1 — a malha */
@@ -279,6 +282,7 @@ const METAS_DA_GRAFICA: MetaDaDiagramacao[] = [
     onde: 'Caderno → Tabela de serviços',
     passos: ['Leia a tabela de serviços da gráfica.', 'Marque cada exigência que ela faz quanto ao arquivo.'],
     feita: c => mesmoConjunto(c.caderno.exigencias, EXIGENCIAS.filter(e => e.pede).map(e => e.id)),
+    andamento: c => andamentoDoConjunto(c.caderno.exigencias, EXIGENCIAS.filter(e => e.pede).map(e => e.id)),
   },
   {
     id: 'escolheu-o-papel', titulo: 'Escolher a gramatura da capa e do miolo',
@@ -318,6 +322,7 @@ const METAS_DA_PROVA: MetaDaDiagramacao[] = [
     onde: 'Caderno → Cores',
     passos: ['Ligue e desligue a prova olhando cada cor do boletim.', 'Marque no caderno as que mudaram.'],
     feita: c => mesmoConjunto(c.caderno.coresQueMudam.map(x => x.toLowerCase()), coresForaDaGama(c.documento).map(x => x.toLowerCase())),
+    andamento: c => andamentoDoConjunto(c.caderno.coresQueMudam.map(x => x.toLowerCase()), coresForaDaGama(c.documento).map(x => x.toLowerCase())),
   },
   {
     id: 'relatou-a-diferenca', titulo: 'Relatar a diferença entre a tela e o papel',
