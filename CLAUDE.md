@@ -808,9 +808,49 @@ download, a permissão do sistema, o idioma, o contrato, a pasta, os atalhos e a
 barra de progresso — e as escolhas valem, senão a caixinha que ninguém lê
 continua não sendo lida.
 
-**Quem trava precisa de saída.** Depois de um tempo sem ninguém concluir nada,
-a moldura oferece o passo a passo da tarefa da vez, escrito em `passos`. É
-convite, não despejo: quem está achando sozinho tem o direito de achar sozinho.
+**Quem trava precisa de saída.** O passo a passo de **toda** tarefa por fazer
+está a um clique desde o começo, recolhido em "Como fazer?", e depois de
+quarenta e cinco segundos sem nada concluído o da tarefa da vez ganha destaque
+("Travou?"). É convite, não despejo: nada abre sozinho, e quem está achando
+sozinho tem o direito de achar sozinho.
+
+Era só o da tarefa da vez, e só depois de noventa segundos — e as duas coisas
+custaram gente. Noventa segundos olhando uma lista vermelha é o tempo em que um
+desbravador de dez anos fecha a aba, e quem empacava na terceira tarefa nunca
+via ajuda nenhuma, porque o convite era sempre da primeira. O dono da
+plataforma pediu, e a medida é retenção: laboratório em que a pessoa desiste
+não ensina nada a ninguém.
+
+**Tarefa feita de partes diz quanto já foi feito.** `andamento`, na tarefa da
+moldura, aparece enquanto ela não está feita — "2 de 3 conferem", "4 marcadas —
+1 a mais". Tarefa vermelha que cobre três coisas não diz se falta uma ou as
+três, e quem já acertou duas relê as três, acha tudo certo e desiste. Nas
+tarefas de conjunto exato a conta é `andamentoDoConjunto`, que **conta e não
+nomeia**: dizer qual sobra seria a resposta, e não dizer nada era o que fazia
+desistir.
+
+**A análise de golpes diz, mensagem por mensagem, se confere.** A CC-ES005
+cobrava o conjunto exato de indícios das três fraudulentas numa tarefa só, e a
+tela não dizia qual estava errada: quem tinha acertado duas relia as três,
+achava tudo certo, e parava ali. E três mensagens tinham leitura dupla de
+verdade — o boleto abria com "Prezados," e a associação com "Olá!", saudações
+genéricas que o gabarito dizia não ter, e o banco e o boleto pediam para
+"confirmar" e "conferir os dados", que se lê como pedir dados. Quem lia direito
+era reprovado. Os textos chamam o clube pelo nome agora (o que ensina de
+lambuja que saber o nome não prova nada), e `golpesDoClube.test.ts` cobra que
+nenhuma mensagem tenha indício que se leia nela sem estar no gabarito.
+
+Depois do veredito, o pé da mensagem diz se a análise confere, e quantos
+indícios sobram e faltam. Quem quiser mais pede uma dica, que vem uma de cada
+vez e só sobre o que a pessoa errou: o que foi marcado a mais diz **por que
+não** está ali, o que falta diz **onde olhar**. É o `porque` das alternativas
+erradas das questões, e é o que faz o erro virar explicação em vez de
+tentativa. As dicas moram em `dicas`, na mensagem, e as da caixa do clube são
+cobradas para os sete indícios das cinco mensagens. Antes do veredito ela não
+diz nada: corrigir enquanto a pessoa ainda marca seria responder por ela.
+
+Laboratório novo que cobra conjunto exato faz o mesmo: `andamento` na tarefa e,
+onde der, retorno por item com dica pedida.
 
 **Segurar o dedo é o botão direito.** É assim no Windows com tela de toque, no
 Excel e no PowerPoint do tablet, e no Drive. No celular nenhum menu de contexto
@@ -7174,6 +7214,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/golpesDoClube.test.ts` | análise por conjunto que contém, que deixa marcar todos os indícios passar |
 | `src/labs/golpesDoClube.test.ts` | caixa sem mensagem verdadeira, onde "denuncie tudo" é a resposta certa |
 | `src/labs/golpesDoClube.test.ts` | indício que não aparece na mensagem, ou explicação que nomeia o remetente |
+| `src/labs/golpesDoClube.test.ts` | mensagem que se deixa ler com um indício fora do gabarito, ou sem dica para algum dos sete |
+| `src/components/LaboratorioDeContas.test.tsx` | análise errada sem dizer que não confere, ou dica que aparece sem ser pedida |
+| `src/components/LaboratorioEmTelaCheia.test.tsx` | passo a passo que só a primeira tarefa oferece, ou tarefa de partes sem andamento |
+| `src/labs/andamentoDoConjunto.test.ts` | andamento de conjunto exato que nomeia o que sobra ou o que falta |
 | `src/labs/gerenciadorDeSenhas.test.tsx` | medidor que diz a força só pela cor, ou senha que abre à mostra no cofre |
 | `src/labs/paginaDaConta.test.tsx` | método de duas etapas sem o lado que ele não cobre, ou escopo cru na tela |
 | `src/labs/paginaDaConta.test.tsx` | consulta vazia virando atestado de segurança |

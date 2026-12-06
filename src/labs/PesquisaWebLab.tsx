@@ -66,6 +66,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
 
   const tarefas = METAS_DA_PESQUISA.map(m => ({
     id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(c),
+    andamento: m.andamento?.(c),
   }));
   const tudoFeito = tarefas.every(t => t.feita);
 

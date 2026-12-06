@@ -39,6 +39,16 @@ export interface Meta<C> {
   /** O passo a passo, para quem travar. Convite, e não despejo. */
   passos: string[];
   feita: (c: C) => boolean;
+  /**
+   * Quanto da tarefa já está feito, quando ela é feita de várias partes.
+   *
+   * "Apontar os indícios das três mensagens" é uma tarefa só sobre três
+   * mensagens, e vermelha ela não dizia se faltava uma ou as três: quem tinha
+   * acertado duas relia as três, achava tudo certo e desistia. O andamento
+   * conta partes, e nunca diz quais estão certas — isso a própria mensagem
+   * diz, a quem abrir.
+   */
+  andamento?: (c: C) => string | undefined;
 }
 
 /* ── Os três contextos ────────────────────────────────────────────────────── */
@@ -357,14 +367,22 @@ export const METAS_DE_GOLPES: Meta<ContextoDoCorreio>[] = [
     id: 'tres-analisadas',
     titulo: 'Apontar os indícios das três mensagens fraudulentas',
     detalhe: 'Em cada uma, marque exatamente o que a denuncia — nem a mais, nem a menos. '
-      + 'As três não têm os mesmos indícios, e marcar todos em todas não é analisar.',
-    onde: 'Abra cada mensagem e use o painel de indícios',
+      + 'Depois do veredito, o pé da mensagem diz se a sua análise confere, e dá dicas se você pedir.',
+    onde: 'Abra cada mensagem e use o painel no pé dela',
     passos: [
-      'Abra a primeira mensagem e leia o endereço inteiro de quem mandou.',
-      'Pare o ponteiro em cima de cada link e leia o destino na barra de baixo.',
-      'Marque os indícios que você encontrou e denuncie a mensagem.',
+      'Abra uma mensagem e leia o endereço inteiro de quem mandou, não só o nome.',
+      'Pare o ponteiro em cima de cada link (no celular, segure o dedo) e leia o destino na barra de baixo.',
+      'Leia o nome inteiro de cada anexo, até a última extensão.',
+      'No pé da mensagem, marque só os indícios que você achou e clique em É golpe ou É verdadeira.',
+      'Se aparecer "Ainda não confere", clique em "Quero uma dica".',
+      'As que você denunciou foram para a pasta Spam: é lá que você as reabre para revisar.',
     ],
     feita: c => golpesDaCaixa(c.caixa).every(m => analiseCerta(m, analiseDe(c, m.id))),
+    andamento: c => {
+      const golpes = golpesDaCaixa(c.caixa);
+      const certas = golpes.filter(m => analiseCerta(m, analiseDe(c, m.id))).length;
+      return `${certas} de ${golpes.length} conferem`;
+    },
   },
   {
     id: 'poupou-as-verdadeiras',
@@ -374,11 +392,17 @@ export const METAS_DE_GOLPES: Meta<ContextoDoCorreio>[] = [
       + 'desconfiar de nada.',
     onde: 'As mesmas cinco mensagens da caixa',
     passos: [
-      'Releia as duas que você não denunciou.',
+      'Abra cada mensagem que não é golpe e clique em É verdadeira, sem marcar indício nenhum.',
       'Prazo não é indício; prazo com ameaça é.',
       'Link não é indício; link que vai para outro lugar é.',
+      'Se você denunciou uma verdadeira por engano, ela está no Spam: abra lá e clique em É verdadeira.',
     ],
     feita: c => verdadeirasDaCaixa(c.caixa).every(m => analiseCerta(m, analiseDe(c, m.id))),
+    andamento: c => {
+      const verdadeiras = verdadeirasDaCaixa(c.caixa);
+      const certas = verdadeiras.filter(m => analiseCerta(m, analiseDe(c, m.id))).length;
+      return `${certas} de ${verdadeiras.length} conferem`;
+    },
   },
 ];
 
