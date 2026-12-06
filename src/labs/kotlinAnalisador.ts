@@ -40,6 +40,8 @@ export interface Assinatura {
   classe?: InfoDeClasse;
   nativo?: string;
   composable: boolean;
+  /** `suspend fun`: só se chama de uma corrotina ou de outra função suspensa. */
+  suspensa?: boolean;
   construtorDe?: InfoDeClasse;
   /** Índice do construtor secundário; ausente no primário. */
   secundario?: number;
@@ -114,7 +116,7 @@ export type Resolucao =
   | { k: 'this'; nivel: number }
   | { k: 'literalLong' }
   /** A função anônima: se ela recebe o receptor (`T.() -> R`) e se tem o `it`. */
-  | { k: 'lambda'; comReceptor: boolean; comIt: boolean }
+  | { k: 'lambda'; comReceptor: boolean; comIt: boolean; suspensa?: boolean }
   | { k: 'refFuncao'; assin: Assinatura };
 
 export interface Analise {
@@ -123,6 +125,8 @@ export interface Analise {
   classes: Map<string, InfoDeClasse>;
   /** As funções de cima, por pacote: o `main` sai daqui. */
   pacotes: Map<string, Pacote>;
+  /** As chamadas que podem parar a corrotina no meio: é por elas que o executor sabe onde esperar. */
+  suspensoes: Set<object>;
 }
 
 interface Pacote {
@@ -155,6 +159,10 @@ interface Funcao {
   /** O retorno declarado; `null` quando ele é inferido do corpo (`fun f() = ...`). */
   ret: Tipo | null;
   composable: boolean;
+  /** Dentro de função suspensa, ou de função anônima `suspend`: aqui se pode chamar `delay`. */
+  suspensa?: boolean;
+  /** Função anônima colada no lugar (`forEach`, `let`): o simulador não para no meio dela. */
+  emLinha?: boolean;
   /** Os retornos vistos numa função anônima, para inferir o tipo dela. */
   lambda?: boolean;
 }
@@ -187,7 +195,7 @@ function emLinha(a: Assinatura): boolean {
 export function analisarKotlin(arquivos: ArquivoKotlin[], bibliotecas: ArquivoKotlin[]): Analise {
   const a = new Analisador(arquivos, bibliotecas);
   a.rodar();
-  return { problemas: a.problemas, res: a.res, classes: a.classes, pacotes: a.pacotes };
+  return { problemas: a.problemas, res: a.res, classes: a.classes, pacotes: a.pacotes, suspensoes: a.suspensoes };
 }
 
 /**
@@ -207,6 +215,7 @@ class Analisador implements Hierarquia {
   res = new Map<object, Resolucao>();
   classes = new Map<string, InfoDeClasse>();
   pacotes = new Map<string, Pacote>();
+  suspensoes = new Set<object>();
   /** Enquanto se prova uma sobrecarga, os erros vão para cá, e não para a pessoa. */
   private silencio: Problema[][] = [];
   private arquivoAtual!: ArquivoKotlin;
@@ -433,7 +442,7 @@ class Analisador implements Hierarquia {
     return {
       nome: f.nome, tipoParams: f.tipoParams, limites: f.limites.map(l => l ? this.tipo(l, ctx) : undefined), params, ret,
       receptor: f.receptor ? this.tipo(f.receptor, ctx) : undefined, decl: f, nativo: this.nativo(f.anotacoes),
-      composable: f.anotacoes.some(a => a.nome === 'Composable'), privada: f.modificadores.includes('private'),
+      composable: f.anotacoes.some(a => a.nome === 'Composable'), suspensa: f.modificadores.includes('suspend'), privada: f.modificadores.includes('private'),
       abstrata: f.modificadores.includes('abstract'), infix: f.modificadores.includes('infix'),
     };
   }
@@ -482,7 +491,7 @@ class Analisador implements Hierarquia {
     if (t.funcao) {
       return {
         k: 'fun', params: t.funcao.params.map(p => this.tipo(p, ctx)), ret: this.tipo(t.funcao.retorno, ctx), anulavel: t.anulavel,
-        receptor: t.funcao.receptor ? this.tipo(t.funcao.receptor, ctx) : undefined, composable: t.funcao.composable,
+        receptor: t.funcao.receptor ? this.tipo(t.funcao.receptor, ctx) : undefined, composable: t.funcao.composable, suspensa: t.funcao.suspensa,
       };
     }
     if (t.nome === '*') return ANY_N;
@@ -1057,7 +1066,7 @@ class Analisador implements Hierarquia {
     return {
       ...ctx, escopo, tiposParams: new Set([...ctx.tiposParams, ...f.tipoParams]),
       receptores: a.receptor ? [...ctx.receptores, a.receptor] : ctx.receptores,
-      funcao: { ret: f.retorno ? a.ret : f.corpo?.k === 'expr' ? null : UNIT, composable: a.composable },
+      funcao: { ret: f.retorno ? a.ret : f.corpo?.k === 'expr' ? null : UNIT, composable: a.composable, suspensa: !!a.suspensa },
     };
   }
 
@@ -1669,7 +1678,10 @@ class Analisador implements Hierarquia {
     const retEsperado = esperado ? (contemVar(esperado.ret) ? undefined : esperado.ret) : undefined;
     const c: Contexto = {
       ...ctx, escopo, receptores,
-      funcao: { ret: ctx.funcao.ret, composable: !!esperado?.composable || (emLinha && ctx.funcao.composable), lambda: true },
+      funcao: {
+        ret: ctx.funcao.ret, composable: !!esperado?.composable || (emLinha && ctx.funcao.composable), lambda: true,
+        suspensa: !!esperado?.suspensa || (emLinha && !!ctx.funcao.suspensa), emLinha: emLinha && !esperado?.suspensa,
+      },
     };
     /* O `return` sem rótulo, dentro da função anônima, sai da função de fora. */
     let ret: Tipo = UNIT;
@@ -1685,8 +1697,8 @@ class Analisador implements Hierarquia {
         if (!usaValor) ret = UNIT;
       } else this.instrucao(ultima, c);
     }
-    this.res.set(e, { k: 'lambda', comReceptor: !!esperado?.receptor, comIt: e.params === null && !!esperado && esperado.params.length === 1 });
-    return { k: 'fun', params, ret, anulavel: false, receptor: esperado?.receptor, composable: esperado?.composable };
+    this.res.set(e, { k: 'lambda', comReceptor: !!esperado?.receptor, comIt: e.params === null && !!esperado && esperado.params.length === 1, suspensa: !!esperado?.suspensa });
+    return { k: 'fun', params, ret, anulavel: false, receptor: esperado?.receptor, composable: esperado?.composable, suspensa: esperado?.suspensa };
   }
 
   /* ── Nomes ─────────────────────────────────────────────────────────── */
@@ -1860,7 +1872,9 @@ class Analisador implements Hierarquia {
       }
       const tNaoNulo = anulavel(t0, false);
       if (tNaoNulo.k === 'cls') {
-        const n = this.classes.get(tNaoNulo.nome)?.aninhadas.get(alvo.nome);
+        const info = this.classes.get(tNaoNulo.nome);
+        /* `NotificationCompat.Builder(...)`: o nome da classe vale pelo companheiro dela, e a classe de dentro é da de fora. */
+        const n = info?.aninhadas.get(alvo.nome) ?? (info?.tipo === 'companion' && alvo.alvo.k === 'nome' ? info.externa?.aninhadas.get(alvo.nome) : undefined);
         if (n && !this.funcsDe(tNaoNulo, alvo.nome).length) return this.construir(e, n, ctx, esperado, alvo.posNome);
       }
       let cands = this.funcsDe(tNaoNulo, alvo.nome);
@@ -1889,6 +1903,7 @@ class Analisador implements Hierarquia {
         this.erro(alvo.posNome, alvo.posNome + alvo.nome.length, `cannot access '${this.assinaturaNaTela(r.a)}': it is private in '/${r.a.classe ? nomeCurto(r.a.classe.qualificado) : ''}'.`);
       }
       this.conferirComposable(r.a, ctx, alvo.posNome, alvo.posNome + alvo.nome.length);
+      this.conferirSuspensa(r.a, ctx, e, alvo.posNome, alvo.posNome + alvo.nome.length);
       this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'alvo' }, entregas: r.entregas, tipos: r.tipos });
       return alvo.seguro && ehAnulavel(t0) ? anulavel(r.ret) : r.ret;
     }
@@ -1920,6 +1935,7 @@ class Analisador implements Hierarquia {
     const [{ a }] = this.funcsDe(anulavel(t, false), 'invoke');
     const r = this.aplicar(a, new Map(), e.args, e.lambda, ctx, undefined, undefined, e.posAbre, e.fim, 'invoke');
     if (t.composable) this.conferirComposable({ ...a, composable: true }, ctx, e.alvo.ini, e.alvo.fim);
+    if (t.suspensa) this.conferirSuspensa({ ...a, suspensa: true }, ctx, e, e.alvo.ini, e.alvo.fim);
     this.res.set(e, { k: 'invocar' });
     return r.ret;
   }
@@ -1950,6 +1966,7 @@ class Analisador implements Hierarquia {
       if (cands.length) {
         const x = this.escolher(cands.map(c => ({ a: c.a, s: this.comTiposEscritos(c.a, c.s, e, ctx) })), e.args, e.lambda, ctx, r, esperado, e.posAbre, e.fim, nome)!;
         this.conferirComposable(x.a, ctx, alvo.ini, alvo.fim);
+        this.conferirSuspensa(x.a, ctx, e, alvo.ini, alvo.fim);
         this.res.set(e, { k: 'funcao', assin: x.a, via: { k: 'implicito', nivel: n }, entregas: x.entregas, tipos: x.tipos });
         return x.ret;
       }
@@ -1967,6 +1984,7 @@ class Analisador implements Hierarquia {
         this.erro(alvo.ini, alvo.fim, `cannot access '${this.assinaturaNaTela(r.a)}': it is private in file.`);
       }
       this.conferirComposable(r.a, ctx, alvo.ini, alvo.fim);
+      this.conferirSuspensa(r.a, ctx, e, alvo.ini, alvo.fim);
       this.res.set(e, { k: 'funcao', assin: r.a, via: { k: 'nenhum' }, entregas: r.entregas, tipos: r.tipos });
       return r.ret;
     }
@@ -2007,6 +2025,21 @@ class Analisador implements Hierarquia {
    * O `onClick` de um botão não é `@Composable`, e um `Text(...)` escrito
    * dentro dele não aparece na tela — o compilador recusa antes.
    */
+  /**
+   * A regra das corrotinas: função `suspend` só se chama de outra, ou de
+   * dentro de uma corrotina (`launch`, `LaunchedEffect`). O `onClick`
+   * de um botão não é corrotina — é por isso que existe o `scope.launch`.
+   */
+  private conferirSuspensa(a: Assinatura, ctx: Contexto, e: Expr, ini: number, fim: number) {
+    if (!a.suspensa) return;
+    this.suspensoes.add(e);
+    if (!ctx.funcao.suspensa) {
+      this.erro(ini, fim, `suspend function '${a.nome === 'invoke' ? 'invoke' : 'suspend ' + this.assinaturaNaTela(a)}' should be called only from a coroutine or another suspend function.`);
+    } else if (ctx.funcao.emLinha) {
+      this.erro(ini, fim, 'O simulador de Kotlin não pausa uma corrotina dentro de forEach, let ou de outra função anônima colada no lugar. Escreva com um for, ou chame antes, fora dela.');
+    }
+  }
+
   private conferirComposable(a: Assinatura, ctx: Contexto, ini: number, fim: number) {
     if (a.composable && !ctx.funcao.composable) {
       this.erro(ini, fim, '@Composable invocations can only happen from the context of a @Composable function');

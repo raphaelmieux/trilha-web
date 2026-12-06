@@ -500,4 +500,5 @@ export const PACOTE_JAVA_DA_EXCECAO: Record<string, string> = {
   ConcurrentModificationException: 'java.util', NotImplementedError: 'kotlin', UninitializedPropertyAccessException: 'kotlin',
   ArrayIndexOutOfBoundsException: 'java.lang', StringIndexOutOfBoundsException: 'java.lang', StackOverflowError: 'java.lang',
   ReadAfterEOFException: 'kotlin.io',
+  IOException: 'java.io', FileNotFoundException: 'java.io', UnknownHostException: 'java.net', NetworkOnMainThreadException: 'android.os', JSONException: 'org.json',
 };

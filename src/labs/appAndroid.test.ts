@@ -4,6 +4,7 @@ import { problemasDaBiblioteca } from './kotlinAnalisador';
 import { BIBLIOTECAS_ANDROID } from './bibliotecasAndroid';
 import { bibliotecasDoKotlin } from './kotlinSimulado';
 import type { NoDeTela } from './appFlutter';
+import { ESTADOS_ANDROID, REDE_NA_TELA_ANDROID, ESPERA_ANDROID, LEMBRETE_ANDROID, ARRANJO_ANDROID } from './aparelhoAndroidDeExemplo';
 
 /*
   O hospedeiro do Android: o que o Android e o Compose fazem por baixo,
@@ -477,5 +478,85 @@ fun Tela() {
     ]);
     a.fecharAviso();
     expect(a.estado).toBe('fechado');
+  });
+});
+
+/*
+  O que a CC-MB005 pede do aparelho: a corrotina que espera sem congelar a
+  tela, a rede que pode faltar e que não se chama da thread da tela, a
+  notificação com canal e licença, e o tablet que é mais largo.
+*/
+describe('o aparelho do Android', () => {
+  const comPermissoes = (kt: string, permissoes: string[] = []): ProjetoAndroid => ({
+    [MANIFESTO]: manifesto(permissoes), [GRADLE]: GRADLE_PADRAO, [CAMINHO]: kt,
+  });
+  const abrir = (kt: string, opcoes: ConstructorParameters<typeof AppAndroid>[1] = {}, permissoes: string[] = []) => {
+    const app = new AppAndroid(comPermissoes(kt, permissoes), opcoes);
+    expect(app.erroDeCompilacao).toBeNull();
+    app.abrir();
+    return app;
+  };
+
+  it('o LaunchedEffect busca fora da thread da tela, e a resposta leva um tempo', () => {
+    const app = abrir(ESTADOS_ANDROID);
+    expect(app.textos()).toContain('Carregando…');
+    app.passarTempo(2000);
+    expect(app.textos()).toContain('27 estados, o primeiro é RO');
+  });
+
+  it('sem rede, o UnknownHostException cai no catch de IOException', () => {
+    const app = abrir(ESTADOS_ANDROID, { rede: false });
+    app.passarTempo(2000);
+    expect(app.textos()).toContain('Sem conexão');
+  });
+
+  it('a rede chamada no clique derruba o app com NetworkOnMainThreadException', () => {
+    const app = abrir(REDE_NA_TELA_ANDROID);
+    tocar(app, 'Buscar');
+    expect(app.estado).toBe('travou');
+    expect(app.logcat.map(l => l.texto).join('\n')).toContain('android.os.NetworkOnMainThreadException');
+  });
+
+  it('o clique lança uma corrotina, e o delay espera sem congelar', () => {
+    const app = abrir(ESPERA_ANDROID);
+    tocar(app, 'Parado');
+    expect(app.textos()).toContain('Esperando');
+    app.passarTempo(999);
+    expect(app.textos()).toContain('Esperando');
+    app.passarTempo(1);
+    expect(app.textos()).toContain('Pronto');
+  });
+
+  it('girar cancela a corrotina do LaunchedEffect e a começa de novo', () => {
+    const app = abrir(ESTADOS_ANDROID);
+    app.passarTempo(300);
+    app.girar();
+    expect(app.textos()).toContain('Carregando…');
+    app.passarTempo(2000);
+    expect(app.textos()).toContain('27 estados, o primeiro é RO');
+  });
+
+  it('a notificação pede licença, usa o canal, e aparece em faixa', () => {
+    const app = abrir(LEMBRETE_ANDROID, {}, ['android.permission.POST_NOTIFICATIONS']);
+    tocar(app, 'Lembrar');
+    expect(app.dialogo?.k).toBe('permissao');
+    app.responderPermissao('durante');
+    expect(app.textos()).toContain('Avisado');
+    expect(app.faixas.map(n => n.titulo)).toEqual(['Reunião']);
+  });
+
+  it('sem a linha no manifesto, a licença volta não e nada aparece', () => {
+    const app = abrir(LEMBRETE_ANDROID);
+    tocar(app, 'Lembrar');
+    expect(app.textos()).toContain('Sem licença');
+    expect(app.notificacoes).toEqual([]);
+  });
+
+  it('o tablet é largo o bastante para duas colunas, e o celular deitado também', () => {
+    expect(abrir(ARRANJO_ANDROID).textos()).toContain('Uma coluna');
+    expect(abrir(ARRANJO_ANDROID, { aparelho: 'tablet' }).textos()).toContain('Duas colunas');
+    const deitado = abrir(ARRANJO_ANDROID);
+    deitado.girar();
+    expect(deitado.textos()).toContain('Duas colunas');
   });
 });

@@ -22,6 +22,68 @@
 const OS = `package android.os
 
 class Bundle
+/** A rede na thread da tela: o Android recusa, porque a tela congelaria até a resposta chegar. */
+class NetworkOnMainThreadException : RuntimeException()
+`;
+
+/* As corrotinas: o pedaço que a vereda ensina. O `launch` e o `withContext`
+   aceitam o despachante, e não o contexto inteiro, que é o que se escreve. */
+const CORROTINAS = `package kotlinx.coroutines
+
+interface CoroutineScope
+abstract class CoroutineDispatcher
+class Job {
+  @N("job.cancel") external fun cancel(): Unit
+  @N("job.isActive") external val isActive: Boolean
+}
+object Dispatchers {
+  @N("co.io") external val IO: CoroutineDispatcher
+  @N("co.main") external val Main: CoroutineDispatcher
+  @N("co.default") external val Default: CoroutineDispatcher
+}
+@N("co.delay") external suspend fun delay(timeMillis: Long): Unit
+@N("co.launch") external fun CoroutineScope.launch(context: CoroutineDispatcher? = null, block: suspend CoroutineScope.() -> Unit): Job
+@N("co.withContext") external suspend fun <T> withContext(context: CoroutineDispatcher, block: suspend CoroutineScope.() -> T): T
+`;
+
+const JAVA_IO = `package java.io
+
+open class IOException(message: String? = null) : Exception(message)
+open class FileNotFoundException(message: String? = null) : IOException(message)
+`;
+
+const REDE = `package java.net
+
+class URL(private val spec: String)
+open class UnknownHostException(message: String? = null) : IOException(message)
+`;
+
+/* O `readText` de um endereço é extensão do Kotlin, e não do Java: mora em `kotlin.io`, que se importa sozinho. */
+const LER_ENDERECO = `package kotlin.io
+
+@N("url.readText") external fun URL.readText(): String
+`;
+
+/* O JSON que o próprio Android traz, sem biblioteca a mais. O texto é conferido ao construir, como no Android. */
+const JSON = `package org.json
+
+open class JSONException(message: String? = null) : RuntimeException(message)
+class JSONArray(json: String) {
+  init { ler(json) }
+  @N("json.lerLista") private external fun ler(json: String): Unit
+  @N("json.length") external fun length(): Int
+  @N("json.getJSONObject") external fun getJSONObject(index: Int): JSONObject
+  @N("json.getStringDaLista") external fun getString(index: Int): String
+}
+class JSONObject(json: String) {
+  init { ler(json) }
+  @N("json.lerObjeto") private external fun ler(json: String): Unit
+  @N("json.getString") external fun getString(name: String): String
+  @N("json.getInt") external fun getInt(name: String): Int
+  @N("json.optString") external fun optString(name: String): String
+  @N("json.has") external fun has(name: String): Boolean
+  @N("json.getJSONArray") external fun getJSONArray(name: String): JSONArray
+}
 `;
 
 const UTIL = `package android.util
@@ -42,6 +104,7 @@ abstract class Context {
   @N("ctx.getSharedPreferences") external fun getSharedPreferences(name: String, mode: Int): SharedPreferences
   companion object {
     const val SENSOR_SERVICE: String = "sensor"
+    const val NOTIFICATION_SERVICE: String = "notification"
     const val MODE_PRIVATE: Int = 0
   }
 }
@@ -85,9 +148,29 @@ class Manifest {
     const val READ_CONTACTS: String = "android.permission.READ_CONTACTS"
   }
 }
+
+/** Os desenhos que o próprio Android traz: o ícone pequeno da notificação sai daqui. */
+class R {
+  object drawable {
+    const val ic_dialog_info: Int = 17301659
+    const val ic_popup_reminder: Int = 17301626
+  }
+}
 `;
 
 const APP = `package android.app
+
+/** O canal da notificação: sem ele, do Android 8 em diante, a notificação não aparece. */
+class NotificationChannel(private val id: String, private val name: CharSequence, private val importance: Int)
+class Notification
+abstract class NotificationManager {
+  @N("notif.criarCanal") external fun createNotificationChannel(channel: NotificationChannel): Unit
+  companion object {
+    const val IMPORTANCE_LOW: Int = 2
+    const val IMPORTANCE_DEFAULT: Int = 3
+    const val IMPORTANCE_HIGH: Int = 4
+  }
+}
 
 open class Activity : Context() {
   @N("atv.onCreate") external open fun onCreate(savedInstanceState: Bundle?): Unit
@@ -139,6 +222,30 @@ object ContextCompat {
 `;
 
 const CORE_APP = `package androidx.core.app
+
+class NotificationCompat {
+  class Builder(private val context: Context, private val channelId: String) {
+    @N("notif.icone") external fun setSmallIcon(icon: Int): Builder
+    @N("notif.titulo") external fun setContentTitle(title: CharSequence?): Builder
+    @N("notif.texto") external fun setContentText(text: CharSequence?): Builder
+    @N("notif.prioridade") external fun setPriority(pri: Int): Builder
+    @N("notif.autoCancel") external fun setAutoCancel(autoCancel: Boolean): Builder
+    @N("notif.build") external fun build(): Notification
+  }
+  companion object {
+    const val PRIORITY_DEFAULT: Int = 0
+    const val PRIORITY_HIGH: Int = 1
+  }
+}
+
+class NotificationManagerCompat {
+  @N("notif.notify") external fun notify(id: Int, notification: Notification): Unit
+  @N("notif.criarCanal") external fun createNotificationChannel(channel: NotificationChannel): Unit
+  @N("notif.ligadas") external fun areNotificationsEnabled(): Boolean
+  companion object {
+    @N("notif.from") external fun from(context: Context): NotificationManagerCompat
+  }
+}
 
 object ActivityCompat {
   @N("perm.rationale") external fun shouldShowRequestPermissionRationale(activity: Activity, permission: String): Boolean
@@ -192,6 +299,8 @@ const LIFECYCLE = `package androidx.lifecycle
 abstract class ViewModel {
   @N("vm.onCleared") external open fun onCleared(): Unit
 }
+/** O escopo que acaba junto com o ViewModel: girar a tela não cancela o que corre nele. */
+@N("vm.scope") external val ViewModel.viewModelScope: CoroutineScope
 `;
 
 const VIEWMODEL_COMPOSE = `package androidx.lifecycle.viewmodel.compose
@@ -228,6 +337,10 @@ class DisposableEffectScope {
 }
 @Composable @N("compose.DisposableEffect") external fun DisposableEffect(key1: Any?, effect: DisposableEffectScope.() -> DisposableEffectResult): Unit
 @Composable @N("compose.key") external fun key(vararg keys: Any?, block: @Composable () -> Unit): Unit
+/** Roda a corrotina quando a tela entra, de novo quando a chave muda, e a cancela quando a tela sai. */
+@Composable @N("compose.LaunchedEffect") external fun LaunchedEffect(key1: Any?, block: suspend CoroutineScope.() -> Unit): Unit
+/** O escopo da tela, para lançar corrotina de um clique. */
+@Composable @N("compose.rememberCoroutineScope") external fun rememberCoroutineScope(): CoroutineScope
 `;
 
 const SALVAVEL = `package androidx.compose.runtime.saveable
@@ -279,6 +392,22 @@ const PLATAFORMA = `package androidx.compose.ui.platform
 
 object LocalContext {
   @N("compose.contexto") external val current: Context
+}object LocalConfiguration {
+  @N("config.atual") external val current: Configuration
+}
+`;
+
+/** A configuração da tela: a largura em dp é como o app decide entre celular e tablet. */
+const CONFIGURACAO = `package android.content.res
+
+class Configuration {
+  @N("config.screenWidthDp") external val screenWidthDp: Int
+  @N("config.screenHeightDp") external val screenHeightDp: Int
+  @N("config.orientation") external val orientation: Int
+  companion object {
+    const val ORIENTATION_PORTRAIT: Int = 1
+    const val ORIENTATION_LANDSCAPE: Int = 2
+  }
 }
 `;
 
@@ -470,9 +599,15 @@ object MaterialTheme {
 /** Os arquivos da biblioteca do Android, pelo pacote que declaram. */
 export const BIBLIOTECAS_ANDROID: Record<string, string> = {
   'android.os': OS,
+  'kotlinx.coroutines': CORROTINAS,
+  'java.io': JAVA_IO,
+  'java.net': REDE,
+  'kotlin.io.endereco': LER_ENDERECO,
+  'org.json': JSON,
   'android.util': UTIL,
   'android.content': CONTEXTO,
   'android.content.pm': PM,
+  'android.content.res': CONFIGURACAO,
   'android': MANIFESTO,
   'android.app': APP,
   'android.graphics': GRAFICOS,

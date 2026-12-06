@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  CheckCircle2, Play, RotateCcw, RotateCw, ArrowLeft, Circle, X, Skull, Smartphone, Sun, Camera, MonitorSmartphone, FilePlus2,
+  CheckCircle2, Play, RotateCcw, RotateCw, ArrowLeft, Circle, X, Skull, Smartphone, Sun, Camera, MonitorSmartphone, FilePlus2, Wifi, WifiOff, Bell,
 } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { CSS_IDE, CabecalhoDaIde, LateralDaIde, EditorDeCodigo, StatusDaIde } from '../labs/ide';
@@ -76,6 +76,20 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
   const app = useRef<AppAndroid | null>(null);
   const [, setVersao] = useState(0);
   const redesenhar = useCallback(() => setVersao(v => v + 1), []);
+  const [rede, setRede] = useState(true);
+  const [aparelho, setAparelho] = useState<'android' | 'tablet'>('android');
+
+  /* O relógio do emulador anda com o da página, até o próximo evento marcado: o delay, a resposta da rede. */
+  const proximo = app.current?.proximoEvento ?? null;
+  useEffect(() => {
+    if (proximo === null || !app.current) return undefined;
+    const espera = Math.max(16, Math.min(proximo, 1000));
+    const t = setTimeout(() => {
+      app.current?.passarTempo(espera);
+      redesenhar();
+    }, espera);
+    return () => clearTimeout(t);
+  });
   const [rodado, setRodado] = useState<string | null>(null);
   const [rodadoNoEmulador, setRodadoNoEmulador] = useState<string | null>(null);
   const [painel, setPainel] = useState<'logcat' | 'build'>('logcat');
@@ -132,8 +146,10 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
     }
     const antes = app.current;
     app.current = new AppAndroid(arquivos, {
-      disco: antes?.disco, permissoes: antes?.permissoes, luz: antes?.luz ?? 320, orientacao: antes?.orientacao,
+      disco: antes?.disco, permissoes: antes?.permissoes, luz: antes?.luz ?? 320, orientacao: antes?.orientacao, aparelho, rede,
     });
+    /* Os canais de notificação são do app instalado: executar de novo não os apaga. */
+    if (antes) for (const c of antes.canais) app.current.canais.add(c);
     app.current.abrir();
     setRodadoNoEmulador(assinatura);
     setPainel('logcat');
@@ -286,6 +302,19 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
     );
   }
 
+  const faixa = a?.faixas[a.faixas.length - 1];
+  if (faixa) {
+    tela = (
+      <>
+        {tela}
+        <button type="button" className="and-faixa" onClick={() => acao(x => x.tocarNotificacao())}>
+          <Bell className="w-3.5 h-3.5" aria-hidden />
+          <span><strong>{faixa.titulo}</strong>{faixa.texto}</span>
+        </button>
+      </>
+    );
+  }
+
   const linhasDoLogcat = (a?.logcat ?? []).filter(l => !filtro || `${l.tag} ${l.texto}`.toLowerCase().includes(filtro.toLowerCase()));
 
   return (
@@ -347,6 +376,17 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
                   <button type="button" onClick={() => acao(x => x.fecharApp())} disabled={!a} title="Tirar o app dos recentes"><X className="w-3.5 h-3.5" /> Fechar app</button>
                   <button type="button" onClick={() => acao(x => x.encerrarProcesso())} disabled={a?.estado !== 'segundoPlano'}
                     title="O sistema encerra o processo do app em segundo plano"><Skull className="w-3.5 h-3.5" /> Encerrar processo</button>
+                  <button type="button" aria-pressed={!rede} title={rede ? 'Ligar o modo avião' : 'Desligar o modo avião'}
+                    onClick={() => { setRede(!rede); if (app.current) app.current.rede = !rede; redesenhar(); }}>
+                    {rede ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />} {rede ? 'Rede' : 'Modo avião'}
+                  </button>
+                  <label className="and-aparelho-escolha">
+                    <span className="sr-only">Emulador</span>
+                    <select value={aparelho} onChange={e => setAparelho(e.target.value as 'android' | 'tablet')} title="O aparelho do próximo Run">
+                      <option value="android">Pixel 8 (celular)</option>
+                      <option value="tablet">Pixel Tablet</option>
+                    </select>
+                  </label>
                 </div>
                 {def.controles?.includes('luz') && a && (
                   <label className="and-controle">
@@ -369,7 +409,7 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
                   </label>
                 )}
                 <div className="and-aparelho">
-                  <Celular aparelho="android" orientacao={a?.orientacao ?? 'retrato'} alturaMaxima={480} rotulo={`Emulador: ${rotuloDoApp}`}>{tela}</Celular>
+                  <Celular aparelho={a?.aparelho ?? aparelho} orientacao={a?.orientacao ?? 'retrato'} alturaMaxima={480} rotulo={`Emulador: ${rotuloDoApp}`}>{tela}</Celular>
                 </div>
                 <div className="and-abas" role="tablist">
                   <button type="button" role="tab" aria-selected={painel === 'logcat'} onClick={() => setPainel('logcat')}>Logcat</button>
@@ -520,6 +560,12 @@ const CSS_DO_LABORATORIO = `
 .and-controle { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; font-size: 12px; color: #D7DCE6; }
 .and-controle input[type="range"] { flex: 1; min-width: 120px; }
 .and-controle select { background: #1A1F2B; color: #D7DCE6; border: 1px solid #2A2F3A; border-radius: 4px; font-size: 12px; padding: 3px 4px; }
+.and-aparelho-escolha select { background: #1A1F2B; color: #D7DCE6; border: 1px solid #2A2F3A; border-radius: 4px; font-size: 12px; padding: 3px 4px; }
+/* A faixa da notificação desce no alto da tela, sobre o app ou sobre a tela de início, como a do Android. */
+.and-faixa { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; gap: 8px; align-items: flex-start; text-align: left;
+  border: 0; border-radius: 20px; padding: 10px 14px; background: #F3EDF7; color: #1D1B20; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); font: 12px Roboto, system-ui, sans-serif; }
+.and-faixa strong { display: block; font-size: 13px; }
 .and-ouvintes { color: #E0A458; font-family: ui-monospace, monospace; }
 .and-aparelho { display: flex; justify-content: center; min-height: 200px; }
 .and-abas { display: flex; gap: 2px; }

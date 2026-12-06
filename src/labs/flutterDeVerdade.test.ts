@@ -4,6 +4,7 @@ import { compilarFlutter } from './appFlutter';
 import { LICOES_DA_CC_MB002, PUBSPEC_COM, linhaDoPacote, type LicaoDaCcMb002 } from './metasDaCcMb002';
 import { SOLUCOES_DE_FLUTTER } from './referenciasDaCcMb002';
 import { VEREDAS, licoesDaVereda } from '../curriculum/veredas';
+import { LEMBRETE_FLUTTER, ARRANJO_FLUTTER } from './aparelhoFlutterDeExemplo';
 
 /*
   A biblioteca do Flutter da plataforma, conferida contra o Flutter de verdade.
@@ -49,6 +50,9 @@ describe('o Flutter de verdade concorda com a biblioteca da plataforma', () => {
     for (const t of licoesDaVereda(vereda).flatMap(l => (l.tipo === 'teoria' ? l.topicos : []))) {
       if (t.exemploComo === 'flutter') projetos[`exemplo_${t.id.replace(/-/g, '_')}`] = { 'lib/main.dart': t.exemplo! };
     }
+    /* O aparelho: a licença e a notificação, escritas à mão nas bibliotecas do simulador. */
+    projetos.aparelho_lembrete = { 'lib/main.dart': LEMBRETE_FLUTTER };
+    projetos.aparelho_arranjo = { 'lib/main.dart': ARRANJO_FLUTTER };
     for (const [nome, main] of Object.entries(RECUSADOS)) projetos[`recusado_${nome}`] = { 'lib/main.dart': main };
     const erros = analisarNoFlutter(projetos);
     const diferencas: string[] = [];

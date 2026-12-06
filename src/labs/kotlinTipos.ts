@@ -19,7 +19,7 @@
 
 export type Tipo =
   | { k: 'cls'; nome: string; args: Tipo[]; anulavel: boolean }
-  | { k: 'fun'; params: Tipo[]; ret: Tipo; anulavel: boolean; receptor?: Tipo; composable?: boolean }
+  | { k: 'fun'; params: Tipo[]; ret: Tipo; anulavel: boolean; receptor?: Tipo; composable?: boolean; suspensa?: boolean }
   | { k: 'var'; nome: string; anulavel: boolean }
   | { k: 'dyn' };
 
@@ -69,7 +69,7 @@ export function descrever(t: Tipo): string {
     case 'fun': {
       /* O `kotlinc` 2.0 escreve o tipo de função como a interface dele. */
       const params = t.receptor ? [t.receptor, ...t.params] : t.params;
-      const base = `kotlin.Function${params.length}<${[...params, t.ret].map(x => descrever(x)).join(', ')}>`;
+      const base = `kotlin.${t.suspensa ? 'coroutines.SuspendFunction' : 'Function'}${params.length}<${[...params, t.ret].map(x => descrever(x)).join(', ')}>`;
       return t.anulavel ? `(${base})?` : base;
     }
     case 'cls': {
@@ -85,7 +85,7 @@ export function curto(t: Tipo): string {
     case 'dyn': return '?';
     case 'var': return t.nome + (t.anulavel ? '?' : '');
     case 'fun': {
-      const r = `${t.receptor ? curto(t.receptor) + '.' : ''}(${t.params.map(curto).join(', ')}) -> ${curto(t.ret)}`;
+      const r = `${t.suspensa ? 'suspend ' : ''}${t.receptor ? curto(t.receptor) + '.' : ''}(${t.params.map(curto).join(', ')}) -> ${curto(t.ret)}`;
       return t.anulavel ? `(${r})?` : r;
     }
     case 'cls': return nomeCurto(t.nome) + (t.args.length ? `<${t.args.map(curto).join(', ')}>` : '') + (t.anulavel ? '?' : '');

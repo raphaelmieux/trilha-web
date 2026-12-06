@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { AppFlutter, compilarFlutter } from './appFlutter';
 import { linhasDeErro } from './dartSimulado';
 import { PUBSPEC_COM, PUBSPEC_SIMPLES, linhaDoPacote } from './metasDaCcMb002';
+import { PUBSPEC_DO_APARELHO, LEMBRETE_FLUTTER, ARRANJO_FLUTTER } from './aparelhoFlutterDeExemplo';
 
 /*
   O hospedeiro do Flutter: o que ele faz por baixo, conferido.
@@ -330,5 +331,65 @@ class O extends StatelessWidget {
     expect(a.textos()).toEqual(['em pé']);
     a.girar();
     expect(a.textos()).toEqual(['deitado']);
+  });
+});
+
+/*
+  O que a CC-MB005 pede do aparelho no Flutter: a licença de notificar, a
+  notificação local, e o tablet que é mais largo.
+*/
+describe('o aparelho do Flutter', () => {
+  const comPacotes = (main: string, extras: Record<string, string> = {}) => ({ 'lib/main.dart': main, 'pubspec.yaml': PUBSPEC_DO_APARELHO, ...extras });
+  const tocarEm = (a: AppFlutter, rotulo: string) => {
+    const t = a.tocaveis().find(x => x.texto === rotulo);
+    expect(t, `nada tocável com "${rotulo}"`).toBeTruthy();
+    a.tocar(t!.id);
+  };
+
+  it('a notificação pede licença, e aparece em faixa', () => {
+    const a = new AppFlutter(comPacotes(LEMBRETE_FLUTTER));
+    expect(a.erroDeCompilacao).toBeNull();
+    a.avancar(100);
+    tocarEm(a, 'Lembrar');
+    a.avancar(10);
+    expect(a.pedindoLicenca).toBe(true);
+    a.responderLicenca(true);
+    a.avancar(10);
+    expect(a.textos()).toContain('Avisado');
+    expect(a.faixas.map(n => n.titulo)).toEqual(['Reunião']);
+  });
+
+  it('negada no Android, pergunta outra vez; negada de novo, não pergunta mais', () => {
+    const a = new AppFlutter(comPacotes(LEMBRETE_FLUTTER));
+    a.avancar(100);
+    tocarEm(a, 'Lembrar');
+    a.avancar(10);
+    a.responderLicenca(false);
+    a.avancar(10);
+    expect(a.textos()).toContain('Sem licença');
+    tocarEm(a, 'Lembrar');
+    a.avancar(10);
+    expect(a.pedindoLicenca).toBe(true);
+    a.responderLicenca(false);
+    tocarEm(a, 'Lembrar');
+    a.avancar(10);
+    expect(a.pedindoLicenca).toBe(false);
+    expect(a.notificacoes).toEqual([]);
+  });
+
+  it('sem a linha no manifesto, o Android nega sem perguntar', () => {
+    const manifesto = '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:label="clube" /></manifest>';
+    const a = new AppFlutter(comPacotes(LEMBRETE_FLUTTER, { 'android/app/src/main/AndroidManifest.xml': manifesto }));
+    a.avancar(100);
+    tocarEm(a, 'Lembrar');
+    a.avancar(10);
+    expect(a.pedindoLicenca).toBe(false);
+    expect(a.textos()).toContain('Sem licença');
+  });
+
+  it('o tablet é largo o bastante para duas colunas', () => {
+    expect(new AppFlutter(comPacotes(ARRANJO_FLUTTER)).textos()).toContain('Uma coluna');
+    expect(new AppFlutter(comPacotes(ARRANJO_FLUTTER), { aparelho: 'tablet' }).textos()).toContain('Duas colunas');
+    expect(new AppFlutter(comPacotes(ARRANJO_FLUTTER), { aparelho: 'ipad' }).textos()).toContain('Duas colunas');
   });
 });

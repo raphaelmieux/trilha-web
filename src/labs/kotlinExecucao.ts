@@ -75,9 +75,32 @@ export class KFuncao {
 }
 export const UNIT_V = { unit: true } as const;
 
+/**
+ * O que uma chamada suspensa devolve ao executor: o valor que ainda não
+ * chegou. Nunca chega a quem estuda — a chamada que o produz é um ponto de
+ * suspensão, e a corrotina espera por ele antes de seguir.
+ */
+export class Futuro {
+  estado: 'pendente' | 'ok' | 'erro' = 'pendente';
+  valor: Valor = null;
+  erro: Lancado | null = null;
+  ouvintes: (() => void)[] = [];
+}
+
+/** O trabalho de uma corrotina: cancelá-lo para a corrotina na próxima retomada, e as filhas junto. */
+export class Trabalho {
+  cancelado = false;
+  filhos: Trabalho[] = [];
+  constructor(public pai?: Trabalho) { pai?.filhos.push(this); }
+  cancelar() { this.cancelado = true; for (const f of this.filhos) f.cancelar(); }
+}
+
+/** Onde a corrotina roda: de qual trabalho ela é, e se está fora da thread principal. */
+export interface ContextoDaCorrotina { trabalho: Trabalho | null; io: boolean; atraso: number }
+
 export type Valor =
   | number | bigint | boolean | string | null | typeof UNIT_V
-  | KDouble | KFloat | KChar | KObjeto | KLista | KConjunto | KMapa | KEntrada | KIntervalo | KFuncao;
+  | KDouble | KFloat | KChar | KObjeto | KLista | KConjunto | KMapa | KEntrada | KIntervalo | KFuncao | Futuro;
 
 /* ── Controle ──────────────────────────────────────────────────────────── */
 
@@ -86,6 +109,10 @@ class Retorno { constructor(public v: Valor, public rotulo?: string) {} }
 class Pare {}
 class Continue {}
 export class SemFim extends Error {}
+/** A falha de uma chamada suspensa, guardada até a expressão que a fez rodar. */
+class ErroEsperado { constructor(public erro: Lancado) {} }
+type Retomada = { ok: boolean; v: Valor | Lancado };
+type Gerador<T> = Generator<Futuro, T, Retomada>;
 
 /* ── Igualdade, chave e texto ──────────────────────────────────────────── */
 
@@ -388,6 +415,7 @@ export class Executor {
     if (a.composable && this.aoChamarComposable) {
       return this.aoChamarComposable(a, ini, () => this.corpoDe(a, receptor, args, receptoresDeFora));
     }
+    if (a.suspensa) return this.iniciar(this.corpoSuspenso(a, receptor, args, receptoresDeFora));
     return this.corpoDe(a, receptor, args, receptoresDeFora);
   }
 
@@ -645,7 +673,391 @@ export class Executor {
     }
     const main = (pac.funcs.get('main') ?? []).find(f => f.arquivo === arq.arquivo);
     if (!main) throw new Error('sem main');
-    this.chamarDecl(main, undefined, main.params.map(() => new KLista([], false, 'array')));
+    const r = this.chamarDecl(main, undefined, main.params.map(() => new KLista([], false, 'array')));
+    /* `suspend fun main()`: o programa só acaba quando a corrotina dele acaba. */
+    if (r instanceof Futuro) {
+      this.rodarLaco();
+      if (r.estado === 'erro') throw r.erro!;
+    }
+  }
+
+  /* ── Corrotinas ──
+     Uma função `suspend` roda até o primeiro ponto de suspensão na hora da
+     chamada, e o resto quando o valor esperado chega. O executor é uma
+     árvore de chamadas comuns do JavaScript, e para parar no meio só o corpo
+     suspenso é percorrido por um gerador: é a decisão do Swift e do Dart
+     simulados. No Kotlin o ponto de suspensão não tem palavra própria — é
+     toda chamada a função `suspend`, e quem sabe quais são é a análise.
+
+     O tempo é de mentira: `delay` e a rede marcam um instante no relógio, e
+     o laço salta de um ao seguinte. */
+
+  private esperas = new Map<object, Valor | ErroEsperado>();
+  private iniciando: object | null = null;
+  private microtarefas: (() => void)[] = [];
+  private temporizadores: { quando: number; seq: number; fn: () => void }[] = [];
+  relogio = 0;
+  private seq = 0;
+  private comSuspensao = new WeakMap<object, boolean>();
+  /** A corrotina que está rodando agora: o trabalho dela, e em que thread. */
+  contextoAtual: ContextoDaCorrotina = { trabalho: null, io: false, atraso: 0 };
+  /** O host fica sabendo de uma exceção que nenhuma corrotina pegou. */
+  aoErroNaoTratado?: (erro: Lancado) => void;
+
+  /** Há um ponto de suspensão aqui dentro? O de uma função anônima é dela, e não de quem a escreve. */
+  temSuspensao(n: unknown): boolean {
+    if (!n || typeof n !== 'object') return false;
+    const o = n as Record<string, unknown>;
+    const lembrado = this.comSuspensao.get(o);
+    if (lembrado !== undefined) return lembrado;
+    let r = false;
+    if (this.analise.suspensoes.has(o)) r = true;
+    else if (o.k !== 'lambda' && o.k !== 'objeto' && o.k !== 'funcaoLocal') {
+      for (const [ch, v] of Object.entries(o)) {
+        if (ch === 'ini' || ch === 'fim') continue;
+        if (Array.isArray(v) ? v.some(x => this.temSuspensao(x)) : this.temSuspensao(v)) { r = true; break; }
+      }
+    }
+    this.comSuspensao.set(o, r);
+    return r;
+  }
+
+  /**
+   * Os pontos a esperar antes de uma expressão, na ordem em que rodam: os de
+   * dentro dos argumentos antes da chamada. O `if`, o `when`, o `try`,
+   * o `?:` e o `&&` com suspensão dentro entram inteiros, porque só um
+   * dos lados deles roda.
+   */
+  private pontosEm(n: unknown, saida: object[] = []): object[] {
+    if (!n || typeof n !== 'object') return saida;
+    const o = n as Record<string, unknown>;
+    if (o.k === 'lambda' || o.k === 'objeto') return saida;
+    if (!this.temSuspensao(o)) return saida;
+    if (!this.analise.suspensoes.has(o) && ['se', 'quando', 'tente', 'elvis', 'logico'].includes(o.k as string)) { saida.push(o); return saida; }
+    for (const [ch, v] of Object.entries(o)) {
+      if (ch === 'ini' || ch === 'fim') continue;
+      if (Array.isArray(v)) v.forEach(x => this.pontosEm(x, saida));
+      else this.pontosEm(v, saida);
+    }
+    if (this.analise.suspensoes.has(o)) saida.push(o);
+    return saida;
+  }
+
+  private comEsperas<T>(m: Map<object, Valor | ErroEsperado>, fazer: () => T, iniciando: object | null = null): T {
+    const antes = this.esperas;
+    const antesIni = this.iniciando;
+    this.esperas = m;
+    this.iniciando = iniciando;
+    try { return fazer(); } finally { this.esperas = antes; this.iniciando = antesIni; }
+  }
+
+  /** Completa um futuro, e avisa quem espera por ele. */
+  completar(f: Futuro, ok: boolean, v: Valor | Lancado) {
+    if (f.estado !== 'pendente') return;
+    if (ok) { f.estado = 'ok'; f.valor = v as Valor; } else { f.estado = 'erro'; f.erro = v as Lancado; }
+    const os = f.ouvintes;
+    f.ouvintes = [];
+    for (const o of os) this.microtarefas.push(o);
+  }
+
+  /** Um futuro que se completa daqui a `ms` do relógio de mentira. */
+  depois(ms: number, fazer: () => Valor): Futuro {
+    const f = new Futuro();
+    this.agendar(ms, () => {
+      try { this.completar(f, true, fazer()); } catch (x) { if (x instanceof Lancado) this.completar(f, false, x); else throw x; }
+    });
+    return f;
+  }
+
+  /** Quando um futuro terminar, faça isto — sem rodar na mesma hora, mesmo se ele já terminou. */
+  quandoTerminar(f: Futuro, fazer: () => void) {
+    if (f.estado === 'pendente') f.ouvintes.push(fazer); else this.microtarefas.push(fazer);
+  }
+
+  agendar(ms: number, fn: () => void) {
+    this.temporizadores.push({ quando: this.relogio + ms, seq: this.seq++, fn });
+  }
+
+  /**
+   * Começa um corpo suspenso: roda até o primeiro ponto de suspensão, e o
+   * resto quando o valor chega. A corrotina guarda o contexto de onde
+   * começou; cancelado o trabalho dela, ela não volta mais.
+   */
+  iniciar(gen: Gerador<Valor>, contexto: ContextoDaCorrotina = this.contextoAtual): Futuro {
+    const f = new Futuro();
+    const passo = (entrada: Retomada) => {
+      if (contexto.trabalho?.cancelado) return;
+      const antes = [this.contextoAtual, this.esperas, this.iniciando] as const;
+      this.contextoAtual = contexto;
+      this.esperas = new Map();
+      this.iniciando = null;
+      let r: IteratorResult<Futuro, Valor>;
+      try {
+        r = gen.next(entrada);
+      } catch (x) {
+        const erro = this.comoLancado(x);
+        if (erro) { this.completar(f, false, erro); return; }
+        throw x;
+      } finally {
+        [this.contextoAtual, this.esperas, this.iniciando] = antes;
+      }
+      if (r.done) { this.completar(f, true, r.value); return; }
+      const esperado = r.value;
+      this.quandoTerminar(esperado, () => passo(esperado.estado === 'ok' ? { ok: true, v: esperado.valor } : { ok: false, v: esperado.erro! }));
+    };
+    passo({ ok: true, v: null });
+    return f;
+  }
+
+  /** Roda `fazer` como se fosse dentro de outra corrotina: o que ela começar herda este contexto. */
+  naCorrotina<T>(contexto: ContextoDaCorrotina, fazer: () => T): T {
+    const antes = this.contextoAtual;
+    this.contextoAtual = contexto;
+    try { return fazer(); } finally { this.contextoAtual = antes; }
+  }
+
+  /** Roda as microtarefas; com `ate`, salta o relógio de temporizador em temporizador até lá. */
+  rodarLaco(ate = Infinity) {
+    for (;;) {
+      while (this.microtarefas.length) { this.contarPasso(); this.microtarefas.shift()!(); }
+      if (!this.temporizadores.length) break;
+      this.temporizadores.sort((a, b) => a.quando - b.quando || a.seq - b.seq);
+      const t = this.temporizadores[0];
+      if (t.quando > ate) break;
+      this.temporizadores.shift();
+      this.relogio = Math.max(this.relogio, t.quando);
+      t.fn();
+    }
+    if (ate !== Infinity && this.relogio < ate) this.relogio = ate;
+  }
+
+  get ocioso(): boolean { return !this.microtarefas.length && !this.temporizadores.length; }
+
+  /** Quanto falta, no relógio do programa, para o próximo temporizador. */
+  get proximoTemporizador(): number | null {
+    if (this.microtarefas.length) return 0;
+    if (!this.temporizadores.length) return null;
+    return Math.max(0, Math.min(...this.temporizadores.map(t => t.quando)) - this.relogio);
+  }
+
+  /** Espera os pontos de suspensão de uma expressão, guardando o que cada um devolveu. */
+  private *esperarPontos(n: unknown, q: Quadro, m: Map<object, Valor | ErroEsperado>): Gerador<void> {
+    for (const p of this.pontosEm(n)) {
+      if (!this.analise.suspensoes.has(p)) {
+        m.set(p, yield* this.expG(p as Expr, q));
+        continue;
+      }
+      let v: Valor;
+      try {
+        v = this.comEsperas(m, () => this.expr(p as Expr, q), p);
+      } catch (x) {
+        const erro = this.comoLancado(x);
+        if (!erro) throw x;
+        m.set(p, new ErroEsperado(erro));
+        continue;
+      }
+      if (v instanceof Futuro) {
+        const r = yield v;
+        m.set(p, r.ok ? r.v as Valor : new ErroEsperado(r.v as Lancado));
+      } else m.set(p, v);
+    }
+  }
+
+  *expG(e: Expr, q: Quadro): Gerador<Valor> {
+    if (!this.temSuspensao(e)) return this.expr(e, q);
+    switch (e.k) {
+      case 'se': {
+        const c = yield* this.expG(e.c, q);
+        if (c === true) return yield* this.ramoG(e.entao, q);
+        if (e.senao) return yield* this.ramoG(e.senao, q);
+        return UNIT_V;
+      }
+      case 'elvis': {
+        const a = yield* this.expG(e.a, q);
+        return a !== null ? a : yield* this.expG(e.b, q);
+      }
+      case 'logico': {
+        const a = yield* this.expG(e.a, q);
+        if (e.op === '&&') return a === true ? (yield* this.expG(e.b, q)) === true : false;
+        return a === true ? true : (yield* this.expG(e.b, q)) === true;
+      }
+      case 'tente': {
+        try {
+          return yield* this.ramoG(e.corpo, q);
+        } catch (x) {
+          const erro = this.comoLancado(x);
+          if (!erro) throw x;
+          for (const c of e.capturas) {
+            if (this.ehDoTipo(erro.valor, c.tipo.nome, false)) {
+              const amb = new Ambiente(q.amb);
+              amb.vars.set(c.nome, { v: erro.valor });
+              return yield* this.ramoG(c.corpo, { ...q, amb });
+            }
+          }
+          throw x;
+        } finally {
+          if (e.finalmente) yield* this.instrG(e.finalmente, q);
+        }
+      }
+      case 'quando': {
+        let sujeito: Valor | undefined;
+        let qq = q;
+        if (e.sujeito) {
+          sujeito = yield* this.expG(e.sujeito, q);
+          if (e.nomeDoSujeito) {
+            qq = { ...q, amb: new Ambiente(q.amb) };
+            qq.amb.vars.set(e.nomeDoSujeito, { v: sujeito });
+          }
+        }
+        for (const r of e.ramos) {
+          if (!r.condicoes) return yield* this.ramoG(r.corpo, qq);
+          for (const c of r.condicoes) {
+            let ok: boolean;
+            if (e.sujeito) {
+              if (c.k === 'valor') ok = this.igual(sujeito!, yield* this.expG(c.e, qq));
+              else if (c.k === 'em') { const x = this.contem(yield* this.expG(c.e, qq), sujeito!, e); ok = c.negado ? !x : x; }
+              else { const x = this.ehDoTipo(sujeito!, c.tipo.nome, c.tipo.anulavel); ok = c.negado ? !x : x; }
+            } else ok = c.k === 'valor' && (yield* this.expG(c.e, qq)) === true;
+            if (ok) return yield* this.ramoG(r.corpo, qq);
+          }
+        }
+        return UNIT_V;
+      }
+      default: break;
+    }
+    const m = new Map<object, Valor | ErroEsperado>();
+    yield* this.esperarPontos(e, q, m);
+    return this.comEsperas(m, () => this.expr(e, q));
+  }
+
+  private *ramoG(i: Instr, q: Quadro): Gerador<Valor> {
+    if (i.k === 'bloco') return yield* this.blocoG(i.corpo, { ...q, amb: new Ambiente(q.amb) });
+    return yield* this.instrG(i, q);
+  }
+
+  *blocoG(corpo: Instr[], q: Quadro): Gerador<Valor> {
+    let ultimo: Valor = UNIT_V;
+    for (const i of corpo) ultimo = yield* this.instrG(i, q);
+    return ultimo;
+  }
+
+  *instrG(i: Instr, q: Quadro): Gerador<Valor> {
+    if (!this.temSuspensao(i)) return this.instrucao(i, q);
+    this.contarPasso();
+    switch (i.k) {
+      case 'bloco': return yield* this.blocoG(i.corpo, { ...q, amb: new Ambiente(q.amb) });
+      case 'expr': return yield* this.expG(i.e, q);
+      case 'decl': {
+        if (i.decl.delegado || !i.decl.init) break;
+        const v = yield* this.expG(i.decl.init, q);
+        const m = new Map<object, Valor | ErroEsperado>([[i.decl.init, v]]);
+        return this.comEsperas(m, () => this.instrucao(i, q));
+      }
+      case 'para': {
+        const coll = yield* this.expG(i.iteravel, q);
+        for (const item of this.itens(coll)) {
+          const amb = new Ambiente(q.amb);
+          if (i.desestrutura) i.desestrutura.forEach((n, k) => { if (n !== '_') amb.vars.set(n, { v: this.componente(item, k + 1, i.ini) }); });
+          else amb.vars.set(i.nome, { v: item });
+          try {
+            yield* this.instrG(i.corpo, { ...q, amb });
+          } catch (e) {
+            if (e instanceof Pare) break;
+            if (e instanceof Continue) continue;
+            throw e;
+          }
+        }
+        return UNIT_V;
+      }
+      case 'enquanto':
+        while ((yield* this.expG(i.c, q)) === true) {
+          try {
+            yield* this.instrG(i.corpo, { ...q, amb: new Ambiente(q.amb) });
+          } catch (e) {
+            if (e instanceof Pare) break;
+            if (e instanceof Continue) continue;
+            throw e;
+          }
+        }
+        return UNIT_V;
+      case 'faca': {
+        for (;;) {
+          const amb = new Ambiente(q.amb);
+          try {
+            if (i.corpo.k === 'bloco') yield* this.blocoG(i.corpo.corpo, { ...q, amb });
+            else yield* this.instrG(i.corpo, { ...q, amb });
+          } catch (e) {
+            if (e instanceof Pare) break;
+            if (!(e instanceof Continue)) throw e;
+          }
+          if ((yield* this.expG(i.c, { ...q, amb })) !== true) break;
+        }
+        return UNIT_V;
+      }
+      default: break;
+    }
+    const m = new Map<object, Valor | ErroEsperado>();
+    yield* this.esperarPontos(i, q, m);
+    return this.comEsperas(m, () => this.instrucao(i, q));
+  }
+
+  /** O corpo de uma `suspend fun`, como gerador: devolve o valor do `return`. */
+  private *corpoSuspenso(a: Assinatura, receptor: Valor | undefined, args: (Valor | undefined)[], receptoresDeFora: Valor[]): Gerador<Valor> {
+    const d = a.decl!;
+    const amb = new Ambiente();
+    const receptores: Valor[] = [...receptoresDeFora];
+    if (receptor !== undefined) receptores.push(receptor);
+    const q: Quadro = { amb, receptores };
+    a.params.forEach((p, i) => {
+      let v = args[i];
+      if (v === undefined) v = p.decl?.padrao ? this.expr(p.decl.padrao, q) : null;
+      amb.vars.set(p.nome, { v });
+    });
+    if (!d.corpo) throw new Error('função abstrata chamada');
+    const arquivo = a.arquivo ?? a.classe?.arquivo.arquivo ?? this.arquivoAtual;
+    const antes = this.arquivoAtual;
+    this.arquivoAtual = arquivo;
+    try {
+      if (d.corpo.k === 'expr') return yield* this.expG(d.corpo.e, q);
+      yield* this.blocoG(d.corpo.corpo, { amb: new Ambiente(amb), receptores });
+      return UNIT_V;
+    } catch (e) {
+      if (e instanceof Retorno && !e.rotulo) return e.v;
+      throw e;
+    } finally {
+      this.arquivoAtual = antes;
+    }
+  }
+
+  private *lambdaSuspensa(
+    e: Extract<Expr, { k: 'lambda' }>, r: Extract<Resolucao, { k: 'lambda' }>, args: Valor[], fora: Ambiente, receptoresDeFora: Valor[], arquivo: string,
+  ): Gerador<Valor> {
+    const amb = new Ambiente(fora);
+    let receptores = receptoresDeFora;
+    let resto = args;
+    if (r.comReceptor) {
+      receptores = [...receptoresDeFora, args[0]];
+      resto = args.slice(1);
+    }
+    if (e.params === null) {
+      if (r.comIt) amb.vars.set('it', { v: resto[0] ?? null });
+    } else {
+      e.params.forEach((p, i) => { if (p.nome !== '_') amb.vars.set(p.nome, { v: resto[i] ?? null }); });
+    }
+    const qq: Quadro = { amb, receptores };
+    const antes = this.arquivoAtual;
+    this.arquivoAtual = arquivo;
+    try {
+      let ultimo: Valor = UNIT_V;
+      for (const i of e.corpo) ultimo = yield* this.instrG(i, qq);
+      const fim = e.corpo[e.corpo.length - 1];
+      return fim && fim.k === 'expr' ? ultimo : UNIT_V;
+    } catch (x) {
+      if (x instanceof Retorno && x.rotulo) return x.v;
+      throw x;
+    } finally {
+      this.arquivoAtual = antes;
+    }
   }
 
   /* ── Instruções ── */
@@ -838,6 +1250,13 @@ export class Executor {
   /* ── Expressões ── */
 
   expr(e: Expr, q: Quadro): Valor {
+    if (this.esperas.size && this.iniciando !== e) {
+      const pronto = this.esperas.get(e);
+      if (pronto !== undefined) {
+        if (pronto instanceof ErroEsperado) throw pronto.erro;
+        return pronto;
+      }
+    }
     switch (e.k) {
       case 'int': return this.analise.res.get(e)?.k === 'literalLong' ? BigInt(e.v) : e.v;
       case 'long': return e.v;
@@ -1077,6 +1496,9 @@ export class Executor {
     const fora = q.amb;
     const receptoresDeFora = q.receptores;
     const arquivo = this.arquivoAtual;
+    if (r?.suspensa) {
+      return new KFuncao(args => this.iniciar(this.lambdaSuspensa(e, r, args, fora, receptoresDeFora, arquivo)), `SuspendFunction${e.params?.length ?? (r.comIt ? 1 : 0)}`);
+    }
     return new KFuncao(args => {
       const antes = this.arquivoAtual;
       this.arquivoAtual = arquivo;

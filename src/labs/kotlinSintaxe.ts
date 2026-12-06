@@ -33,7 +33,7 @@ export interface TipoEscrito extends No {
    * antes do ponto em `ColumnScope.() -> Unit`, e `composable` a anotação
    * escrita na frente — `@Composable () -> Unit` é outro tipo de função.
    */
-  funcao?: { params: TipoEscrito[]; retorno: TipoEscrito; receptor?: TipoEscrito; composable?: boolean };
+  funcao?: { params: TipoEscrito[]; retorno: TipoEscrito; receptor?: TipoEscrito; composable?: boolean; suspensa?: boolean };
 }
 
 export interface Arg extends No { nome?: string; e: Expr; espalha?: boolean }
@@ -204,7 +204,7 @@ const MODIFICADORES = new Set([
   'sealed', 'lateinit', 'const', 'inner', 'companion', 'suspend', 'inline', 'operator', 'infix', 'vararg',
   'tailrec', 'external', 'annotation', 'value', 'noinline', 'crossinline', 'reified',
 ]);
-const RECUSADOS = new Set(['sealed', 'inner', 'suspend', 'inline', 'tailrec', 'external', 'annotation', 'value', 'reified', 'noinline', 'crossinline']);
+const RECUSADOS = new Set(['sealed', 'inner', 'inline', 'tailrec', 'external', 'annotation', 'value', 'reified', 'noinline', 'crossinline']);
 
 const OPS_DE_ATRIBUICAO = new Set(['=', '+=', '-=', '*=', '/=', '%=']);
 const INFIXAS = new Set(['to', 'until', 'downTo', 'step', 'and', 'or', 'xor', 'shl', 'shr', 'ushr']);
@@ -350,6 +350,14 @@ class Leitor {
 
   private tipo(): TipoEscrito {
     const ini = this.atual.ini;
+    /* `suspend () -> Unit`: a função que pode parar no meio, e que só uma corrotina chama. */
+    if (this.eh('suspend') && (this.ehSinal('(', 1) || this.ehNome(1))) {
+      this.avancar();
+      const t = this.tipo();
+      if (!t.funcao) throw this.erro(this.atual, 'Expecting \'->\'.');
+      t.funcao.suspensa = true;
+      return { ...t, ini };
+    }
     if (this.ehSinal('@')) {
       /* Na frente de um tipo a anotação não leva argumentos: o `(` de
          `@Composable () -> Unit` já é o tipo de função. */

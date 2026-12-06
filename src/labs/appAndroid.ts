@@ -1,12 +1,13 @@
 import { compilarKotlin, problemaNoTerminal, ordenarProblemas, type Leitura } from './kotlinSimulado';
 import {
-  Executor, KObjeto, KLista, KFuncao, KDouble, KFloat, KChar, Lancado, SemFim, UNIT_V, NATIVOS,
-  type Valor, type Nativo, type Chamada,
+  Executor, KObjeto, KLista, KFuncao, KDouble, KFloat, KChar, Lancado, SemFim, UNIT_V, NATIVOS, Futuro, Trabalho,
+  type Valor, type Nativo, type Chamada, type ContextoDaCorrotina,
 } from './kotlinExecucao';
+import { respostaDaBrasilApi } from './brasilApiGuardada';
 import type { Assinatura, InfoDeClasse } from './kotlinAnalisador';
 import { BIBLIOTECAS_ANDROID, ICONES_DO_COMPOSE } from './bibliotecasAndroid';
 import { linhaEColuna } from './kotlinLexico';
-import type { NoDeTela, Orientacao } from './appFlutter';
+import { TAMANHO_DA_TELA, type NoDeTela, type Orientacao } from './appFlutter';
 
 /**
  * O aplicativo Android rodando no emulador da plataforma.
@@ -136,7 +137,7 @@ function compilarSemGuardar(projeto: ProjetoAndroid): Compilado {
 /* ── O que a composição guarda ─────────────────────────────────────────── */
 
 interface Slot { valor: Valor; salvavel: boolean; usado: boolean }
-interface Efeito { chave: Valor; aoDescartar: Valor | null; usado: boolean }
+interface Efeito { chave: Valor; aoDescartar: Valor | null; usado: boolean; trabalho?: Trabalho }
 interface Grupo { chave: string; contagem: Map<string, number>; filhos: NoDeTela[] }
 type ModOp =
   | { k: 'padding'; m: [number, number, number, number] }
@@ -158,7 +159,13 @@ export interface OpcoesDoAndroid {
   disco?: Map<string, Map<string, ValorSalvo>>;
   permissoes?: Map<string, EstadoDaPermissao>;
   luz?: number;
+  /** O emulador: o celular, ou o tablet de dez polegadas. */
+  aparelho?: 'android' | 'tablet';
+  rede?: boolean;
 }
+
+/** Uma notificação que o app postou, como ela aparece na gaveta. */
+export interface NotificacaoDoAndroid { id: number; titulo: string; texto: string; canal: string; visivel: boolean }
 
 type DialogoDoSistema =
   | { k: 'permissao'; permissao: string; lancador: KObjeto }
@@ -181,6 +188,17 @@ export class AppAndroid {
   /** Quantas leituras do sensor chegaram a um ouvinte de uma atividade que já foi destruída. */
   leiturasPerdidas = 0;
   fotosTiradas = 0;
+  aparelho: 'android' | 'tablet';
+  /** Os canais que o app criou: sem canal, a notificação não aparece. Ficam até desinstalar. */
+  canais = new Set<string>();
+  /** A gaveta de notificações: a faixa aparece por cima de qualquer coisa, inclusive do próprio app. */
+  notificacoes: NotificacaoDoAndroid[] = [];
+  private comRede: boolean;
+  /** O relógio do emulador, que anda com o app aberto ou fechado. */
+  private base = 0;
+  /** Os escopos de corrotina da tela (`rememberCoroutineScope`): morrem com a atividade. */
+  private escoposDaTela: Trabalho[] = [];
+  private escoposDosVms = new WeakMap<KObjeto, KObjeto>();
 
   private c: Compilado;
   private ex: Executor | null = null;
@@ -212,6 +230,8 @@ export class AppAndroid {
     this.disco = opcoes.disco ?? new Map();
     this.permissoes = opcoes.permissoes ?? new Map();
     this.luz = opcoes.luz ?? 320;
+    this.aparelho = opcoes.aparelho ?? 'android';
+    this.comRede = opcoes.rede ?? true;
     this.c = compilarAndroid(projeto);
     this.erroDeCompilacao = this.c.erro;
   }
@@ -395,11 +415,14 @@ export class AppAndroid {
     for (const [, ef] of this.efeitos) this.descartarEfeito(ef);
     this.efeitos.clear();
     this.slots.clear();
+    for (const t of this.escoposDaTela) t.cancelar();
+    this.escoposDaTela = [];
     if (this.atividade) this.atividadesVivas.delete(this.atividade);
     if (terminando) {
       for (const vm of this.vms.values()) {
         const m = this.ex?.metodoVirtual(vm, 'onCleared', 0);
         if (m && !m.nativo) this.protegido(() => this.ex!.chamarDecl(m, vm, [], 0));
+        ((this.escoposDosVms.get(vm)?.interno) as Trabalho | undefined)?.cancelar();
       }
       this.vms.clear();
     }
@@ -521,6 +544,7 @@ export class AppAndroid {
   }
 
   private descartarEfeito(e: Efeito) {
+    e.trabalho?.cancelar();
     if (e.aoDescartar) {
       const f = e.aoDescartar;
       e.aoDescartar = null;
@@ -530,12 +554,85 @@ export class AppAndroid {
 
   /** Depois de qualquer evento: entrega o que ficou esperando e recompõe se um estado mudou. */
   private depoisDoEvento() {
-    for (let i = 0; i < 4 && this.resultadosPendentes.length; i++) {
-      const r = this.resultadosPendentes;
-      this.resultadosPendentes = [];
-      for (const f of r) f();
+    for (let volta = 0; volta < 8; volta++) {
+      for (let i = 0; i < 4 && this.resultadosPendentes.length; i++) {
+        const r = this.resultadosPendentes;
+        this.resultadosPendentes = [];
+        for (const f of r) f();
+      }
+      if (this.sujo) this.recompor();
+      /* O que as corrotinas deixaram pronto para agora roda antes de a tela assentar. */
+      const ex = this.ex;
+      if (!ex || ex.proximoTemporizador !== 0) break;
+      this.protegido(() => ex.rodarLaco(ex.relogio));
     }
-    if (this.sujo) this.recompor();
+  }
+
+  /* ── O tempo, a rede e as notificações ──────────────────────────────── */
+
+  /** A hora do emulador, em milissegundos desde que ele ligou. */
+  get agora(): number { return this.base + (this.ex?.relogio ?? 0); }
+
+  /** Quanto falta para o app ter o que fazer: o laboratório dorme até lá. `null` é nada marcado. */
+  get proximoEvento(): number | null {
+    if (!this.ex || this.estado === 'processoMorto' || this.estado === 'travou' || this.estado === 'fechado') return null;
+    return this.ex.proximoTemporizador;
+  }
+
+  /** Deixa o tempo do emulador passar: o `delay` acorda, a resposta da rede chega. */
+  passarTempo(ms: number): void {
+    const ex = this.ex;
+    if (!ex || this.proximoEvento === null) { this.base += ms; return; }
+    const alvo = ex.relogio + ms;
+    this.protegido(() => ex.rodarLaco(alvo));
+    this.depoisDoEvento();
+  }
+
+  /** O modo avião do emulador. */
+  get rede(): boolean { return this.comRede; }
+  set rede(v: boolean) { this.comRede = v; }
+
+  /** As faixas que estão aparecendo agora no alto da tela. */
+  get faixas(): NotificacaoDoAndroid[] { return this.notificacoes.filter(n => n.visivel); }
+
+  /** Tocar na faixa: ela some, e o app vem para a frente. */
+  tocarNotificacao(): void {
+    for (const n of this.notificacoes) n.visivel = false;
+    if (this.estado !== 'aberto') this.abrir();
+  }
+
+  /** Desinstalar: o disco, as permissões e os canais vão embora com o app. */
+  desinstalar(): void {
+    this.fecharApp();
+    this.disco.clear();
+    this.permissoes.clear();
+    this.canais.clear();
+    this.notificacoes = [];
+  }
+
+  /** A largura da tela em dp, como `LocalConfiguration` a dá: girar troca largura por altura. */
+  get larguraEmDp(): number {
+    const t = TAMANHO_DA_TELA[this.aparelho];
+    return this.orientacao === 'retrato' ? t.largura : t.altura;
+  }
+  get alturaEmDp(): number {
+    const t = TAMANHO_DA_TELA[this.aparelho];
+    return this.orientacao === 'retrato' ? t.altura : t.largura;
+  }
+
+  /** Começa uma corrotina do app: o erro que ninguém pegar derruba o processo, como no Android. */
+  private lancarCorrotina(bloco: Valor, escopo: KObjeto, contexto: ContextoDaCorrotina): KObjeto | null {
+    const ex = this.ex;
+    if (!ex) return null;
+    const f = ex.naCorrotina(contexto, () => ex.invocar(bloco, [escopo]));
+    if (f instanceof Futuro) {
+      ex.quandoTerminar(f, () => {
+        if (f.estado === 'erro' && this.ex === ex && !contexto.trabalho?.cancelado) this.travarPor(f.erro!);
+      });
+    }
+    const job = new KObjeto(ex.classe('kotlinx.coroutines.Job'));
+    job.interno = contexto.trabalho;
+    return job;
   }
 
   /* ── Erros ──────────────────────────────────────────────────────────── */
@@ -546,13 +643,7 @@ export class AppAndroid {
       return fazer();
     } catch (e) {
       if (e instanceof Lancado) {
-        const arq = e.arquivo;
-        const fonte = this.projeto[arq] ?? '';
-        const { linha } = linhaEColuna(fonte, e.ini);
-        const base = arq.split('/').pop() ?? arq;
-        /* A JVM põe as funções de cima numa classe com o nome do arquivo e `Kt` no fim. */
-        const pacote = /^package\s+([\w.]+)/m.exec(fonte)?.[1] ?? this.c.gradle.namespace;
-        this.travar(`${this.ex!.textoDaExcecao(e.valor)}\n\tat ${pacote}.${base.replace(/\.kt$/, '')}Kt(${base}:${linha})`);
+        this.travarPor(e);
         return undefined;
       }
       if (e instanceof SemFim) {
@@ -566,6 +657,17 @@ export class AppAndroid {
       }
       throw e;
     }
+  }
+
+  /** A exceção que ninguém pegou: o Logcat diz a classe, a mensagem e a linha. */
+  private travarPor(e: Lancado) {
+    const arq = e.arquivo;
+    const fonte = this.projeto[arq] ?? '';
+    const { linha } = linhaEColuna(fonte, e.ini);
+    const base = arq.split('/').pop() ?? arq;
+    /* A JVM põe as funções de cima numa classe com o nome do arquivo e `Kt` no fim. */
+    const pacote = /^package\s+([\w.]+)/m.exec(fonte)?.[1] ?? this.c.gradle.namespace;
+    this.travar(`${this.ex!.textoDaExcecao(e.valor)}\n\tat ${pacote}.${base.replace(/\.kt$/, '')}Kt(${base}:${linha})`);
   }
 
   /** O app parou: o processo morre, e a caixa do sistema aparece. */
@@ -741,7 +843,11 @@ export class AppAndroid {
         id: 'sistema:permissao', tipo: 'AlertDialog', props: { empilhado: true }, filhos: {
           title: texto('sistema:permissao:t', `Permitir que o app ${this.c.manifesto.rotulo} ${FRASE_DA_PERMISSAO[d.permissao] ?? `use ${d.permissao}`}?`),
           content: null,
-          actions: [
+          /* A licença de notificar não tem "só desta vez": no Android 13 a caixa dela tem dois botões. */
+          actions: d.permissao === 'android.permission.POST_NOTIFICATIONS' ? [
+            botaoDeTexto('sistema:durante', 'Permitir'),
+            botaoDeTexto('sistema:negar', 'Não permitir'),
+          ] : [
             botaoDeTexto('sistema:durante', 'Durante o uso do app'),
             botaoDeTexto('sistema:umaVez', 'Apenas esta vez'),
             botaoDeTexto('sistema:negar', 'Não permitir'),
@@ -883,6 +989,31 @@ export class AppAndroid {
     const spObj = (x: number) => { const o = novoObjeto('androidx.compose.ui.unit.TextUnit'); o.campos.set('value', new KFloat(x)); return o; };
     const textoDoAlinhamento = (v: Valor | undefined) => (v instanceof KObjeto ? String(v.campos.get('nome') ?? '') : '');
     const marcarSujo = () => { if (!app.compondo) app.sujo = true; };
+    const despachante = (qual: string) => { const o = novoObjeto('kotlinx.coroutines.CoroutineDispatcher'); o.interno = qual; return o; };
+    const despachoDe = (v: Valor | undefined) => (v instanceof KObjeto ? String(v.interno) : 'main');
+    const jsonDe = (c: Chamada): unknown => (c.receptor as KObjeto).interno;
+    const tipoJson = (v: unknown) => (v === null ? 'org.json.JSONObject$1' : typeof v === 'string' ? 'java.lang.String' : typeof v === 'number' ? (Number.isInteger(v) ? 'java.lang.Integer' : 'java.lang.Double') : typeof v === 'boolean' ? 'java.lang.Boolean' : Array.isArray(v) ? 'org.json.JSONArray' : 'org.json.JSONObject');
+    const objetoJson = (classe: string, v: unknown) => { const o = novoObjeto(classe); o.interno = v; return o; };
+    const lerJson = (c: Chamada, forma: 'lista' | 'objeto') => {
+      const texto = String(c.args[0] ?? '');
+      let v: unknown;
+      try { v = JSON.parse(texto); } catch { throw ex().excecao('org.json.JSONException', `Value ${texto.slice(0, 40)} of type java.lang.String cannot be converted to ${forma === 'lista' ? 'JSONArray' : 'JSONObject'}`, c.ini); }
+      if (forma === 'lista' ? !Array.isArray(v) : (!v || typeof v !== 'object' || Array.isArray(v))) {
+        throw ex().excecao('org.json.JSONException', `Value ${texto.slice(0, 40)} of type ${tipoJson(v)} cannot be converted to ${forma === 'lista' ? 'JSONArray' : 'JSONObject'}`, c.ini);
+      }
+      (c.receptor as KObjeto).interno = v;
+    };
+    const campoJson = (c: Chamada): unknown => {
+      const o = jsonDe(c) as Record<string, unknown>;
+      const nome = String(c.args[0]);
+      if (!Object.prototype.hasOwnProperty.call(o, nome)) throw ex().excecao('org.json.JSONException', `No value for ${nome}`, c.ini);
+      return o[nome];
+    };
+    const construtor = (c: Chamada, campo: string, v: unknown): Valor => {
+      const b = c.receptor as KObjeto;
+      b.interno = { ...((b.interno as Record<string, unknown>) ?? {}), [campo]: v };
+      return b;
+    };
 
     /** Aplica os modificadores ao nó: o de fora na frente, como o Compose lê a corrente. */
     const vestir = (no: NoDeTela, m: Valor | undefined): NoDeTela => {
@@ -1012,6 +1143,7 @@ export class AppAndroid {
       },
       'ctx.getSystemService': c => {
         if (c.args[0] === 'sensor') { const o = novoObjeto('android.hardware.SensorManager'); o.interno = { atividade: c.receptor }; return o; }
+        if (c.args[0] === 'notification') return novoObjeto('android.app.NotificationManager');
         return null;
       },
       'ctx.getSharedPreferences': c => { const o = novoObjeto('android.content.SharedPreferences'); o.interno = { nome: String(c.args[0]) }; return o; },
@@ -1074,6 +1206,158 @@ export class AppAndroid {
       'sm.unregisterListener': c => { app.ouvintes = app.ouvintes.filter(r => r.ouvinte !== c.args[0]); return UNIT_V; },
       'evento.values': c => new KLista((((c.receptor as KObjeto).interno as { valores: number[] }).valores).map(v => new KFloat(Math.fround(v))), true, 'array'),
       'evento.sensor': c => ((c.receptor as KObjeto).interno as { sensor: KObjeto }).sensor,
+
+      /* Corrotinas. */
+      'co.delay': c => ex().depois(Math.max(0, n(c.args[0])), () => UNIT_V),
+      'co.io': () => despachante('io'),
+      'co.main': () => despachante('main'),
+      'co.default': () => despachante('default'),
+      'job.cancel': c => { ((c.receptor as KObjeto).interno as Trabalho | null)?.cancelar(); return UNIT_V; },
+      'job.isActive': c => !((c.receptor as KObjeto).interno as Trabalho | null)?.cancelado,
+      'co.launch': c => {
+        const escopo = c.receptor as KObjeto;
+        const pai = (escopo.interno as Trabalho | undefined) ?? undefined;
+        const io = despachoDe(c.args[0]) === 'io';
+        return app.lancarCorrotina(c.args[1] ?? null, escopo, { trabalho: new Trabalho(pai), io, atraso: 0 }) ?? novoObjeto('kotlinx.coroutines.Job');
+      },
+      'co.withContext': c => {
+        const e = ex();
+        const atual = e.contextoAtual;
+        const contexto: ContextoDaCorrotina = { trabalho: atual.trabalho, io: despachoDe(c.args[0]) === 'io', atraso: 0 };
+        const escopo = novoObjeto('kotlinx.coroutines.CoroutineScope');
+        escopo.interno = atual.trabalho;
+        const r = e.naCorrotina(contexto, () => e.invocar(c.args[1] ?? null, [escopo]));
+        if (!(r instanceof Futuro)) return r;
+        /* A volta para a thread de quem chamou leva o tempo que a rede levou lá dentro. */
+        const volta = new Futuro();
+        e.quandoTerminar(r, () => e.agendar(contexto.atraso, () => e.completar(volta, r.estado === 'ok', r.estado === 'ok' ? r.valor : r.erro!)));
+        return volta;
+      },
+      'compose.LaunchedEffect': c => {
+        if (!app.compondo) return UNIT_V;
+        const lugar = app.lugar(`lancado@${c.ini}`);
+        const chave = c.args[0] ?? null;
+        const antes = app.efeitos.get(lugar);
+        if (antes && ex().igual(antes.chave, chave)) { antes.usado = true; return UNIT_V; }
+        if (antes) app.descartarEfeito(antes);
+        const ef: Efeito = { chave, aoDescartar: null, usado: true, trabalho: new Trabalho() };
+        app.efeitos.set(lugar, ef);
+        const bloco = c.args[1] ?? null;
+        app.efeitosPendentes.push(() => {
+          const escopo = novoObjeto('kotlinx.coroutines.CoroutineScope');
+          escopo.interno = ef.trabalho;
+          app.lancarCorrotina(bloco, escopo, { trabalho: ef.trabalho!, io: false, atraso: 0 });
+        });
+        return UNIT_V;
+      },
+      'compose.rememberCoroutineScope': c => lembrar({ ...c, args: [new KFuncao(() => {
+        const t = new Trabalho();
+        app.escoposDaTela.push(t);
+        const o = novoObjeto('kotlinx.coroutines.CoroutineScope');
+        o.interno = t;
+        return o;
+      })] }, false),
+      'vm.scope': c => {
+        const vm = c.receptor as KObjeto;
+        let o = app.escoposDosVms.get(vm);
+        if (!o) {
+          o = novoObjeto('kotlinx.coroutines.CoroutineScope');
+          o.interno = new Trabalho();
+          app.escoposDosVms.set(vm, o);
+        }
+        return o;
+      },
+
+      /* A rede: a BrasilAPI guardada, e as duas recusas do Android. */
+      'url.readText': c => {
+        const e = ex();
+        const endereco = String((c.receptor as KObjeto).campos.get('spec') ?? '');
+        if (!e.contextoAtual.io) throw e.excecao('android.os.NetworkOnMainThreadException', null, c.ini);
+        const host = /^https?:\/\/([^/]+)/.exec(endereco)?.[1] ?? endereco;
+        if (!app.comRede) throw e.excecao('java.net.UnknownHostException', `Unable to resolve host "${host}": No address associated with hostname`, c.ini);
+        const r = respostaDaBrasilApi(endereco);
+        if (!r) throw e.excecao('java.net.UnknownHostException', `Unable to resolve host "${host}": No address associated with hostname`, c.ini);
+        e.contextoAtual.atraso += 900;
+        if (r.status >= 400) throw e.excecao('java.io.FileNotFoundException', endereco, c.ini);
+        return typeof r.corpo === 'string' ? r.corpo : JSON.stringify(r.corpo);
+      },
+
+      /* O JSON do Android. */
+      'json.lerLista': c => { lerJson(c, 'lista'); return UNIT_V; },
+      'json.lerObjeto': c => { lerJson(c, 'objeto'); return UNIT_V; },
+      'json.length': c => (jsonDe(c) as unknown[]).length,
+      'json.getJSONObject': c => {
+        const l = jsonDe(c) as unknown[];
+        const i = n(c.args[0]);
+        const v = l[i];
+        if (i < 0 || i >= l.length) throw ex().excecao('org.json.JSONException', `Index ${i} out of range [0..${l.length})`, c.ini);
+        if (!v || typeof v !== 'object' || Array.isArray(v)) throw ex().excecao('org.json.JSONException', `Value ${JSON.stringify(v)} at ${i} of type ${tipoJson(v)} cannot be converted to JSONObject`, c.ini);
+        return objetoJson('org.json.JSONObject', v);
+      },
+      'json.getStringDaLista': c => String((jsonDe(c) as unknown[])[n(c.args[0])] ?? ''),
+      'json.getString': c => {
+        const v = campoJson(c);
+        return typeof v === 'string' ? v : JSON.stringify(v);
+      },
+      'json.getInt': c => {
+        const v = campoJson(c);
+        if (typeof v !== 'number') throw ex().excecao('org.json.JSONException', `Value ${JSON.stringify(v)} at ${String(c.args[0])} of type ${tipoJson(v)} cannot be converted to int`, c.ini);
+        return Math.trunc(v);
+      },
+      'json.optString': c => {
+        const o = jsonDe(c) as Record<string, unknown>;
+        const v = o[String(c.args[0])];
+        return v === undefined || v === null ? '' : typeof v === 'string' ? v : JSON.stringify(v);
+      },
+      'json.has': c => Object.prototype.hasOwnProperty.call(jsonDe(c), String(c.args[0])),
+      'json.getJSONArray': c => {
+        const v = campoJson(c);
+        if (!Array.isArray(v)) throw ex().excecao('org.json.JSONException', `Value ${JSON.stringify(v)} at ${String(c.args[0])} of type ${tipoJson(v)} cannot be converted to JSONArray`, c.ini);
+        return objetoJson('org.json.JSONArray', v);
+      },
+
+      /* As notificações: canal, licença e ícone, cada um com a falha que o Android dá. */
+      'notif.from': () => novoObjeto('androidx.core.app.NotificationManagerCompat'),
+      'notif.criarCanal': c => { app.canais.add(String((c.args[0] as KObjeto).campos.get('id') ?? '')); return UNIT_V; },
+      'notif.ligadas': () => app.concedida('android.permission.POST_NOTIFICATIONS'),
+      'notif.icone': c => construtor(c, 'icone', n(c.args[0])),
+      'notif.titulo': c => construtor(c, 'titulo', c.args[0] === null ? '' : ex().texto(c.args[0] ?? null)),
+      'notif.texto': c => construtor(c, 'texto', c.args[0] === null ? '' : ex().texto(c.args[0] ?? null)),
+      'notif.prioridade': c => construtor(c, 'prioridade', n(c.args[0])),
+      'notif.autoCancel': c => construtor(c, 'autoCancel', c.args[0] === true),
+      'notif.build': c => {
+        const b = c.receptor as KObjeto;
+        const o = novoObjeto('android.app.Notification');
+        o.interno = { ...((b.interno as Record<string, unknown>) ?? {}), canal: String(b.campos.get('channelId') ?? '') };
+        return o;
+      },
+      'notif.notify': c => {
+        const dados = ((c.args[1] as KObjeto).interno ?? {}) as { icone?: number; titulo?: string; texto?: string; canal: string };
+        const pacote = app.c.gradle.applicationId;
+        if (!dados.icone) {
+          throw ex().excecao('java.lang.IllegalArgumentException', `Invalid notification (no valid small icon): Notification(channel=${dados.canal} shortcut=null contentView=null vibrate=null sound=null defaults=0x0 flags=0x0 color=0x00000000 vis=PRIVATE)`, c.ini);
+        }
+        if (!app.concedida('android.permission.POST_NOTIFICATIONS')) {
+          app.sistema('W', 'NotificationService', `Suppressing notification from package ${pacote} by user request.`);
+          return UNIT_V;
+        }
+        if (!app.canais.has(dados.canal)) {
+          app.sistema('E', 'NotificationService', `No Channel found for pkg=${pacote}, channelId=${dados.canal}, id=${n(c.args[0])}, tag=null, opPkg=${pacote}, callingUid=10190, userId=0, incomingUserId=0, notificationUid=10190, notification=Notification(channel=${dados.canal})`);
+          return UNIT_V;
+        }
+        const id = n(c.args[0]);
+        app.notificacoes = app.notificacoes.filter(x => x.id !== id);
+        app.notificacoes.push({ id, titulo: dados.titulo ?? '', texto: dados.texto ?? '', canal: dados.canal, visivel: true });
+        return UNIT_V;
+      },
+      'config.atual': () => {
+        const o = novoObjeto('android.content.res.Configuration');
+        o.interno = { largura: app.larguraEmDp, altura: app.alturaEmDp, orientacao: app.orientacao === 'retrato' ? 1 : 2 };
+        return o;
+      },
+      'config.screenWidthDp': c => ((c.receptor as KObjeto).interno as { largura: number }).largura,
+      'config.screenHeightDp': c => ((c.receptor as KObjeto).interno as { altura: number }).altura,
+      'config.orientation': c => ((c.receptor as KObjeto).interno as { orientacao: number }).orientacao,
 
       /* ViewModel. */
       'vm.onCleared': () => UNIT_V,
