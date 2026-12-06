@@ -185,7 +185,7 @@ function nativosDoSwiftUI(): Record<string, Nativo> {
     'background(_:)', 'tint(_:)', 'frame(width:height:alignment:)', 'frame(maxWidth:maxHeight:alignment:)', 'opacity(_:)',
     'cornerRadius(_:)', 'multilineTextAlignment(_:)', 'navigationTitle(_:)', 'onAppear(perform:)', 'onDisappear(perform:)',
     'onTapGesture(perform:)', 'disabled(_:)', 'buttonStyle(_:)', 'listStyle(_:)', 'monospacedDigit()', 'alert(_:isPresented:actions:)',
-    'imageScale(_:)', 'task(_:)',
+    'imageScale(_:)', 'task(_:)', 'id(_:)',
   ];
   for (const m of mods) n[`View.${m}`] = (s, args) => tela('Mod', {}, { base: s, mod: { nome: m, args } });
   return n;
@@ -863,6 +863,11 @@ export class AppIos {
         const acao = args[0] === NIL ? null : args[0] as Fn;
         ctx.visiveis.set(`${caminho}:${nome}`, { acao, qual: nome === 'task(_:)' ? 'tarefa' : nome.startsWith('onAppear') ? 'aparece' : 'some' });
         return embrulhar({});
+      }
+      /* A identidade dada à mão: com outro valor, é outra tela — o `@State` começa de novo e o `onAppear` roda outra vez. */
+      case 'id(_:)': {
+        const filhos = this.montarLista(d.base!, `${caminho}/id(${chave(args[0] as Valor)})`, ctx);
+        return { id: caminho, tipo: 'Mod', props: {}, filhos: { itens: filhos } };
       }
       case 'onTapGesture(perform:)': {
         this.acoes.set(caminho, { tipo: 'toque', fn: args[0] as Fn });

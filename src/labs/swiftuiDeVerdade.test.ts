@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { ANOTACAO, ESTADOS, LEMBRETE, ARRANJO } from './aparelhoIosDeExemplo';
+import { ETAPAS_DO_APP } from './saidasDoClubeFlutter';
+import { projetoIosDaEtapa, dadosEmSwift, DADOS_IOS } from './saidasDoClubeIos';
 import { swiftuiDisponivel, conferirNoXcode } from './swiftuiDeVerdade';
 import { errosDeCompilacao } from './appIos';
 import { LICOES_DA_CC_MB004, projetoDoAssistente, projetoDoExemplo, APP, TELA, appDoProjeto, PRODUTO, type LicaoDaCcMb004 } from './metasDaCcMb004';
@@ -68,6 +70,9 @@ const PROJETOS: [string, Record<string, string>][] = [
   ...Object.entries(RECUSADOS).map(([n, tela]) => [n, comApp(tela)] as [string, Record<string, string>]),
   /* O aparelho: o disco, a rede, a notificação e a classe de tamanho, escritos à mão nas bibliotecas do simulador. */
   ...Object.entries({ ANOTACAO, ESTADOS, LEMBRETE, ARRANJO }).map(([n, tela]) => [`o aparelho: ${n}`, comApp(tela)] as [string, Record<string, string>]),
+  /* As Saídas do clube, da CC-MB005: cada etapa, com o .id do painel do iPad. */
+  ...ETAPAS_DO_APP.map(e => [`as saídas, etapa ${e}`, projetoIosDaEtapa(e)] as [string, Record<string, string>]),
+  ['as saídas com a lista de 2027', { ...projetoIosDaEtapa('telas'), [DADOS_IOS]: dadosEmSwift(2027) }],
 ];
 
 describe('o SwiftUI de verdade', () => {

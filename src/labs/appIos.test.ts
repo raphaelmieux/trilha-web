@@ -366,4 +366,53 @@ describe('o aparelho do iPhone', () => {
     ipad.abrir();
     expect(ipad.textos()).toContain('Duas colunas');
   });
+
+  it('o .id dá outra identidade: com outro valor, o @State começa de novo e o onAppear roda', () => {
+    const tela = `import SwiftUI
+
+struct Painel: View {
+    let nome: String
+    @State private var texto = ""
+
+    var body: some View {
+        VStack {
+            Text(nome)
+            TextField("Anotação", text: $texto)
+        }
+        .onAppear { print("apareceu \\(nome)") }
+    }
+}
+
+struct ContentView: View {
+    @State private var escolhido = "Tiradentes"
+    let comId: Bool
+
+    var body: some View {
+        VStack {
+            Button("Natal") { escolhido = "Natal" }
+            if comId {
+                Painel(nome: escolhido).id(escolhido)
+            } else {
+                Painel(nome: escolhido)
+            }
+        }
+    }
+}
+`;
+    const abrir = (comId: boolean) => {
+      const a = new AppIos(projeto(tela.replace('    let comId: Bool\n', `    let comId = ${comId}\n`)));
+      a.abrir();
+      const campo = () => JSON.stringify(a.arvore()).match(/"placeholder":"Anotação","valor":"([^"]*)"/)?.[1];
+      const idDoCampo = () => JSON.stringify(a.arvore()).match(/"id":"([^"]+)","tipo":"TextField"/)![1];
+      a.digitar(idDoCampo(), 'barraca');
+      a.tocar(a.acharTocavel('Natal')!);
+      return { campo: campo(), console: a.console.map(l => l.texto) };
+    };
+    const semId = abrir(false);
+    expect(semId.campo).toBe('barraca');
+    expect(semId.console).toEqual(['apareceu Tiradentes']);
+    const comId = abrir(true);
+    expect(comId.campo).toBe('');
+    expect(comId.console).toEqual(['apareceu Tiradentes', 'apareceu Natal']);
+  });
 });

@@ -6,6 +6,7 @@ import {
   NUMERICOS, ehNumerico, anulavel, ehAnulavel, descrever, curto, cabe, comum, substituir, semVariaveis, contemVar, maiorNumerico, nomeCurto,
 } from './kotlinTipos';
 import { PACOTES_IMPLICITOS } from './bibliotecasKotlin';
+import { PACOTES_DE_ESCOPO } from './bibliotecasAndroid';
 
 /**
  * A conferência de tipos do Kotlin da plataforma.
@@ -578,7 +579,7 @@ class Analisador implements Hierarquia {
   private pacotesVisiveis(arq: ArquivoKotlin): string[] {
     /* O arquivo da biblioteca não escreve `import`: ele enxerga a biblioteca inteira. */
     if (this.bibliotecas.includes(arq)) return [arq.pacote ?? '', ...this.pacotes.keys()];
-    return [arq.pacote ?? '', ...arq.importacoes.filter(i => i.tudo).map(i => i.caminho), ...PACOTES_IMPLICITOS];
+    return [arq.pacote ?? '', ...arq.importacoes.filter(i => i.tudo).map(i => i.caminho), ...PACOTES_IMPLICITOS, ...PACOTES_DE_ESCOPO];
   }
 
   private conferirImportacoes(arq: ArquivoKotlin) {

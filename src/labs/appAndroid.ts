@@ -219,6 +219,8 @@ export class AppAndroid {
   private compondo = false;
   private tela: NoDeTela | null = null;
   private dialogosDoApp: NoDeTela[] = [];
+  /** Os `BackHandler` da última composição, na ordem em que apareceram: o último ligado é quem responde. */
+  private voltasDoApp: { ligado: boolean; f: Valor }[] = [];
   private superChamado = false;
   private finalizando = false;
   private resultadosPendentes: (() => void)[] = [];
@@ -307,6 +309,13 @@ export class AppAndroid {
     if (d) {
       const f = this.callbacks.get(d.id)?.aoFechar;
       if (f) { this.protegido(() => this.ex!.invocar(f, [])); this.depoisDoEvento(); }
+      return;
+    }
+    /* Um BackHandler ligado responde antes da atividade: é assim que um app de uma atividade só volta de tela. */
+    const volta = [...this.voltasDoApp].reverse().find(v => v.ligado);
+    if (volta) {
+      this.protegido(() => this.ex!.invocar(volta.f, []));
+      this.depoisDoEvento();
       return;
     }
     this.transicao(['onPause', 'onStop']);
@@ -532,6 +541,7 @@ export class AppAndroid {
     for (const e of this.efeitos.values()) e.usado = false;
     this.callbacks.clear();
     this.dialogosDoApp = [];
+    this.voltasDoApp = [];
     const raiz: Grupo = { chave: 'raiz', contagem: new Map(), filhos: [] };
     this.pilha = [raiz];
     this.compondo = true;
@@ -1410,6 +1420,10 @@ export class AppAndroid {
           const r = app.protegido(() => ex().invocar(f, [novoObjeto('androidx.compose.runtime.DisposableEffectScope')]));
           if (r instanceof KObjeto) ef.aoDescartar = (r.interno as Valor) ?? null;
         });
+        return UNIT_V;
+      },
+      'compose.BackHandler': c => {
+        if (app.compondo) app.voltasDoApp.push({ ligado: c.args[0] !== false, f: c.args[1] ?? null });
         return UNIT_V;
       },
       'compose.onDispose': c => { const o = novoObjeto('androidx.compose.runtime.DisposableEffectResult'); o.interno = c.args[0] ?? null; return o; },
