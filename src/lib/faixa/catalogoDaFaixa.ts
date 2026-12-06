@@ -10,6 +10,7 @@ import {
 import { ESCADAS } from '../escadasDeInsignia';
 import { CURIOSIDADES, ICONE_DO_TEMA, NOME_DO_TEMA, type TemaDaCuriosidade } from '../catalogoDeCuriosidades';
 import { mestrados, slugDaFamilia as slug } from '../mestrados';
+import { arteDoMestrado } from '../arteDoEmblema';
 import { NIVEIS_DA_INSIGNIA, type NivelDaInsignia } from '../nivelDaInsignia';
 import { ALTURA, LARGURA } from '../formaDaInsignia';
 import { nomeCompleto } from '../../types';
@@ -129,7 +130,7 @@ const CURIOSIDADE = 52;
 
 const ARTE = {
   emblema: (codigo: string) => `assets/specialties/${codigo}.png`,
-  mestrado: (codigo: string) => `assets/mestrados/${codigo}.png`,
+  mestrado: arteDoMestrado,
   pin: (codigo: string) => `assets/pins/${codigo}.png`,
 };
 

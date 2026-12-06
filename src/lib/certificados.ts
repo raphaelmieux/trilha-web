@@ -2,6 +2,7 @@ import { getSpecialty } from '../curriculum';
 import { getVereda } from '../curriculum/veredas';
 import { nomeCompleto, umDe, ORDEM_DOS_NIVEIS, STATUS_DO_CERTIFICADO } from '../types';
 import type { CertificadoVerificado, RetornoDe } from '../types';
+import { MESTRADOS_COM_TOKEN } from './arteDoEmblema';
 
 /**
  * Qual arte desenhar para um certificado.
@@ -35,7 +36,7 @@ export function codigoDaArte(curriculumCode: string): string {
   currículo não o conhece, e sem ele aqui o certificado do ME006 sairia
   vestido de Internet.
 */
-const CERTIFICADOS_FORA_DO_CURRICULO: ReadonlySet<string> = new Set(['ME006']);
+const CERTIFICADOS_FORA_DO_CURRICULO = MESTRADOS_COM_TOKEN;
 
 /*
   A cor do que a plataforma escreve por cima da arte: o nome, o código e a

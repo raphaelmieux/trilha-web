@@ -79,6 +79,24 @@ describe('o painel dos Token.Web()', () => {
     expect(container.textContent).toContain('TW-a');
   });
 
+  /*
+    O ME006 também, e a arte dele mora com a dos Mestrados.
+
+    O painel procurava o emblema em `assets/specialties/`, que só tem trilha e
+    vereda: o arquivo não existia, o `onError` escondia a imagem e a linha do
+    Mestrado oficial saía com a moldura vazia ao lado do nome.
+  */
+  it('desenha o emblema do ME006 com a arte dos Mestrados, que existe no repositório', () => {
+    desenhar({ certifications: [token('m', 'ME006')] });
+
+    const src = container.querySelector('img')?.getAttribute('src') ?? '';
+    expect(src, 'o emblema do ME006 aponta para fora da pasta dos Mestrados')
+      .toMatch(/assets\/mestrados\/ME006\.png$/);
+    const arquivo = resolve(__dirname, '../../../public', src.replace(/^.*?(assets\/)/, '$1'));
+    expect(() => readFileSync(arquivo), `${arquivo} não existe`).not.toThrow();
+    expect(container.textContent).toContain('ME006 Mestrado em Ciência e Tecnologia');
+  });
+
   /* Vereda emite o mesmo documento, e `percursoDoCertificado` responde pelos
      dois currículos: era `getSpecialty`, que só conhece trilha, e a linha de
      uma vereda saía escrita só com o código ao lado de "AP034 Internet". */
