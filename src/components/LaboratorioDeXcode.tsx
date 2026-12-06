@@ -273,11 +273,11 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
           {tela}
           <div className="xc-licenca-veu">
             <div className="xc-licenca" role="alertdialog" aria-label="Pedido de licença para notificar">
-              <p className="xc-licenca-titulo">“{PRODUTO}” Would Like to Send You Notifications</p>
-              <p className="xc-licenca-texto">Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.</p>
+              <p className="xc-licenca-titulo">“{PRODUTO}” Deseja Enviar Notificações</p>
+              <p className="xc-licenca-texto">As notificações podem incluir alertas, sons e indicadores no ícone. Isso pode ser configurado nos Ajustes.</p>
               <div className="xc-licenca-botoes">
-                <button type="button" onClick={() => acao(x => x.responderLicenca(false))}>Don’t Allow</button>
-                <button type="button" onClick={() => acao(x => x.responderLicenca(true))}>Allow</button>
+                <button type="button" onClick={() => acao(x => x.responderLicenca(false))}>Não Permitir</button>
+                <button type="button" onClick={() => acao(x => x.responderLicenca(true))}>Permitir</button>
               </div>
             </div>
           </div>
