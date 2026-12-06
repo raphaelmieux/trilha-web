@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { LICOES_DA_CC_MB002 } from '../labs/metasDaCcMb002';
 import { LICOES_DA_CC_MB003 } from '../labs/metasDaCcMb003';
+import { METAS_DA_CC_MB005 } from '../labs/metasDaCcMb005';
 import { LICOES_DA_CC_MB004 } from '../labs/metasDaCcMb004';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
@@ -613,6 +614,9 @@ describe('os modelos dos laboratórios da vereda', () => {
           LICOES_DA_CC_MB003[l.licao].metas.map(m => [m.id, m.passos]));
         case 'swift': return Object.fromEntries(
           LICOES_DA_CC_MB004[l.licao].metas.map(m => [m.id, m.passos]));
+        /* A CC-MB005 escreve cada passo três vezes, uma por plataforma: os três precisam existir. */
+        case 'mobile': return Object.fromEntries(
+          METAS_DA_CC_MB005[l.licao].map(m => [m.id, [...m.passos.flutter, ...m.passos.android, ...m.passos.ios]]));
         case 'laboratorio': return passosDe(l.linguagem);
         /* Teoria e redação não têm verificação com passo a passo. */
         case 'teoria': case 'redacao': return null;

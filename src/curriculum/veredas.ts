@@ -5,6 +5,7 @@ import { MODULOS_DE_DART } from './dart';
 import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_KOTLIN } from './kotlin';
 import { MODULOS_DE_SWIFT } from './swift';
+import { MODULOS_DO_PROJETO_MOBILE } from './projetoMobile';
 import { MODULOS_DE_DOM } from './dom';
 import { MODULOS_DE_TYPESCRIPT } from './typescript';
 import { MODULOS_DE_REACT } from './react';
@@ -978,6 +979,22 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O laboratório do projeto da CC-MB005. Nas seis lições de aplicativo a
+      pessoa escolhe a plataforma — Flutter, Android ou iPhone — e abre o
+      laboratório daquela plataforma com o projeto da vereda: as tarefas são
+      as mesmas nas três (\`metasDaCcMb005.ts\`), e o passo a passo é o de cada
+      uma.
+    */
+    id: string;
+    tipo: 'mobile';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcMb005').LicaoDaCcMb005;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       A publicação da CC-FE007: o site do repositório e o site publicado. É
       uma lição só, e não um programa com variantes — por isso não tem
       `licao`; as metas são as de `hospedagem.ts`.
@@ -1933,8 +1950,23 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_SWIFT,
   },
-  anunciada('CC-MB005', 'Projeto Mobile', 'Mobile',
-    'Um aplicativo de verdade, instalado no telefone e usado por alguém do clube.'),
+  {
+    id: 'cc-mb005',
+    code: 'CC-MB005',
+    name: 'Projeto Mobile',
+    familia: 'Mobile',
+    description: 'Um aplicativo de verdade, instalado no telefone e usado por alguém do clube.',
+    /* O requisito 1 pede a CC-MB002, e recomenda a CC-MB003 ou a CC-MB004: a
+       pessoa escolhe a plataforma do projeto, e a CC-MB002 é a que todas as
+       escolhas pressupõem. O id é o que o cartão anunciado já tinha. Em
+       construção até as lições da proposta, do instalável, das versões e do
+       teste de uso chegarem. */
+    origem: 'CC-MB002',
+    preRequisitos: ['cc-mb002'],
+    emConstrucao: true,
+    mostraResultado: true,
+    modulos: MODULOS_DO_PROJETO_MOBILE,
+  },
 
   /* ── Back-end ── */
   anunciada('CC-BE001', 'Node', 'Back-end',

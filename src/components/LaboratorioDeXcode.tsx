@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Play, Square, RotateCcw, RotateCw, Circle, X, FilePlus2, AlertOctagon, Wifi, WifiOff, Bell } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { CSS_IDE, CabecalhoDaIde, LateralDaIde, EditorDeCodigo, StatusDaIde } from '../labs/ide';
@@ -9,7 +9,7 @@ import { Celular, CSS_DO_FLUTTER } from '../labs/TelaDoFlutter';
 import { TelaDoIos, CSS_DO_IOS, type AcoesDoIos } from '../labs/TelaDoSwiftUI';
 import {
   LICOES_DA_CC_MB004, MODELOS_DO_XCODE, MAIN, assinaturaDoProjeto, projetoDaAssinatura, projetoDoAssistente, identificadorDoPacote,
-  type AssistenteDoXcode, type ContextoDoXcode, type LicaoDaCcMb004,
+  type DefinicaoDaLicaoDoXcode, type AssistenteDoXcode, type ContextoDoXcode, type LicaoDaCcMb004,
 } from '../labs/metasDaCcMb004';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
@@ -40,14 +40,18 @@ interface Rascunho {
   assistente: AssistenteDoXcode | null;
 }
 
-export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, aoSair }: {
+export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, aoSair, definicao, extra }: {
   vereda: Vereda;
-  licao: Extract<LicaoDeVereda, { tipo: 'swift' }>;
+  /* A lição de outra vereda pode trazer a definição pronta: é como a CC-MB005 abre o mesmo laboratório com o projeto dela. */
+  licao: Extract<LicaoDeVereda, { tipo: 'swift' }> | { id: string; titulo: string; licao?: undefined };
   userId: string;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
+  definicao?: DefinicaoDaLicaoDoXcode;
+  /** O que a vereda põe em cima dos botões do painel: na CC-MB005, a troca de plataforma. */
+  extra?: ReactNode;
 }) {
-  const def = LICOES_DA_CC_MB004[licao.licao as LicaoDaCcMb004];
+  const def = definicao ?? LICOES_DA_CC_MB004[licao.licao as LicaoDaCcMb004];
   const chave = `${vereda.code}-${licao.id}`;
   const inicial: Rascunho = { arquivos: def.arquivos, assistente: null };
 
@@ -196,6 +200,7 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
 
   const painelDeAcoes = (
     <div className="flex flex-col gap-2">
+      {extra}
       <button onClick={entregar} disabled={!podeEntregar || salvando} className="btn-primary w-full disabled:opacity-50">
         {salvando ? 'Salvando…' : velha ? 'Execute de novo' : rodado === null ? 'Execute primeiro'
           : podeEntregar ? 'Entregar' : `Faltam ${resultados.length - passaram}`}
