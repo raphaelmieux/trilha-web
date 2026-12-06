@@ -80,9 +80,14 @@ interface Elemento {
   erro: string | null;
 }
 
-export const TAMANHO_DA_TELA: Record<Aparelho, { largura: number; altura: number }> = {
+/** O aparelho como moldura: os dois celulares, e um tablet de cada sistema para a tela grande. */
+export type Moldura = Aparelho | 'ipad' | 'tablet';
+
+export const TAMANHO_DA_TELA: Record<Moldura, { largura: number; altura: number }> = {
   android: { largura: 360, altura: 760 },
   iphone: { largura: 390, altura: 844 },
+  ipad: { largura: 820, altura: 1180 },
+  tablet: { largura: 800, altura: 1280 },
 };
 
 const DEMORA_DA_REDE = 800;

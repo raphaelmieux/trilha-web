@@ -8,8 +8,8 @@ import {
   Smartphone, PlusCircle, MinusCircle, LogOut, Wifi, Battery, Signal, type LucideIcon,
 } from 'lucide-react';
 import type { IconeDoFlutter } from './iconesDoFlutter';
-import type { Aparelho, NoDeTela, Orientacao } from './appFlutter';
-import { TAMANHO_DA_TELA } from './appFlutter';
+import type { NoDeTela, Orientacao } from './appFlutter';
+import { TAMANHO_DA_TELA, type Moldura } from './appFlutter';
 
 /**
  * A tela do celular: desenha a árvore que o `AppFlutter` monta.
@@ -353,7 +353,7 @@ export function TelaDoAplicativo({ arvore, acoes, release = false }: { arvore: N
 
 /** O aparelho inteiro: a moldura, a barra de status e a tela, na escala que couber. */
 export function Celular({ aparelho, orientacao, children, rotulo, alturaMaxima }: {
-  aparelho: Aparelho; orientacao: Orientacao; children: ReactNode; rotulo?: string;
+  aparelho: Moldura; orientacao: Orientacao; children: ReactNode; rotulo?: string;
   /** A altura que o aparelho pode ocupar na página: em pé, ele encolhe para o console caber embaixo. */
   alturaMaxima?: number;
 }) {
@@ -375,7 +375,7 @@ export function Celular({ aparelho, orientacao, children, rotulo, alturaMaxima }
   const hora = '9:41';
   return (
     <div ref={ref} className="fl-lugar-do-celular" style={{ height: (altura + borda * 2) * escala }}>
-      <div className={`fl-celular fl-${aparelho}`} aria-label={rotulo ?? `Tela do ${aparelho === 'android' ? 'Android' : 'iPhone'}`}
+      <div className={`fl-celular fl-${aparelho}${aparelho === 'ipad' ? ' fl-iphone' : aparelho === 'tablet' ? ' fl-android' : ''}`} aria-label={rotulo ?? `Tela do ${aparelho === 'android' ? 'Android' : aparelho === 'tablet' ? 'tablet' : aparelho === 'ipad' ? 'iPad' : 'iPhone'}`}
         style={{ width: largura + borda * 2, height: altura + borda * 2, transform: `scale(${escala})` }}>
         <div className="fl-vidro" style={{ width: largura, height: altura }}>
           <div className="fl-status">
@@ -384,7 +384,7 @@ export function Celular({ aparelho, orientacao, children, rotulo, alturaMaxima }
             <span className="fl-status-icones"><Signal size={12} aria-hidden /><Wifi size={12} aria-hidden /><Battery size={14} aria-hidden /></span>
           </div>
           <div className="fl-area">{children}</div>
-          {aparelho === 'android' ? <div className="fl-nav-android" /> : <div className="fl-indicador-ios" />}
+          {aparelho === 'android' || aparelho === 'tablet' ? <div className="fl-nav-android" /> : <div className="fl-indicador-ios" />}
         </div>
       </div>
     </div>

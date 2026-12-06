@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { AppIos, errosDeCompilacao } from './appIos';
+import { ANOTACAO, ESTADOS, LEMBRETE, ARRANJO } from './aparelhoIosDeExemplo';
 
 /*
   O iPhone da CC-MB004, conferido pelo que o SwiftUI faz: o estado mora fora
@@ -286,5 +287,83 @@ struct ContentView: View {
   it('sem import SwiftUI as telas não existem', () => {
     const fonte = 'struct ContentView: View {\n    var body: some View {\n        Text("x")\n    }\n}\n';
     expect(errosDeCompilacao(projeto(fonte))).toContain("ContentView.swift:1:21: error: cannot find type 'View' in scope");
+  });
+});
+
+/*
+  O que a CC-MB005 pede do aparelho: o disco que sobrevive a fechar, a rede
+  que pode faltar, a notificação que chega com o app fechado, e o iPad que
+  responde outra classe de tamanho.
+*/
+describe('o aparelho do iPhone', () => {
+
+  it('o @AppStorage sobrevive a fechar o app, e some ao desinstalar', () => {
+    const app = aberto(projeto(ANOTACAO));
+    expect(app.textos()).toContain('Anotado: ');
+    app.tocar(app.acharTocavel('Guardar')!);
+    expect(app.textos()).toContain('Anotado: levar lanterna');
+    app.encerrar();
+    app.abrir();
+    expect(app.textos()).toContain('Anotado: levar lanterna');
+    app.desinstalar();
+    app.abrir();
+    expect(app.textos()).toContain('Anotado: ');
+  });
+
+
+  it('o .task busca na rede, e sem rede cai no catch', () => {
+    const app = aberto(projeto(ESTADOS));
+    expect(app.textos()).toContain('Carregando…');
+    app.passarTempo(2000);
+    expect(app.textos()).toContain('27 estados');
+
+    const semRede = new AppIos(projeto(ESTADOS), { rede: false });
+    semRede.abrir();
+    semRede.passarTempo(2000);
+    expect(semRede.textos()).toContain('Sem conexão');
+  });
+
+
+  it('a notificação pede licença uma vez, e chega com o app fechado', () => {
+    const app = aberto(projeto(LEMBRETE));
+    app.tocar(app.acharTocavel('Lembrar')!);
+    app.responderLicenca(true);
+    expect(app.textos()).toContain('Agendado');
+    expect(app.agendadas).toHaveLength(1);
+    app.encerrar();
+    app.passarTempo(61_000);
+    expect(app.faixas.map(n => n.titulo)).toEqual(['Reunião']);
+    app.tocarFaixa();
+    expect(app.estado).toBe('aberto');
+    expect(app.faixas).toEqual([]);
+  });
+
+  it('com o app na frente, a notificação chega sem faixa', () => {
+    const app = aberto(projeto(LEMBRETE));
+    app.tocar(app.acharTocavel('Lembrar')!);
+    app.responderLicenca(true);
+    app.passarTempo(61_000);
+    expect(app.entregues).toHaveLength(1);
+    expect(app.faixas).toEqual([]);
+  });
+
+  it('negada, a licença não volta a ser pedida, e nada chega', () => {
+    const app = aberto(projeto(LEMBRETE));
+    app.tocar(app.acharTocavel('Lembrar')!);
+    app.responderLicenca(false);
+    expect(app.textos()).toContain('Sem licença');
+    app.encerrar();
+    app.abrir();
+    app.tocar(app.acharTocavel('Lembrar')!);
+    expect(app.textos()).toContain('Sem licença');
+    expect(app.agendadas).toEqual([]);
+  });
+
+
+  it('o iPad é regular na largura, e o iPhone é compacto', () => {
+    expect(aberto(projeto(ARRANJO)).textos()).toContain('Uma coluna');
+    const ipad = new AppIos(projeto(ARRANJO), { simulador: 'iPad (10th generation)' });
+    ipad.abrir();
+    expect(ipad.textos()).toContain('Duas colunas');
   });
 });

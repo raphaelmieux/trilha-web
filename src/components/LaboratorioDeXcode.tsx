@@ -1,9 +1,9 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Play, Square, RotateCcw, RotateCw, Circle, X, FilePlus2, AlertOctagon } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { CheckCircle2, Play, Square, RotateCcw, RotateCw, Circle, X, FilePlus2, AlertOctagon, Wifi, WifiOff, Bell } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { CSS_IDE, CabecalhoDaIde, LateralDaIde, EditorDeCodigo, StatusDaIde } from '../labs/ide';
 import { contarLinhas } from '../labs/realce';
-import { AppIos, errosDeCompilacao, avisosDeCompilacao, SIMULADORES, PRODUTO } from '../labs/appIos';
+import { AppIos, errosDeCompilacao, avisosDeCompilacao, SIMULADORES, PRODUTO, molduraDoSimulador } from '../labs/appIos';
 import { executarProgramaSwift, type ResultadoDoSwift } from '../labs/swiftSimulado';
 import { Celular, CSS_DO_FLUTTER } from '../labs/TelaDoFlutter';
 import { TelaDoIos, CSS_DO_IOS, type AcoesDoIos } from '../labs/TelaDoSwiftUI';
@@ -71,6 +71,7 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
   const [problemas, setProblemas] = useState<string[]>([]);
   const [avisos, setAvisos] = useState<string[]>([]);
   const [simulador, setSimulador] = useState<string>(SIMULADORES[0]);
+  const [rede, setRede] = useState(true);
   const [execucao, setExecucao] = useState<ResultadoDoSwift | null>(null);
   const [entrada, setEntrada] = useState((def.console?.entrada ?? []).join('\n'));
   const [assistenteAberto, setAssistenteAberto] = useState(false);
@@ -106,7 +107,10 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
       redesenhar();
       return;
     }
-    app.current = new AppIos(arquivos, { simulador, orientacao: app.current?.orientacao });
+    /* O disco e a licença de notificar são do aparelho: executar de novo não desinstala. */
+    const antes = app.current;
+    app.current = new AppIos(arquivos, { simulador, orientacao: antes?.orientacao, disco: antes?.disco, rede });
+    if (antes) app.current.permissaoDeNotificar = antes.permissaoDeNotificar;
     app.current.abrir();
     setRodadoNoSimulador(assinatura);
     setPainel('console');
@@ -114,6 +118,23 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
   };
 
   const parar = () => { app.current?.encerrar(); redesenhar(); };
+
+  /* O relógio do aparelho anda com o da página, até o próximo evento marcado: a resposta da rede, o Task.sleep, a notificação. */
+  const proximo = app.current?.proximoEvento ?? null;
+  useEffect(() => {
+    if (proximo === null || !app.current) return undefined;
+    const espera = Math.max(16, Math.min(proximo, 1000));
+    const t = setTimeout(() => {
+      app.current?.passarTempo(espera);
+      redesenhar();
+    }, espera);
+    return () => clearTimeout(t);
+  });
+
+  const trocarRede = () => {
+    setRede(r => !r);
+    if (app.current) app.current.rede = !rede;
+  };
   const acao = (f: (x: AppIos) => void) => { if (app.current) { f(app.current); redesenhar(); } };
   const acoesDaTela: AcoesDoIos = useMemo(() => ({
     aoTocar: id => { app.current?.tocar(id); redesenhar(); },
@@ -246,6 +267,23 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
     tela = <div className="xc-desligado">{nomes.length ? 'Clique em Run para abrir o app aqui.' : 'Crie um projeto para ter o que rodar.'}</div>;
   } else if (a.estado === 'aberto') {
     tela = <TelaDoIos arvore={a.arvore()} acoes={acoesDaTela} />;
+    if (a.pedindoLicenca) {
+      tela = (
+        <>
+          {tela}
+          <div className="xc-licenca-veu">
+            <div className="xc-licenca" role="alertdialog" aria-label="Pedido de licença para notificar">
+              <p className="xc-licenca-titulo">“{PRODUTO}” Deseja Enviar Notificações</p>
+              <p className="xc-licenca-texto">As notificações podem incluir alertas, sons e indicadores no ícone. Isso pode ser configurado nos Ajustes.</p>
+              <div className="xc-licenca-botoes">
+                <button type="button" onClick={() => acao(x => x.responderLicenca(false))}>Não Permitir</button>
+                <button type="button" onClick={() => acao(x => x.responderLicenca(true))}>Permitir</button>
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
   } else {
     tela = (
       <div className="xc-inicio">
@@ -254,6 +292,19 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
           {Object.keys(arquivos)[0]?.split('/')[0] ?? PRODUTO}
         </button>
       </div>
+    );
+  }
+
+  const faixa = a?.faixas[a.faixas.length - 1];
+  if (faixa) {
+    tela = (
+      <>
+        {tela}
+        <button type="button" className="xc-faixa" onClick={() => acao(x => x.tocarFaixa())}>
+          <Bell className="w-3.5 h-3.5" aria-hidden />
+          <span><strong>{faixa.titulo}</strong>{faixa.corpo}</span>
+        </button>
+      </>
     );
   }
 
@@ -305,9 +356,12 @@ export default function LaboratorioDeXcode({ vereda, licao, userId, aoVencer, ao
               <button type="button" onClick={() => acao(x => x.girar())} disabled={!a} title="Girar o iPhone"><RotateCw className="w-3.5 h-3.5" /> Girar</button>
               <button type="button" onClick={() => acao(x => x.inicio())} disabled={a?.estado !== 'aberto'} title="Tela de início"><Circle className="w-3.5 h-3.5" /> Início</button>
               <button type="button" onClick={() => acao(x => x.encerrar())} disabled={!a || a.estado === 'fechado'} title="Fechar o app pelo seletor de apps"><X className="w-3.5 h-3.5" /> Fechar app</button>
+              <button type="button" onClick={trocarRede} aria-pressed={!rede} title={rede ? 'Ligar o modo avião' : 'Desligar o modo avião'}>
+                {rede ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />} {rede ? 'Rede' : 'Modo avião'}
+              </button>
             </div>
             <div className="xc-aparelho">
-              <Celular aparelho="iphone" orientacao={a?.orientacao ?? 'retrato'} alturaMaxima={470} rotulo={`Simulador: ${simulador}`}>{tela}</Celular>
+              <Celular aparelho={molduraDoSimulador(simulador)} orientacao={a?.orientacao ?? 'retrato'} alturaMaxima={470} rotulo={`Simulador: ${simulador}`}>{tela}</Celular>
             </div>
             <div className="xc-abas" role="tablist">
               <button type="button" role="tab" aria-selected={painel === 'console'} onClick={() => setPainel('console')}>Console</button>
@@ -465,6 +519,20 @@ const CSS_DO_LABORATORIO = `
   font: 12px -apple-system, system-ui, sans-serif; cursor: pointer; max-width: 80px; text-align: center; }
 .xc-icone-do-app span { width: 60px; height: 60px; border-radius: 14px; background: #FFFFFF; color: #2C6BED; font-size: 28px; font-weight: 700;
   display: flex; align-items: center; justify-content: center; }
+/* A caixa de licença é do sistema, e não do app: o desenho é o do iOS, por cima de tudo. */
+.xc-licenca-veu { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; padding: 24px; }
+.xc-licenca { width: 100%; max-width: 270px; border-radius: 14px; background: rgba(242, 242, 247, 0.98); color: #000; text-align: center;
+  font: 13px -apple-system, system-ui, sans-serif; overflow: hidden; }
+.xc-licenca-titulo { font-weight: 600; font-size: 15px; padding: 18px 16px 4px; margin: 0; }
+.xc-licenca-texto { padding: 0 16px 16px; margin: 0; color: #1C1C1E; }
+.xc-licenca-botoes { display: grid; grid-template-columns: 1fr 1fr; border-top: 1px solid #C6C6C8; }
+.xc-licenca-botoes button { border: 0; background: transparent; padding: 11px 0; font: inherit; font-size: 15px; color: #0A63D8; cursor: pointer; }
+.xc-licenca-botoes button + button { border-left: 1px solid #C6C6C8; font-weight: 600; }
+/* A faixa da notificação desce no alto da tela, sobre o app ou sobre a tela de início. */
+.xc-faixa { position: absolute; top: 10px; left: 10px; right: 10px; z-index: 6; display: flex; gap: 8px; align-items: flex-start; text-align: left;
+  border: 0; border-radius: 16px; padding: 10px 12px; background: rgba(255, 255, 255, 0.96); color: #000; cursor: pointer;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25); font: 12px -apple-system, system-ui, sans-serif; }
+.xc-faixa strong { display: block; font-size: 13px; }
 
 @media (max-width: 900px) {
   .ide-corpo { flex-direction: column; overflow: auto; }
