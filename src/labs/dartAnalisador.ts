@@ -1278,9 +1278,10 @@ class Analisador implements Hierarquia {
     if (ehMapa) {
       let k: Tipo | null = e.tipos ? this.resolver(e.tipos[0]) : null;
       let v: Tipo | null = e.tipos ? this.resolver(e.tipos[1]) : null;
-      if (!k && ctx && ctx.k === 'cls' && ctx.nome === 'Map' && ctx.args.length === 2) {
-        k = ctx.args[0].k === 'dyn' ? null : ctx.args[0];
-        v = ctx.args[1].k === 'dyn' ? null : ctx.args[1];
+      /* O tipo pedido vale inteiro quando diz alguma coisa: \`Map<String, dynamic> m = {}\` é mapa de String para dynamic, e não de dynamic para dynamic. */
+      if (!k && ctx && ctx.k === 'cls' && ctx.nome === 'Map' && ctx.args.length === 2 && (ctx.args[0].k !== 'dyn' || ctx.args[1].k !== 'dyn')) {
+        k = ctx.args[0];
+        v = ctx.args[1];
       }
       if (k && v) {
         for (const it of e.itens) this.item(it, k, v);

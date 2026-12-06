@@ -5,6 +5,7 @@ import { LICOES_DA_CC_MB002, PUBSPEC_COM, linhaDoPacote, type LicaoDaCcMb002 } f
 import { SOLUCOES_DE_FLUTTER } from './referenciasDaCcMb002';
 import { VEREDAS, licoesDaVereda } from '../curriculum/veredas';
 import { LEMBRETE_FLUTTER, ARRANJO_FLUTTER } from './aparelhoFlutterDeExemplo';
+import { ETAPAS_DO_APP, projetoFlutterDaEtapa, dadosEmDart, DADOS_FLUTTER } from './saidasDoClubeFlutter';
 
 /*
   A biblioteca do Flutter da plataforma, conferida contra o Flutter de verdade.
@@ -53,6 +54,9 @@ describe('o Flutter de verdade concorda com a biblioteca da plataforma', () => {
     /* O aparelho: a licença e a notificação, escritas à mão nas bibliotecas do simulador. */
     projetos.aparelho_lembrete = { 'lib/main.dart': LEMBRETE_FLUTTER };
     projetos.aparelho_arranjo = { 'lib/main.dart': ARRANJO_FLUTTER };
+    /* As etapas das Saídas do clube, da CC-MB005: cada partida e cada referência das lições de aplicativo. */
+    for (const etapa of ETAPAS_DO_APP) projetos[`saidas_${etapa}`] = projetoFlutterDaEtapa(etapa);
+    projetos.saidas_variante = { ...projetoFlutterDaEtapa('telas'), [DADOS_FLUTTER]: dadosEmDart(2027) };
     for (const [nome, main] of Object.entries(RECUSADOS)) projetos[`recusado_${nome}`] = { 'lib/main.dart': main };
     const erros = analisarNoFlutter(projetos);
     const diferencas: string[] = [];
