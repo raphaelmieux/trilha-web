@@ -42,6 +42,12 @@ void runApp(Widget app) {
   __nativo('runApp', [app]);
 }
 
+/** O que o main chama antes de usar um plugin, como o das notificações, que fala com o aparelho antes do runApp. */
+class WidgetsFlutterBinding {
+  WidgetsFlutterBinding.__();
+  static WidgetsFlutterBinding ensureInitialized() => WidgetsFlutterBinding.__();
+}
+
 class Key {
   final String __valor;
   const Key(this.__valor);
@@ -719,5 +725,100 @@ class SharedPreferences {
   Future<bool> setStringList(String key, List<String> value) => __nativo('prefs.gravar', [key, value]);
   Future<bool> remove(String key) => __nativo('prefs.tirar', [key]);
   Future<bool> clear() => __nativo('prefs.limpar', []);
+}
+`;
+
+/**
+ * O `permission_handler`: pedir a licença de notificar no Android 13 e no
+ * iPhone. No pacote de verdade `request()` e `isGranted` são extensões;
+ * aqui são membros, que se escrevem do mesmo jeito.
+ */
+export const PERMISSION_HANDLER = `
+class PermissionStatus {
+  final String __nome;
+  const PermissionStatus.__(this.__nome);
+  static const PermissionStatus denied = PermissionStatus.__('denied');
+  static const PermissionStatus granted = PermissionStatus.__('granted');
+  static const PermissionStatus permanentlyDenied = PermissionStatus.__('permanentlyDenied');
+  static PermissionStatus __de(String nome) => nome == 'granted' ? granted : nome == 'permanentlyDenied' ? permanentlyDenied : denied;
+  bool get isGranted => __nome == 'granted';
+  bool get isDenied => __nome == 'denied';
+  bool get isPermanentlyDenied => __nome == 'permanentlyDenied';
+  @override
+  String toString() => 'PermissionStatus.$__nome';
+}
+
+class Permission {
+  final String __nome;
+  const Permission.__(this.__nome);
+  static const Permission notification = Permission.__('notification');
+  Future<PermissionStatus> request() async => PermissionStatus.__de(await __nativo('permissao.pedir', [__nome]));
+  Future<PermissionStatus> get status async => PermissionStatus.__de(await __nativo('permissao.estado', [__nome]));
+}
+
+Future<bool> openAppSettings() => __nativo('permissao.ajustes', []);
+`;
+
+/**
+ * O `flutter_local_notifications`: a notificação local, com o canal do
+ * Android criado pelo próprio pacote na primeira vez que ela aparece.
+ */
+export const NOTIFICACOES_LOCAIS = `
+class AndroidInitializationSettings {
+  final String defaultIcon;
+  const AndroidInitializationSettings(this.defaultIcon);
+}
+
+class DarwinInitializationSettings {
+  const DarwinInitializationSettings();
+}
+
+class InitializationSettings {
+  final AndroidInitializationSettings? android;
+  final DarwinInitializationSettings? iOS;
+  const InitializationSettings({this.android, this.iOS});
+}
+
+class Importance {
+  final int value;
+  const Importance(this.value);
+  static const Importance low = Importance(2);
+  static const Importance defaultImportance = Importance(3);
+  static const Importance high = Importance(4);
+  static const Importance max = Importance(5);
+}
+
+class Priority {
+  final int value;
+  const Priority(this.value);
+  static const Priority low = Priority(-1);
+  static const Priority defaultPriority = Priority(0);
+  static const Priority high = Priority(1);
+  static const Priority max = Priority(2);
+}
+
+class AndroidNotificationDetails {
+  final String channelId;
+  final String channelName;
+  final String? channelDescription;
+  final Importance importance;
+  final Priority priority;
+  const AndroidNotificationDetails(this.channelId, this.channelName, {this.channelDescription, this.importance = Importance.defaultImportance, this.priority = Priority.defaultPriority});
+}
+
+class DarwinNotificationDetails {
+  const DarwinNotificationDetails();
+}
+
+class NotificationDetails {
+  final AndroidNotificationDetails? android;
+  final DarwinNotificationDetails? iOS;
+  const NotificationDetails({this.android, this.iOS});
+}
+
+class FlutterLocalNotificationsPlugin {
+  Future<bool?> initialize(InitializationSettings initializationSettings) => __nativo('notif.inicializar', []);
+  Future<void> show(int id, String? title, String? body, NotificationDetails? notificationDetails) => __nativo('notif.mostrar', [id, title, body]);
+  Future<void> cancelAll() => __nativo('notif.cancelar', []);
 }
 `;

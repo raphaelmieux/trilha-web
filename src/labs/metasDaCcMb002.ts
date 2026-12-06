@@ -1,4 +1,4 @@
-import { AppFlutter, compilarFlutter, type Aparelho, type Disco, type NoDaArvore, type NoDeTela } from './appFlutter';
+import { AppFlutter, compilarFlutter, type Moldura, type Disco, type NoDaArvore, type NoDeTela } from './appFlutter';
 import { dependenciasDoPubspec, type PastaDart } from './dartSimulado';
 import { MEMBROS } from './chamadaDoClube';
 import { feriadosDoAno } from './brasilApiGuardada';
@@ -48,7 +48,7 @@ export interface TerminalDoFlutter {
 export interface ContextoDoFlutter {
   pasta: PastaDart;
   /** Os aparelhos em que a pasta de agora rodou. */
-  aparelhosRodados: Set<Aparelho>;
+  aparelhosRodados: Set<Moldura>;
   /** O inspetor de widgets foi aberto com a pasta de agora rodando. */
   inspetorAberto: boolean;
   terminal: TerminalDoFlutter;

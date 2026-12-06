@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  CheckCircle2, Play, RotateCcw, RotateCw, Power, Wifi, WifiOff, Network, Smartphone, Terminal as IconeDoTerminal,
+  CheckCircle2, Play, RotateCcw, RotateCw, Power, Wifi, WifiOff, Network, Smartphone, Terminal as IconeDoTerminal, Bell,
 } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { CSS_IDE, CabecalhoDaIde, LateralDaIde, EditorDeCodigo, StatusDaIde } from '../labs/ide';
 import { contarLinhas } from '../labs/realce';
-import { AppFlutter, compilarFlutter, type Aparelho, type Disco, type LinhaDoConsole, type NoDaArvore, type Orientacao } from '../labs/appFlutter';
+import { AppFlutter, compilarFlutter, type Moldura, type Disco, type LinhaDoConsole, type NoDaArvore, type Orientacao } from '../labs/appFlutter';
 import { Celular, CSS_DO_FLUTTER, TelaDoAplicativo, type AcoesDaTela } from '../labs/TelaDoFlutter';
 import {
   LICOES_DA_CC_MB002, assinaturaDaPasta, type ContextoDoFlutter, type LicaoDaCcMb002, type TerminalDoFlutter,
@@ -13,6 +13,8 @@ import {
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
 import type { LicaoDeVereda, Vereda } from '../curriculum/veredas';
+
+const NOME_DO_APARELHO: Record<Moldura, string> = { android: 'Android', iphone: 'iPhone', tablet: 'tablet Android', ipad: 'iPad' };
 
 /**
  * O laboratório de Flutter: o editor com o projeto, o celular ao lado e o
@@ -54,7 +56,7 @@ export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, 
   });
   const [voltou] = useState(() => !!lerRascunho(userId, chave));
   const [aberto, setAberto] = useState(def.abre);
-  const [aparelho, setAparelho] = useState<Aparelho>('android');
+  const [aparelho, setAparelho] = useState<Moldura>('android');
   const [orientacao, setOrientacao] = useState<Orientacao>('retrato');
   const [rede, setRede] = useState(true);
   const disco = useRef<Disco>(new Map());
@@ -63,7 +65,7 @@ export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, 
   const redesenhar = useCallback(() => setVersao(v => v + 1), []);
   const [consoleVisto, setConsoleVisto] = useState<LinhaDoConsole[]>([]);
   const [rodado, setRodado] = useState<string | null>(null);
-  const [rodadoEm, setRodadoEm] = useState<Record<string, Aparelho[]>>({});
+  const [rodadoEm, setRodadoEm] = useState<Record<string, Moldura[]>>({});
   const [inspetor, setInspetor] = useState(false);
   const [inspetorEm, setInspetorEm] = useState<Set<string>>(new Set());
   const [terminal, setTerminal] = useState<TerminalDoFlutter>({ apk: null, instalado: null, abertoInstalado: false });
@@ -98,7 +100,10 @@ export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, 
   });
 
   const abrirApp = useCallback((pasta: Record<string, string>) => {
+    /* A licença de notificar é do aparelho: executar de novo não a apaga. */
+    const licenca = app.current?.licenca;
     app.current = new AppFlutter(pasta, { aparelho, orientacao, disco: disco.current, rede });
+    if (licenca) app.current.licenca = licenca;
     sincronizar();
     return app.current;
   }, [aparelho, orientacao, rede, sincronizar]);
@@ -317,6 +322,35 @@ export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, 
     );
   } else {
     tela = <TelaDoAplicativo arvore={arvore} acoes={acoes} release={modo === 'instalado'} />;
+    if (a.pedindoLicenca) {
+      const android = a.aparelho === 'android' || a.aparelho === 'tablet';
+      tela = (
+        <>
+          {tela}
+          <div className="flt-licenca-veu">
+            <div className={android ? 'flt-licenca flt-licenca-android' : 'flt-licenca'} role="alertdialog" aria-label="Pedido de licença para notificar">
+              <p className="flt-licenca-titulo">{android ? `Permitir que o app ${nomeDoApp} envie notificações?` : `“${nomeDoApp}” Deseja Enviar Notificações`}</p>
+              <div className="flt-licenca-botoes">
+                <button type="button" onClick={() => { a.responderLicenca(true); sincronizar(); }}>Permitir</button>
+                <button type="button" onClick={() => { a.responderLicenca(false); sincronizar(); }}>Não permitir</button>
+              </div>
+            </div>
+          </div>
+        </>
+      );
+    }
+  }
+  const faixa = a?.faixas[a.faixas.length - 1];
+  if (faixa) {
+    tela = (
+      <>
+        {tela}
+        <button type="button" className="flt-faixa" onClick={() => { a!.tocarFaixa(); sincronizar(); }}>
+          <Bell className="w-3.5 h-3.5" aria-hidden />
+          <span><strong>{faixa.titulo}</strong>{faixa.texto}</span>
+        </button>
+      </>
+    );
   }
 
   return (
@@ -354,9 +388,11 @@ export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, 
           <div className="flt-lado">
             <div className="flt-barra" role="toolbar" aria-label="Aparelho">
               <button type="button" className="flt-executar" onClick={executar}><Play className="w-3.5 h-3.5" /> Executar</button>
-              <select aria-label="Aparelho" value={aparelho} onChange={e => setAparelho(e.target.value as Aparelho)}>
+              <select aria-label="Aparelho" value={aparelho} onChange={e => setAparelho(e.target.value as Moldura)}>
                 <option value="android">Android</option>
                 <option value="iphone">iPhone</option>
+                <option value="tablet">Tablet Android</option>
+                <option value="ipad">iPad</option>
               </select>
               <button type="button" onClick={girar} title="Girar o aparelho" aria-label="Girar o aparelho"><RotateCw className="w-3.5 h-3.5" /></button>
               <button type="button" onClick={trocarRede} title={rede ? 'Desligar a rede' : 'Ligar a rede'} aria-pressed={!rede} aria-label={rede ? 'Desligar a rede' : 'Ligar a rede'}>
@@ -368,7 +404,7 @@ export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, 
               <button type="button" onClick={abrirInspetor} aria-pressed={inspetor} title="Inspetor de widgets"><Network className="w-3.5 h-3.5" /> Inspetor</button>
             </div>
             {app.current && app.current.aparelho !== aparelho && modo === 'depuracao' && (
-              <p className="flt-dica">O aplicativo aberto é o do {app.current.aparelho === 'android' ? 'Android' : 'iPhone'}. Clique em Executar para rodá-lo no aparelho escolhido.</p>
+              <p className="flt-dica">O aplicativo aberto é o do {NOME_DO_APARELHO[app.current.aparelho]}. Clique em Executar para rodá-lo no aparelho escolhido.</p>
             )}
             <div className="flt-aparelho">
               {inspetor && a?.rodando ? (
@@ -438,6 +474,19 @@ const CSS_DO_LABORATORIO = `
 .flt-barra .flt-executar { background: #2E7D32; border-color: #2E7D32; color: #fff; font-weight: 700; }
 .flt-dica { margin: 0; font-size: 11px; color: #E0A458; line-height: 1.5; }
 .flt-aparelho { display: flex; justify-content: center; min-height: 200px; }
+/* A caixa de licença é do sistema, e não do app: por cima de tudo, no desenho do aparelho. */
+.flt-licenca-veu { position: absolute; inset: 0; z-index: 5; background: rgba(0, 0, 0, 0.35); display: flex; align-items: center; justify-content: center; padding: 20px; }
+.flt-licenca { width: 100%; max-width: 280px; border-radius: 14px; background: #F2F2F7; color: #000; text-align: center; font: 13px system-ui, sans-serif; overflow: hidden; }
+.flt-licenca-android { border-radius: 26px; background: #ECE6F0; color: #1D1B20; text-align: left; padding: 8px 4px; }
+.flt-licenca-titulo { font-weight: 600; font-size: 15px; padding: 16px; margin: 0; }
+.flt-licenca-botoes { display: flex; flex-direction: column; }
+.flt-licenca-botoes button { border: 0; border-top: 1px solid #C6C6C8; background: transparent; padding: 11px 0; font: inherit; font-size: 15px; color: #0A63D8; cursor: pointer; }
+.flt-licenca-android .flt-licenca-botoes button { border-top: 0; color: #6750A4; text-align: center; }
+/* A faixa da notificação desce no alto da tela, sobre o app ou sobre a tela de início. */
+.flt-faixa { position: absolute; top: 8px; left: 8px; right: 8px; z-index: 6; display: flex; gap: 8px; align-items: flex-start; text-align: left;
+  border: 0; border-radius: 18px; padding: 10px 14px; background: #FFFFFF; color: #1D1B20; cursor: pointer;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.3); font: 12px system-ui, sans-serif; }
+.flt-faixa strong { display: block; font-size: 13px; }
 .flt-abas { display: flex; gap: 2px; }
 .flt-abas button { border: 0; background: transparent; color: #8B93A7; font-size: 11px; padding: 4px 8px; display: inline-flex; gap: 4px; align-items: center;
   text-transform: uppercase; letter-spacing: .04em; cursor: pointer; border-bottom: 2px solid transparent; }

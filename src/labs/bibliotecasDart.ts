@@ -17,7 +17,7 @@
  * escreve, e nenhum programa da vereda colide com eles.
  */
 
-import { HTTP, MATERIAL, SHARED_PREFERENCES } from './bibliotecasFlutter';
+import { HTTP, MATERIAL, SHARED_PREFERENCES, PERMISSION_HANDLER, NOTIFICACOES_LOCAIS } from './bibliotecasFlutter';
 
 const CORE = `
 class Duration {
@@ -84,6 +84,8 @@ export const BIBLIOTECAS_DART: Record<string, string> = {
   'package:flutter/material.dart': MATERIAL,
   'package:http/http.dart': HTTP,
   'package:shared_preferences/shared_preferences.dart': SHARED_PREFERENCES,
+  'package:permission_handler/permission_handler.dart': PERMISSION_HANDLER,
+  'package:flutter_local_notifications/flutter_local_notifications.dart': NOTIFICACOES_LOCAIS,
 };
 
 /** O nome do pacote de um `package:nome/arquivo.dart`. */

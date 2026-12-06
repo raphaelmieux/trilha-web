@@ -99,8 +99,14 @@ export interface ResultadoDaCompilacao {
   erro: string | null;
 }
 
+/** Uma notificação local que o app mostrou. */
+export interface NotificacaoDoFlutter { id: number; titulo: string; texto: string; visivel: boolean }
+
+/** A licença de notificar, do jeito que o `permission_handler` a devolve. */
+export type EstadoDaLicenca = 'nunca' | 'denied' | 'granted' | 'permanentlyDenied';
+
 export interface OpcoesDoApp {
-  aparelho?: Aparelho;
+  aparelho?: Moldura;
   orientacao?: Orientacao;
   disco?: Disco;
   rede?: boolean;
@@ -143,10 +149,16 @@ export class AppFlutter {
   telasVisitadas = new Set<string>();
   erroDeCompilacao: string | null = null;
   fechado = false;
-  aparelho: Aparelho;
+  aparelho: Moldura;
   orientacao: Orientacao;
   disco: Disco;
   rede: boolean;
+  /** A licença de notificar: é do aparelho, e sobrevive a fechar o app. */
+  licenca: EstadoDaLicenca = 'nunca';
+  /** Quantas vezes a caixa foi negada: no Android, a segunda negação não deixa perguntar de novo. */
+  private negacoes = 0;
+  notificacoes: NotificacaoDoFlutter[] = [];
+  private pedidoDeLicenca: FuturoDart | null = null;
   aviso: { widget: ObjetoDart } | null = null;
 
   private sessao: Executor | null = null;
@@ -183,6 +195,7 @@ export class AppFlutter {
     this.prefs = null;
     this.aviso = null;
     this.widgetRaiz = null;
+    this.pedidoDeLicenca = null;
     const c = compilarFlutter(this.pasta, this.principal);
     if (!c.ok) {
       this.erroDeCompilacao = c.erro;
@@ -200,7 +213,8 @@ export class AppFlutter {
     this.recolherSaida();
     if (!r.ok) { this.console.push({ tipo: 'erro', texto: r.erro }); return; }
     if (!this.widgetRaiz) {
-      this.console.push({ tipo: 'sistema', texto: 'O programa terminou sem chamar runApp: nada aparece na tela.' });
+      /* O `main` assíncrono espera o plugin antes do `runApp`: a tela monta quando ele chegar. */
+      if (this.sessao.proximoEvento === null) this.console.push({ tipo: 'sistema', texto: 'O programa terminou sem chamar runApp: nada aparece na tela.' });
       return;
     }
     this.raiz = this.montar(this.widgetRaiz, null, 'raiz', null);
@@ -310,6 +324,31 @@ export class AppFlutter {
       }
       case 'prefs.tirar': this.disco.delete(a[0] as string); return this.prometer(true, DEMORA_DO_DISCO);
       case 'prefs.limpar': this.disco.clear(); return this.prometer(true, DEMORA_DO_DISCO);
+      case 'permissao.estado': return this.prometer(this.licenca === 'nunca' ? 'denied' : this.licenca, 0);
+      case 'permissao.pedir': {
+        /* O `permission_handler` no Android devolve "negada para sempre" quando a linha não está no manifesto. */
+        const manifesto = this.pasta['android/app/src/main/AndroidManifest.xml'];
+        if (this.ehAndroid && manifesto !== undefined && !manifesto.includes('android.permission.POST_NOTIFICATIONS')) {
+          return this.prometer('permanentlyDenied', 0);
+        }
+        if (this.licenca === 'granted' || this.licenca === 'permanentlyDenied') return this.prometer(this.licenca, 0);
+        /* O iPhone pergunta uma vez só: negou, fica negado até os Ajustes. */
+        if (this.licenca === 'denied' && !this.ehAndroid) return this.prometer('permanentlyDenied', 0);
+        const f = new FuturoDart('String');
+        this.pedidoDeLicenca = f;
+        return f;
+      }
+      case 'permissao.ajustes': return this.prometer(true, 0);
+      case 'notif.inicializar': return this.prometer(true, 0);
+      case 'notif.mostrar': {
+        if (this.licenca === 'granted') {
+          const id = Number(a[0]);
+          this.notificacoes = this.notificacoes.filter(n => n.id !== id);
+          this.notificacoes.push({ id, titulo: a[1] === null ? '' : s.textoDe(a[1] ?? null), texto: a[2] === null ? '' : s.textoDe(a[2] ?? null), visivel: true });
+        }
+        return this.prometer(null, 0);
+      }
+      case 'notif.cancelar': this.notificacoes = []; return this.prometer(null, 0);
       case 'http.get': {
         const endereco = s.textoDe(a[0] ?? null);
         const f = new FuturoDart('Response');
@@ -769,7 +808,37 @@ export class AppFlutter {
     const r = s.avancar(ms);
     this.recolherSaida();
     if (!r.ok) this.console.push({ tipo: 'erro', texto: r.erro });
+    if (!this.raiz && this.widgetRaiz) this.raiz = this.montar(this.widgetRaiz, null, 'raiz', null);
     this.estabilizar();
+  }
+
+  private get ehAndroid(): boolean { return this.aparelho === 'android' || this.aparelho === 'tablet'; }
+
+  /** A caixa do sistema perguntando se o app pode notificar, esperando resposta. */
+  get pedindoLicenca(): boolean { return !!this.pedidoDeLicenca && this.rodando; }
+
+  /** Responder à caixa do sistema. */
+  responderLicenca(permitir: boolean) {
+    const f = this.pedidoDeLicenca;
+    const s = this.sessao;
+    if (!f || !s) return;
+    this.pedidoDeLicenca = null;
+    if (permitir) this.licenca = 'granted';
+    else {
+      this.negacoes++;
+      this.licenca = this.ehAndroid && this.negacoes < 2 ? 'denied' : 'permanentlyDenied';
+    }
+    s.completar(f, true, this.licenca);
+    this.avancar(0);
+  }
+
+  /** As faixas que estão aparecendo agora no alto da tela. */
+  get faixas(): NotificacaoDoFlutter[] { return this.notificacoes.filter(n => n.visivel); }
+
+  /** Tocar na faixa: ela some, e o app vem para a frente. */
+  tocarFaixa() {
+    for (const n of this.notificacoes) n.visivel = false;
+    if (this.fechado) this.abrir();
   }
 
   /** Quanto falta para o próximo evento marcado no relógio, se houver. */

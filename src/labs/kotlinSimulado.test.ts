@@ -60,6 +60,7 @@ export const CASOS_DE_COMPILACAO: CasoKotlin[] = [
   { nome: 'classe do pacote no tipo', fonte: `class Membro\n${main('    val m: Membro = 3')}`, erro: "clube.kt:3:21: error: initializer type mismatch: expected 'Membro', actual 'kotlin.Int'." },
   { nome: 'lambda com argumento errado', fonte: main('    val f = { x: Int -> x * 2 }\n    println(f("a"))'), erro: "clube.kt:3:15: error: argument type mismatch: actual type is 'kotlin.String', but 'kotlin.Int' was expected." },
   { nome: 'corpo de expressão do tipo errado', fonte: `fun f(): Int = "a"\n${main('')}`, erro: "clube.kt:1:16: error: return type mismatch: expected 'kotlin.Int', actual 'kotlin.String'." },
+  { nome: 'função suspensa fora de corrotina', fonte: `suspend fun ler(): Int = 1\n${main('    println(ler())')}`, erro: "clube.kt:3:13: error: suspend function 'suspend fun ler(): Int' should be called only from a coroutine or another suspend function." },
 ];
 
 /* Os programas inteiros que conferem o executor contra a JVM. */
@@ -89,6 +90,8 @@ export const CASOS_DE_EXECUCAO: CasoKotlin[] = [
   { nome: 'first da lista vazia', fonte: main('    val l = mutableListOf<Int>()\n    println(l.first())'), excecao: 'Exception in thread "main" java.util.NoSuchElementException: List is empty.' },
   { nome: 'require que falha', fonte: main('    val idade = -1\n    require(idade >= 0) { "idade negativa: $idade" }'), excecao: 'Exception in thread "main" java.lang.IllegalArgumentException: idade negativa: -1' },
   { nome: 'exceção do programa', fonte: 'class SemVaga(msg: String) : Exception(msg)\n' + main('    throw SemVaga("Tucano lotado")'), excecao: 'Exception in thread "main" SemVaga: Tucano lotado' },
+  { nome: 'suspend fun main e funções suspensas', fonte: 'suspend fun dobro(x: Int): Int = x * 2\nsuspend fun somar(a: Int, b: Int): Int {\n    val x = dobro(a)\n    return x + dobro(b)\n}\nsuspend fun main() {\n    println(somar(1, 2))\n    val total = if (somar(1, 1) > 3) "muito" else "pouco"\n    println(total)\n    for (i in 1..2) println(dobro(i))\n    println(listOf(dobro(5), somar(2, 3)))\n}\n', saida: '6\nmuito\n2\n4\n[10, 10]\n' },
+  { nome: 'exceção de função suspensa', fonte: 'suspend fun falha(): Int = throw IllegalStateException("sem vaga")\nsuspend fun main() {\n    try {\n        falha()\n    } catch (e: IllegalStateException) {\n        println("pegou: ${e.message}")\n    }\n    falha()\n}\n', excecao: 'Exception in thread "main" java.lang.IllegalStateException: sem vaga' },
 ];
 
 describe('o simulador de Kotlin roda o que o kotlinc roda', () => {

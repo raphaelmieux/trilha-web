@@ -6923,6 +6923,60 @@ Não há programa que se imite para isso.
 pelo motivo da CC-MB003: as travas do motor, a que clica, a do `swiftc` e a
 do Xcode as usam.
 
+**O aparelho dos três simuladores, para a CC-MB005.** A vereda de projeto
+pede um app que guarde no aparelho, busque dados de fora com um
+comportamento sem rede definido, use um recurso do aparelho e se adapte a
+dois tamanhos de tela — na plataforma que a pessoa escolher. O dono da
+plataforma escolheu as três e, como recurso, a **notificação**. Então os
+três hospedeiros ganharam o mesmo aparelho, cada um do jeito do sistema
+dele: o disco que sobrevive a fechar o app e some ao desinstalar, o modo
+avião, a licença de notificar com a caixa do sistema, a faixa no alto da
+tela, e o tablet (o iPad no iPhone). O relógio do aparelho anda com o da
+página nos três laboratórios, até o próximo evento marcado — a resposta da
+rede leva quase um segundo, e é nele que o "Carregando…" aparece.
+
+Os programas que conferem cada aparelho moram num arquivo próprio
+(`aparelhoIosDeExemplo.ts`, `aparelhoAndroidDeExemplo.ts`,
+`aparelhoFlutterDeExemplo.ts`), porque duas travas os leem: a do simulador e
+a do compilador de verdade no CI. A licença e os canais são do aparelho, e
+não do app: executar de novo não os apaga.
+
+**O Kotlin ganhou `suspend`, e o ponto de suspensão não tem palavra.** No
+Swift e no Dart quem pausa é o `await`, que se lê no texto; no Kotlin é toda
+chamada a função `suspend`, e só a análise sabe quais são
+(`Analise.suspensoes`). O executor percorre o corpo suspenso por gerador,
+como os outros dois, e espera os pontos de uma expressão antes de rodá-la —
+os de dentro dos argumentos antes da chamada. O `if`, o `when`, o `try`, o
+`?:` e o `&&` com suspensão dentro são percorridos pelo gerador, e não
+pré-avaliados, porque só um dos lados deles roda. Função anônima colada no
+lugar (`forEach`, `let`) não pausa no simulador, e a recusa diz que é limite
+do simulador, e não erro do Kotlin.
+
+Três decisões do Android erram calado se invertidas:
+
+- **a rede na thread da tela derruba o app** com
+  `NetworkOnMainThreadException`, como o Android faz: é por isso que o
+  `withContext(Dispatchers.IO)` existe, e um simulador que deixasse passar
+  ensinaria um código que quebra no primeiro celular;
+- **girar cancela a corrotina do `LaunchedEffect`** e a começa de novo — a
+  atividade morre na rotação —, e o `viewModelScope` só acaba com o
+  `ViewModel`. O trabalho cancelado não volta mais, e o que ele escreveria na
+  tela não escreve;
+- **a notificação falha de três jeitos, e só um avisa**: sem ícone pequeno o
+  app cai com `IllegalArgumentException`; sem canal ela some com uma linha de
+  `NotificationService` no Logcat; sem a licença ela some calada. A caixa da
+  licença de notificar tem dois botões, porque no Android 13 ela não tem "só
+  desta vez".
+
+No Flutter a licença vem do `permission_handler` e a notificação do
+`flutter_local_notifications`, que cria o canal sozinho. No pacote de
+verdade `request()` e `isGranted` são extensões; aqui são membros, que se
+escrevem igual. O Android pergunta duas vezes e o iPhone uma; e, com o
+manifesto no projeto, a linha de `POST_NOTIFICATIONS` que falta devolve
+"negada para sempre" sem perguntar — é o que o pacote de verdade faz. O
+`main` assíncrono, que espera o plugin antes do `runApp`, monta a tela quando
+o `runApp` chega.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7536,6 +7590,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/exemplosDeSwift.test.ts` | exemplo de Swift da teoria, ou referência de console, que o simulador ou o `swiftc` escrevem diferente da lição |
 | `src/curriculum/exemplosDeSwiftUI.test.ts` | exemplo de SwiftUI da teoria que não compila, que cai, ou cuja tela não mostra o que a lição diz |
 | `src/labs/swiftuiDeVerdade.test.ts` | referência, modelo ou exemplo que o Xcode recusa, ou programa que o simulador recusa com outro erro ou que o Xcode aceita |
+| `src/labs/appIos.test.ts` | `@AppStorage` que some ao fechar o app, notificação que chega sem licença ou com faixa por cima do app aberto, ou iPad compacto na largura |
+| `src/labs/appAndroid.test.ts` | rede chamada da thread da tela sem derrubar o app, `delay` que congela, `LaunchedEffect` que sobrevive à rotação, ou notificação que aparece sem licença |
+| `src/labs/appFlutter.test.ts` | licença perguntada de novo depois de negada para sempre, manifesto sem a linha que não nega, ou tablet estreito |
+| `src/labs/kotlinSimulado.test.ts` | função suspensa chamada de onde o `kotlinc` recusa, ou `suspend fun main` que escreve diferente da JVM |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

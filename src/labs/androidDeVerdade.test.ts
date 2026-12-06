@@ -4,6 +4,7 @@ import { compilarAndroid, MANIFESTO, GRADLE } from './appAndroid';
 import { LICOES_DA_CC_MB003, ATIVIDADE, projetoDoExemplo, type LicaoDaCcMb003 } from './metasDaCcMb003';
 import { contextoDaReferencia } from './referenciasDaCcMb003';
 import { VEREDAS, licoesDaVereda } from '../curriculum/veredas';
+import * as APARELHO from './aparelhoAndroidDeExemplo';
 
 /*
   O Android da CC-MB003 conferido contra o Android de verdade, no CI.
@@ -97,6 +98,8 @@ describe('o Android de verdade', () => {
       ...ANDROID.filter(l => !LICOES_DA_CC_MB003[l].assistente)
         .map(l => [`modelo de ${l}`, soOKotlin(LICOES_DA_CC_MB003[l].arquivos)] as [string, ProgramaAndroid]),
       ...exemplos.map(t => [`exemplo ${t.id}`, { [ATIVIDADE]: t.exemplo! }] as [string, ProgramaAndroid]),
+      /* O aparelho: corrotinas, rede, JSON, notificação e largura, escritos à mão nas bibliotecas do simulador. */
+      ...Object.entries(APARELHO).map(([n, fonte]) => [`o aparelho: ${n}`, { [ATIVIDADE]: fonte }] as [string, ProgramaAndroid]),
     ];
     const r = compilarNoAndroid(bons.map(([, p]) => p));
     const diferencas: string[] = [];
