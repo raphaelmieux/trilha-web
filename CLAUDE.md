@@ -6353,6 +6353,20 @@ teoria diz isso com essas palavras. A chamada entra **na mesma linha**, para o
 número do erro continuar batendo com o que a pessoa vê, e lê cada variável sem
 estourar a zona morta de um `let` ainda não declarado.
 
+**Esperar é esperar a página terminar, e não um número de milissegundos.**
+O passo `esperar` do bastidor esperava a rede e mais uns dez milissegundos. A
+troca de rota do roteador é uma transição, e o React a desenha em fatias —
+cada uma um `setTimeout` de zero no jsdom e uma mensagem de `MessageChannel`
+no navegador —, com a tela nova entrando só na última. Com a máquina ocupada
+as fatias demoram, e a leitura pegava a tela de antes: o `ci.yml` de `main`
+reprovou a CC-FE007 com "A tela do evento mudou", com a página certa e um
+merge que só trazia imagens. É flake só na aparência: num computador lento
+do clube, o "Conferir" diria o mesmo à pessoa. O bastidor conta o
+`setTimeout` curto que a página agenda (até 4 ms) e as mensagens que ela
+manda por `MessagePort`, e `assentar` espera os dois acabarem, com o mesmo
+teto de três segundos. Os temporizadores do próprio bastidor usam o
+`setTimeout` de antes da troca, senão a espera contaria a si mesma.
+
 **A setinha de escolher fica em toda guia**, como no navegador: escolher na
 página é o caminho mais curto até Elementos, e quem está no Console não deveria
 precisar abri-la antes. Ela nasceu só na guia Elementos, e o roteiro no
@@ -7488,6 +7502,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/laboratoriosDeJavascript.test.ts` | laboratório da CC-FE003 que abre verde, que a solução não fecha, ou que o Node faria diferente |
 | `src/curriculum/laboratoriosDeJavascript.test.ts` | var esquecido, reduce sem inicial ou JSON sem recuo passando com a saída certa |
 | `src/components/LaboratorioDeJavascript.test.tsx` | terminal sem o comando, JSON gravado que não aparece na lateral, ou lista que não envelhece |
+| `src/labs/paginaViva.test.ts` | `esperar` que lê a página antes de o trabalho curto que ela agendou acabar, ou que espera o temporizador longo |
 | `src/labs/brasilApiGuardada.test.ts` | cópia da BrasilAPI divergindo da resposta gravada: feriado móvel na data errada, estado fora da ordem, ou ano fora do intervalo sem o 404 |
 | `src/labs/paginaViva.test.ts` | script que perde o `defer` ou muda de lugar ao ser embutido, ou parada que muda o número da linha |
 | `src/labs/metasDaCcFe004.test.ts` | meta da CC-FE004 que abre verde, que a solução não fecha, ou que o número decorado passa sem a variante |
