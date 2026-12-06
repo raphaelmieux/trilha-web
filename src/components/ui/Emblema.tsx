@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Award, CheckCircle2, Circle, Lock } from 'lucide-react';
+import { caminhoDoEmblema } from '../../lib/arteDoEmblema';
 
 /**
  * The specialty emblem, shown at the size it deserves.
@@ -112,7 +113,7 @@ export default function Emblema({
         }}
       >
         <img
-          src={`${import.meta.env.BASE_URL}assets/specialties/${code}.png`}
+          src={`${import.meta.env.BASE_URL}${caminhoDoEmblema(code)}`}
           alt={`Emblema de ${code}`}
           /* A arte é o próprio medalhão e vai até a borda da moldura; `contain`
              a mantém inteira mesmo se um arquivo novo vier fora de proporção. */
