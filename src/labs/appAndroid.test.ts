@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { AppAndroid, MANIFESTO, GRADLE, lerManifesto, type ProjetoAndroid } from './appAndroid';
+import { AppAndroid, compilarAndroid, MANIFESTO, GRADLE, lerManifesto, type ProjetoAndroid } from './appAndroid';
 import { problemasDaBiblioteca } from './kotlinAnalisador';
 import { BIBLIOTECAS_ANDROID } from './bibliotecasAndroid';
 import { bibliotecasDoKotlin } from './kotlinSimulado';
@@ -558,5 +558,72 @@ describe('o aparelho do Android', () => {
     const deitado = abrir(ARRANJO_ANDROID);
     deitado.girar();
     expect(deitado.textos()).toContain('Duas colunas');
+  });
+
+  it('o BackHandler ligado troca de tela em vez de fechar o app, e sem ele o voltar fecha', () => {
+    const fonte = `package br.clube.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.setContent
+import androidx.compose.material3.Button
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { Tela() }
+    }
+}
+
+@Composable
+fun Tela() {
+    var tela by remember { mutableStateOf("lista") }
+    BackHandler(enabled = tela != "lista") { tela = "lista" }
+    if (tela == "lista") Button(onClick = { tela = "detalhe" }) { Text("Abrir") } else Text("Detalhe")
+}
+`;
+    const app = new AppAndroid({ [MANIFESTO]: manifesto(), [GRADLE]: GRADLE_PADRAO, [CAMINHO]: fonte });
+    app.abrir();
+    app.tocar(app.acharTocavel('Abrir')!);
+    expect(app.textos()).toContain('Detalhe');
+    app.voltar();
+    expect(app.estado).toBe('aberto');
+    expect(app.textos()).toContain('Abrir');
+    app.voltar();
+    expect(app.estado).toBe('fechado');
+  });
+
+  it('o weight vale dentro da Row sem import, e o import dele não existe', () => {
+    const comImport = (linha: string) => `package br.clube.app
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Modifier
+${linha}
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent { Tela() }
+    }
+}
+
+@Composable
+fun Tela() {
+    Row {
+        Text("Lista", modifier = Modifier.weight(1f))
+        Text("Feriado", modifier = Modifier.weight(1f))
+    }
+}
+`;
+    const projetoCom = (linha: string) => ({ [MANIFESTO]: manifesto(), [GRADLE]: GRADLE_PADRAO, [CAMINHO]: comImport(linha) });
+    expect(compilarAndroid(projetoCom('')).erro).toBeNull();
+    expect(compilarAndroid(projetoCom('import androidx.compose.foundation.layout.weight\n')).erro).toMatch(/unresolved reference 'weight'/);
   });
 });

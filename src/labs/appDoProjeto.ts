@@ -1,4 +1,6 @@
-import { AppFlutter, compilarFlutter, type Orientacao } from './appFlutter';
+import { AppFlutter, compilarFlutter, type NoDeTela, type Orientacao } from './appFlutter';
+import { AppAndroid, compilarAndroid } from './appAndroid';
+import { AppIos, errosDeCompilacao, SIMULADORES } from './appIos';
 
 /**
  * O aplicativo do projeto da CC-MB005, visto do mesmo jeito nas três
@@ -151,6 +153,154 @@ export function abrirNoFlutter(pasta: Record<string, string>, opcoes: OpcoesDoPr
   });
   if (!app.rodando) return null;
   const p = new FlutterDoProjeto(app);
+  p.esperar(0);
+  return p;
+}
+
+/* ── Android ─────────────────────────────────────────────────────────────── */
+
+const nosAbaixo = (n: NoDeTela | null | undefined): NoDeTela[] => {
+  if (!n) return [];
+  return [n, ...Object.values(n.filhos).flatMap(f => (Array.isArray(f) ? f : f ? [f] : [])).flatMap(nosAbaixo)];
+};
+
+class AndroidDoProjeto implements AppDoProjeto {
+  constructor(private app: AppAndroid) {}
+
+  textos() { return this.app.estado === 'aberto' ? this.app.textos() : []; }
+
+  titulo() {
+    const barra = nosAbaixo(this.app.arvore()).find(n => n.tipo === 'AppBar');
+    const t = barra ? nosAbaixo(barra.filhos.title as NoDeTela | null).find(n => n.tipo === 'Text') : null;
+    return t ? String(t.props.texto) : null;
+  }
+
+  tocar(texto: string, ordem = 0) {
+    if (this.app.estado !== 'aberto') return false;
+    const alvo = this.app.tocaveis().filter(t => t.texto.includes(texto))[ordem];
+    if (!alvo) return false;
+    this.app.tocar(alvo.id);
+    this.esperar(DEPOIS_DO_GESTO);
+    return true;
+  }
+
+  campo(rotulo: string) {
+    if (this.app.estado !== 'aberto') return null;
+    return this.app.campos().find(c => c.rotulo === rotulo)?.valor ?? null;
+  }
+
+  digitar(rotulo: string, texto: string) {
+    const c = this.app.estado === 'aberto' ? this.app.campos().find(x => x.rotulo === rotulo) : undefined;
+    if (!c) return false;
+    this.app.digitar(c.id, texto);
+    this.esperar(DEPOIS_DO_GESTO);
+    return true;
+  }
+
+  voltar() { this.app.voltar(); this.esperar(DEPOIS_DO_GESTO); }
+  girar() { this.app.girar(); this.esperar(DEPOIS_DO_GESTO); }
+  esperar(ms: number) { this.app.passarTempo(ms); }
+  fecharEAbrir() { this.app.fecharApp(); this.app.abrir(); this.esperar(0); }
+  inicio() { this.app.inicio(); }
+  get rede() { return this.app.rede; }
+  set rede(v: boolean) { this.app.rede = v; }
+  carregando() { return nosAbaixo(this.app.arvore()).some(n => n.tipo === 'CircularProgressIndicator' || n.tipo === 'LinearProgressIndicator'); }
+  pedindoLicenca() { return this.app.dialogo?.k === 'permissao'; }
+  responderLicenca(permitir: boolean) { this.app.responderPermissao(permitir ? 'durante' : 'negar'); this.esperar(DEPOIS_DO_GESTO); }
+  notificacoes() { return this.app.notificacoes.map(n => ({ titulo: n.titulo, texto: n.texto })); }
+
+  quebrou() {
+    if (this.app.estado === 'travou' || this.app.dialogo?.k === 'parou') {
+      return this.app.logcat.filter(l => l.nivel === 'E').map(l => l.texto).join('\n') || 'O aplicativo parou.';
+    }
+    if (this.app.estado !== 'aberto') return 'O aplicativo não está aberto.';
+    return null;
+  }
+}
+
+export function abrirNoAndroid(projeto: Record<string, string>, opcoes: OpcoesDoProjeto = {}): AppDoProjeto | null {
+  if (!compilarAndroid(projeto).ok) return null;
+  const app = new AppAndroid(projeto, {
+    aparelho: opcoes.tela === 'tablet' ? 'tablet' : 'android',
+    orientacao: opcoes.orientacao,
+    rede: opcoes.rede ?? true,
+  });
+  app.abrir();
+  /* Só não abre quem não compila. O app que cai ao abrir é uma resposta que a tarefa lê, pelo `quebrou`. */
+  if (app.erroDeCompilacao) return null;
+  const p = new AndroidDoProjeto(app);
+  p.esperar(0);
+  return p;
+}
+
+/* ── iPhone ──────────────────────────────────────────────────────────────── */
+
+class IosDoProjeto implements AppDoProjeto {
+  constructor(private app: AppIos) {}
+
+  textos() { return this.app.textos(); }
+
+  titulo() {
+    const pilhas = nosAbaixo(this.app.arvore()).filter(n => n.tipo === 'Pilha');
+    const t = pilhas[pilhas.length - 1]?.props.titulo;
+    return typeof t === 'string' ? t : null;
+  }
+
+  tocar(texto: string, ordem = 0) {
+    if (this.app.estado !== 'aberto') return false;
+    const alvo = this.app.tocaveis().filter(t => t.texto.includes(texto))[ordem];
+    if (!alvo) return false;
+    this.app.tocar(alvo.id);
+    this.esperar(DEPOIS_DO_GESTO);
+    return true;
+  }
+
+  private achar(rotulo: string) { return nosAbaixo(this.app.arvore()).find(n => n.tipo === 'TextField' && n.props.placeholder === rotulo) ?? null; }
+
+  campo(rotulo: string) {
+    const n = this.achar(rotulo);
+    return n ? String(n.props.valor ?? '') : null;
+  }
+
+  digitar(rotulo: string, texto: string) {
+    const n = this.achar(rotulo);
+    if (!n) return false;
+    this.app.digitar(n.id, texto);
+    this.esperar(DEPOIS_DO_GESTO);
+    return true;
+  }
+
+  voltar() { this.app.voltar(); this.esperar(DEPOIS_DO_GESTO); }
+  girar() { this.app.girar(); this.esperar(DEPOIS_DO_GESTO); }
+  esperar(ms: number) { this.app.passarTempo(ms); }
+  fecharEAbrir() { this.app.encerrar(); this.app.abrir(); this.esperar(0); }
+  inicio() { this.app.inicio(); }
+  get rede() { return this.app.rede; }
+  set rede(v: boolean) { this.app.rede = v; }
+  carregando() { return nosAbaixo(this.app.arvore()).some(n => n.tipo === 'ProgressView'); }
+  pedindoLicenca() { return this.app.pedindoLicenca; }
+  responderLicenca(permitir: boolean) { this.app.responderLicenca(permitir); this.esperar(DEPOIS_DO_GESTO); }
+  notificacoes() { return this.app.entregues.map(n => ({ titulo: n.titulo, texto: n.corpo })); }
+
+  quebrou() {
+    if (this.app.queda) return this.app.queda.mensagem;
+    if (this.app.estado === 'fechado') return 'O aplicativo não está aberto.';
+    return null;
+  }
+}
+
+/** O iPad é o tablet do iPhone: largura regular, como o tablet do Android tem 800 de largura. */
+const IPAD = SIMULADORES.find(s => s.startsWith('iPad'))!;
+
+export function abrirNoIphone(arquivos: Record<string, string>, opcoes: OpcoesDoProjeto = {}): AppDoProjeto | null {
+  if (errosDeCompilacao(arquivos).length) return null;
+  const app = new AppIos(arquivos, {
+    simulador: opcoes.tela === 'tablet' ? IPAD : SIMULADORES[0],
+    orientacao: opcoes.orientacao,
+    rede: opcoes.rede ?? true,
+  });
+  app.abrir();
+  const p = new IosDoProjeto(app);
   p.esperar(0);
   return p;
 }

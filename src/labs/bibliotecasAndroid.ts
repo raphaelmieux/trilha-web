@@ -193,6 +193,8 @@ open class ComponentActivity : Activity()
 const ACTIVITY_COMPOSE = `package androidx.activity.compose
 
 @N("atv.setContent") external fun ComponentActivity.setContent(content: @Composable () -> Unit): Unit
+/** O botão voltar do sistema, ligado enquanto enabled: o último BackHandler ligado na tela responde, e a atividade só fecha sem nenhum. */
+@Composable @N("compose.BackHandler") external fun BackHandler(enabled: Boolean = true, onBack: () -> Unit): Unit
 @Composable @N("lancador.lembrar") external fun <I, O> rememberLauncherForActivityResult(contract: ActivityResultContract<I, O>, onResult: (O) -> Unit): ManagedActivityResultLauncher<I, O>
 `;
 
@@ -511,6 +513,15 @@ class ValorDeArranjo(val nome: String, val espaco: Double) : Arrangement.Horizon
 @N("mod.size") external fun Modifier.size(size: Dp): Modifier
 @N("mod.width") external fun Modifier.width(width: Dp): Modifier
 @N("mod.height") external fun Modifier.height(height: Dp): Modifier
+`;
+
+/* O `weight` é membro do `RowScope` e do `ColumnScope` no Compose: vale dentro de `Row` e de `Column` sem `import`, e não há
+   `import androidx.compose.foundation.layout.weight` que compile. Aqui ele mora num pacote que todo arquivo enxerga e ninguém
+   importa — é a simplificação declarada no topo, de valer também fora deles. */
+const ESCOPOS = `package androidx.compose.escopo
+
+import androidx.compose.ui.Modifier
+
 @N("mod.weight") external fun Modifier.weight(weight: Float): Modifier
 `;
 
@@ -596,6 +607,9 @@ object MaterialTheme {
 @Composable @N("comp.AlertDialog") external fun AlertDialog(onDismissRequest: () -> Unit, confirmButton: @Composable () -> Unit, modifier: Modifier = Modifier, dismissButton: (@Composable () -> Unit)? = null, title: (@Composable () -> Unit)? = null, text: (@Composable () -> Unit)? = null): Unit
 `;
 
+/** Os pacotes que todo arquivo enxerga sem `import`, por serem membros de escopo no Compose de verdade. */
+export const PACOTES_DE_ESCOPO = ['androidx.compose.escopo'];
+
 /** Os arquivos da biblioteca do Android, pelo pacote que declaram. */
 export const BIBLIOTECAS_ANDROID: Record<string, string> = {
   'android.os': OS,
@@ -621,6 +635,7 @@ export const BIBLIOTECAS_ANDROID: Record<string, string> = {
   'androidx.lifecycle': LIFECYCLE,
   'androidx.lifecycle.viewmodel.compose': VIEWMODEL_COMPOSE,
   'androidx.compose.runtime': RUNTIME,
+  'androidx.compose.escopo': ESCOPOS,
   'androidx.compose.runtime.saveable': SALVAVEL,
   'androidx.compose.ui': UI,
   'androidx.compose.ui.unit': UNIDADES,

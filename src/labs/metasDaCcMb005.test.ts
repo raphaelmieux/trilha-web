@@ -14,7 +14,7 @@ import type { PlataformaMobile } from './appDoProjeto';
   mesmas nas três, e o que muda é o simulador que as responde.
 */
 
-const PLATAFORMAS: PlataformaMobile[] = ['flutter'];
+const PLATAFORMAS: PlataformaMobile[] = ['flutter', 'android', 'ios'];
 
 describe.each(PLATAFORMAS)('os laboratórios da CC-MB005 em %s', plataforma => {
   it.each(LICOES_DE_APP)('%s: nenhuma tarefa abre verde', licao => {
@@ -34,7 +34,7 @@ describe.each(PLATAFORMAS)('os laboratórios da CC-MB005 em %s', plataforma => {
 
   it('toda tarefa tem passo a passo na plataforma', () => {
     for (const licao of LICOES_DE_APP) {
-      for (const m of METAS_DA_CC_MB005[licao]) expect(m.passos[plataforma]?.length, `${licao}/${m.id}`).toBeGreaterThan(0);
+      for (const m of METAS_DA_CC_MB005[licao]) expect(m.passos[plataforma].length, `${licao}/${m.id}`).toBeGreaterThan(0);
     }
   });
 });

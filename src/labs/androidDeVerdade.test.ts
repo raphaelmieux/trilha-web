@@ -5,6 +5,8 @@ import { LICOES_DA_CC_MB003, ATIVIDADE, projetoDoExemplo, type LicaoDaCcMb003 } 
 import { contextoDaReferencia } from './referenciasDaCcMb003';
 import { VEREDAS, licoesDaVereda } from '../curriculum/veredas';
 import * as APARELHO from './aparelhoAndroidDeExemplo';
+import { ETAPAS_DO_APP } from './saidasDoClubeFlutter';
+import { projetoAndroidDaEtapa } from './saidasDoClubeAndroid';
 
 /*
   O Android da CC-MB003 conferido contra o Android de verdade, no CI.
@@ -100,6 +102,8 @@ describe('o Android de verdade', () => {
       ...exemplos.map(t => [`exemplo ${t.id}`, { [ATIVIDADE]: t.exemplo! }] as [string, ProgramaAndroid]),
       /* O aparelho: corrotinas, rede, JSON, notificação e largura, escritos à mão nas bibliotecas do simulador. */
       ...Object.entries(APARELHO).map(([n, fonte]) => [`o aparelho: ${n}`, { [ATIVIDADE]: fonte }] as [string, ProgramaAndroid]),
+      /* As Saídas do clube, da CC-MB005: cada etapa, com o BackHandler e o weight sem import. */
+      ...ETAPAS_DO_APP.map(e => [`as saídas, etapa ${e}`, soOKotlin(projetoAndroidDaEtapa(e))] as [string, ProgramaAndroid]),
     ];
     const r = compilarNoAndroid(bons.map(([, p]) => p));
     const diferencas: string[] = [];

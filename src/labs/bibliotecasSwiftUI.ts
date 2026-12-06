@@ -304,6 +304,7 @@ extension View {
     func onAppear(perform acao: (() -> Void)? = nil) -> some View
     func onDisappear(perform acao: (() -> Void)? = nil) -> some View
     func task(_ acao: @escaping () async -> Void) -> some View
+    func id<ID: Hashable>(_ id: ID) -> some View
     func onTapGesture(perform acao: @escaping () -> Void) -> some View
     func disabled(_ desligado: Bool) -> some View
     func buttonStyle(_ estilo: some PrimitiveButtonStyle) -> some View
