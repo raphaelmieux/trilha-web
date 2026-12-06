@@ -29,6 +29,7 @@ protocol Error {}
 protocol Decodable {}
 protocol Encodable {}
 protocol Codable: Decodable, Encodable {}
+protocol ExpressibleByArrayLiteral {}
 
 struct Int: Hashable, Comparable, CustomStringConvertible, Sendable {
     init(_ v: Int)
@@ -295,6 +296,39 @@ class UserDefaults {
     func stringArray(forKey chave: String) -> [String]?
     func data(forKey chave: String) -> Data?
     func removeObject(forKey chave: String)
+}
+`,
+  UserNotifications: `
+/** O que o app pede ao pedir licença para notificar: escreve-se como lista, \`[.alert, .sound]\`. */
+struct UNAuthorizationOptions: ExpressibleByArrayLiteral {
+    static var alert: UNAuthorizationOptions { get }
+    static var sound: UNAuthorizationOptions { get }
+    static var badge: UNAuthorizationOptions { get }
+}
+
+class UNUserNotificationCenter {
+    static func current() -> UNUserNotificationCenter
+    func requestAuthorization(options: UNAuthorizationOptions) async throws -> Bool
+    func add(_ pedido: UNNotificationRequest) async throws
+    func removeAllPendingNotificationRequests()
+}
+
+class UNNotificationContent {}
+
+class UNMutableNotificationContent: UNNotificationContent {
+    init()
+    var title: String
+    var body: String
+}
+
+class UNNotificationTrigger {}
+
+class UNTimeIntervalNotificationTrigger: UNNotificationTrigger {
+    init(timeInterval: Double, repeats: Bool)
+}
+
+class UNNotificationRequest {
+    init(identifier: String, content: UNNotificationContent, trigger: UNNotificationTrigger?)
 }
 `,
 };

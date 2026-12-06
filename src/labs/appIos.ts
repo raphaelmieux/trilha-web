@@ -1,6 +1,6 @@
 import type { NoDeTela, Orientacao } from './appFlutter';
 import { compilarSwift, problemaNoTerminal, ordenarProblemas, type Leitura } from './swiftSimulado';
-import { Executor, Falha, SemFim, NIL, copiar, chave, type Valor, type Obj, type Fn, type Lista, type Estado, type Ligacao, type Nativo } from './swiftExecucao';
+import { Executor, Falha, Futuro, SemFim, NIL, copiar, chave, type Valor, type Obj, type Fn, type Lista, type Estado, type Ligacao, type Nativo } from './swiftExecucao';
 import type { InfoDeTipo } from './swiftAnalisador';
 import { BIBLIOTECA_SWIFTUI } from './bibliotecasSwiftUI';
 import { linhaEColuna } from './swiftLexico';
@@ -31,7 +31,13 @@ import { linhaEColuna } from './swiftLexico';
 
 export const PRODUTO = 'Clube';
 
-export const SIMULADORES = ['iPhone 16', 'iPhone 16 Pro', 'iPhone SE (3rd generation)'] as const;
+export const SIMULADORES = ['iPhone 16', 'iPhone 16 Pro', 'iPhone SE (3rd generation)', 'iPad (10th generation)'] as const;
+
+/** A moldura do simulador escolhido: o iPad é outra tela, e é o segundo tamanho do requisito de adaptar. */
+export const molduraDoSimulador = (s: string): 'iphone' | 'ipad' => (s.startsWith('iPad') ? 'ipad' : 'iphone');
+
+/** Uma notificação: agendada pelo app, entregue pelo sistema. */
+export interface Notificacao { titulo: string; corpo: string; quando: number; visivel?: boolean }
 
 export type EstadoDoApp = 'fechado' | 'aberto' | 'fundo';
 
@@ -179,7 +185,7 @@ function nativosDoSwiftUI(): Record<string, Nativo> {
     'background(_:)', 'tint(_:)', 'frame(width:height:alignment:)', 'frame(maxWidth:maxHeight:alignment:)', 'opacity(_:)',
     'cornerRadius(_:)', 'multilineTextAlignment(_:)', 'navigationTitle(_:)', 'onAppear(perform:)', 'onDisappear(perform:)',
     'onTapGesture(perform:)', 'disabled(_:)', 'buttonStyle(_:)', 'listStyle(_:)', 'monospacedDigit()', 'alert(_:isPresented:actions:)',
-    'imageScale(_:)',
+    'imageScale(_:)', 'task(_:)',
   ];
   for (const m of mods) n[`View.${m}`] = (s, args) => tela('Mod', {}, { base: s, mod: { nome: m, args } });
   return n;
@@ -193,11 +199,14 @@ interface EntradaDaPilha { link: string; destino: Fn | Valor }
 
 interface Cache { assinatura: string; corpo: Valor; sujo: boolean; observados: Set<Obj> }
 
-interface Ciclo { acao: Fn | null; qual: 'aparece' | 'some' }
+interface Ciclo { acao: Fn | null; qual: 'aparece' | 'some' | 'tarefa' }
 
 export interface OpcoesDoIos {
   orientacao?: Orientacao;
   simulador?: string;
+  /** O \`UserDefaults\` do aparelho: sobrevive a fechar o app, e só some ao desinstalar. */
+  disco?: Map<string, Valor>;
+  rede?: boolean;
 }
 
 export class AppIos {
@@ -222,10 +231,24 @@ export class AppIos {
   private arvoreAtual: NoDeTela | null = null;
   private sujoGeral = true;
   private redesenhando = false;
+  disco: Map<string, Valor>;
+  private comRede: boolean;
+  /** A licença de notificar: o iOS pergunta uma vez, e a resposta fica até desinstalar. */
+  permissaoDeNotificar: 'nunca' | 'permitida' | 'negada' = 'nunca';
+  /** As notificações que o sistema guarda, e que chegam mesmo com o app fechado. */
+  agendadas: Notificacao[] = [];
+  /** As que já chegaram: \`visivel\` diz se a faixa apareceu — com o app aberto, sem quem a mostre, ela não aparece. */
+  entregues: Notificacao[] = [];
+  /** O pedido de licença esperando a resposta de quem segura o aparelho. */
+  private pedidoDeLicenca: Futuro | null = null;
+  /** O relógio do aparelho: anda com o app aberto e com ele fechado. */
+  private base = 0;
 
   constructor(public arquivos: Record<string, string>, opcoes: OpcoesDoIos = {}) {
     this.orientacao = opcoes.orientacao ?? 'retrato';
     this.simulador = opcoes.simulador ?? SIMULADORES[0];
+    this.disco = opcoes.disco ?? new Map();
+    this.comRede = opcoes.rede ?? true;
     this.leitura = compilarIos(arquivos);
     if (this.leitura.problemas.length) this.erroDeCompilacao = errosDeCompilacao(arquivos).join('\n');
   }
@@ -245,8 +268,12 @@ export class AppIos {
     this.corpos.clear();
     this.estado = 'aberto';
     const analise = this.leitura.analise!;
-    this.ex = new Executor(analise, this.leitura.arquivos, { nativos: nativosDoSwiftUI(), modulo: PRODUTO, passos: 3_000_000 });
+    this.ex = new Executor(analise, this.leitura.arquivos, { nativos: { ...nativosDoSwiftUI(), ...this.nativosDoAparelho() }, modulo: PRODUTO, passos: 3_000_000 });
     this.ex.aoMudar = o => this.mudou(o);
+    this.ex.disco = this.disco;
+    this.ex.semRede = !this.comRede;
+    this.ex.ambiente = chave => this.ambiente(chave);
+    this.pedidoDeLicenca = null;
     this.protegido(() => {
       this.ex!.prepararGlobais();
       const main = acharMain(this.leitura)!;
@@ -254,14 +281,171 @@ export class AppIos {
       const corpo = this.ex!.lerProp(app as Obj, this.ex!.propNoTipo(main, 'body')!, { arquivo: main.arquivo });
       this.raiz = corpo;
     });
+    this.assentar();
+  }
+
+  /** A rede do aparelho: o modo avião do simulador. */
+  get rede(): boolean { return this.comRede; }
+  set rede(v: boolean) {
+    this.comRede = v;
+    if (this.ex) this.ex.semRede = !v;
+  }
+
+  /** Desinstalar: o disco e as permissões vão embora junto com o app. */
+  desinstalar() {
+    this.encerrar();
+    this.disco.clear();
+    this.permissaoDeNotificar = 'nunca';
+    this.agendadas = [];
+    this.entregues = [];
+  }
+
+  /** O que o \`@Environment\` responde: o iPad é regular nos dois sentidos; o iPhone deitado é compacto na altura. */
+  private ambiente(chave: string): Valor {
+    const t = this.leitura.analise?.tipos.get('UserInterfaceSizeClass');
+    if (!t) return NIL;
+    const caso = (nome: string): Valor => ({ k: 'caso', tipo: t, nome, assoc: [] });
+    const ipad = molduraDoSimulador(this.simulador) === 'ipad';
+    if (chave === 'horizontalSizeClass') return caso(ipad ? 'regular' : 'compact');
+    if (chave === 'verticalSizeClass') return caso(!ipad && this.orientacao === 'paisagem' ? 'compact' : 'regular');
+    return NIL;
+  }
+
+  /** A hora do aparelho, em milissegundos desde que ele ligou. */
+  get agora(): number { return this.base + (this.ex?.relogio ?? 0); }
+
+  /**
+   * Quanto falta para o aparelho ter o que fazer: o próximo temporizador do
+   * app aberto, ou a próxima notificação — que chega mesmo com o app fechado.
+   * O laboratório dorme até lá; `null` é nada marcado.
+   */
+  get proximoEvento(): number | null {
+    const candidatos: number[] = [];
+    if (this.ex && this.estado !== 'fechado') {
+      const t = this.ex.proximoTemporizador;
+      if (t !== null) candidatos.push(t);
+    }
+    for (const n of this.agendadas) candidatos.push(Math.max(0, n.quando - this.agora));
+    return candidatos.length ? Math.min(...candidatos) : null;
+  }
+
+  /** A caixa do sistema perguntando se o app pode notificar, esperando resposta. */
+  get pedindoLicenca(): boolean { return !!this.pedidoDeLicenca && this.estado === 'aberto'; }
+
+  /** A faixa que aparece no alto quando a notificação chega com o app fora da tela. */
+  get faixas(): Notificacao[] { return this.entregues.filter(n => n.visivel); }
+
+  /** Responder à caixa do sistema que pede licença para notificar. */
+  responderLicenca(permitir: boolean) {
+    const f = this.pedidoDeLicenca;
+    if (!f || !this.ex) return;
+    this.pedidoDeLicenca = null;
+    this.permissaoDeNotificar = permitir ? 'permitida' : 'negada';
+    this.ex.completar(f, true, permitir);
+    this.assentar();
+  }
+
+  /** Nos Ajustes do iPhone: a única volta depois de negar, porque o app não pode perguntar de novo. */
+  ajustarLicenca(permitir: boolean) { if (this.permissaoDeNotificar !== 'nunca') this.permissaoDeNotificar = permitir ? 'permitida' : 'negada'; }
+
+  /** Tocar na faixa abre o app. */
+  tocarFaixa() {
+    for (const n of this.entregues) n.visivel = false;
+    if (this.estado === 'fundo') this.voltarDoFundo(); else if (this.estado === 'fechado') this.abrir();
+  }
+
+  private entregarVencidas() {
+    const agora = this.agora;
+    const vencidas = this.agendadas.filter(n => n.quando <= agora);
+    if (!vencidas.length) return;
+    this.agendadas = this.agendadas.filter(n => n.quando > agora);
+    for (const n of vencidas) {
+      if (this.permissaoDeNotificar !== 'permitida') continue;
+      /* Com o app na frente, o iOS só mostra a faixa se o app tiver quem a mostre — e o modelo não tem. */
+      this.entregues.push({ ...n, visivel: this.estado !== 'aberto' });
+    }
+  }
+
+  private nativosDoAparelho(): Record<string, Nativo> {
+    const objeto = (tipo: string, dados: Record<string, unknown>): Obj => {
+      const o = this.ex!.novoObjeto(this.leitura.analise!.tipos.get(tipo)!);
+      o.dados = dados;
+      return o;
+    };
+    return {
+      'UNUserNotificationCenter.current()': () => objeto('UNUserNotificationCenter', {}),
+      'UNAuthorizationOptions.alert': () => 'alert',
+      'UNAuthorizationOptions.sound': () => 'sound',
+      'UNAuthorizationOptions.badge': () => 'badge',
+      'UNUserNotificationCenter.requestAuthorization(options:)': (_s, _a, ex) => {
+        if (this.permissaoDeNotificar !== 'nunca') return ex.depois(0, () => this.permissaoDeNotificar === 'permitida') as unknown as Valor;
+        const f = new Futuro();
+        this.pedidoDeLicenca = f;
+        this.sujoGeral = true;
+        return f as unknown as Valor;
+      },
+      'UNUserNotificationCenter.add(_:)': (_s, [pedido], ex) => {
+        const p = (pedido as Obj).dados ?? {};
+        const conteudo = p.conteudo as Obj | undefined;
+        const gatilho = p.gatilho as Obj | undefined;
+        const segundos = Number(gatilho?.dados?.segundos ?? 0);
+        this.agendadas.push({
+          titulo: String(conteudo?.campos.get('title') ?? ''), corpo: String(conteudo?.campos.get('body') ?? ''),
+          quando: this.agora + segundos * 1000,
+        });
+        return ex.depois(0, () => ({ k: 'tupla', itens: [], rotulos: [] })) as unknown as Valor;
+      },
+      'UNUserNotificationCenter.removeAllPendingNotificationRequests()': () => { this.agendadas = []; return { k: 'tupla', itens: [], rotulos: [] }; },
+      'UNMutableNotificationContent.init()': () => {
+        const o = objeto('UNMutableNotificationContent', {});
+        o.campos.set('title', '');
+        o.campos.set('body', '');
+        return o;
+      },
+      'UNTimeIntervalNotificationTrigger.init(timeInterval:repeats:)': (_s, [t]) => objeto('UNTimeIntervalNotificationTrigger', { segundos: Number(t) }),
+      'UNNotificationRequest.init(identifier:content:trigger:)': (_s, [id, c, g]) => objeto('UNNotificationRequest', { id, conteudo: c, gatilho: g === NIL ? undefined : g }),
+    };
+  }
+
+  /**
+   * Deixa o tempo do aparelho passar: a resposta da rede chega, o
+   * \`Task.sleep\` acorda. Sem isto, só o que já estava pronto roda.
+   */
+  passarTempo(ms: number) {
+    const alvo = this.agora + ms;
+    if (this.ex && this.estado !== 'fechado') {
+      const ex = this.ex;
+      this.protegido(() => ex.rodarLaco(alvo - this.base));
+    }
+    if (!this.ex) this.base = alvo;
+    this.entregarVencidas();
+    if (this.ex) this.assentar();
+  }
+
+  /** Redesenha, e roda o que o desenho e os toques deixaram pronto para agora — até nada mais mudar. */
+  private assentar() {
+    for (let volta = 0; volta < 8; volta++) {
+      this.redesenhar();
+      if (!this.ex) return;
+      const ex = this.ex;
+      const tinha = !ex.ocioso;
+      this.protegido(() => ex.rodarLaco(ex.relogio));
+      if (!this.ex) return;
+      if (!tinha && !this.sujoGeral && ![...this.caches.values()].some(c => c.sujo)) break;
+    }
     this.redesenhar();
   }
 
   /** O botão de início do iPhone: o aplicativo vai para o fundo, e nenhuma tela some. */
   inicio() { if (this.estado === 'aberto') this.estado = 'fundo'; }
 
+  /** Volta do fundo, pelo ícone ou pelo seletor. */
+  voltarDoFundo() { if (this.estado === 'fundo') { this.estado = 'aberto'; this.assentar(); } }
+
   /** Fechar o aplicativo pelo seletor: o processo acaba, e o `@State` vai junto. */
   encerrar() {
+    this.base = this.agora;
+    this.pedidoDeLicenca = null;
     this.estado = 'fechado';
     this.ex = null;
     this.arvoreAtual = null;
@@ -282,6 +466,7 @@ export class AppIos {
   tocar(id: string) {
     const a = this.acoes.get(id);
     if (!a || this.estado !== 'aberto') return;
+    if (a.tipo === 'licenca-sim' || a.tipo === 'licenca-nao') { this.responderLicenca(a.tipo === 'licenca-sim'); return; }
     this.protegido(() => {
       if (a.tipo === 'link' && a.pilha && a.destino !== undefined) {
         const p = this.pilhas.get(a.pilha) ?? [];
@@ -295,23 +480,24 @@ export class AppIos {
         a.ligacao?.escrever(false);
         return;
       }
-      a.fn?.chamar([]);
+      const r = a.fn?.chamar([]);
+      if (r instanceof Futuro) this.ex!.tarefa(r);
     });
-    this.redesenhar();
+    this.assentar();
   }
 
   alternar(id: string) {
     const a = this.acoes.get(id);
     if (!a?.ligacao) return;
     this.protegido(() => a.ligacao!.escrever(!a.ligacao!.ler()));
-    this.redesenhar();
+    this.assentar();
   }
 
   digitar(id: string, texto: string) {
     const a = this.acoes.get(id);
     if (!a?.ligacao) return;
     this.protegido(() => a.ligacao!.escrever(texto));
-    this.redesenhar();
+    this.assentar();
   }
 
   passo(id: string, delta: number) {
@@ -323,7 +509,7 @@ export class AppIos {
       const novo = Math.max(Number(faixa?.ini ?? -Infinity), Math.min(Number(faixa?.fim ?? Infinity), atual + delta));
       if (novo !== atual) a.ligacao!.escrever(BigInt(novo));
     });
-    this.redesenhar();
+    this.assentar();
   }
 
   /** A seta de voltar da barra de navegação. */
@@ -333,7 +519,7 @@ export class AppIos {
         p.pop();
         this.pilhas.set(k, p);
         this.sujoGeral = true;
-        this.redesenhar();
+        this.assentar();
         return;
       }
     }
@@ -429,7 +615,9 @@ export class AppIos {
         let arvore: NoDeTela | null = null;
         this.protegido(() => {
           const filhos = this.montarLista(this.raiz, 'app', { visiveis: novosVisiveis, vivos, pilha: null });
-          arvore = { id: 'app', tipo: 'App', props: {}, filhos: { tela: filhos[0] ?? null, alertas: this.alertas.map(a => this.noDoAlerta(a)) } };
+          const alertas = this.alertas.map(a => this.noDoAlerta(a));
+          if (this.pedidoDeLicenca) alertas.push(this.caixaDeLicenca());
+          arvore = { id: 'app', tipo: 'App', props: {}, filhos: { tela: filhos[0] ?? null, alertas } };
         });
         if (!this.ex) return;
         this.descarregarConsole(antes);
@@ -445,7 +633,11 @@ export class AppIos {
         const antes2 = this.ex.saida.length;
         this.protegido(() => {
           for (const [, c] of sumiram) if (c.qual === 'some' && c.acao) c.acao.chamar([]);
-          for (const [, c] of apareceram) if (c.qual === 'aparece' && c.acao) c.acao.chamar([]);
+          for (const [, c] of apareceram) {
+            if (c.qual === 'aparece' && c.acao) c.acao.chamar([]);
+            /* O \`.task\` começa quando a tela aparece, e roda por conta própria. */
+            if (c.qual === 'tarefa' && c.acao) { const r = c.acao.chamar([]); if (r instanceof Futuro) this.ex!.tarefa(r); }
+          }
         });
         if (!this.ex) return;
         this.descarregarConsole(antes2);
@@ -461,6 +653,20 @@ export class AppIos {
     const novo = this.ex.saida.slice(desde);
     if (!novo) return;
     for (const l of novo.replace(/\n$/, '').split('\n')) this.console.push({ texto: l, tipo: 'saida' });
+  }
+
+  /** A caixa do sistema, com as palavras do iOS: ela é do sistema, e não do app. */
+  private caixaDeLicenca(): NoDeTela {
+    this.acoes.set('sistema:licenca:nao', { tipo: 'licenca-nao' });
+    this.acoes.set('sistema:licenca:sim', { tipo: 'licenca-sim' });
+    return {
+      id: 'sistema:licenca', tipo: 'Alerta',
+      props: { titulo: `“${PRODUTO}” Would Like to Send You Notifications`, mensagem: 'Notifications may include alerts, sounds, and icon badges. These can be configured in Settings.' },
+      filhos: { botoes: [
+        { id: 'sistema:licenca:nao', tipo: 'Button', props: { titulo: 'Don’t Allow', tocavel: true }, filhos: {} },
+        { id: 'sistema:licenca:sim', tipo: 'Button', props: { titulo: 'Allow', tocavel: true }, filhos: {} },
+      ] },
+    };
   }
 
   private noDoAlerta(a: { id: string; titulo: string; ligacao: Ligacao; acoes: Fn }): NoDeTela {
@@ -653,9 +859,9 @@ export class AppIos {
         if (ctx.titulo && ctx.titulo.v === undefined) ctx.titulo.v = String(args[0]);
         return n;
       }
-      case 'onAppear(perform:)': case 'onDisappear(perform:)': {
+      case 'onAppear(perform:)': case 'onDisappear(perform:)': case 'task(_:)': {
         const acao = args[0] === NIL ? null : args[0] as Fn;
-        ctx.visiveis.set(`${caminho}:${nome}`, { acao, qual: nome.startsWith('onAppear') ? 'aparece' : 'some' });
+        ctx.visiveis.set(`${caminho}:${nome}`, { acao, qual: nome === 'task(_:)' ? 'tarefa' : nome.startsWith('onAppear') ? 'aparece' : 'some' });
         return embrulhar({});
       }
       case 'onTapGesture(perform:)': {

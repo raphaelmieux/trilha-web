@@ -155,8 +155,10 @@ interface Contexto {
   /** Aqui se pode esperar: função `async`, fecho de `Task` e de `.task`, o topo do `main.swift`. */
   podeEsperar?: boolean;
   /** Dentro de um `try`, e de qual. */
-  marcaTry?: { modo: '' | '?' | '!'; achou: boolean };
+  marcaTry?: { modo: '' | '?' | '!'; achou: boolean; ini: number };
   marcaAwait?: { achou: boolean };
+  /** Onde começa a expressão inteira: é ali que o \`swiftc\` aponta o \`await\` que falta. */
+  raiz?: number;
 }
 
 /* Membros que existem no Swift de verdade e o simulador não tem: recusados
@@ -409,9 +411,15 @@ class Analisador implements Hierarquia {
       const env = v.atributos.find(a => ['State', 'Binding', 'Bindable', 'Environment', 'StateObject', 'ObservedObject', 'AppStorage'].includes(a.nome))?.nome as Envoltorio | undefined;
       let tipo: Tipo = v.tipo ? this.tipo(v.tipo, [], t) : DYN;
       if (!v.tipo && v.valor) tipo = this.tipoRapido(v.valor, t);
+      /* \`@Environment(\\.horizontalSizeClass)\`: o tipo vem do caminho, e não de uma anotação. */
+      if (env === 'Environment' && !v.tipo) {
+        const arg = v.atributos.find(a => a.nome === 'Environment')?.args[0]?.e;
+        const parte = arg?.k === 'caminho' ? arg.partes[arg.partes.length - 1] : '';
+        if (parte === 'horizontalSizeClass' || parte === 'verticalSizeClass') tipo = opc(nom('UserInterfaceSizeClass'));
+      }
       t.props.set(v.nome, {
         nome: v.nome, tipo, mutavel: v.mutavel, armazenada: !v.leitura && !v.exigencia, escrevivel: v.mutavel && (!v.leitura || !!v.escrita) && (!v.exigencia || v.exigencia.escreve || !t.biblioteca),
-        estatica: v.mod.estatico, temValor: !!v.valor || (v.mutavel && !!v.tipo && v.tipo.k === 'opc'), envoltorio: env, decl: v, dono: t, privada: v.mod.privado,
+        estatica: v.mod.estatico, temValor: !!v.valor || env === 'Environment' || (v.mutavel && !!v.tipo && v.tipo.k === 'opc'), envoltorio: env, decl: v, dono: t, privada: v.mod.privado,
       });
       if (v.exigencia && !t.biblioteca && t.tipo !== 'protocol') {
         this.erro(v.posNome, v.posNome + v.nome.length, 'expected \'{\' to start getter definition');
@@ -670,7 +678,7 @@ class Analisador implements Hierarquia {
     const oQue = f.construtor ? 'initializer' : ctx.tipo ? (f.mod.estatico ? 'static method' : 'instance method') : ctx.topo ? 'global function' : 'local function';
     const c: Contexto = {
       ...ctx, escopo: e, funcao: { ret: info.ret, oQue }, montaTela: !!f.atributos.find(a => a.nome === 'ViewBuilder'), topo: false,
-      podeLancar: f.lanca, podeEsperar: !!f.assincrona, marcaTry: undefined, marcaAwait: undefined,
+      podeLancar: f.lanca, podeEsperar: !!f.assincrona, marcaTry: undefined, marcaAwait: undefined, raiz: undefined,
     };
     if (f.construtor) {
       c.funcao!.ret = VOID;
@@ -1209,7 +1217,7 @@ class Analisador implements Hierarquia {
   /* ── expressões ── */
 
   expr(e: Expr, ctx: Contexto, esperado?: Tipo, leitura = true): Tipo {
-    const t = this.exprSemGuardar(e, ctx, esperado, leitura);
+    const t = this.exprSemGuardar(e, ctx.raiz === undefined ? { ...ctx, raiz: e.ini } : ctx, esperado, leitura);
     this.resultado.tipoDe.set(e, t);
     return t;
   }
@@ -1307,6 +1315,11 @@ class Analisador implements Hierarquia {
       case 'fecho': return this.fecho(e, ctx, esperado && semOpcional(esperado).k === 'fun' ? semOpcional(esperado) as Extract<Tipo, { k: 'fun' }> : undefined);
       case 'lista': {
         const alvo = esperado ? semOpcional(esperado) : undefined;
+        /* \`[.alert, .sound]\`: o conjunto de opções se escreve como lista, e cada item é do próprio tipo. */
+        if (alvo?.k === 'nom' && alvo.nome !== 'Array' && alvo.nome !== 'Set' && this.conformaAo(alvo, 'ExpressibleByArrayLiteral')) {
+          for (const it of e.itens) this.expr(it, ctx, alvo);
+          return alvo;
+        }
         const el = alvo?.k === 'nom' && (alvo.nome === 'Array' || alvo.nome === 'Set') ? alvo.args[0] : undefined;
         if (!e.itens.length) {
           if (!el) { this.erro(e.ini, e.fim, 'empty collection literal requires an explicit type'); return DYN; }
@@ -1362,7 +1375,7 @@ class Analisador implements Hierarquia {
       }
       case 'tipo': return { k: 'meta', t: this.tipo(e.tipo, [], ctx.tipo) };
       case 'tente': {
-        const marca = { modo: e.modo, achou: false };
+        const marca = { modo: e.modo, achou: false, ini: e.ini };
         const t = this.expr(e.e, { ...ctx, marcaTry: marca }, e.modo === '?' && esperado ? semOpcional(esperado) : esperado, leitura);
         if (!marca.achou) this.aviso(e.ini, e.ini + 3 + e.modo.length, `no calls to throwing functions occur within 'try' expression`);
         if (e.modo === '?') return t.k === 'opc' || t.k === 'dyn' ? t : opc(t);
@@ -1383,7 +1396,7 @@ class Analisador implements Hierarquia {
    */
   private conferirMarcas(e: Expr, ctx: Contexto, lanca: boolean, assincrona: boolean) {
     if (assincrona) {
-      if (!ctx.marcaAwait) this.erro(e.ini, e.fim, "expression is 'async' but is not marked with 'await'");
+      if (!ctx.marcaAwait) this.erro(ctx.raiz ?? e.ini, e.fim, "expression is 'async' but is not marked with 'await'");
       else {
         ctx.marcaAwait.achou = true;
         if (!ctx.podeEsperar) this.erro(e.ini, e.fim, "'async' call in a function that does not support concurrency");
@@ -1393,7 +1406,7 @@ class Analisador implements Hierarquia {
       if (!ctx.marcaTry) this.erro(e.ini, e.fim, "call can throw but is not marked with 'try'");
       else {
         ctx.marcaTry.achou = true;
-        if (ctx.marcaTry.modo === '' && !ctx.podeLancar) this.erro(e.ini, e.fim, 'errors thrown from here are not handled');
+        if (ctx.marcaTry.modo === '' && !ctx.podeLancar) this.erro(ctx.marcaTry.ini, e.fim, 'errors thrown from here are not handled');
       }
     }
   }
@@ -1682,7 +1695,8 @@ class Analisador implements Hierarquia {
     }
     /* O literal se ajusta ao outro lado: `preco * 2` com `preco: Double` é `Double`. */
     let a = this.expr(e.a, ctx, e.b.k === 'double' ? DOUBLE : undefined);
-    const b = this.expr(e.b, ctx, a.k === 'nom' && a.nome === 'Double' ? DOUBLE : a.k === 'opc' && semOpcional(a).k === 'nom' && (semOpcional(a) as { nome: string }).nome === 'Double' ? DOUBLE : undefined);
+    /* \`largura == .regular\`: o membro implícito toma a base do outro lado. */
+    const b = this.expr(e.b, ctx, e.b.k === 'implicito' ? a : a.k === 'nom' && a.nome === 'Double' ? DOUBLE : a.k === 'opc' && semOpcional(a).k === 'nom' && (semOpcional(a) as { nome: string }).nome === 'Double' ? DOUBLE : undefined);
     if (e.a.k === 'int' && b.k === 'nom' && b.nome === 'Double') { this.resultado.comoDouble.add(e.a); a = DOUBLE; }
     if (COMPARACOES.has(op)) {
       if (a.k === 'dyn' || b.k === 'dyn') return BOOL;
@@ -1780,7 +1794,7 @@ class Analisador implements Hierarquia {
       funcao: { ret: retEsperado ?? DYN, oQue: 'closure', inferir: retEsperado ? undefined : { tipo: null } },
       /* O fecho sem tipo esperado deduz do corpo se lança e se espera, como o Swift: não há o que recusar. */
       podeLancar: esperado ? !!esperado.lanca : true, podeEsperar: esperado ? !!esperado.assincrona : true,
-      marcaTry: undefined, marcaAwait: undefined,
+      marcaTry: undefined, marcaAwait: undefined, raiz: undefined,
     };
     let ret: Tipo;
     if (montaTela) {

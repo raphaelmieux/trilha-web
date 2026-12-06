@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { ANOTACAO, ESTADOS, LEMBRETE, ARRANJO } from './aparelhoIosDeExemplo';
 import { swiftuiDisponivel, conferirNoXcode } from './swiftuiDeVerdade';
 import { errosDeCompilacao } from './appIos';
 import { LICOES_DA_CC_MB004, projetoDoAssistente, projetoDoExemplo, APP, TELA, appDoProjeto, PRODUTO, type LicaoDaCcMb004 } from './metasDaCcMb004';
@@ -65,6 +66,8 @@ const PROJETOS: [string, Record<string, string>][] = [
   ...LICOES_DO_APP.map(l => [`a referência de ${l}`, contextoDaReferencia(l).arquivos] as [string, Record<string, string>]),
   ...exemplos.map(t => [`o exemplo ${t.id}`, projetoDoExemplo(t.exemplo!)] as [string, Record<string, string>]),
   ...Object.entries(RECUSADOS).map(([n, tela]) => [n, comApp(tela)] as [string, Record<string, string>]),
+  /* O aparelho: o disco, a rede, a notificação e a classe de tamanho, escritos à mão nas bibliotecas do simulador. */
+  ...Object.entries({ ANOTACAO, ESTADOS, LEMBRETE, ARRANJO }).map(([n, tela]) => [`o aparelho: ${n}`, comApp(tela)] as [string, Record<string, string>]),
 ];
 
 describe('o SwiftUI de verdade', () => {

@@ -68,10 +68,10 @@ export const CASOS_DE_COMPILACAO: CasoSwift[] = [
   { nome: 'atribuir na estrutura sem mutating', fonte: 'struct Placar {\n    var pontos = 0\n    func zerar() {\n        pontos = 0\n    }\n}\n', erro: "main.swift:4:9: error: cannot assign to property: 'self' is immutable" },
   { nome: 'texto sem fechar', fonte: 'let s = "abc\n', erro: 'main.swift:1:9: error: unterminated string literal' },
   { nome: 'chamada que lança sem try', fonte: 'func ler() throws -> Int { 1 }\nprint(ler())\n', erro: "main.swift:2:7: error: call can throw but is not marked with 'try'" },
-  { nome: 'try sem quem pegue', fonte: 'func ler() throws -> Int { 1 }\nfunc usar() {\n    print(try ler())\n}\n', erro: 'main.swift:3:15: error: errors thrown from here are not handled' },
+  { nome: 'try sem quem pegue', fonte: 'func ler() throws -> Int { 1 }\nfunc usar() {\n    print(try ler())\n}\n', erro: 'main.swift:3:11: error: errors thrown from here are not handled' },
   { nome: 'throw fora de função que lança', fonte: 'enum E: Error { case x }\nfunc f() {\n    throw E.x\n}\n', erro: "main.swift:3:5: error: error is not handled because the enclosing function is not declared 'throws'" },
   { nome: 'lançar o que não é erro', fonte: 'func f() throws {\n    throw "x"\n}\n', erro: "main.swift:2:11: error: thrown expression type 'String' does not conform to 'Error'" },
-  { nome: 'async sem await', fonte: 'func f() async -> Int { 1 }\nfunc g() async {\n    print(f())\n}\n', erro: "main.swift:3:11: error: expression is 'async' but is not marked with 'await'" },
+  { nome: 'async sem await', fonte: 'func f() async -> Int { 1 }\nfunc g() async {\n    print(f())\n}\n', erro: "main.swift:3:5: error: expression is 'async' but is not marked with 'await'" },
   { nome: 'await fora de async', fonte: 'func f() async -> Int { 1 }\nfunc g() {\n    print(await f())\n}\n', erro: "main.swift:3:17: error: 'async' call in a function that does not support concurrency" },
 ];
 

@@ -189,6 +189,8 @@ export class Executor {
   demoraDaRede = 900;
   /** O \`UserDefaults\`: o host o guarda entre uma abertura e outra do app. */
   disco = new Map<string, Valor>();
+  /** O \`@Environment\` que o host responde: a classe de tamanho da tela de agora. */
+  ambiente?: (chave: string) => Valor;
   /** A chamada que está rodando: o \`decode\` lê dela o tipo estático do que decodificar. */
   chamadaAtual?: Expr;
 
@@ -945,6 +947,13 @@ export class Executor {
 
   get ocioso(): boolean { return !this.microtarefas.length && !this.temporizadores.length; }
 
+  /** Quanto falta, no relógio do programa, para o próximo temporizador: é por ele que o laboratório sabe quando acordar. */
+  get proximoTemporizador(): number | null {
+    if (this.microtarefas.length) return 0;
+    if (!this.temporizadores.length) return null;
+    return Math.max(0, Math.min(...this.temporizadores.map(t => t.quando)) - this.relogio);
+  }
+
   private *esperarEm(e: Expr, amb: Ambiente, q: Quadro, m: Map<Expr, Valor | ErroEsperado>): Generator<Futuro, void, { ok: boolean; v: Valor | Lancado }> {
     for (const w of this.esperasEm(e)) {
       const operando = yield* this.expG((w as Extract<Expr, { k: 'espere' }>).e, amb, q);
@@ -1601,12 +1610,35 @@ export class Executor {
         let v: Valor = NIL;
         if (d?.valor) v = copiar(this.expr(d.valor, this.globais, { arquivo: c.arquivo, self: obj, tipo: c }));
         if (p.envoltorio === 'State') obj.campos.set(p.nome, { k: 'estado', v });
-        else if (p.envoltorio === 'Environment' || p.envoltorio === 'AppStorage') obj.campos.set(p.nome, v);
+        else if (p.envoltorio === 'AppStorage') obj.campos.set(p.nome, this.ligacaoDoDisco(d!, c, v));
+        else if (p.envoltorio === 'Environment') {
+          const arg = d?.atributos.find(x => x.nome === 'Environment')?.args[0]?.e;
+          const parte = arg?.k === 'caminho' ? arg.partes[arg.partes.length - 1] : '';
+          obj.campos.set(p.nome, this.ambiente ? { k: 'ligacao', ler: () => this.ambiente!(parte), escrever: () => {} } : v);
+        }
         else if (p.envoltorio !== 'Binding' || d?.valor) obj.campos.set(p.nome, v);
       }
     }
     void q;
     return obj;
+  }
+
+  /**
+   * \`@AppStorage("chave")\`: a propriedade lê e escreve no \`UserDefaults\`,
+   * e escrever nela redesenha a tela, como um \`@State\` que sobrevive a
+   * fechar o app. O valor da declaração é o que vale enquanto nada foi gravado.
+   */
+  private ligacaoDoDisco(d: DeclDeVar, c: InfoDeTipo, padrao: Valor): Ligacao {
+    const a = d.atributos.find(x => x.nome === 'AppStorage');
+    const chaveDoDisco = a?.args[0] ? String(this.expr(a.args[0].e, this.globais, { arquivo: c.arquivo })) : d.nome;
+    return {
+      k: 'ligacao',
+      ler: () => (this.disco.has(chaveDoDisco) ? this.disco.get(chaveDoDisco)! : padrao),
+      escrever: x => {
+        this.disco.set(chaveDoDisco, copiar(x));
+        this.aoMudar?.({ k: 'estado', v: x });
+      },
+    };
   }
 
   /* ── o texto ── */
