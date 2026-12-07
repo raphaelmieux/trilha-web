@@ -38,7 +38,20 @@ import { projetoIosDaEtapa, dadosEmSwift, TELA_IOS, DADOS_IOS } from './saidasDo
 export type LicaoDeAppDaCcMb005 = 'telas' | 'disco' | 'api' | 'offline' | 'aviso' | 'adaptar';
 
 /** As lições da vereda: as de aplicativo, e as que não acontecem num programa — a proposta, o instalável, as versões e o teste de uso. */
-export type LicaoDaCcMb005 = LicaoDeAppDaCcMb005;
+export type LicaoDaCcMb005 = LicaoDeAppDaCcMb005 | import('./projetoDeAplicativo').LicaoDoCadernoDaCcMb005 | 'versoes';
+
+/**
+ * A lição das versões e do README acontece no terminal, no repositório da
+ * plataforma escolhida — `computadorDasSaidas`. As contas de versionar são as
+ * da agenda da CC-FE007, com os números do requisito 6; as do README são as de
+ * um aplicativo, com as permissões lidas do próprio repositório.
+ */
+export const VERIFICACOES_DAS_VERSOES = [
+  'vinteCommits', 'cincoDias', 'umAssuntoPorCommit', 'mensagensQueDizem', 'arvoreLimpa',
+  'leiameDoAppInstala', 'leiameDoAppPermissoes', 'leiameDoAppVersionado',
+];
+
+export const ehLicaoDeApp = (l: LicaoDaCcMb005): l is LicaoDeAppDaCcMb005 => (LICOES_DE_APP as string[]).includes(l);
 
 export const LICOES_DE_APP: LicaoDeAppDaCcMb005[] = ['telas', 'disco', 'api', 'offline', 'aviso', 'adaptar'];
 

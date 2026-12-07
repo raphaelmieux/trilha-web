@@ -782,9 +782,121 @@ const SITE: Spec[] = [
   },
 ];
 
+/* ── O README de um aplicativo (requisito 7 da CC-MB005) ──────────────────── */
+
+/*
+  As contas de versionar são as da agenda — vinte commits em cinco dias —, e o
+  README é outro: o de um aplicativo diz como pôr o arquivo instalável no
+  celular de alguém e por que cada permissão está lá.
+
+  As permissões não estão escritas aqui: saem do próprio repositório. No
+  Android e no Flutter, das linhas uses-permission do manifesto; no iPhone, a
+  notificação aparece no código, pedida em tempo de execução, e a internet não
+  pede licença nenhuma. Uma lista escrita à mão divergiria do aplicativo no
+  primeiro recurso novo, e o README passaria a ser cobrado por uma licença que
+  o app não pede.
+*/
+
+/** O apelido em português de cada permissão, que é como o README a chama. */
+const PERMISSAO_NO_README: Record<string, RegExp> = {
+  INTERNET: /internet|rede/i,
+  POST_NOTIFICATIONS: /notifica/i,
+  CAMERA: /c[aâ]mera/i,
+  ACCESS_FINE_LOCATION: /localiza/i,
+  ACCESS_COARSE_LOCATION: /localiza/i,
+  RECORD_AUDIO: /microfone|[aá]udio/i,
+};
+
+const arquivosDoRepo = (c: ContextoDoTerminal): Record<string, string> =>
+  c.maquina.repo ? arquivosSob(c.maquina.disco, c.maquina.repo.raiz) : {};
+
+/** As permissões que o aplicativo do repositório de fato pede. */
+export function permissoesDoApp(arquivos: Record<string, string>): string[] {
+  const achadas = new Set<string>();
+  for (const [caminho, texto] of Object.entries(arquivos)) {
+    if (caminho.endsWith('AndroidManifest.xml')) {
+      for (const m of texto.matchAll(/android\.permission\.(\w+)/g)) achadas.add(m[1]);
+    }
+    if (caminho.endsWith('.swift') && /requestAuthorization/.test(texto)) achadas.add('POST_NOTIFICATIONS');
+  }
+  return [...achadas].sort();
+}
+
+const ehDoIphone = (arquivos: Record<string, string>) =>
+  Object.keys(arquivos).some(c => c.endsWith('.swift')) && !Object.keys(arquivos).some(c => c.endsWith('AndroidManifest.xml'));
+
+/* "Para", e não só "porque": "para buscar os feriados" é a justificativa que
+   todo mundo escreve, e é justificativa. */
+const JUSTIFICA = /\bpara\b|porque|\bpois\b|j[aá] que|por causa/i;
+
+const APP: Spec[] = [
+  {
+    /* Um README que diz "baixe o APK e abra" é o que trava no celular da
+       outra pessoa: o Android recusa o arquivo de fora da loja até alguém
+       permitir, e quem recebe não sabe onde. No iPhone, o caminho sem o Xcode
+       é o TestFlight. Os passos numerados são o que deixa alguém seguir sem
+       ligar para quem escreveu. */
+    id: 'leiameDoAppInstala',
+    label: 'O README diz como instalar no celular de outra pessoa',
+    hint: 'Uma seção "Instalação" com os passos numerados: o APK e a licença de instalar apps desconhecidos no Android, o TestFlight no iPhone.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      const corpo = t === null ? null : secao(t, /instala/i);
+      if (!corpo) return { passed: false };
+      const passos = corpo.split('\n').filter(l => /^\s*\d+[.)]\s+\S/.test(l)).length;
+      if (passos < 3) return { passed: false, detail: `A instalação tem ${passos} passo${passos === 1 ? '' : 's'} numerado${passos === 1 ? '' : 's'}.` };
+      if (ehDoIphone(arquivosDoRepo(c))) {
+        return /testflight/i.test(corpo) ? { passed: true } : { passed: false, detail: 'Os passos não dizem por onde o iPhone recebe o app.' };
+      }
+      if (!/\.apk|\bapk\b/i.test(corpo)) return { passed: false, detail: 'Os passos não dizem qual arquivo instalar.' };
+      return /desconhecid|fontes externas|origem desconhecida/i.test(corpo)
+        ? { passed: true }
+        : { passed: false, detail: 'Falta o passo em que o Android pede licença para instalar um arquivo de fora da loja.' };
+    },
+  },
+  {
+    id: 'leiameDoAppPermissoes',
+    label: 'O README diz cada permissão e para que ela serve',
+    hint: 'Uma seção "Permissões" com uma linha para cada licença que o app pede, dizendo para que ela é usada.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      const corpo = t === null ? null : secao(t, /permiss/i);
+      if (!corpo) return { passed: false };
+      const pedidas = permissoesDoApp(arquivosDoRepo(c));
+      if (pedidas.length === 0) return { passed: false, detail: 'O app não pede nenhuma permissão.' };
+      const linhas = corpo.split('\n').filter(l => l.trim());
+      for (const p of pedidas) {
+        const apelido = PERMISSAO_NO_README[p] ?? new RegExp(p, 'i');
+        const linha = linhas.find(l => apelido.test(l) || l.includes(p));
+        if (!linha) return { passed: false, detail: `O app pede ${p}, e o README não fala dela.` };
+        if (linha.split(/\s+/).filter(Boolean).length < 6 || !JUSTIFICA.test(linha)) {
+          return { passed: false, detail: `A linha de ${p} não diz para que o app a usa.` };
+        }
+      }
+      return { passed: true };
+    },
+  },
+  {
+    /* O README chega com o título, que já está no último commit: conferir só
+       "o do disco é o do commit" abriria a tarefa verde. A versão que conta é
+       a que já diz como instalar. */
+    id: 'leiameDoAppVersionado',
+    label: 'O README escrito está no último commit',
+    hint: 'git add README.md e git commit, depois de escrever a instalação e as permissões. Mexeu depois? Commit de novo.',
+    run: c => {
+      const repo = c.maquina.repo;
+      const t = leiaMeDoProjeto(c);
+      const ultimo = historicoDoRamo(c).slice(-1)[0];
+      if (!repo || !ultimo || t === null || !secao(t, /instala/i)) return { passed: false };
+      const noCommit = ultimo.arvore[`${repo.raiz}/README.md`];
+      return noCommit === t ? { passed: true } : { passed: false, detail: 'O README do disco não é o que está no último commit.' };
+    },
+  },
+];
+
 /* ── O catálogo ────────────────────────────────────────────────────────────── */
 
-const TODAS: Spec[] = [...ANDAR, ...MEXER, ...REPOSITORIO, ...RAMOS, ...REMOTO, ...README, ...PACOTES, ...PROJETO, ...SITE];
+const TODAS: Spec[] = [...ANDAR, ...MEXER, ...REPOSITORIO, ...RAMOS, ...REMOTO, ...README, ...PACOTES, ...PROJETO, ...SITE, ...APP];
 
 /** Os ids que existem, para o teste da vereda conferir o que a lição pede. */
 export const IDS_DO_TERMINAL = TODAS.map(s => s.id);

@@ -23,9 +23,59 @@
 
 import type { ModuloDeVereda, TopicoDeVereda } from './veredas';
 import { QUESTOES_DO_PROJETO_MOBILE } from './questoesDoProjetoMobile';
-import type { LicaoDaCcMb005 } from '../labs/metasDaCcMb005';
+import { VERIFICACOES_DAS_VERSOES, type LicaoDaCcMb005 } from '../labs/metasDaCcMb005';
 
 const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
+  {
+    id: 'proposta',
+    topicos: [
+      {
+        id: 'antes-da-primeira-linha',
+        titulo: 'A proposta vem antes do código',
+        resumo: 'Por que o examinador aprova primeiro.',
+        explicacao: [
+          'O requisito 2 pede uma **proposta escrita**, aprovada pelo examinador antes de qualquer código. Ela diz o problema, o público, o mapa de telas e as permissões.',
+          'Aprovar antes é mais barato. Se o examinador pedir outra tela, ou cortar uma permissão, muda-se uma frase no papel — e não um arquivo inteiro de código.',
+          'O **problema** conta o que acontece hoje e o que muda com o aplicativo. O **público** é gente de verdade: os conselheiros e os desbravadores do clube, e não "todo mundo".',
+        ],
+        atencao: 'Começar a programar antes da aprovação é o que o requisito proíbe, com todas as letras.',
+        marcas: ['proposta', 'problema', 'público-alvo', 'aprovação'],
+      },
+      {
+        id: 'mapa-da-proposta',
+        titulo: 'O mapa de telas na proposta',
+        resumo: 'Quatro telas, os caminhos, e o que passa entre elas.',
+        explicacao: [
+          'O aplicativo vai ter pelo menos **quatro telas** — é o requisito 3.1 —, e o mapa diz quais são, o que cada uma mostra e de onde se chega a cada uma.',
+          'A primeira tela é a que abre quando se toca no ícone. Toda outra precisa de um caminho a partir dela.',
+          'O mapa também diz o que **passa** de uma tela para outra: a tela do feriado recebe o feriado tocado. É a passagem de dados, decidida antes de escrever.',
+        ],
+        marcas: ['mapa de telas', 'quatro telas', 'passagem de dados'],
+      },
+      {
+        id: 'permissoes-da-proposta',
+        titulo: 'As permissões, cada uma com o seu motivo',
+        resumo: 'O que o aplicativo vai pedir, onde, e para quê.',
+        explicacao: [
+          'A proposta relaciona as **permissões** que o aplicativo vai pedir ao sistema. Cada uma vem com a tela em que é usada e o motivo: "Notificações, na tela do feriado, para avisar a unidade do que combinou".',
+          'Os dados de fora pedem a permissão de **Internet** no Android. O recurso do aparelho pede a dele: a câmera, a localização, a notificação. O sensor de movimento não pede nenhuma.',
+          'O motivo não é só para o examinador. No iPhone, ele vai num arquivo do projeto e aparece na própria caixa de licença; no Android, o app explica antes de pedir. Permissão sem motivo é a que a pessoa nega.',
+        ],
+        marcas: ['permissões', 'justificativa', 'Internet', 'recurso do aparelho'],
+      },
+      {
+        id: 'escolher-a-plataforma',
+        titulo: 'Escolher a plataforma',
+        resumo: 'Flutter, Kotlin ou Swift: o que cada escolha dá e custa.',
+        explicacao: [
+          'O **Flutter** escreve um código só, em Dart, que roda no Android e no iPhone. Os nativos falam a língua de um sistema só: o **Kotlin** com o Android, o **Swift** com o iPhone.',
+          'A escolha depende de quem vai usar. Se o clube inteiro tem Android, o Kotlin basta. Se há iPhone também, o Flutter alcança os dois com um esforço.',
+          'O iPhone tem um custo a mais: só se programa para ele num Mac, e instalar no aparelho de outra pessoa pede uma conta paga de desenvolvedor, assinada por um adulto.',
+        ],
+        marcas: ['Flutter', 'Kotlin', 'Swift', 'plataforma'],
+      },
+    ],
+  },
   {
     id: 'telas',
     topicos: [
@@ -267,6 +317,106 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
       },
     ],
   },
+  {
+    id: 'versoes',
+    topicos: [
+      {
+        id: 'commits-ao-longo-dos-dias',
+        titulo: 'Guardar ao longo dos dias',
+        resumo: 'Vinte commits em cinco dias, e por que não num dia só.',
+        explicacao: [
+          'O requisito 6 pede pelo menos **vinte commits** em pelo menos **cinco dias** diferentes. Não é burocracia: é o registro de que o aplicativo foi construído aos poucos, e não copiado de uma vez.',
+          'Cada dia de trabalho termina com o que foi feito guardado. A noite em que se programa e não se commita é a que some quando o computador do clube é formatado.',
+          'O `git log` mostra a data de cada commit. É por ela que o examinador conta os dias.',
+        ],
+        marcas: ['commit', 'git log', 'histórico'],
+      },
+      {
+        id: 'um-assunto-por-commit',
+        titulo: 'Um assunto por commit',
+        resumo: 'O git add de um arquivo, e não de todos.',
+        explicacao: [
+          'Um commit guarda **uma** mudança: o texto da tela sem rede, a versão nova, o nome do app embaixo do ícone. Juntar cinco num `git add .` dá um commit só, com uma mensagem que não consegue dizer as cinco.',
+          'Separado, o histórico se lê: dá para achar quando a versão subiu e desfazer só aquilo, sem levar o resto junto.',
+          'O `git status` lista o que mudou, e o `git diff` seguido do nome do arquivo mostra a linha que saiu e a que entrou. É lendo o diff que se escreve a mensagem.',
+        ],
+        atencao: 'O git add . chega aos cinco dias, mas não aos vinte commits: as cinco mudanças viram uma só.',
+        marcas: ['git add', 'git status', 'git diff'],
+      },
+      {
+        id: 'readme-do-app',
+        titulo: 'O README de um aplicativo',
+        resumo: 'Como instalar no celular de outra pessoa.',
+        explicacao: [
+          'O README é a primeira coisa que alguém lê no repositório. O de um aplicativo diz, antes de tudo, como **instalá-lo** — e quem lê não tem o Android Studio nem o Xcode.',
+          'No Android, o caminho é o arquivo `.apk`. O celular recusa arquivo de fora da loja até a pessoa **permitir instalar apps desconhecidos**, e esse passo precisa estar escrito: é onde quem recebe trava.',
+          'No iPhone, o caminho sem o Xcode é o **TestFlight**: instalar o app TestFlight, aceitar o convite e tocar em Instalar.',
+          'Passos numerados, um por linha, deixam alguém seguir sem ligar para quem escreveu.',
+        ],
+        marcas: ['README', 'instalação', 'APK', 'TestFlight'],
+      },
+      {
+        id: 'permissoes-no-readme',
+        titulo: 'Cada permissão, e para que ela serve',
+        resumo: 'A lista que o manifesto já tem, com o motivo ao lado.',
+        explicacao: [
+          'O requisito 7 pede as **permissões** utilizadas com **justificativa**. A lista não se inventa: no Android e no Flutter ela está no manifesto, nas linhas `uses-permission`; no iPhone, a notificação é pedida no código.',
+          'Cada uma ganha uma linha que diz para que o app a usa: "Internet: para buscar os feriados na BrasilAPI." Uma permissão listada sem motivo é a que faz alguém desconfiar do aplicativo e negar.',
+          'O README fica no repositório como os outros arquivos: escrito, ele também ganha o seu commit.',
+        ],
+        marcas: ['permissões', 'justificativa', 'manifesto'],
+      },
+    ],
+  },
+  {
+    id: 'teste',
+    topicos: [
+      {
+        id: 'teste-de-uso',
+        titulo: 'O teste de uso',
+        resumo: 'Entregar o aplicativo a quem não o fez, e só olhar.',
+        explicacao: [
+          'Quem fez o aplicativo sabe onde fica cada botão, e por isso não enxerga o que confunde. O **teste de uso** entrega o aplicativo a uma pessoa que não participou do desenvolvimento.',
+          'Ela recebe uma **tarefa** — "descubra quando é Tiradentes e anote o que a unidade vai levar" — e nenhuma instrução de onde tocar. Quem fez fica em silêncio, olhando e anotando.',
+          'Ajudar no meio estraga o teste. A dificuldade que você resolveu por ela é a que o próximo desbravador vai ter sozinho.',
+        ],
+        atencao: 'O colega que ajudou a escrever o código e o examinador que aprovou a proposta já sabem demais para testar.',
+        marcas: ['teste de uso', 'tarefa', 'sem instruções'],
+      },
+      {
+        id: 'anotar-a-dificuldade',
+        titulo: 'Anotar a dificuldade',
+        resumo: 'Onde, o que a pessoa tentou, e o que aconteceu.',
+        explicacao: [
+          'Cada **dificuldade** se anota em três partes: a tela em que ela estava, o que ela tentou fazer, e o que aconteceu — onde ela travou, o que ela não achou.',
+          'A culpa nunca é de quem testa. "Ela não viu o botão Salvar" é uma anotação sobre o botão, e não sobre ela.',
+          'O requisito pede três dificuldades **diferentes**. A mesma, acontecendo três vezes, é uma dificuldade só — e é a mais importante de consertar.',
+        ],
+        marcas: ['dificuldade', 'observação'],
+      },
+      {
+        id: 'o-que-mudou',
+        titulo: 'O que mudou depois',
+        resumo: 'O teste só serve se o aplicativo muda por causa dele.',
+        explicacao: [
+          'Depois do teste, cada dificuldade vira uma mudança: o botão que ninguém achava sobe para o alto, o aviso sem internet ganha o Tentar de novo.',
+          'O requisito 9 pede para **relatar** o que mudou depois do teste. É a prova de que o teste foi usado, e não só feito.',
+        ],
+        marcas: ['mudança', 'relato'],
+      },
+      {
+        id: 'quinze-minutos',
+        titulo: 'Quinze minutos com o aparelho na mão',
+        resumo: 'O roteiro, o aparelho físico, e cada peça provocada.',
+        explicacao: [
+          'A apresentação tem até **quinze minutos**, e o aplicativo funcionando no **aparelho físico** é a maior parte. O emulador e um vídeo gravado parecem o aplicativo, e o requisito pede o aparelho.',
+          'Cada peça só aparece se alguém a provoca: fechar o aplicativo de verdade e abrir de novo, ligar o modo avião, pedir a licença, girar no meio de uma anotação.',
+          'Sem internet na sala não é desastre: é a hora de mostrar a lista salva. O comportamento sem conexão é uma das peças.',
+        ],
+        marcas: ['apresentação', 'aparelho físico', 'roteiro'],
+      },
+    ],
+  },
 ];
 
 const cap = (id: string) => CAPITULOS.find(c => c.id === id)!.topicos;
@@ -283,6 +433,9 @@ const modulo = (id: string, n: number, titulo: string, resumo: string, teoria: {
 });
 
 export const MODULOS_DO_PROJETO_MOBILE: ModuloDeVereda[] = [
+  modulo('proposta', 1, 'A proposta', 'O problema, o público, o mapa de telas e as permissões, aprovados antes do código.',
+    { titulo: 'Propor antes de programar', resumo: 'Por que aprovar antes, o mapa, as permissões e a plataforma.' },
+    { titulo: 'A proposta do aplicativo', resumo: 'Escrever, mandar para o examinador e só então começar.', licao: 'proposta', verificacoes: ['problema-e-publico', 'mapa-de-telas', 'passa-dados', 'permissoes', 'aprovada-antes'] }),
   modulo('telas', 2, 'As telas', 'Quatro telas, o caminho entre elas, e o feriado que passa de uma para a outra.',
     { titulo: 'Telas e passagem de dados', resumo: 'O mapa de telas, levar o que se tocou, e voltar.' },
     { titulo: 'As quatro telas das Saídas', resumo: 'A lista, o feriado, as anotações e o Sobre.', licao: 'telas', verificacoes: ['detalhe-recebe', 'anotacoes', 'sobre'] }),
@@ -301,4 +454,10 @@ export const MODULOS_DO_PROJETO_MOBILE: ModuloDeVereda[] = [
   modulo('adaptar', 7, 'Telas de todo tamanho', 'O celular em pé, deitado, e o tablet.',
     { titulo: 'Interface que se adapta', resumo: 'Largura, girar sem perder nada, e o painel com outro feriado.' },
     { titulo: 'As Saídas no tablet', resumo: 'Duas colunas, girar com a anotação no meio, e trocar de feriado.', licao: 'adaptar', verificacoes: ['duas-colunas-no-tablet', 'deitado', 'troca-o-feriado'] }),
+  modulo('versoes', 9, 'Versões e README', 'Vinte commits em cinco dias, e o README que instala o app.',
+    { titulo: 'Versionar e documentar', resumo: 'Um assunto por commit, a instalação e as permissões.' },
+    { titulo: 'O repositório das Saídas', resumo: 'Guardar as cinco mudanças, uma por commit, e escrever o README.', licao: 'versoes', verificacoes: VERIFICACOES_DAS_VERSOES }),
+  modulo('teste', 10, 'O teste e a apresentação', 'Alguém de fora usando o aplicativo, e quinze minutos com o aparelho na mão.',
+    { titulo: 'Teste de uso e apresentação', resumo: 'Quem testa, o que anotar, o que mudar, e o roteiro.' },
+    { titulo: 'O teste das Saídas', resumo: 'Três dificuldades, o que mudou, e o roteiro da apresentação.', licao: 'teste', verificacoes: ['quem-testa', 'tres-dificuldades', 'o-que-mudou', 'cabe-em-quinze', 'aparelho-fisico'] }),
 ];

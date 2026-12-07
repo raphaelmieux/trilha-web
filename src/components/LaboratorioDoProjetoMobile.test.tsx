@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import LaboratorioDoProjetoMobile from './LaboratorioDoProjetoMobile';
 import { VEREDAS, licoesDaVereda, type LicaoDeVereda } from '../curriculum/veredas';
-import { LICOES_DE_APP, projetoDaLicao, referenciaDaLicao, type LicaoDeAppDaCcMb005 } from '../labs/metasDaCcMb005';
+import { LICOES_DE_APP, projetoDaLicao, referenciaDaLicao, type LicaoDeAppDaCcMb005, type LicaoDaCcMb005 } from '../labs/metasDaCcMb005';
 import type { PlataformaMobile } from '../labs/appDoProjeto';
 import { salvarRascunho, limparRascunhos } from '../lib/rascunho';
 
@@ -23,11 +23,13 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+/* O jsdom não rola nada; o terminal pede para rolar até a última linha. */
+Element.prototype.scrollIntoView ??= function scrollIntoView() {};
 
 type Lab = Extract<LicaoDeVereda, { tipo: 'mobile' }>;
 const vereda = VEREDAS.find(v => v.id === 'cc-mb005')!;
 const labs = licoesDaVereda(vereda).filter(l => l.tipo === 'mobile') as Lab[];
-const lab = (licao: LicaoDeAppDaCcMb005) => labs.find(l => l.licao === licao)!;
+const lab = (licao: LicaoDaCcMb005) => labs.find(l => l.licao === licao)!;
 
 let container: HTMLDivElement;
 let root: Root;
@@ -70,8 +72,51 @@ afterEach(() => {
 });
 
 describe('o laboratório do projeto mobile', () => {
-  it('as seis lições de aplicativo estão na vereda, cada uma com as suas tarefas', () => {
-    expect(labs.map(l => l.licao)).toEqual(LICOES_DE_APP);
+  it('as seis lições de aplicativo estão na vereda, entre a proposta e o teste', () => {
+    expect(labs.map(l => l.licao).filter(l => (LICOES_DE_APP as string[]).includes(l))).toEqual(LICOES_DE_APP);
+    expect(labs[0].licao).toBe('proposta');
+    expect(labs[labs.length - 1].licao).toBe('teste');
+  });
+
+  it('a proposta não pergunta a plataforma, e se conclui pelo caderno', () => {
+    const aoVencer = desenhar(lab('proposta'));
+    expect(container.textContent).not.toContain('Em que plataforma');
+    const campo = (rotulo: string) => document.body.querySelector(`[aria-label="${rotulo}"], #${rotulo}`) as HTMLInputElement | HTMLTextAreaElement;
+    const escrever = (el: HTMLInputElement | HTMLTextAreaElement, v: string) => act(() => {
+      const proto = el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+      Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(el, v);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    escrever(campo('problema'), 'O clube decide a saída de cada feriado na última hora, e ninguém lembra o que foi combinado.');
+    escrever(campo('O público-alvo'), 'Os conselheiros e os desbravadores do clube');
+    for (const [nome, mostra] of [['Feriados', 'A lista dos feriados do ano'], ['Feriado', 'O dia e a data do feriado'], ['Anotações', 'Os feriados que têm anotação'], ['Sobre', 'De onde vêm os feriados']]) {
+      escrever(campo('Nome da nova tela'), nome);
+      clicar(botao(/Acrescentar tela/));
+      escrever(campo(`O que a tela ${nome} mostra`), mostra);
+    }
+    const marcar = (grupo: string, rotulo: string) => {
+      const g = document.body.querySelector(`[aria-label="${grupo}"]`)!;
+      const caixa = [...g.querySelectorAll('label')].find(l => l.textContent?.trim() === rotulo)!.querySelector('input')!;
+      clicar(caixa);
+    };
+    for (const t of ['Feriado', 'Anotações', 'Sobre']) marcar('Telas a que Feriados leva', t);
+    escrever(campo('O que a tela Feriado recebe'), 'o feriado tocado');
+    escrever(campo('De onde vêm os dados de fora'), 'A lista de feriados da BrasilAPI');
+    clicar([...document.body.querySelectorAll('[aria-label="O recurso do aparelho"] label')].find(l => /Notificação/.test(l.textContent ?? ''))!.querySelector('input')!);
+    for (const [perm, tela, motivo] of [['Internet', 't1', 'Para buscar a lista de feriados na BrasilAPI.'], ['Notificações', 't2', 'Para avisar a unidade do que combinou para o feriado.']]) {
+      clicar([...document.body.querySelectorAll('.mb5-permissao label')].find(l => l.textContent?.trim() === perm)!.querySelector('input')!);
+      const sel = campo(`Tela da permissão ${perm}`) as unknown as HTMLSelectElement;
+      act(() => {
+        Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, tela);
+        sel.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      escrever(campo(`Para que a permissão ${perm}`), motivo);
+    }
+    clicar(botao(/Enviar para aprovação/));
+    expect(container.textContent).toContain('Proposta aprovada');
+    clicar(botao(/Começar a programar/));
+    clicar(botao(/Concluir a lição/));
+    expect(aoVencer).toHaveBeenCalled();
   });
 
   it('pergunta a plataforma, e lembra dela na lição seguinte', () => {
@@ -105,6 +150,20 @@ describe('o laboratório do projeto mobile', () => {
     expect(entregar()?.textContent).toMatch(/Execute primeiro/);
     clicar(container.querySelector(RUN[p]) as HTMLButtonElement);
     expect(entregar()?.textContent).toBe('Entregar');
+  });
+
+  it('as versões abrem o terminal no repositório da plataforma escolhida', () => {
+    window.localStorage.setItem('trilha:cc-mb005:plataforma:teste', 'android');
+    desenhar(lab('versoes'));
+    expect(container.textContent).toContain('desbravador@clube: ~/saidas');
+    expect(container.textContent).toContain('Trocar de plataforma (Android, em Kotlin)');
+    const campo = container.querySelector('[aria-label="Linha de comando"]') as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(campo, 'git status');
+      campo.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => { campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+    expect(container.textContent).toContain('build.gradle.kts');
   });
 
   it('com o modelo de partida, nenhuma tarefa fecha', () => {
