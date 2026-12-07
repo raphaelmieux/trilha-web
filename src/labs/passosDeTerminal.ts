@@ -305,4 +305,23 @@ export const PASSOS_DO_TERMINAL: Record<string, string[]> = {
     'Depois: git commit -m "Escreve o README e o registro das decisões"',
     'Mexeu de novo depois? git add e git commit outra vez.',
   ],
+  /* ── O aplicativo (CC-MB005) ── */
+  leiameDoAppInstala: [
+    'Digite: editar README.md — ele abre ao lado do terminal.',
+    'Abra a seção: ## Instalação',
+    'Escreva os passos numerados, um por linha: 1. 2. 3.',
+    'No Android: o arquivo .apk, e o passo em que o celular pede para permitir instalar apps desconhecidos.',
+    'No iPhone: instalar o TestFlight, aceitar o convite e tocar em Instalar.',
+  ],
+  leiameDoAppPermissoes: [
+    'Veja quais licenças o app pede: cat no AndroidManifest.xml mostra as linhas uses-permission. No iPhone, a notificação é pedida no código.',
+    'Abra a seção: ## Permissões',
+    'Uma linha para cada licença, dizendo para que o app a usa: "Internet: para buscar os feriados na BrasilAPI."',
+  ],
+  leiameDoAppVersionado: [
+    'Salve o README no painel do editor.',
+    'Digite: git add README.md',
+    'Depois: git commit -m "Escreve a instalação e as permissões no README"',
+    'Mexeu de novo depois? git add e git commit outra vez.',
+  ],
 };

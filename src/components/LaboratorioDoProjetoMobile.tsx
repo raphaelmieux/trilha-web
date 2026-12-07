@@ -1,10 +1,14 @@
-import { useState } from 'react';
-import { ArrowLeft, Smartphone } from 'lucide-react';
+import { useMemo, useState } from 'react';
+import { ArrowLeft, RotateCcw, Smartphone } from 'lucide-react';
+import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
+import { CadernoDoProjetoDeAplicativo } from '../labs/cadernoDoProjetoDeAplicativo';
+import { contextoDoCadernoDaCcMb005, metasDoCadernoDaCcMb005, type ContextoDoCadernoDaCcMb005, type LicaoDoCadernoDaCcMb005 } from '../labs/projetoDeAplicativo';
 import LaboratorioDeFlutter from './LaboratorioDeFlutter';
 import LaboratorioDeAndroid from './LaboratorioDeAndroid';
 import LaboratorioDeXcode from './LaboratorioDeXcode';
+import LaboratorioDeTerminal from './LaboratorioDeTerminal';
 import { NOME_DA_PLATAFORMA, type PlataformaMobile } from '../labs/appDoProjeto';
-import { definicaoNoFlutter, definicaoNoAndroid, definicaoNoXcode, type LicaoDeAppDaCcMb005 } from '../labs/metasDaCcMb005';
+import { definicaoNoFlutter, definicaoNoAndroid, definicaoNoXcode, ehLicaoDeApp } from '../labs/metasDaCcMb005';
 import type { LicaoDeVereda, Vereda } from '../curriculum/veredas';
 
 /*
@@ -50,13 +54,57 @@ const DESCRICAO: Record<PlataformaMobile, string> = {
   ios: 'Swift com SwiftUI, direto no iPhone. É o caminho da CC-MB004.',
 };
 
-export default function LaboratorioDoProjetoMobile({ vereda, licao, userId, aoVencer, aoSair }: {
+type Props = {
   vereda: Vereda;
   licao: Extract<LicaoDeVereda, { tipo: 'mobile' }>;
   userId: string;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
-}) {
+};
+
+/**
+ * A proposta e o teste de uso são tela da plataforma, e a mesma para as três
+ * plataformas: não perguntam a escolha, e não imitam programa nenhum.
+ */
+function CadernoDaVereda({ vereda, licao, caderno, aoVencer, aoSair }: Omit<Props, 'userId'> & { caderno: LicaoDoCadernoDaCcMb005 }) {
+  const [ctx, setCtx] = useState<ContextoDoCadernoDaCcMb005>(contextoDoCadernoDaCcMb005);
+  const [vida, setVida] = useState(0);
+  const [salvando, setSalvando] = useState(false);
+  const tarefas = useMemo(
+    () => metasDoCadernoDaCcMb005(caderno).map(m => ({ id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(ctx) })),
+    [caderno, ctx],
+  );
+  const tudoFeito = tarefas.every(t => t.feita);
+  const acoes = (
+    <div className="flex flex-col gap-2">
+      <button onClick={async () => { setSalvando(true); await aoVencer(); aoSair(); }} disabled={!tudoFeito || salvando}
+        className="btn-primary text-sm w-full justify-center disabled:opacity-50">
+        {tudoFeito ? 'Concluir a lição' : `Faltam ${tarefas.filter(t => !t.feita).length}`}
+      </button>
+      <button onClick={() => { setCtx(contextoDoCadernoDaCcMb005()); setVida(v => v + 1); }}
+        className="btn-ghost text-sm w-full inline-flex items-center justify-center gap-1.5">
+        <RotateCcw className="w-3.5 h-3.5" /> Recomeçar
+      </button>
+    </div>
+  );
+  return (
+    <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`} titulo={licao.titulo}
+      programa="projeto-mobile" imitaPrograma={false} tarefas={tarefas} acoes={acoes} rodape={0}>
+      {/* O fim da lista sobe acima da cápsula da plataforma, que mora no canto de baixo. */}
+      <div className="p-4 sm:p-6 pb-24 overflow-auto h-full">
+        <CadernoDoProjetoDeAplicativo key={vida} ctx={ctx} mudar={setCtx} licao={caderno} />
+      </div>
+    </LaboratorioEmTelaCheia>
+  );
+}
+
+export default function LaboratorioDoProjetoMobile(props: Props) {
+  const l = props.licao.licao;
+  if (l === 'proposta' || l === 'teste') return <CadernoDaVereda {...props} caderno={l} />;
+  return <LaboratorioDeAplicativo {...props} />;
+}
+
+function LaboratorioDeAplicativo({ vereda, licao, userId, aoVencer, aoSair }: Props) {
   const [plataforma, setPlataforma] = useState<PlataformaMobile | null>(() => lerEscolha(userId));
   const escolher = (p: PlataformaMobile) => {
     guardarEscolha(userId, p);
@@ -94,7 +142,17 @@ export default function LaboratorioDoProjetoMobile({ vereda, licao, userId, aoVe
     </button>
   );
   const sub = { id: `${licao.id}-${plataforma}`, titulo: licao.titulo };
-  const app = licao.licao as LicaoDeAppDaCcMb005;
+  const app = licao.licao;
+  /* As versões e o README são do repositório da plataforma escolhida: o
+     Flutter tem pubspec, o Android tem Gradle, o iPhone tem Xcode. */
+  if (app === 'versoes') {
+    const terminal = {
+      id: sub.id, tipo: 'terminal' as const, titulo: licao.titulo, resumo: licao.resumo,
+      computador: `saidas-${plataforma}` as const, verificacoes: licao.verificacoes,
+    };
+    return <LaboratorioDeTerminal key={plataforma} vereda={vereda} licao={terminal} aoVencer={aoVencer} aoSair={aoSair} extra={trocar} />;
+  }
+  if (!ehLicaoDeApp(app)) return null;
   const comum = { vereda, licao: sub, userId, aoVencer, aoSair, extra: trocar };
 
   switch (plataforma) {

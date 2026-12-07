@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, RotateCcw, TerminalSquare, FileCode2, Save, X } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import {
@@ -63,9 +63,11 @@ const BOAS_VINDAS: Linha[] = [
   { tipo: 'saida', texto: '' },
 ];
 
-export default function LaboratorioDeTerminal({ vereda, licao, aoVencer, aoSair }: {
+export default function LaboratorioDeTerminal({ vereda, licao, aoVencer, aoSair, extra }: {
   vereda: Vereda;
   licao: Extract<LicaoDeVereda, { tipo: 'terminal' }>;
+  /** O que a lição de fora põe no alto do painel de ações — na CC-MB005, a troca de plataforma. */
+  extra?: ReactNode;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
 }) {
@@ -234,6 +236,7 @@ export default function LaboratorioDeTerminal({ vereda, licao, aoVencer, aoSair 
 
   const acoes = (
     <div className="flex flex-col gap-2">
+      {extra}
       {tudoFeito && (
         <button onClick={concluir} disabled={gravando} className="btn-primary text-sm w-full justify-center">
           {gravando ? 'Guardando…' : 'Concluir a lição'}

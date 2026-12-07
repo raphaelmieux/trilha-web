@@ -11,9 +11,11 @@
 import { maquinaInicial, type Maquina } from './terminal';
 import { computadorDoReadme, computadorDoVersionamento } from './repositorioDoAlmoxarifado';
 import { computadorDaAgendaReadme, computadorDaAgendaVersionamento } from './repositorioDaAgenda';
+import { computadorDasSaidas } from './repositorioDasSaidas';
 
 export type ComputadorDoTerminal = 'clube' | 'almoxarifado-versionamento' | 'almoxarifado-readme'
-  | 'agenda-versionamento' | 'agenda-readme';
+  | 'agenda-versionamento' | 'agenda-readme'
+  | 'saidas-flutter' | 'saidas-android' | 'saidas-ios';
 
 export const COMPUTADORES: Record<ComputadorDoTerminal, () => Maquina> = {
   clube: maquinaInicial,
@@ -21,6 +23,9 @@ export const COMPUTADORES: Record<ComputadorDoTerminal, () => Maquina> = {
   'almoxarifado-readme': computadorDoReadme,
   'agenda-versionamento': computadorDaAgendaVersionamento,
   'agenda-readme': computadorDaAgendaReadme,
+  'saidas-flutter': () => computadorDasSaidas('flutter'),
+  'saidas-android': () => computadorDasSaidas('android'),
+  'saidas-ios': () => computadorDasSaidas('ios'),
 };
 
 export const computadorDaLicao = (licao: { computador?: ComputadorDoTerminal }): Maquina =>

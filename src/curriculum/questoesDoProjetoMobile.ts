@@ -15,6 +15,83 @@ import type { Question } from '../types';
  */
 
 export const QUESTOES_DO_PROJETO_MOBILE: Record<string, Question[]> = {
+  /* ── Módulo 1 — A proposta ── */
+  'm1-teoria': [
+    {
+      id: 'MB5-M1-Q1', type: 'multiple_choice',
+      prompt: 'Por que a proposta é aprovada antes do código?',
+      data: { options: [
+        { id: 'a', text: 'Corrigir o papel custa menos.', correct: true },
+        { id: 'b', text: 'Porque o examinador não sabe ler código.', porque: 'Não é sobre ler código: é sobre decidir antes de construir.' },
+        { id: 'c', text: 'Porque o código precisa de licença para existir.', porque: 'Nada impede escrever. O requisito pede a ordem porque corrigir depois custa caro.' },
+        { id: 'd', text: 'Porque a proposta vira o código sozinha.', porque: 'Ela é o plano. Quem escreve o código continua sendo você.' },
+      ]},
+      explanation: 'Uma tela pedida a mais é uma frase no papel, ou um arquivo inteiro reescrito.',
+    },
+    {
+      id: 'MB5-M1-Q2', type: 'scenario',
+      prompt: 'Na proposta, o público-alvo está escrito como "todo mundo". O que o examinador diz?',
+      data: { scenarios: [
+        { id: 'a', text: 'Que o público precisa ser gente de verdade.', correct: true },
+        { id: 'b', text: 'Que está ótimo: quanto mais gente, melhor.', porque: 'Um aplicativo para todo mundo não serve bem a ninguém. O público diz para quem as telas são feitas.' },
+        { id: 'c', text: 'Que falta o nome do aplicativo.', porque: 'O nome não é o problema. O público é que ficou vago.' },
+        { id: 'd', text: 'Nada: o público não faz parte da proposta.', porque: 'O requisito 2 pede o público-alvo com todas as letras.' },
+      ]},
+      explanation: 'Os conselheiros e os desbravadores do clube é um público. Todo mundo, não.',
+    },
+    {
+      id: 'MB5-M1-Q3', type: 'scenario',
+      prompt: 'O mapa tem quatro telas, mas a de Sobre não tem nenhuma seta chegando nela. O que isso quer dizer?',
+      data: { scenarios: [
+        { id: 'a', text: 'Ninguém chega ao Sobre.', correct: true },
+        { id: 'b', text: 'O Sobre é a primeira tela.', porque: 'A primeira tela é a de entrada, e é a primeira da lista. O Sobre é uma tela solta.' },
+        { id: 'c', text: 'Nada: as setas são enfeite.', porque: 'As setas são os caminhos. Sem caminho, a tela não se alcança.' },
+        { id: 'd', text: 'Que o Sobre recebe dados.', porque: 'Receber dados pede quem a abra. Sem seta, ela não recebe nada de ninguém.' },
+      ]},
+      explanation: 'Toda tela precisa de um caminho a partir da primeira.',
+    },
+    {
+      id: 'MB5-M1-Q4', type: 'matching',
+      prompt: 'Ligue cada recurso do aparelho à permissão que ele pede.',
+      data: { pairs: [
+        { left: 'Avisar a unidade na véspera', right: 'Notificações' },
+        { left: 'Tirar a foto do crachá', right: 'Câmera' },
+        { left: 'Mostrar o caminho até o acampamento', right: 'Localização' },
+        { left: 'Contar passos na caminhada', right: 'Nenhuma: o sensor de movimento não pede' },
+      ]},
+      explanation: 'Cada recurso que mexe com a privacidade pede a sua.',
+    },
+    {
+      id: 'MB5-M1-Q5', type: 'true_false',
+      prompt: 'Uma permissão na proposta precisa dizer em que tela é usada e para quê.',
+      data: { options: [
+        { id: 'v', text: 'Verdadeiro', correct: true },
+        { id: 'f', text: 'Falso', porque: 'Permissão sem motivo é a que a pessoa nega, e a que o examinador corta.' },
+      ]},
+      explanation: 'No iPhone, o motivo aparece na própria caixa de licença.',
+    },
+    {
+      id: 'MB5-M1-Q6', type: 'true_false',
+      prompt: 'Para instalar no iPhone de outra pessoa, basta o Xcode e uma conta gratuita da Apple.',
+      data: { options: [
+        { id: 'v', text: 'Verdadeiro', porque: 'A conta gratuita só instala nos aparelhos ligados ao seu Mac. Para outra pessoa, é a conta paga de desenvolvedor.' },
+        { id: 'f', text: 'Falso', correct: true },
+      ]},
+      explanation: 'É um custo da escolha do iPhone, e a proposta é a hora de saber dele.',
+    },
+    {
+      id: 'MB5-M1-Q7', type: 'scenario',
+      prompt: 'O clube inteiro tem celular Android, e o aplicativo é só para ele. Que escolha de plataforma faz sentido?',
+      data: { scenarios: [
+        { id: 'a', text: 'Kotlin, ou Flutter.', correct: true },
+        { id: 'b', text: 'Só Swift.', porque: 'O Swift escreve para o iPhone. No Android, o app nem instala.' },
+        { id: 'c', text: 'Nenhuma: precisa ser site.', porque: 'O requisito pede aplicativo instalável, e as duas servem ao Android.' },
+        { id: 'd', text: 'As três ao mesmo tempo.', porque: 'Um aplicativo só basta. Fazer três é triplicar o trabalho.' },
+      ]},
+      explanation: 'O Kotlin fala com o Android direto; o Flutter também chega lá.',
+    },
+  ],
+
   /* ── Módulo 2 — As telas ── */
   'm2-teoria': [
     {
@@ -468,6 +545,163 @@ export const QUESTOES_DO_PROJETO_MOBILE: Record<string, Question[]> = {
         { left: 'Tablet', right: 'A lista e o feriado lado a lado' },
       ]},
       explanation: 'O celular deitado já passa de 600 de largura.',
+    },
+  ],
+
+  /* ── Módulo 9 — Versões e README ── */
+  'm9-teoria': [
+    {
+      id: 'MB5-M9-Q1', type: 'multiple_choice',
+      prompt: 'O requisito pede vinte commits em cinco dias. O que essa conta mostra ao examinador?',
+      data: { options: [
+        { id: 'a', text: 'Que o app foi feito aos poucos.', correct: true },
+        { id: 'b', text: 'Que o aplicativo tem vinte telas.', porque: 'Commit é uma mudança guardada, e não uma tela do aplicativo.' },
+        { id: 'c', text: 'Que o código não tem nenhum erro.', porque: 'Guardar uma versão não confere se ela funciona; quem confere é rodar o app.' },
+        { id: 'd', text: 'Que o projeto foi enviado para a loja.', porque: 'O repositório guarda o código; publicar na loja é outro caminho, que o requisito não pede.' },
+      ]},
+      explanation: 'O histórico datado é o registro de que o trabalho foi construído ao longo dos dias.',
+    },
+    {
+      id: 'MB5-M9-Q2', type: 'scenario',
+      prompt: 'O git status lista cinco arquivos mudados, cada um com um assunto diferente. Qual caminho deixa o histórico legível?',
+      data: { scenarios: [
+        { id: 'a', text: 'Um git add e um commit por arquivo.', correct: true },
+        { id: 'b', text: 'git add . e um commit com tudo.', porque: 'As cinco mudanças viram uma só, e a mensagem não consegue dizer as cinco.' },
+        { id: 'c', text: 'Apagar as mudanças e refazer amanhã.', porque: 'Perde o trabalho da noite, e amanhã o problema é o mesmo.' },
+        { id: 'd', text: 'Esperar juntar mais mudanças.', porque: 'Quanto mais se junta, mais assuntos o mesmo commit carrega.' },
+      ]},
+      explanation: 'Um assunto por commit: dá para achar e desfazer cada um sem levar os outros.',
+    },
+    {
+      id: 'MB5-M9-Q3', type: 'multiple_choice',
+      prompt: 'Antes de escrever a mensagem do commit, que comando mostra a linha que saiu e a que entrou?',
+      data: { options: [
+        { id: 'a', text: 'git diff com o nome do arquivo.', correct: true },
+        { id: 'b', text: 'git log, que mostra a data de cada commit.', porque: 'O log mostra os commits já feitos, e não o que mudou agora.' },
+        { id: 'c', text: 'git status, que lista o que mudou e ainda não foi guardado.', porque: 'O status diz qual arquivo mudou, mas não qual linha.' },
+        { id: 'd', text: 'git commit, que guarda a mudança no histórico.', porque: 'O commit guarda; ele não mostra o que está guardando.' },
+      ]},
+      explanation: 'O diff é o que se lê para escrever uma mensagem que diz o que mudou.',
+    },
+    {
+      id: 'MB5-M9-Q4', type: 'scenario',
+      prompt: 'O README diz "baixe o saidas.apk e abra". A Ana baixa, toca no arquivo e o Android recusa. O que faltou no README?',
+      data: { scenarios: [
+        { id: 'a', text: 'Permitir apps desconhecidos.', correct: true },
+        { id: 'b', text: 'O nome de quem fez o aplicativo.', porque: 'O nome não muda nada na instalação; o que travou foi o arquivo de fora da loja.' },
+        { id: 'c', text: 'O link para o Android Studio.', porque: 'Quem instala não precisa do Android Studio; é justamente o que o requisito 5 pede para não usar.' },
+        { id: 'd', text: 'A versão do Flutter usada no projeto.', porque: 'Isso interessa a quem programa, e não a quem só quer instalar o aplicativo.' },
+      ]},
+      explanation: 'O Android recusa arquivo de fora da loja até alguém permitir. Esse passo é onde quem recebe trava.',
+    },
+    {
+      id: 'MB5-M9-Q5', type: 'multiple_choice',
+      prompt: 'Sem o Xcode, por onde alguém instala no iPhone o aplicativo que você fez?',
+      data: { options: [
+        { id: 'a', text: 'Pelo TestFlight.', correct: true },
+        { id: 'b', text: 'Por um arquivo .apk mandado pelo grupo do clube.', porque: 'O .apk é do Android; o iPhone não abre esse arquivo.' },
+        { id: 'c', text: 'Pelo navegador, abrindo o repositório do projeto.', porque: 'O repositório guarda o código; ele não instala nada no aparelho.' },
+        { id: 'd', text: 'Pelo cabo, copiando a pasta do projeto para o iPhone.', porque: 'A pasta do projeto é código-fonte, que o iPhone não sabe rodar.' },
+      ]},
+      explanation: 'Instala-se o TestFlight, aceita-se o convite e toca-se em Instalar.',
+    },
+    {
+      id: 'MB5-M9-Q6', type: 'multiple_choice',
+      prompt: 'Qual linha do README atende ao requisito das permissões?',
+      data: { options: [
+        { id: 'a', text: 'Internet: para buscar os feriados na BrasilAPI.', correct: true },
+        { id: 'b', text: 'Permissões: internet e notificações.', porque: 'Lista as permissões, mas não diz para que o app usa cada uma.' },
+        { id: 'c', text: 'O app pede as permissões que precisa.', porque: 'Não diz quais são, nem para quê.' },
+        { id: 'd', text: 'Câmera: para tirar foto do grupo.', porque: 'As Saídas não pedem a câmera: o README não pode prometer uma licença que o app não pede.' },
+      ]},
+      explanation: 'Cada permissão numa linha, com o motivo ao lado.',
+    },
+    {
+      id: 'MB5-M9-Q7', type: 'true_false',
+      prompt: 'A lista de permissões do README se confere no manifesto do aplicativo.',
+      data: { options: [
+        { id: 'v', text: 'Verdadeiro', correct: true },
+        { id: 'f', text: 'Falso', porque: 'No Android e no Flutter, as linhas uses-permission do manifesto são exatamente o que o app pede.' },
+      ]},
+      explanation: 'O manifesto é a lista; o README acrescenta o porquê.',
+    },
+  ],
+  /* ── Módulo 10 — O teste e a apresentação ── */
+  'm10-teoria': [
+    {
+      id: 'MB5-M10-Q1', type: 'multiple_choice',
+      prompt: 'Quem deve fazer o teste de uso?',
+      data: { options: [
+        { id: 'a', text: 'Alguém que nunca viu o aplicativo.', correct: true },
+        { id: 'b', text: 'O colega que ajudou a programar.', porque: 'Ele sabe onde fica cada botão, e não vai travar onde o usuário trava.' },
+        { id: 'c', text: 'O examinador, que conhece a proposta.', porque: 'Ele viu o mapa de telas. O requisito pede quem não participou.' },
+        { id: 'd', text: 'Você mesmo, fingindo não saber.', porque: 'Não dá para desaprender onde estão os botões que você pôs.' },
+      ]},
+      explanation: 'O teste mostra o que quem fez não consegue enxergar.',
+    },
+    {
+      id: 'MB5-M10-Q2', type: 'scenario',
+      prompt: 'Durante o teste, a pessoa procura o botão Salvar. O que você faz?',
+      data: { scenarios: [
+        { id: 'a', text: 'Fica quieto e anota.', correct: true },
+        { id: 'b', text: 'Aponta o botão, para ela continuar.', porque: 'Ajudar apaga a dificuldade que o teste existe para achar.' },
+        { id: 'c', text: 'Para o teste e explica as telas.', porque: 'Explicar é a instrução que o requisito pede para não dar.' },
+        { id: 'd', text: 'Pega o celular e salva por ela.', porque: 'A dificuldade continua no aplicativo; só não ficou anotada.' },
+      ]},
+      explanation: 'A dificuldade que você resolve por ela é a que o próximo vai ter sozinho.',
+    },
+    {
+      id: 'MB5-M10-Q3', type: 'multiple_choice',
+      prompt: 'Qual anotação descreve uma dificuldade do jeito certo?',
+      data: { options: [
+        { id: 'a', text: 'No feriado, não achou o Salvar.', correct: true },
+        { id: 'b', text: 'Ela não sabe usar celular.', porque: 'A anotação é sobre a tela, e não sobre a pessoa.' },
+        { id: 'c', text: 'Foi tudo bem, mais ou menos.', porque: 'Não diz onde, nem o que ela tentou, nem o que aconteceu.' },
+        { id: 'd', text: 'O aplicativo é difícil.', porque: 'Difícil onde? A anotação precisa dar o lugar para consertar.' },
+      ]},
+      explanation: 'Onde, o que ela tentou, e o que aconteceu.',
+    },
+    {
+      id: 'MB5-M10-Q4', type: 'true_false',
+      prompt: 'A mesma dificuldade acontecendo três vezes conta como as três que o requisito pede.',
+      data: { options: [
+        { id: 'v', text: 'Verdadeiro', porque: 'São três vezes a mesma. O requisito pede três diferentes.' },
+        { id: 'f', text: 'Falso', correct: true },
+      ]},
+      explanation: 'Repetida, ela é uma só — e é a mais urgente de consertar.',
+    },
+    {
+      id: 'MB5-M10-Q5', type: 'scenario',
+      prompt: 'Na apresentação, você quer mostrar a anotação que sobrevive. O que fazer no aparelho?',
+      data: { scenarios: [
+        { id: 'a', text: 'Anotar, fechar o app e abrir.', correct: true },
+        { id: 'b', text: 'Anotar e ir para outra tela.', porque: 'Trocar de tela não prova nada: a memória continua lá.' },
+        { id: 'c', text: 'Mostrar o código do salvar.', porque: 'O requisito pede o funcionamento no aparelho, e não o código.' },
+        { id: 'd', text: 'Girar o celular.', porque: 'Girar mostra a adaptação. O armazenamento aparece fechando o app.' },
+      ]},
+      explanation: 'Cada peça só aparece se alguém a provoca.',
+    },
+    {
+      id: 'MB5-M10-Q6', type: 'scenario',
+      prompt: 'Na hora da apresentação, a internet da sala cai. O que fazer?',
+      data: { scenarios: [
+        { id: 'a', text: 'Mostrar o app sem conexão.', correct: true },
+        { id: 'b', text: 'Adiar a apresentação.', porque: 'O comportamento sem internet é uma das peças do aplicativo: é a hora de mostrá-lo.' },
+        { id: 'c', text: 'Passar um vídeo gravado antes.', porque: 'O requisito pede o aparelho físico, e o vídeo não é o aplicativo funcionando.' },
+        { id: 'd', text: 'Pular a parte do aparelho.', porque: 'É a parte obrigatória, e o app sabe funcionar sem rede.' },
+      ]},
+      explanation: 'Sem internet não é desastre: é a lista salva em cena.',
+    },
+    {
+      id: 'MB5-M10-Q7', type: 'ordering',
+      prompt: 'Ordene o caminho do teste de uso até a apresentação.',
+      data: { items: [
+        { id: 'a', text: 'Entregar o aparelho com uma tarefa', order: 1 },
+        { id: 'b', text: 'Anotar as dificuldades em silêncio', order: 2 },
+        { id: 'c', text: 'Mudar o aplicativo por causa delas', order: 3 },
+        { id: 'd', text: 'Relatar as mudanças ao examinador', order: 4 },
+      ]},
+      explanation: 'O teste só serve se o aplicativo muda por causa dele.',
     },
   ],
 };
