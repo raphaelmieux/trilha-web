@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import BadgeIcon from './ui/BadgeIcon';
 import { ouvirConquistas, type InsigniaConquistada } from '../lib/conquista';
 import { explicacaoEmUmaLinha } from '../lib/explicacaoDaInsignia';
@@ -19,6 +19,15 @@ import { explicacaoEmUmaLinha } from '../lib/explicacaoDaInsignia';
  * e nos laboratórios é onde a moldura põe as tarefas e o botão de concluir.
  * O alto está livre em toda tela da plataforma, e o meio é para onde o olho
  * já volta.
+ *
+ * ── Abaixo do menu, e não em cima dele ───────────────────────────────────
+ * "O alto" é o alto do conteúdo, e não o da janela. Preso em `top: 0`, o aviso
+ * caía em cima da barra de navegação, que também é fixa no alto — e com três
+ * insígnias em fila são quase quinze segundos sem poder clicar em Trilhas nem
+ * no próprio nome. Ele mede a barra e pousa logo abaixo dela; um
+ * `ResizeObserver` acompanha o menu do celular, que cresce ao abrir. A medida
+ * é a da barra de verdade, e não um número escrito aqui: altura escrita à mão
+ * envelhece no primeiro ajuste de espaçamento, sem nada avisar.
  *
  * ── Três elementos, e nada mais ──────────────────────────────────────────
  * Desenho, título, explicação. Sem botão de fechar, sem link, sem contagem:
@@ -85,6 +94,45 @@ const CSS = `
 `;
 
 /**
+ * Onde termina a barra de navegação, em pixels da janela.
+ *
+ * Zero quando ela não existe ou não ocupa espaço — fora do `App`, nos testes,
+ * ou escondida —, que devolve o aviso ao alto da janela.
+ */
+function fimDaFaixaDeMenus(): number {
+  const faixa = document.querySelector('nav.app-nav');
+  if (!faixa) return 0;
+  return Math.max(0, Math.round(faixa.getBoundingClientRect().bottom));
+}
+
+/**
+ * Acompanha o fim da barra de navegação enquanto o aviso está na tela.
+ *
+ * `useLayoutEffect` para medir antes de pintar: com o efeito comum, o primeiro
+ * quadro sairia no alto, por cima do menu, e saltaria para baixo em seguida.
+ */
+function useTopoAbaixoDoMenu(ativo: boolean): number {
+  const [topo, setTopo] = useState(0);
+  useLayoutEffect(() => {
+    if (!ativo) return;
+    const medir = () => setTopo(fimDaFaixaDeMenus());
+    medir();
+    const faixa = document.querySelector('nav.app-nav');
+    const observador = faixa && typeof ResizeObserver !== 'undefined'
+      ? new ResizeObserver(medir) : null;
+    if (faixa) observador?.observe(faixa);
+    /* A barra é `sticky`: rolando, ela continua presa no alto e a medida não
+       muda; mas a janela pode mudar de largura e o menu do celular sumir. */
+    window.addEventListener('resize', medir);
+    return () => {
+      observador?.disconnect();
+      window.removeEventListener('resize', medir);
+    };
+  }, [ativo]);
+  return topo;
+}
+
+/**
  * Escuta as conquistas e mostra uma de cada vez, no alto da tela.
  *
  * Monta uma vez só, em `App`: ele não pertence a nenhuma tela, porque a
@@ -97,6 +145,7 @@ export default function AvisoDeConquista() {
   /* Guarda o código do que está na tela para o efeito abaixo não reiniciar o
      relógio a cada re-render da fila — só quando o aviso de fato troca. */
   const codigoAtual = atual?.code;
+  const topo = useTopoAbaixoDoMenu(Boolean(atual));
 
   useEffect(() => ouvirConquistas(novas => {
     setFila(f => {
@@ -135,7 +184,8 @@ export default function AvisoDeConquista() {
         e `alert` interrompe o leitor de tela no meio da frase de quem está
         lendo a questão seguinte. `polite` espera a pausa.
       */}
-      <div className="conquista-palco no-print" role="status" aria-live="polite">
+      <div className="conquista-palco no-print" role="status" aria-live="polite"
+        style={{ top: topo }}>
         <div className={`conquista${saindo ? ' conquista-saindo' : ''}`}>
           <BadgeIcon badge={atual} size="md" rotulo={`Insígnia conquistada: ${atual.name}`} />
           <div className="conquista-texto">

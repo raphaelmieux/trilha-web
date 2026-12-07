@@ -163,3 +163,49 @@ describe('o canal entre a lib e a tela', () => {
     expect(ouviu).not.toHaveBeenCalled();
   });
 });
+
+describe('o aviso não cobre o menu', () => {
+  /*
+    A barra de navegação é fixa no alto, e o aviso também era: preso em
+    `top: 0`, ele tampava Trilhas, Faixa e o nome da pessoa enquanto durava —
+    e com três insígnias em fila são quase quinze segundos sem menu.
+  */
+  const plantarMenu = (fim: number) => {
+    const nav = document.createElement('nav');
+    nav.className = 'app-nav';
+    nav.getBoundingClientRect = () => ({ bottom: fim } as DOMRect);
+    document.body.prepend(nav);
+    return nav;
+  };
+  const palco = () => container.querySelector<HTMLElement>('.conquista-palco');
+
+  it('pousa logo abaixo da barra de navegação', () => {
+    const nav = plantarMenu(61);
+    anunciar(insignia('a', 'Primeira'));
+    expect(palco()?.style.top, 'o aviso ficou por cima do menu').toBe('61px');
+    nav.remove();
+  });
+
+  it('continua abaixo do menu na conquista seguinte da fila', () => {
+    const nav = plantarMenu(61);
+    anunciar(insignia('a', 'Primeira'), insignia('b', 'Segunda'));
+    avancar(6000);
+    expect(naTela()).toContain('Segunda');
+    expect(palco()?.style.top).toBe('61px');
+    nav.remove();
+  });
+
+  it('acompanha o menu que muda de altura', () => {
+    const nav = plantarMenu(61);
+    anunciar(insignia('a', 'Primeira'));
+    nav.getBoundingClientRect = () => ({ bottom: 240 } as DOMRect);
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    expect(palco()?.style.top).toBe('240px');
+    nav.remove();
+  });
+
+  it('sem barra de navegação, volta ao alto da janela', () => {
+    anunciar(insignia('a', 'Primeira'));
+    expect(palco()?.style.top).toBe('0px');
+  });
+});
