@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { METAS_DO_INSTALAVEL } from '../labs/instalavelDoApp';
 import { LICOES_DA_CC_MB002 } from '../labs/metasDaCcMb002';
 import { LICOES_DA_CC_MB003 } from '../labs/metasDaCcMb003';
 import { METAS_DA_CC_MB005, ehLicaoDeApp } from '../labs/metasDaCcMb005';
@@ -619,6 +620,7 @@ describe('os modelos dos laboratórios da vereda', () => {
         case 'mobile': return ehLicaoDeApp(l.licao)
           ? Object.fromEntries(METAS_DA_CC_MB005[l.licao].map(m => [m.id, [...m.passos.flutter, ...m.passos.android, ...m.passos.ios]]))
           : l.licao === 'versoes' ? PASSOS_DO_TERMINAL
+            : l.licao === 'instalavel' ? Object.fromEntries(METAS_DO_INSTALAVEL.map(m => [m.id, [...m.passos.flutter, ...m.passos.android, ...m.passos.ios]]))
             : Object.fromEntries(metasDoCadernoDaCcMb005(l.licao).map(m => [m.id, m.passos]));
         case 'laboratorio': return passosDe(l.linguagem);
         /* Teoria e redação não têm verificação com passo a passo. */

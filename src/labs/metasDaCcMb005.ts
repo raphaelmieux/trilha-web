@@ -38,7 +38,7 @@ import { projetoIosDaEtapa, dadosEmSwift, TELA_IOS, DADOS_IOS } from './saidasDo
 export type LicaoDeAppDaCcMb005 = 'telas' | 'disco' | 'api' | 'offline' | 'aviso' | 'adaptar';
 
 /** As lições da vereda: as de aplicativo, e as que não acontecem num programa — a proposta, o instalável, as versões e o teste de uso. */
-export type LicaoDaCcMb005 = LicaoDeAppDaCcMb005 | import('./projetoDeAplicativo').LicaoDoCadernoDaCcMb005 | 'versoes';
+export type LicaoDaCcMb005 = LicaoDeAppDaCcMb005 | import('./projetoDeAplicativo').LicaoDoCadernoDaCcMb005 | 'versoes' | 'instalavel';
 
 /**
  * A lição das versões e do README acontece no terminal, no repositório da

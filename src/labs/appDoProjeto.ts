@@ -76,7 +76,7 @@ const DEPOIS_DO_GESTO = 300;
 /* ── Flutter ─────────────────────────────────────────────────────────────── */
 
 class FlutterDoProjeto implements AppDoProjeto {
-  constructor(private app: AppFlutter) {}
+  constructor(readonly app: AppFlutter) {}
 
   textos() { return this.app.textos(); }
 
@@ -165,7 +165,7 @@ const nosAbaixo = (n: NoDeTela | null | undefined): NoDeTela[] => {
 };
 
 class AndroidDoProjeto implements AppDoProjeto {
-  constructor(private app: AppAndroid) {}
+  constructor(readonly app: AppAndroid) {}
 
   textos() { return this.app.estado === 'aberto' ? this.app.textos() : []; }
 
@@ -236,7 +236,7 @@ export function abrirNoAndroid(projeto: Record<string, string>, opcoes: OpcoesDo
 /* ── iPhone ──────────────────────────────────────────────────────────────── */
 
 class IosDoProjeto implements AppDoProjeto {
-  constructor(private app: AppIos) {}
+  constructor(readonly app: AppIos) {}
 
   textos() { return this.app.textos(); }
 
@@ -303,4 +303,21 @@ export function abrirNoIphone(arquivos: Record<string, string>, opcoes: OpcoesDo
   const p = new IosDoProjeto(app);
   p.esperar(0);
   return p;
+}
+
+/**
+ * O aplicativo por baixo do adaptador, para quem precisa **desenhá-lo** — o
+ * celular da Ana, no módulo 8. As tarefas não usam isto: elas perguntam o que
+ * se vê, pela interface comum.
+ */
+export type HospedeiroDoProjeto =
+  | { plataforma: 'flutter'; app: AppFlutter }
+  | { plataforma: 'android'; app: AppAndroid }
+  | { plataforma: 'ios'; app: AppIos };
+
+export function hospedeiroDoProjeto(a: AppDoProjeto): HospedeiroDoProjeto {
+  if (a instanceof FlutterDoProjeto) return { plataforma: 'flutter', app: a.app };
+  if (a instanceof AndroidDoProjeto) return { plataforma: 'android', app: a.app };
+  if (a instanceof IosDoProjeto) return { plataforma: 'ios', app: a.app };
+  throw new Error('Adaptador de aplicativo desconhecido.');
 }

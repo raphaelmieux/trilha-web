@@ -548,6 +548,84 @@ export const QUESTOES_DO_PROJETO_MOBILE: Record<string, Question[]> = {
     },
   ],
 
+  /* ── Módulo 8 — O instalável ── */
+  'm8-teoria': [
+    {
+      id: 'MB5-M8-Q1', type: 'multiple_choice',
+      prompt: 'Por que o botão de rodar da IDE não atende ao requisito 5?',
+      data: { options: [
+        { id: 'a', text: 'Ele não deixa um arquivo para outra pessoa.', correct: true },
+        { id: 'b', text: 'Ele instala uma versão mais lenta do aplicativo.', porque: 'A velocidade não é o ponto; o ponto é quem consegue instalar.' },
+        { id: 'c', text: 'Ele só funciona no emulador, e nunca no celular.', porque: 'Pelo cabo ele instala no celular também, mas só no que está ligado ao computador.' },
+        { id: 'd', text: 'Ele apaga as anotações guardadas no aparelho.', porque: 'Rodar pela IDE não mexe no armazenamento do app.' },
+      ]},
+      explanation: 'A IDE instala por baixo dos panos. Quem não tem o projeto precisa do arquivo.',
+    },
+    {
+      id: 'MB5-M8-Q2', type: 'scenario',
+      prompt: 'A Ana recebe o app-release.aab e toca nele. Nada abre. Por quê?',
+      data: { scenarios: [
+        { id: 'a', text: 'O .aab é para a loja, não para o celular.', correct: true },
+        { id: 'b', text: 'Ela precisa permitir apps desconhecidos primeiro.', porque: 'Isso vale para o APK. O .aab não tem quem o abra, com licença ou sem.' },
+        { id: 'c', text: 'O arquivo veio corrompido pelo chat do clube.', porque: 'O arquivo está inteiro; ele só não é um formato que o celular instala.' },
+        { id: 'd', text: 'Faltou assinar o arquivo com a chave.', porque: 'O assistente já assina. O problema é o formato escolhido.' },
+      ]},
+      explanation: 'A Play Store monta o APK de cada aparelho a partir do App Bundle; o celular não o instala direto.',
+    },
+    {
+      id: 'MB5-M8-Q3', type: 'scenario',
+      prompt: 'Você mandou o app-release.apk que estava na pasta. A Ana instala e o app abre sem o botão Avisar. O que aconteceu?',
+      data: { scenarios: [
+        { id: 'a', text: 'Era o APK de antes da última mudança.', correct: true },
+        { id: 'b', text: 'O celular dela não tem notificações.', porque: 'O botão Avisar é do app; ele aparece mesmo antes de pedir a licença.' },
+        { id: 'c', text: 'Ela precisa reiniciar o celular.', porque: 'Reiniciar não muda o código que está dentro do arquivo instalado.' },
+        { id: 'd', text: 'O APK perde o aviso ao ser instalado fora da loja.', porque: 'O APK traz tudo o que o código tinha quando foi gerado, nem mais nem menos.' },
+      ]},
+      explanation: 'O arquivo congela o código da hora em que foi gerado. Confira a data, ou gere de novo.',
+    },
+    {
+      id: 'MB5-M8-Q4', type: 'multiple_choice',
+      prompt: 'O Android mostra: "seu telefone não tem permissão para instalar apps desconhecidos desta fonte". O que a Ana faz?',
+      data: { options: [
+        { id: 'a', text: 'Toca em Configurações e permite essa fonte.', correct: true },
+        { id: 'b', text: 'Desinstala o chat e tenta pelo navegador.', porque: 'O navegador também é uma fonte, e pediria a mesma licença.' },
+        { id: 'c', text: 'Desliga a proteção do celular de vez.', porque: 'A licença é por fonte, justamente para não abrir o celular inteiro.' },
+        { id: 'd', text: 'Espera o app aparecer na Play Store.', porque: 'O app não está na loja; o caminho do requisito é o arquivo.' },
+      ]},
+      explanation: 'A licença é por aplicativo de origem: só para a fonte em que se confia, e só na hora.',
+    },
+    {
+      id: 'MB5-M8-Q5', type: 'true_false',
+      prompt: 'A senha da chave que assina o APK pode ser esquecida depois que o arquivo é gerado.',
+      data: { options: [
+        { id: 'v', text: 'Verdadeiro', porque: 'A próxima versão precisa da mesma chave, senão o celular recusa a atualização.' },
+        { id: 'f', text: 'Falso', correct: true },
+      ]},
+      explanation: 'Sem a chave, cada versão nova obriga a desinstalar a antiga — e as anotações vão junto.',
+    },
+    {
+      id: 'MB5-M8-Q6', type: 'scenario',
+      prompt: 'Você enviou o build 2 ao TestFlight e convidou a Ana na hora. Ela instala e recebe o build 1. Por quê?',
+      data: { scenarios: [
+        { id: 'a', text: 'O build 2 ainda estava em processamento.', correct: true },
+        { id: 'b', text: 'O convite só vale para o primeiro build.', porque: 'O convite vale para o app; o TestFlight oferece sempre o build pronto mais novo.' },
+        { id: 'c', text: 'Faltou mandar o .ipa pelo chat do clube.', porque: 'O .ipa da depuração só instala nos aparelhos registrados, e o da Ana não está.' },
+        { id: 'd', text: 'O iPhone dela é antigo demais.', porque: 'O aparelho não escolhe o build; quem escolhe é o que está pronto.' },
+      ]},
+      explanation: 'Espere o build sair de Processando. Depois, ela atualiza pelo próprio TestFlight.',
+    },
+    {
+      id: 'MB5-M8-Q7', type: 'ordering',
+      prompt: 'Ordene o caminho do APK até o celular da Ana.',
+      data: { items: [
+        { id: 'a', text: 'Gerar o APK do código de agora', order: 1 },
+        { id: 'b', text: 'Mandar o arquivo pelo chat', order: 2 },
+        { id: 'c', text: 'Permitir apps desconhecidos', order: 3 },
+        { id: 'd', text: 'Instalar e abrir o app', order: 4 },
+      ]},
+      explanation: 'A licença vem quando ela toca no arquivo, e não antes.',
+    },
+  ],
   /* ── Módulo 9 — Versões e README ── */
   'm9-teoria': [
     {

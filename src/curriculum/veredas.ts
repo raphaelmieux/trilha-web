@@ -1958,12 +1958,9 @@ export const VEREDAS: Vereda[] = [
     description: 'Um aplicativo de verdade, instalado no telefone e usado por alguém do clube.',
     /* O requisito 1 pede a CC-MB002, e recomenda a CC-MB003 ou a CC-MB004: a
        pessoa escolhe a plataforma do projeto, e a CC-MB002 é a que todas as
-       escolhas pressupõem. O id é o que o cartão anunciado já tinha. Em
-       construção até as lições da proposta, do instalável, das versões e do
-       teste de uso chegarem. */
+       escolhas pressupõem. O id é o que o cartão anunciado já tinha. */
     origem: 'CC-MB002',
     preRequisitos: ['cc-mb002'],
-    emConstrucao: true,
     mostraResultado: true,
     modulos: MODULOS_DO_PROJETO_MOBILE,
   },
