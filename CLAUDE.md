@@ -7049,6 +7049,43 @@ que abre no celular da Ana é o simulador das lições na etapa do arquivo
 instalado (`hospedeiroDoProjeto`), e é tocando num feriado sem o botão Avisar
 que se descobre que ele era o velho.
 
+**O servidor da CC-BE001 é o Express 5 escrito aqui, e conferido contra o
+Express 5 de verdade.** O navegador não abre porta 3000 nenhuma, e o Express
+de verdade vive de soquete e de quarenta pacotes. O que a vereda ensina é o
+que se vê de fora — qual função responde a qual pedido, em que ordem os
+middlewares rodam, o que volta quando ninguém responde, quando o erro é
+tratado e quando derruba —, e isso mora em `servidorSimulado.ts`: o `http`, o
+roteador, `express.json`, o tratador final com a página "Cannot GET" e o
+ETag, e a sintaxe de caminho do Express 5 em `rotasDoExpress.ts`, que é a que
+derruba o `app.get('*')` de tutorial antigo antes de o servidor ouvir.
+`servidorSimulado.test.ts` sobe cada programa nos dois — aqui e no `node` da
+máquina, com o `express` instalado como dependência de desenvolvimento, numa
+porta livre trocada por um script que roda antes — e compara código,
+cabeçalhos, corpo e terminal. A pilha do erro fica com as linhas do programa
+da pessoa, e o lugar do erro que nasce dentro do Express aponta a linha que o
+chamou, e não o `node_modules`: é a exceção declarada da comparação.
+
+O processo não acaba quando o programa ouve numa porta: `iniciarNode` devolve
+o processo vivo, e `pedir` é a única porta por onde o pedido chega — o laço de
+eventos anda até a resposta sair. A rota sem `res.send` deixa o cliente
+esperando com o servidor de pé; o erro que ninguém tratou derruba o processo,
+e o pedido seguinte é recusado. São três coisas diferentes, e o cliente de
+testes mostra três coisas diferentes. No navegador o processo mora num worker
+(`servidorWorker.ts`) que vive entre os pedidos, com o prazo de
+`servidorRuntime.ts` valendo para subir e para cada pedido.
+
+**O `node:sqlite` é o sql.js, e não o SQLite do Pyodide.** O `DatabaseSync` é
+síncrono, e doze megabytes de outra linguagem para responder a um JavaScript
+seria pagar o motor inteiro pelo SQLite que vem dentro dele. O sql.js é o
+mesmo SQLite em um megabyte, baixado só quando o programa importa
+`node:sqlite`. O banco aberto por nome volta como bytes e sobrevive à
+execução seguinte — é o requisito 4.4 —, e o `:memory:` não. Três decisões
+erram calado se invertidas: a declaração é preparada de novo a cada uso, porque
+exportar o banco fecha as declarações por dentro; o pragma de chave estrangeira
+é religado depois de cada exportação, que o volta ao padrão; e `undefined` não
+se liga a parâmetro nenhum — é o `req.body.nome` que não veio, e o Node recusa
+em vez de gravar nulo.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7673,6 +7710,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/projetoDeAplicativo.test.ts` | proposta aprovada com tela que recebe de ninguém ou permissão sem motivo, programar antes da aprovação, ou teste de uso feito por quem ajudou a programar |
 | `src/labs/instalavelDoApp.test.ts` | APK da semana passada, App Bundle ou build do TestFlight ainda em processamento chegando ao celular da Ana como se fosse o de agora |
 | `src/components/LaboratorioDoInstalavel.test.tsx` | instalável impossível de levar ao celular da Ana pelos botões, ou app aberto nele que não é o da etapa instalada |
+| `src/labs/servidorSimulado.test.ts` | servidor simulado respondendo código, cabeçalho, corpo ou terminal diferente do Express 5 de verdade, ou banco que não sobrevive a parar e subir de novo |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |
