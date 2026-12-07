@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   CheckCircle2, Play, RotateCcw, RotateCw, ArrowLeft, Circle, X, Skull, Smartphone, Sun, Camera, MonitorSmartphone, FilePlus2, Wifi, WifiOff, Bell,
 } from 'lucide-react';
@@ -11,7 +11,7 @@ import { Celular, CSS_DO_FLUTTER, TelaDoAplicativo, type AcoesDaTela } from '../
 import {
   LICOES_DA_CC_MB003, AFIRMACOES, MODELOS_DO_ASSISTENTE, NIVEIS_DE_API, assinaturaDoProjeto, projetoDaAssinatura,
   projetoDoAssistente, pacoteProposto, PRINCIPAL_DO_CONSOLE,
-  type Assistente, type Classificacao, type ContextoDoAndroid, type Emulador, type LicaoDaCcMb003,
+  type DefinicaoDaLicaoDeAndroid, type Assistente, type Classificacao, type ContextoDoAndroid, type Emulador, type LicaoDaCcMb003,
 } from '../labs/metasDaCcMb003';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
@@ -48,14 +48,18 @@ interface Rascunho {
   caderno: Record<string, Classificacao | undefined>;
 }
 
-export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, aoSair }: {
+export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, aoSair, definicao, extra }: {
   vereda: Vereda;
-  licao: Extract<LicaoDeVereda, { tipo: 'android' }>;
+  /* A lição de outra vereda pode trazer a definição pronta: é como a CC-MB005 abre o mesmo laboratório com o projeto dela. */
+  licao: Extract<LicaoDeVereda, { tipo: 'android' }> | { id: string; titulo: string; licao?: undefined };
   userId: string;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
+  definicao?: DefinicaoDaLicaoDeAndroid;
+  /** O que a vereda põe em cima dos botões do painel: na CC-MB005, a troca de plataforma. */
+  extra?: ReactNode;
 }) {
-  const def = LICOES_DA_CC_MB003[licao.licao as LicaoDaCcMb003];
+  const def = definicao ?? LICOES_DA_CC_MB003[licao.licao as LicaoDaCcMb003];
   const chave = `${vereda.code}-${licao.id}`;
   const inicial: Rascunho = {
     arquivos: def.arquivos, assistente: null, caderno: {},
@@ -221,6 +225,7 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
 
   const painelDeAcoes = (
     <div className="flex flex-col gap-2">
+      {extra}
       <button onClick={entregar} disabled={!podeEntregar || salvando} className="btn-primary w-full disabled:opacity-50">
         {salvando ? 'Salvando…' : velha ? 'Execute de novo' : !def.caderno && rodado === null ? 'Execute primeiro'
           : podeEntregar ? 'Entregar' : `Faltam ${resultados.length - passaram}`}

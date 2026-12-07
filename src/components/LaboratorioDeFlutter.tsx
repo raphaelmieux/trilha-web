@@ -8,7 +8,7 @@ import { contarLinhas } from '../labs/realce';
 import { AppFlutter, compilarFlutter, type Moldura, type Disco, type LinhaDoConsole, type NoDaArvore, type Orientacao } from '../labs/appFlutter';
 import { Celular, CSS_DO_FLUTTER, TelaDoAplicativo, type AcoesDaTela } from '../labs/TelaDoFlutter';
 import {
-  LICOES_DA_CC_MB002, assinaturaDaPasta, type ContextoDoFlutter, type LicaoDaCcMb002, type TerminalDoFlutter,
+  LICOES_DA_CC_MB002, assinaturaDaPasta, type DefinicaoDaLicaoDeFlutter, type ContextoDoFlutter, type LicaoDaCcMb002, type TerminalDoFlutter,
 } from '../labs/metasDaCcMb002';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
@@ -38,14 +38,18 @@ const NOME_DO_APARELHO: Record<Moldura, string> = { android: 'Android', iphone: 
  * a executar de novo — é o armazenamento local do requisito 4.6 — e só se
  * perde em Recomeçar, que é desinstalar.
  */
-export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, aoSair }: {
+export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, aoSair, definicao, extra }: {
   vereda: Vereda;
-  licao: Extract<LicaoDeVereda, { tipo: 'flutter' }>;
+  /* A lição de outra vereda pode trazer a definição pronta: é como a CC-MB005 abre o mesmo laboratório com o projeto dela. */
+  licao: Extract<LicaoDeVereda, { tipo: 'flutter' }> | { id: string; titulo: string; licao?: undefined };
   userId: string;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
+  definicao?: DefinicaoDaLicaoDeFlutter;
+  /** O que a vereda põe em cima dos botões do painel: na CC-MB005, a troca de plataforma. */
+  extra?: ReactNode;
 }) {
-  const def = LICOES_DA_CC_MB002[licao.licao as LicaoDaCcMb002];
+  const def = definicao ?? LICOES_DA_CC_MB002[licao.licao as LicaoDaCcMb002];
   const chave = `${vereda.code}-${licao.id}`;
 
   const [arquivos, setArquivos] = useState<Record<string, string>>(() => {
@@ -279,6 +283,7 @@ export default function LaboratorioDeFlutter({ vereda, licao, userId, aoVencer, 
 
   const painelDeAcoes = (
     <div className="flex flex-col gap-2">
+      {extra}
       <button onClick={entregar} disabled={!podeEntregar || salvando} className="btn-primary w-full disabled:opacity-50">
         {salvando ? 'Salvando…' : velha ? 'Execute de novo' : rodado === null ? 'Execute primeiro'
           : podeEntregar ? 'Entregar' : `Faltam ${resultados.length - passaram}`}

@@ -27,6 +27,7 @@ import LaboratorioDeReact from '../components/LaboratorioDeReact';
 import LaboratorioDeFlutter from '../components/LaboratorioDeFlutter';
 import LaboratorioDeAndroid from '../components/LaboratorioDeAndroid';
 import LaboratorioDeXcode from '../components/LaboratorioDeXcode';
+import LaboratorioDoProjetoMobile from '../components/LaboratorioDoProjetoMobile';
 import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
@@ -600,6 +601,13 @@ export default function VeredaPage() {
   }
 
   /* A CC-FE006: o projeto do Vite, com a página de React rodando ao lado. */
+  /* A CC-MB005: a pessoa escolhe a plataforma, e abre o laboratório dela com o projeto da vereda. */
+  if (licaoAberta?.tipo === 'mobile' && profile?.id) {
+    return (
+      <LaboratorioDoProjetoMobile vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
   /* A CC-MB004: o terminal do swiftc, ou o Xcode com o simulador de iPhone. */
   if (licaoAberta?.tipo === 'swift' && profile?.id) {
     return (
