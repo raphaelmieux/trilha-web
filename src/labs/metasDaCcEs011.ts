@@ -37,6 +37,7 @@ import {
   VERDE_DO_CLUBE, VERDE_LEGIVEL, umaImagemDoClube,
   type IdeiaEssencial,
 } from './apresentacaoDoAcampamento';
+import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
 
 /* ── A lição, e o que viaja com ela ───────────────────────────────────────── */
 
@@ -454,6 +455,8 @@ export interface MetaDaApresentacao {
   onde: string;
   passos: string[];
   feita: (c: ContextoDaApresentacao) => boolean;
+  /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDaApresentacao) => string;
 }
 
 /**
@@ -648,6 +651,8 @@ const METAS_DOS_ERROS: MetaDaApresentacao[] = [
       'Repita nos outros dois.',
     ],
     feita: c => ERROS_FREQUENTES.every(e => c.caderno.erros[e.id]?.erro === e.erro),
+    andamento: c => andamentoDaClassificacao(ERROS_FREQUENTES.map(e =>
+      acerto(c.caderno.erros[e.id]?.erro || null, c.caderno.erros[e.id]?.erro === e.erro))),
   },
   {
     id: 'nomeou-os-efeitos',
@@ -659,6 +664,8 @@ const METAS_DOS_ERROS: MetaDaApresentacao[] = [
       'Repare que os cinco efeitos são diferentes: só um responde a cada slide.',
     ],
     feita: c => ERROS_FREQUENTES.every(e => c.caderno.erros[e.id]?.efeito === e.efeito),
+    andamento: c => andamentoDaClassificacao(ERROS_FREQUENTES.map(e =>
+      acerto(c.caderno.erros[e.id]?.efeito || null, c.caderno.erros[e.id]?.efeito === e.efeito))),
   },
   {
     id: 'o-que-fazer-em-vez',

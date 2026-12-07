@@ -29,6 +29,7 @@ import {
   type Arte, type Objeto, type Papel, type Prancha, type Texto,
 } from './design';
 import { contrastRatio } from '../lib/imageTools';
+import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
 import {
   ARTE_INICIAL, AVISO, BATISMO, BATISMO_PECA, CARTAZ, CARTOES, CLASSE_DA_PECA,
   CORPO_DO_FOLHETO, ESCALA, ESCALA_DA_CANTINA, FOLHETO, GRUPOS_DO_AVISO,
@@ -143,6 +144,8 @@ export interface MetaDoDesign {
   onde: string;
   passos: string[];
   feita: (c: ContextoDoDesign) => boolean;
+  /** Quanto já confere, nas tarefas de classificar — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDoDesign) => string;
 }
 
 /* Módulo 1 — hierarquia */
@@ -559,6 +562,12 @@ const metaDoPrincipio = (principio: Principio, onde: string): MetaDoDesign => ({
     const p = prancha(c, id);
     return !!p && notaCerta(p, principio, c.analise[id].notas[principio]);
   }),
+  /* Por peça: o veredito, o elemento e a frase de cada uma conferem juntos. */
+  andamento: c => andamentoDaClassificacao(PECAS_DA_ANALISE.map(id => {
+    const p = prancha(c, id);
+    const nota = c.analise[id].notas[principio];
+    return acerto(nota.veredito, !!p && notaCerta(p, principio, nota));
+  })),
 });
 
 const METAS_DA_ANALISE: MetaDoDesign[] = [
@@ -573,6 +582,8 @@ const METAS_DA_ANALISE: MetaDoDesign[] = [
       'Se ficar em dúvida entre "bem" e "discutível", procure o único lugar que não se lê.',
     ],
     feita: c => PECAS_DA_ANALISE.every(id => c.analise[id].classe === CLASSE_DA_PECA[id]),
+    andamento: c => andamentoDaClassificacao(PECAS_DA_ANALISE.map(id =>
+      acerto(c.analise[id].classe, c.analise[id].classe === CLASSE_DA_PECA[id]))),
   },
   metaDoPrincipio('hierarquia', 'Análise → Hierarquia'),
   metaDoPrincipio('contraste', 'Análise → Contraste'),

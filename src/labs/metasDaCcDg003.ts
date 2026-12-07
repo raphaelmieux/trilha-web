@@ -10,6 +10,7 @@ import {
   dentroDoEscudo, naBordaDoEscudo, fotoDoAcampamento, fotoDoLenco,
 } from './fotosDoClube';
 import { exportar, type ArquivoDeImagem, type Formato } from './formatosDeImagem';
+import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
 
 /*
  * As dez lições da CC-DG003 Imagem Digital.
@@ -45,7 +46,7 @@ export type UsoDeFormato = 'site' | 'emblema' | 'grafica' | 'captura';
 export const USOS_DE_FORMATO: { id: UsoDeFormato; texto: string; certos: Formato[] }[] = [
   { id: 'site', texto: 'A foto do acampamento na página do clube, que precisa abrir rápido no celular', certos: ['jpg', 'webp'] },
   { id: 'emblema', texto: 'O emblema recortado, com o fundo transparente, para pôr por cima de fotos', certos: ['png', 'webp'] },
-  { id: 'grafica', texto: 'A foto que vai para a gráfica imprimir a faixa, sem perder nada', certos: ['tiff'] },
+  { id: 'grafica', texto: 'A foto que vai para a gráfica imprimir a faixa, sem perder nada e com o ppi escrito no arquivo', certos: ['tiff'] },
   { id: 'captura', texto: 'A captura de tela de um aviso, com letras pequenas que precisam continuar nítidas', certos: ['png'] },
 ];
 
@@ -263,6 +264,8 @@ export interface MetaDaFoto {
   onde: string;
   passos: string[];
   feita: (c: ContextoDaFoto) => boolean;
+  /** Quanto já confere, nas tarefas de classificar — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDaFoto) => string;
 }
 
 const imagem = (c: ContextoDaFoto) => (c.documento ? imagemDo(c.documento) : null);
@@ -510,6 +513,10 @@ const METAS_DOS_FORMATOS = (original: ArquivoNaPasta): MetaDaFoto[] => [
     onde: 'Painel de tarefas → Abrir o caderno',
     passos: ['Abra o caderno.', 'Para cada uso, escolha o formato.'],
     feita: c => USOS_DE_FORMATO.every(u => { const f = c.caderno.formatos[u.id]; return !!f && u.certos.includes(f); }),
+    andamento: c => andamentoDaClassificacao(USOS_DE_FORMATO.map(u => {
+      const f = c.caderno.formatos[u.id];
+      return acerto(f, !!f && u.certos.includes(f));
+    })),
   },
 ];
 
@@ -521,6 +528,8 @@ const METAS_DOS_DIREITOS: MetaDaFoto[] = [
     detalhe: 'Sua, de licença livre, ou protegida.', onde: 'Caderno → De quem é',
     passos: ['Leia de onde veio cada imagem.', 'Escolha a categoria de cada uma.'],
     feita: c => IMAGENS_DO_REQUISITO_6.every(i => c.caderno.licencas[i.id] === i.certa),
+    andamento: c => andamentoDaClassificacao(IMAGENS_DO_REQUISITO_6.map(i =>
+      acerto(c.caderno.licencas[i.id], c.caderno.licencas[i.id] === i.certa))),
   },
   {
     id: 'indicou-duas-fontes', titulo: 'Indicar duas fontes confiáveis de imagens de uso permitido',
@@ -530,6 +539,7 @@ const METAS_DOS_DIREITOS: MetaDaFoto[] = [
       const certas = FONTES_DE_IMAGEM.filter(f => f.confiavel).map(f => f.id).sort();
       return [...c.caderno.fontes].sort().join() === certas.join();
     },
+    andamento: c => andamentoDoConjunto(c.caderno.fontes, FONTES_DE_IMAGEM.filter(f => f.confiavel).map(f => f.id)),
   },
   {
     id: 'escreveu-o-credito', titulo: 'Escrever o crédito da foto do tucano',

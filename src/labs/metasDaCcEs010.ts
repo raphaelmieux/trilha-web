@@ -75,6 +75,7 @@ import {
   type GrauDeConfianca, type PesoDoAchado,
   ACHADOS, GRAUS, grauCoerente,
 } from './confiancaNaConclusao';
+import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
 
 /* ── A forma de uma meta ──────────────────────────────────────────────────── */
 
@@ -88,6 +89,8 @@ export interface Meta {
   /** O passo a passo, para quem travar. Convite, e não despejo. */
   passos: string[];
   feita: (c: ContextoDaEstatistica) => boolean;
+  /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDaEstatistica) => string;
 }
 
 /* ── O contexto ───────────────────────────────────────────────────────────── */
@@ -258,6 +261,9 @@ export const METAS_DA_AMOSTRA: Meta[] = [
     passos: [
       'Uma delas não alcançou parte do clube — essa gente nunca foi perguntada.',
       'Uma delas só ouviu quem já estava ali.',
+      'Essas duas se parecem. Para separar, pergunte se quem ficou de fora '
+        + 'teve escolha: quem nunca soube da pergunta não escolheu nada; quem '
+        + 'faltou, ou não quis responder, escolheu.',
       'Numa delas ninguém ficou de fora, e ainda assim a resposta saiu torcida: '
         + 'olhe como a pergunta foi escrita.',
       'E uma delas falou com o clube inteiro.',
@@ -268,6 +274,8 @@ export const METAS_DA_AMOSTRA: Meta[] = [
       louvor. É a decisão da análise das mensagens da CC-ES005.
     */
     feita: c => COLETAS.every(co => c.classificacoes[co.id] === certaPara(co.forma)),
+    andamento: c => andamentoDaClassificacao(COLETAS.map(co =>
+      acerto(c.classificacoes[co.id], c.classificacoes[co.id] === certaPara(co.forma)))),
   },
 ];
 
@@ -1311,6 +1319,7 @@ export const METAS_DO_ACASO: Meta[] = [
       const marcadas = new Set(c.providencias);
       return marcadas.size === certas.length && certas.every(id => marcadas.has(id));
     },
+    andamento: c => andamentoDoConjunto(c.providencias, providenciasQueAumentam()),
   },
 ];
 
@@ -1358,6 +1367,7 @@ export const METAS_DA_CONFIANCA: Meta[] = [
         + 'clara e conclusão que não depende de uma pessoa sustentam.',
     ],
     feita: c => ACHADOS.every(a => c.pesos[a.id] === a.peso),
+    andamento: c => andamentoDaClassificacao(ACHADOS.map(a => acerto(c.pesos[a.id], c.pesos[a.id] === a.peso))),
   },
   {
     id: 'declarou-um-grau-que-se-sustenta',

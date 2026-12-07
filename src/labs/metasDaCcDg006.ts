@@ -21,7 +21,7 @@ import {
   contrasteFunciona, mesmaPeca, umaPrancha,
   type Arte, type Prancha,
 } from './design';
-import { andamentoDoConjunto } from './andamentoDoConjunto';
+import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
 import { exportarPdf, type Documento as Diagramacao, type Pdf } from './diagramacao';
 import type { Documento as Foto } from './raster';
 import { imagemDo } from './raster';
@@ -204,6 +204,8 @@ const METAS_DAS_IMAGENS: MetaDoProjetoDeDesign[] = [
     onde: 'Caderno → De onde vem cada imagem',
     passos: ['Leia de onde cada imagem veio.', 'Marque a licença e escreva quem fez.'],
     feita: c => IMAGENS_DO_PROJETO.every(i => origemCerta(i, c.caderno.origens[i.id])),
+    andamento: c => andamentoDaClassificacao(IMAGENS_DO_PROJETO.map(i =>
+      acerto(c.caderno.origens[i.id]?.licenca, origemCerta(i, c.caderno.origens[i.id])))),
   },
   {
     id: 'escreveu-o-credito',
@@ -419,6 +421,8 @@ const METAS_DO_RETORNO: MetaDoProjetoDeDesign[] = [
     onde: 'Caderno → Retorno',
     passos: ['Para cada pessoa do público, decida se o comentário pede mudança.'],
     feita: c => doPublico.every(r => c.caderno.leitura[r.id] === r.leitura),
+    andamento: c => andamentoDaClassificacao(doPublico.map(r =>
+      acerto(c.caderno.leitura[r.id], c.caderno.leitura[r.id] === r.leitura))),
   },
   {
     id: 'mudou-a-peca',

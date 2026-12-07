@@ -37,6 +37,7 @@ import {
 import { LISTA_DO_CLUBE } from './metasDaAp044';
 import { toCsv } from '../lib/csv';
 import { abaDe, comAba, escritoEm, planilhaDe } from './cadernoDoClube';
+import { andamentoDoConjunto } from './andamentoDoConjunto';
 
 /* ── A forma de uma meta ──────────────────────────────────────────────────── */
 
@@ -50,6 +51,8 @@ export interface Meta {
   /** O passo a passo, para quem travar. Convite, e não despejo. */
   passos: string[];
   feita: (c: ContextoDeDados) => boolean;
+  /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDeDados) => string;
 }
 
 /* ── O contexto ───────────────────────────────────────────────────────────── */
@@ -781,7 +784,7 @@ export const METAS_DA_ENTREGA: Meta[] = [
   {
     id: 'classificou-os-pessoais',
     titulo: 'Marcou quais das perguntas coletam dado pessoal',
-    detalhe: 'Dado pessoal é o que aponta para uma pessoa: o nome dela, como falar com ela, o que ela come. A unidade não aponta para ninguém.',
+    detalhe: 'Dado pessoal é o que aponta para uma pessoa ou fala dela: o nome, como falar com ela, e o que a família escreve sobre ela — uma alergia, um remédio. A unidade não aponta para ninguém.',
     onde: 'Na lista de perguntas, marcando uma por uma.',
     passos: [
       'Leia cada pergunta e pense: isto aponta para uma pessoa?',
@@ -798,6 +801,7 @@ export const METAS_DA_ENTREGA: Meta[] = [
       */
       return esperados.join('\u0000') === marcados.join('\u0000') && aEntregaEstaDePe(c);
     },
+    andamento: c => andamentoDoDescarte(c, c.pessoaisMarcados, c.formulario.campos.filter(x => x.pessoal).map(x => x.id)),
   },
   {
     id: 'tres-cuidados',
@@ -813,6 +817,7 @@ export const METAS_DA_ENTREGA: Meta[] = [
       return escolhidos.join('\u0000') === [...CUIDADOS_CERTOS].sort().join('\u0000')
         && aEntregaEstaDePe(c);
     },
+    andamento: c => andamentoDoDescarte(c, c.cuidadosEscolhidos, CUIDADOS_CERTOS),
   },
   {
     id: 'descartou-a-copia',
@@ -826,6 +831,18 @@ export const METAS_DA_ENTREGA: Meta[] = [
     feita: c => c.csv === null && aEntregaEstaDePe(c),
   },
 ];
+
+/**
+ * O andamento das duas escolhas do módulo 8. O conjunto pode conferir com a
+ * meta ainda vermelha — a entrega saiu do lugar —, e "confere" sozinho, ao lado
+ * de uma tarefa que não fecha, diria que a lição está quebrada.
+ */
+function andamentoDoDescarte(c: ContextoDeDados, marcados: readonly string[], certos: readonly string[]): string {
+  const conta = andamentoDoConjunto(marcados, certos);
+  return conta === 'confere' && !aEntregaEstaDePe(c)
+    ? 'confere, mas o formulário, as respostas, o resumo ou a agenda saiu do lugar'
+    : conta;
+}
 
 /**
  * Os três artefatos do requisito 8 continuam de pé.
