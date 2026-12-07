@@ -63,7 +63,7 @@ export default function LaboratorioDeFoto({ vereda, licao: daLicao, aoVencer, ao
   };
 
   const tarefas = useMemo(
-    () => metasDa(licao).map(m => ({ id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(ctx) })),
+    () => metasDa(licao).map(m => ({ id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(ctx), andamento: m.andamento?.(ctx) })),
     [licao, ctx],
   );
   const tudoFeito = tarefas.every(t => t.feita);

@@ -34,6 +34,7 @@ import {
 import { D_DO_NOME_DO_CLUBE } from './nomeDoClubeEmCurvas';
 import { pranchaDoSvg, svgDaPrancha } from './svg';
 import type { ArquivoExportado } from './editorDeDesign';
+import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
 
 /* ── A lição, e o que viaja com ela ───────────────────────────────────────── */
 
@@ -111,6 +112,8 @@ export interface MetaVetorial {
   onde: string;
   passos: string[];
   feita: (c: ContextoVetorial) => boolean;
+  /** Quanto já confere, nas tarefas de classificar — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoVetorial) => string;
 }
 
 /* Módulo 1 — vetor e pontos */
@@ -141,6 +144,7 @@ const METAS_DO_VETOR: MetaVetorial[] = [
       'Marque vetor ou pontos em cada um.',
     ],
     feita: c => USOS.every(u => c.caderno.usos[u.id] === u.certo),
+    andamento: c => andamentoDaClassificacao(USOS.map(u => acerto(c.caderno.usos[u.id], c.caderno.usos[u.id] === u.certo))),
   },
   {
     id: 'explicou-a-diferenca',

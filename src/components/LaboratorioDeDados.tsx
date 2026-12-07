@@ -113,7 +113,7 @@ function Moldura({
     .filter(m => licao.verificacoes.includes(m.id))
     .map(m => ({
       id: m.id, titulo: m.titulo, detalhe: m.detalhe,
-      onde: m.onde, passos: m.passos, feita: m.feita(contexto),
+      onde: m.onde, passos: m.passos, feita: m.feita(contexto), andamento: m.andamento?.(contexto),
     }));
   const faltam = tarefas.filter(t => !t.feita).length;
 
@@ -944,8 +944,8 @@ function TelaDaPlataforma(c: Comum) {
           <section className="card p-4">
             <h2 className="text-base font-bold mb-1">Quais perguntas coletam dado pessoal?</h2>
             <p className="text-sm mb-3" style={{ color: 'var(--color-text-muted)' }}>
-              Dado pessoal é o que aponta para uma pessoa: o nome dela, como falar com ela,
-              o que ela come.
+              Dado pessoal é o que aponta para uma pessoa ou fala dela: o nome, como falar
+              com ela, e o que a família conta sobre ela — uma alergia, um remédio.
             </p>
             <div className="flex flex-col gap-1.5">
               {x.formulario.campos.map(campo => (

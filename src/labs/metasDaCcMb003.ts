@@ -1,6 +1,7 @@
 import { AppAndroid, MANIFESTO, GRADLE, compilarAndroid, lerManifesto, type ProjetoAndroid, type OpcoesDoAndroid } from './appAndroid';
 import { compilarKotlin, executarProgramaKotlin } from './kotlinSimulado';
 import type { NoDeTela } from './appFlutter';
+import { andamentoDaEscolha } from './andamentoDoConjunto';
 
 /**
  * Os nove laboratórios da CC-MB003.
@@ -59,6 +60,8 @@ export interface MetaDeAndroid {
   passos: string[];
   feita: (ctx: ContextoDoAndroid) => boolean;
   motivo?: (ctx: ContextoDoAndroid) => string | undefined;
+  /** Quanto já confere, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (ctx: ContextoDoAndroid) => string;
 }
 
 export interface DefinicaoDaLicaoDeAndroid {
@@ -1135,28 +1138,37 @@ export const AFIRMACOES: Afirmacao[] = [
   { id: 'm-lento', verdade: 'mito', texto: 'Aplicativo multiplataforma é sempre lento demais para ser usado.', porque: 'O Flutter compila para código de máquina; para a maior parte dos apps, a diferença não se percebe.' },
 ];
 
+const QUANTAS: Record<Classificacao, number> = { vantagem: 3, desvantagem: 3, mito: 4 };
+
 function metasDoCaderno(): MetaDeAndroid[] {
   const de = (ctx: ContextoDoAndroid, c: Classificacao) => AFIRMACOES.filter(a => ctx.caderno[a.id] === c);
+  /* "Há 4 marcadas como vantagem" dizia que sobrava, e não dizia nada de quem
+     tinha marcado três e uma estava errada. Não é o conjunto exato: são quatro
+     vantagens verdadeiras e a tarefa pede três, então a conta é de quantas
+     foram marcadas e quantas delas não são o que a marca diz. */
+  const conta = (ctx: ContextoDoAndroid, c: Classificacao) =>
+    andamentoDaEscolha(de(ctx, c).map(a => a.verdade === c), QUANTAS[c], c);
   return [
     {
       id: 'vantagens',
       titulo: 'Três vantagens do nativo, todas verdadeiras',
       passos: ['Marque Vantagem em exatamente três afirmações.', 'Vantagem é o que o nativo faz melhor que o multiplataforma — e é verdade.'],
       feita: ctx => { const v = de(ctx, 'vantagem'); return v.length === 3 && v.every(a => a.verdade === 'vantagem'); },
-      motivo: ctx => { const v = de(ctx, 'vantagem'); return v.length !== 3 ? `Há ${v.length} marcadas como vantagem.` : undefined; },
+      andamento: ctx => conta(ctx, 'vantagem'),
     },
     {
       id: 'desvantagens',
       titulo: 'Três desvantagens do nativo, todas verdadeiras',
       passos: ['Marque Desvantagem em exatamente três afirmações.', 'Desvantagem é o que o nativo cobra a mais — e é verdade.'],
       feita: ctx => { const d = de(ctx, 'desvantagem'); return d.length === 3 && d.every(a => a.verdade === 'desvantagem'); },
-      motivo: ctx => { const d = de(ctx, 'desvantagem'); return d.length !== 3 ? `Há ${d.length} marcadas como desvantagem.` : undefined; },
+      andamento: ctx => conta(ctx, 'desvantagem'),
     },
     {
       id: 'mitos',
       titulo: 'Os quatro mitos marcados como Não é verdade',
       passos: ['Algumas afirmações se ouvem por aí e não são verdade. Marque-as como Não é verdade.'],
       feita: ctx => AFIRMACOES.filter(a => a.verdade === 'mito').every(a => ctx.caderno[a.id] === 'mito') && de(ctx, 'mito').length === 4,
+      andamento: ctx => conta(ctx, 'mito'),
     },
   ];
 }

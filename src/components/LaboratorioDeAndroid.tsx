@@ -173,13 +173,13 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
 
   const resultados = useMemo(() => {
     const pronto = def.caderno || rodado !== null;
-    if (!pronto) return def.metas.map(m => ({ meta: m, feita: false, motivo: undefined as string | undefined }));
+    if (!pronto) return def.metas.map(m => ({ meta: m, feita: false, motivo: undefined as string | undefined, andamento: undefined as string | undefined }));
     const ctx: ContextoDoAndroid = {
       arquivos: rodado ? projetoDaAssinatura(rodado) : arquivos, emulador, rodadoNoEmulador, assistente, caderno,
     };
     return def.metas.map(m => {
       const feita = m.feita(ctx);
-      return { meta: m, feita, motivo: feita ? undefined : m.motivo?.(ctx) };
+      return { meta: m, feita, motivo: feita ? undefined : m.motivo?.(ctx), andamento: feita ? undefined : m.andamento?.(ctx) };
     });
   }, [def, rodado, arquivos, emulador, rodadoNoEmulador, assistente, caderno]);
 
@@ -209,6 +209,7 @@ export default function LaboratorioDeAndroid({ vereda, licao, userId, aoVencer, 
 
   const tarefas = resultados.map(r => ({
     id: r.meta.id, titulo: r.meta.titulo, detalhe: r.feita ? undefined : r.motivo, passos: r.meta.passos, feita: r.feita && !velha,
+    andamento: r.andamento,
   }));
 
   const recomecar = () => {

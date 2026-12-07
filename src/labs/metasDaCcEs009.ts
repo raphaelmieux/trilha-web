@@ -49,6 +49,7 @@ import { abaDe, comAba, escritoEm, planilhaDe, usaFuncao } from './cadernoDoClub
 import { escrever, resumoEmDia, valorCalculado } from './planilha';
 import { mostrarNumero, nomeDaColuna, numeroDoTexto, referenciasDe } from './formulas';
 import { type RecursoDeDistorcao, CASOS_ENGANOSOS } from './graficosEnganosos';
+import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
 
 /* ── A forma de uma meta ──────────────────────────────────────────────────── */
 
@@ -62,6 +63,8 @@ export interface Meta {
   /** O passo a passo, para quem travar. Convite, e não despejo. */
   passos: string[];
   feita: (c: ContextoDaAnalise) => boolean;
+  /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
+  andamento?: (c: ContextoDaAnalise) => string;
 }
 
 /* ── O contexto ───────────────────────────────────────────────────────────── */
@@ -996,6 +999,11 @@ export const METAS_DOS_TIPOS: Meta[] = [
       const certo = CLASSIFICACAO[campo.id];
       return m?.natureza === certo.natureza && m?.escala === certo.escala;
     }),
+    andamento: c => andamentoDaClassificacao(camposDaBase().map(campo => {
+      const m = c.marcacoes[campo.id];
+      const certo = CLASSIFICACAO[campo.id];
+      return acerto(m?.natureza ?? m?.escala, m?.natureza === certo.natureza && m?.escala === certo.escala);
+    })),
   },
   {
     id: 'as-tres-que-nao-agrupam',
@@ -1009,6 +1017,9 @@ export const METAS_DOS_TIPOS: Meta[] = [
     ],
     feita: c => camposDaBase().every(campo =>
       Boolean(c.marcacoes[campo.id]?.naoAgrupa) === Boolean(CLASSIFICACAO[campo.id].naoAgrupa)),
+    andamento: c => andamentoDoConjunto(
+      camposDaBase().filter(campo => c.marcacoes[campo.id]?.naoAgrupa).map(campo => campo.id),
+      camposDaBase().filter(campo => CLASSIFICACAO[campo.id].naoAgrupa).map(campo => campo.id)),
   },
 ];
 

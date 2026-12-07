@@ -852,6 +852,32 @@ diz nada: corrigir enquanto a pessoa ainda marca seria responder por ela.
 Laboratório novo que cobra conjunto exato faz o mesmo: `andamento` na tarefa e,
 onde der, retorno por item com dica pedida.
 
+**E as outras escolhas exatas das veredas ganharam a conta junto.** Eram
+vinte e duas tarefas em nove veredas — as dez colunas da CC-ES009, os seis usos da
+CC-DG002, os oito achados da CC-ES010, as vantagens do nativo da CC-MB003 —, e
+nenhuma dizia nada além de vermelho. São três formas, e cada uma tem a sua
+conta em `andamentoDoConjunto.ts`, porque uma conta só erraria nas outras duas:
+o **conjunto exato** diz quantas sobram e faltam; a **classificação** de cada
+item diz quantos conferem e quantos estão sem resposta
+(`andamentoDaClassificacao`); e a **escolha de N entre mais certas** — três
+vantagens de quatro verdadeiras — diz quantas faltam e quantas escolhidas não
+são o que a marca diz (`andamentoDaEscolha`). Com a conta do conjunto exato,
+quem escolhesse três vantagens certas leria "falta 1" ao lado da tarefa verde.
+
+A revisão achou textos de duas leituras, que é o defeito da CC-ES005 de novo. A
+foto da gráfica pedia "sem perder nada", e o PNG também não perde: a opção diz
+agora o que só o TIFF faz, que é o que a teoria ensina. O formulário da
+CC-ES008 definia dado pessoal como "o que ela come", e a pergunta pessoal ali é
+a observação, onde a família escreve a alergia e o remédio. E as duas coletas
+que se parecem na CC-ES010 — a que não alcançou e a que ouviu quem se
+apresentou — ganharam no passo a passo o critério que a teoria usa para
+separá-las: quem ficou de fora teve escolha?
+
+`andamentoDasEscolhas.test.ts` lista cada uma e reprova a que perder o
+andamento. A lista é escrita à mão, e é decisão: "é uma escolha exata" não se lê
+do código. Tarefa de escolha nova entra na lista no mesmo trabalho que a
+escreve.
+
 **Segurar o dedo é o botão direito.** É assim no Windows com tela de toque, no
 Excel e no PowerPoint do tablet, e no Drive. No celular nenhum menu de contexto
 abria: o Safari do iPhone nunca dispara `contextmenu` num toque longo, e o
@@ -7286,6 +7312,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeContas.test.tsx` | análise errada sem dizer que não confere, ou dica que aparece sem ser pedida |
 | `src/components/LaboratorioEmTelaCheia.test.tsx` | passo a passo que só a primeira tarefa oferece, ou tarefa de partes sem andamento |
 | `src/labs/andamentoDoConjunto.test.ts` | andamento de conjunto exato que nomeia o que sobra ou o que falta |
+| `src/labs/andamentoDoConjunto.test.ts` | classificação que conta a errada como sem resposta, ou escolha de três entre quatro certas dizendo "falta 1" |
+| `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata de vereda que fica vermelha sem dizer quanto já confere |
 | `src/labs/gerenciadorDeSenhas.test.tsx` | medidor que diz a força só pela cor, ou senha que abre à mostra no cofre |
 | `src/labs/paginaDaConta.test.tsx` | método de duas etapas sem o lado que ele não cobre, ou escopo cru na tela |
 | `src/labs/paginaDaConta.test.tsx` | consulta vazia virando atestado de segurança |
