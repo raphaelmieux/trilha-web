@@ -254,10 +254,13 @@ describe('o que a janela não pode deixar fácil', () => {
     expect(faltam()).toBe(2);
   }, 60000);
 
-  it('Antes e depois só existe na lição da edição completa', () => {
+  it('Antes e depois só compara na lição da edição completa', () => {
     montar('ajustes');
-    clicar(porTexto('.ft-menu-botao', 'Exibir'), 'exibir');
-    expect(porTexto('.ft-menu-item', 'Antes e depois')).toBeUndefined();
+    /* O item continua no menu, como todo item do programa, e avisa que não
+       faz parte: comparar exige a foto de antes, que só aquela lição tem. */
+    menu('Exibir', 'Antes e depois');
+    expect(container.querySelector('.ft-comparar')).toBeNull();
+    expect(container.textContent).toMatch(/não faz parte deste exercício/);
   }, 60000);
 
   it('a varinha sem Shift troca a seleção em vez de somar', () => {

@@ -12,7 +12,7 @@ const L = 1280;
 const A = 900;
 
 /* O editor de design */
-const campo = (rotulo: string) => `.dz-entrada[aria-label="${rotulo}"]`;
+const campo = (rotulo: string) => `:is(.dz-entrada, .dz-fonte-botao)[aria-label="${rotulo}"]`;
 const menuDz = (nome: string) => `.dz-menu-botao:text-is("${nome}")`;
 const itemDz = (nome: string) => `.dz-menu-item:has-text("${nome}")`;
 const camada = (nome: string) => `.dz-esquerda .dz-secao:nth-child(2) .dz-lista-item:text-is("${nome}")`;

@@ -17,7 +17,7 @@ const PAPEL = '.dg-papel';
 const PAINEL = '.dg-direita .dg-painel:first-child';
 const pagina = (n: number) => (n === 1 ? '.dg-pagina-botao:has-text("(capa)")' : `.dg-pagina-botao:text-is("Página ${n}")`);
 const imagem = (arquivo: string) => `.dg-imagem[aria-label="Imagem ${arquivo}"]`;
-const ferramenta = (nome: string) => `.dg-ferramentas .dg-bt[aria-label="${nome}"]`;
+const ferramenta = (nome: string) => `.cr-paleta button[aria-label="${nome}"]`;
 const linhaDaMateria = (n: number) => `.dg-materia-linha:nth-child(${n})`;
 
 /** Escreve num campo e confirma com Enter, como quem digita. */

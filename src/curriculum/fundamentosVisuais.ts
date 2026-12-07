@@ -100,7 +100,7 @@ const ALINHAMENTO: TopicoDeVereda[] = [
     ['alinhamento', 'borda comum'],
     [
       ['Cada linha do convite começa num lugar. Clicando em "No salão da igreja", o campo **X** mostra 58, enquanto o título começa em 32.', 'O editor com o convite do Dia das Mães, em que as três linhas de baixo começam em posições diferentes. A última está selecionada, e o campo X, com 58, está circulado.'],
-      ['Com **Ctrl+A** os quatro textos ficam selecionados. O botão **Alinhar à esquerda** é o primeiro da barra de alinhar.', 'Os quatro textos do convite selecionados, com o contorno azul em cada um. O primeiro botão de alinhamento da barra de ferramentas está circulado.'],
+      ['Com **Ctrl+A** os quatro textos ficam selecionados. O botão **Alinhar à esquerda** é o primeiro da barra de alinhar.', 'Os quatro textos do convite selecionados, com o contorno azul em cada um. O primeiro botão de alinhamento da barra de controle, em cima, está circulado.'],
       ['Depois do clique, as quatro linhas começam no **mesmo X**, 32 — a borda do título. Agora há uma coluna.', 'O convite com as quatro linhas começando na mesma borda esquerda, circuladas juntas. O painel mostra X 32 para os quatro objetos.'],
     ],
   ),
@@ -140,7 +140,7 @@ const REPETICAO: TopicoDeVereda[] = [
     ['repetição', 'copiar estilo'],
     [
       ['Três cartões da mesma programação, cada nome de classe num estilo: Arial verde, Georgia marrom, Verdana azul. Parecem três avisos.', 'O editor com três cartões cinza-claros, um embaixo do outro. Os nomes Classe de Amigo, Classe de Companheiro e Classe de Pesquisador estão circulados e têm fontes, tamanhos e cores diferentes.'],
-      ['Clique no nome que está certo e aperte **Copiar estilo**. O editor guarda família, peso, corpo e cor dele.', 'O nome Classe de Amigo selecionado e circulado, e o botão Copiar estilo da barra de ferramentas circulado também.'],
+      ['Clique no nome que está certo e aperte **Copiar estilo**. O editor guarda família, peso, corpo e cor dele.', 'O nome Classe de Amigo selecionado e circulado, e o botão Copiar estilo da barra de controle circulado também.'],
       ['Selecione os outros dois com **Shift + clique** e aperte **Colar estilo**. Os três nomes passam a ser da mesma série.', 'Os três nomes de classe circulados, agora todos em Arial negrito, verde e do mesmo tamanho. O painel mostra dois objetos selecionados com os mesmos valores.'],
     ],
   ),

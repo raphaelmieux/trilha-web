@@ -3,19 +3,19 @@ import type React from 'react';
 import {
   AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical,
   AlignHorizontalDistributeCenter, AlignStartHorizontal, AlignStartVertical,
-  AlignVerticalDistributeCenter, BringToFront, Circle, Copy, FilePlus2, Flame, Group, Layers, Mountain,
-  MousePointer2, Paintbrush, PenTool, Redo2, SendToBack, Spline, Square, SquaresIntersect,
-  SquaresSubtract, SquaresUnite, Tent, Trash2, Triangle, Type, Undo2, Ungroup, Waves,
+  AlignVerticalDistributeCenter, BringToFront, Copy, FilePlus2, Flame, Group, Layers, Mountain,
+  Paintbrush, Redo2, SendToBack, Spline, Square, SquaresIntersect,
+  SquaresSubtract, SquaresUnite, Tent, Trash2, Type, Undo2, Ungroup, Waves,
 } from 'lucide-react';
 import type { Font } from 'opentype.js';
 import {
-  FAMILIAS, LISTA_DE_FAMILIAS, MATRIZ_DA_DEUTERANOPIA, NOME_DA_CLASSIFICACAO, NOME_DO_PAPEL, PAPEIS,
+  FAMILIAS, MATRIZ_DA_DEUTERANOPIA, NOME_DO_PAPEL, PAPEIS,
   alinhar, alturaDe, alturaDaLinha, caixaDe, caixaEntre, objetosNoLaco, cmykDe, colarEstilo, contrasteDoTexto, contrasteMinimo, copiarEstilo,
   distribuir, duplicarPrancha, ehHex, ehTextoGrande, excluir, foraDaGama, fundosDoTexto, hexDeHsl,
   hslDe, idNovo, linhasDoTexto, mudarObjetos, mudarOrdem, mudarPrancha, provaDeImpressao, umaPrancha,
   EXTREMIDADE_NO_SVG, NOME_DA_EXTREMIDADE, agrupar, combinar, comCaixaRefeita, desagrupar, emCaminho,
   TAMANHOS_DE_PRANCHA, comTamanho, copiasParaColar, escalarPorIgual, moverObjeto, novaPrancha, posicionar, recolorir, redimensionar, tintasDe, umObjeto,
-  type Arte, type Borda, type Caminho, type EstiloCopiado, type Extremidade, type Familia, type Objeto,
+  type Arte, type Borda, type Caminho, type EstiloCopiado, type Extremidade, type Objeto,
   type Papel, type Prancha, type Texto, type Traco,
 } from './design';
 import {
@@ -25,15 +25,22 @@ import {
 import { FAMILIA_CONVERTIVEL, carregarFonte, podeConverter, textoEmCaminho } from './textoEmCurvas';
 import { pranchaDoSvg, svgDaPrancha } from './svg';
 import { contrastRatio, hexToRgb } from '../lib/imageTools';
+import { CSS_DO_SELETOR_DE_FONTE, SeletorDeFonte } from './seletorDeFonte';
+import {
+  AbaDoDocumento, BarraDeMenusDeCriacao, CSS_DA_SUITE_DE_CRIACAO, PaletaDeFerramentas, Regua,
+  type EntradaDaJanela, type FerramentaDaJanela,
+} from './suiteDeCriacao';
 
 /**
  * A janela do editor de design.
  *
  * ── Um arranjo, e não uma marca ──────────────────────────────────────────
- * Prancha no meio, pranchas e camadas à esquerda, propriedades à direita, a
- * barra de ferramentas e de alinhar em cima. É o que o Canva, o Figma e o
- * Inkscape têm em comum, e é o que `design.ts` explica: imitar um deles
- * ensinaria a achar os botões daquele.
+ * Prancha no meio com réguas, a coluna de ferramentas na borda esquerda,
+ * pranchas e camadas ao lado dela, propriedades à direita, a barra de controle
+ * com o alinhar em cima, e a aba do documento sobre a mesa. É o que o
+ * Illustrator, o Inkscape e o Affinity têm em comum, e é o que `design.ts`
+ * explica: imitar um deles ensinaria a achar os botões daquele. Os menus e a
+ * coluna são os do programa inteiro, e moram em `menusDeCriacao.ts`.
  *
  * A família de Design inteira abre esta janela — a CC-DG001 agora, e as de
  * vetor, identidade e diagramação depois. Ela nasce aqui, e não dentro do
@@ -68,6 +75,7 @@ export const CSS_DO_EDITOR_DE_DESIGN = `
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   background: #1E1F22; color: #E6E6E6;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px;
+  --cr-acento: #3D6FE0; --cr-fundo: #2B2D31; --cr-borda: #3A3C42;
 }
 .dz-titulo {
   display: flex; align-items: center; gap: 10px; padding: 6px 10px;
@@ -76,7 +84,7 @@ export const CSS_DO_EDITOR_DE_DESIGN = `
 .dz-titulo-app { font-weight: 600; color: #FFFFFF; }
 .dz-titulo-arquivo { color: #C7C9CE; }
 .dz-titulo-acoes { margin-left: auto; display: flex; gap: 2px; }
-.dz-menus { display: flex; gap: 2px; padding: 2px 6px; background: #2B2D31; border-bottom: 1px solid #3A3C42; }
+.dz-menus { display: flex; flex-wrap: wrap; gap: 2px; padding: 2px 6px; background: #2B2D31; border-bottom: 1px solid #3A3C42; }
 .dz-menu-ancora { position: relative; }
 .dz-menu-botao {
   padding: 4px 9px; border-radius: 4px; background: none; border: none;
@@ -87,6 +95,7 @@ export const CSS_DO_EDITOR_DE_DESIGN = `
   position: absolute; z-index: 40; top: 100%; left: 0; margin-top: 2px; min-width: 230px;
   background: #2B2D31; border: 1px solid #4A4D55; border-radius: 6px; padding: 4px;
   box-shadow: 0 10px 24px rgba(0,0,0,.45);
+  max-height: min(72vh, 600px); overflow-y: auto;
 }
 .dz-menu-item {
   display: flex; justify-content: space-between; gap: 16px; width: 100%; text-align: left;
@@ -103,6 +112,8 @@ export const CSS_DO_EDITOR_DE_DESIGN = `
   display: flex; align-items: center; gap: 2px; padding: 4px 6px; flex-wrap: wrap;
   background: #2B2D31; border-bottom: 1px solid #3A3C42;
 }
+.dz-barra-rotulo { padding: 0 6px; color: #C7C9CE; font-size: 12px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dz-centro { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .dz-separador { width: 1px; align-self: stretch; background: #3A3C42; margin: 2px 6px; }
 .dz-bt {
   height: 28px; min-width: 28px; padding: 0 6px; border-radius: 4px; border: none;
@@ -192,10 +203,18 @@ export const CSS_DO_EDITOR_DE_DESIGN = `
 }
 @media (max-width: 767px) {
   .dz-corpo { flex-direction: column; overflow-y: auto; }
-  .dz-mesa { flex: none; height: 56vh; padding: 16px; order: -1; }
+  .dz-corpo > .cr-paleta { order: -2; }
+  .dz-corpo > .cr-paleta { width: auto; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; border-right: none; border-bottom: 1px solid #3A3C42; }
+  .dz-corpo .cr-paleta-divisoria { flex-basis: auto; width: 1px; height: auto; margin: 2px 3px; }
+  .dz-corpo .cr-ferramenta { flex: none; }
+  .dz-corpo .cr-cores { display: none; }
+  .dz-centro { flex: none; order: -1; }
+  .dz-mesa { flex: none; height: 56vh; padding: 22px; }
   .dz-esquerda, .dz-direita { width: auto; border: none; border-top: 1px solid #3A3C42; overflow: visible; }
   .dz-titulo-arquivo { display: none; }
 }
+${CSS_DA_SUITE_DE_CRIACAO}
+${CSS_DO_SELETOR_DE_FONTE}
 `;
 
 /* ── O desenho de uma prancha ─────────────────────────────────────────────── */
@@ -459,9 +478,9 @@ export interface PropsDoEditor {
   /** Um texto que o medidor de contraste mediu. */
   aoMedir?: (prancha: string, texto: string) => void;
   /**
-   * Para onde vai o que se exporta. Sem ele o menu Arquivo não aparece: é a
-   * regra do `aoBuscar` do Explorador — um menu que prometesse exportar e não
-   * levasse a lugar nenhum ensinaria a desconfiar do programa.
+   * Para onde vai o que se exporta. Sem ele, Exportar continua no menu Arquivo
+   * e avisa que não faz parte do exercício: o programa aparece inteiro, como
+   * em `menusDeCriacao.ts`, e só age o que a lição tem para onde mandar.
    */
   aoExportar?: (arquivo: ArquivoExportado) => void;
   /** Os SVG que se podem reabrir, com o conteúdo de agora. */
@@ -474,7 +493,7 @@ export interface PropsDoEditor {
 
 type Ferramenta = 'selecionar' | 'texto' | 'retangulo' | 'elipse' | 'triangulo' | 'caneta' | 'nos';
 type Aba = 'propriedades' | 'cores' | 'medidor' | 'tamanhos';
-type Menu = 'arquivo' | 'editar' | 'objeto' | 'exibir' | 'plugins' | null;
+type Menu = string | null;
 
 /** O nó que a ferramenta de nós tem na mão: em que contorno, e qual. */
 export interface NoEscolhido { c: number; n: number }
@@ -501,6 +520,7 @@ export function EditorDeDesign({
   const [visao, setVisao] = useState<Visao>('normal');
   const [prova, setProva] = useState(false);
   const [zoom, setZoom] = useState<number>(1);
+  const [reguas, setReguas] = useState(true);
   const [estilo, setEstilo] = useState<EstiloCopiado | null>(null);
   /* A área de transferência é do programa, e não do sistema: guarda objetos,
      e não texto. Mora no editor e vale entre pranchas — é por ela que a
@@ -974,6 +994,8 @@ export function EditorDeDesign({
     if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) avancar(); else voltar(); return; }
     if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); avancar(); return; }
     if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); comandos.tudo(); return; }
+    /* Ctrl+R recarrega a página no navegador: o programa o toma antes. */
+    if (ctrl && e.key.toLowerCase() === 'r') { e.preventDefault(); setReguas(v => !v); return; }
     if (ctrl && e.key.toLowerCase() === 'c') { e.preventDefault(); comandos.copiar(); return; }
     if (ctrl && e.key.toLowerCase() === 'x') { e.preventDefault(); comandos.recortar(); return; }
     if (ctrl && e.key.toLowerCase() === 'v') { e.preventDefault(); comandos.colar(); return; }
@@ -1002,22 +1024,77 @@ export function EditorDeDesign({
     </button>
   );
 
-  const item = (rotulo: string, acao: () => void, atalho?: string, marcado?: boolean) => (
-    <button key={rotulo} type="button" className="dz-menu-item" role={marcado === undefined ? 'menuitem' : 'menuitemcheckbox'}
-      aria-checked={marcado} onClick={() => { acao(); setMenu(null); }}>
-      <span>{rotulo}</span>{atalho && <span className="dz-menu-atalho">{atalho}</span>}
-    </button>
-  );
-
-  const ferramentaBt = (rotulo: string, Icone: typeof Type, f: Ferramenta) =>
-    bt(rotulo, Icone, () => { setFerramenta(f); setRascunho(null); }, { ativo: ferramenta === f });
-
   const abrirMedidor = () => { setMedidorAberto(true); setAba('medidor'); };
   const abrirTamanhos = () => { setTamanhosAbertos(true); setAba('tamanhos'); };
-  const menus: Menu[] = [...(aoExportar ? ['arquivo' as const] : []), 'editar', 'objeto', 'exibir', 'plugins'];
-  const NOME_DO_MENU: Record<Exclude<Menu, null>, string> = {
-    arquivo: 'Arquivo', editar: 'Editar', objeto: 'Objeto', exibir: 'Exibir', plugins: 'Plugins',
+  const desligadoSem = (n: number, faz: () => void) => () => {
+    if (selecao.length < n) { avisar(n === 1 ? 'Selecione um objeto primeiro.' : `Selecione pelo menos ${n} objetos primeiro.`); return; }
+    faz();
   };
+  /* O que a janela faz funcionar, por menu. O resto dos itens do programa
+     vem de menusDeCriacao.ts e avisa que não faz parte do exercício. */
+  const comandosDoMenu: Record<string, EntradaDaJanela[]> = {
+    arquivo: [
+      ...(aoExportar ? [
+        { rotulo: 'Exportar como SVG', acao: () => comandos.exportar('svg') },
+        { rotulo: 'Exportar como PNG', acao: () => comandos.exportar('png') },
+      ] : []),
+      ...(svgsParaReabrir && svgsParaReabrir.length > 0 ? [
+        '-' as const, { secao: 'Abrir SVG' },
+        ...svgsParaReabrir.map(a => ({ rotulo: a.nome, acao: () => comandos.reabrir(a) })),
+      ] : []),
+    ],
+    editar: [
+      { rotulo: 'Desfazer', acao: voltar }, { rotulo: 'Refazer', acao: avancar },
+      { rotulo: 'Recortar', acao: comandos.recortar }, { rotulo: 'Copiar', acao: comandos.copiar },
+      { rotulo: 'Colar', acao: () => comandos.colar() }, { rotulo: 'Duplicar', acao: comandos.duplicar },
+      { rotulo: 'Selecionar tudo', acao: comandos.tudo },
+      { rotulo: 'Copiar estilo', acao: comandos.copiarEstilo }, { rotulo: 'Colar estilo', acao: comandos.colarEstilo },
+      { rotulo: 'Excluir', acao: comandos.excluir },
+      { rotulo: 'Nova prancha', acao: comandos.novaPrancha }, { rotulo: 'Duplicar prancha', acao: comandos.duplicarPrancha },
+    ],
+    objeto: [
+      { rotulo: 'Trazer para a frente', acao: desligadoSem(1, comandos.frente) },
+      { rotulo: 'Enviar para trás', acao: desligadoSem(1, comandos.tras) },
+      { rotulo: 'Agrupar', acao: comandos.agrupar }, { rotulo: 'Desagrupar', acao: comandos.desagrupar },
+      { rotulo: 'Unir', acao: () => comandos.combinar('uniao') },
+      { rotulo: 'Subtrair', acao: () => comandos.combinar('subtracao') },
+      { rotulo: 'Intersectar', acao: () => comandos.combinar('intersecao') },
+      { rotulo: 'Converter em curvas', acao: () => { void converterEmCurvas(); } },
+    ],
+    texto: [{ rotulo: 'Criar contornos', acao: () => { void converterEmCurvas(); } }],
+    selecionar: [
+      { rotulo: 'Tudo', acao: comandos.tudo },
+      { rotulo: 'Desmarcar', acao: () => setSelecao([]) },
+    ],
+    exibir: [
+      ...ZOOMS.map(z => ({ rotulo: `${z * 100}%`, acao: () => setZoom(z), marcado: zoom === z })),
+      { rotulo: 'Ver em 64, 32 e 16 px', acao: abrirTamanhos },
+      { rotulo: 'Normal', acao: () => setVisao('normal'), marcado: visao === 'normal' },
+      { rotulo: 'Deuteranopia (verde e vermelho)', acao: () => setVisao('deuteranopia'), marcado: visao === 'deuteranopia' },
+      { rotulo: 'Tons de cinza', acao: () => setVisao('cinza'), marcado: visao === 'cinza' },
+      { rotulo: 'Prova de impressão (CMYK)', acao: () => setProva(v => !v), marcado: prova },
+      { rotulo: 'Réguas', acao: () => setReguas(v => !v), marcado: reguas },
+    ],
+    janela: [
+      { rotulo: 'Propriedades', acao: () => setAba('propriedades') },
+      { rotulo: 'Cores', acao: () => setAba('cores') },
+    ],
+    plugins: [{ rotulo: 'Medidor de contraste', acao: abrirMedidor }],
+  };
+  const ferramentas: Record<string, FerramentaDaJanela> = Object.fromEntries(([
+    ['Selecionar (V)', 'selecionar'], ['Editar nós (A)', 'nos'], ['Caneta (P)', 'caneta'], ['Texto (T)', 'texto'],
+    ['Retângulo (R)', 'retangulo'], ['Elipse (E)', 'elipse'], ['Triângulo', 'triangulo'],
+  ] as [string, Ferramenta][]).map(([rotulo, f]) => [rotulo, {
+    ativo: ferramenta === f, acao: () => { setFerramenta(f); setRascunho(null); },
+  }]));
+  const NOME_DA_FERRAMENTA: Record<Ferramenta, string> = {
+    selecionar: 'Selecionar', nos: 'Editar nós', caneta: 'Caneta', texto: 'Texto',
+    retangulo: 'Retângulo', elipse: 'Elipse', triangulo: 'Triângulo',
+  };
+  const umSo = selecionados.length === 1 ? selecionados[0] : null;
+  const frente = umSo?.tipo === 'texto' ? umSo.cor
+    : umSo && (umSo.tipo === 'retangulo' || umSo.tipo === 'elipse' || umSo.tipo === 'caminho') ? umSo.preenchimento : undefined;
+  const contorno = umSo && (umSo.tipo === 'retangulo' || umSo.tipo === 'elipse' || umSo.tipo === 'caminho') ? umSo.traco?.cor : undefined;
   const sobreposicao = ferramenta === 'caneta' || !!caminhoNaMao;
 
   return (
@@ -1033,79 +1110,12 @@ export function EditorDeDesign({
         </div>
       </div>
 
-      <div className="dz-menus" role="menubar">
-        {menus.map(m => m && (
-          <div key={m} className="dz-menu-ancora">
-            <button type="button" className="dz-menu-botao" aria-haspopup="menu" aria-expanded={menu === m}
-              onClick={() => setMenu(menu === m ? null : m)}>
-              {NOME_DO_MENU[m]}
-            </button>
-            {menu === m && (
-              <div className="dz-menu" role="menu">
-                {m === 'arquivo' && <>
-                  {item('Exportar como SVG', () => comandos.exportar('svg'))}
-                  {item('Exportar como PNG', () => comandos.exportar('png'))}
-                  {svgsParaReabrir && svgsParaReabrir.length > 0 && <>
-                    <div className="dz-menu-divisoria" />
-                    <div className="dz-menu-rotulo">Abrir SVG</div>
-                    {svgsParaReabrir.map(a => item(a.nome, () => comandos.reabrir(a)))}
-                  </>}
-                </>}
-                {m === 'editar' && <>
-                  {item('Desfazer', voltar, 'Ctrl+Z')}
-                  {item('Refazer', avancar, 'Ctrl+Y')}
-                  <div className="dz-menu-divisoria" />
-                  {item('Recortar', comandos.recortar, 'Ctrl+X')}
-                  {item('Copiar', comandos.copiar, 'Ctrl+C')}
-                  {item('Colar', () => comandos.colar(), 'Ctrl+V')}
-                  {item('Duplicar', comandos.duplicar, 'Ctrl+D')}
-                  {item('Selecionar tudo', comandos.tudo, 'Ctrl+A')}
-                  <div className="dz-menu-divisoria" />
-                  {item('Copiar estilo', comandos.copiarEstilo)}
-                  {item('Colar estilo', comandos.colarEstilo)}
-                  {item('Excluir', comandos.excluir, 'Del')}
-                  <div className="dz-menu-divisoria" />
-                  {item('Nova prancha', comandos.novaPrancha)}
-                  {item('Duplicar prancha', comandos.duplicarPrancha)}
-                </>}
-                {m === 'objeto' && <>
-                  {item('Unir', () => comandos.combinar('uniao'))}
-                  {item('Subtrair', () => comandos.combinar('subtracao'))}
-                  {item('Intersectar', () => comandos.combinar('intersecao'))}
-                  <div className="dz-menu-divisoria" />
-                  {item('Agrupar', comandos.agrupar, 'Ctrl+G')}
-                  {item('Desagrupar', comandos.desagrupar, 'Ctrl+Shift+G')}
-                  <div className="dz-menu-divisoria" />
-                  {item('Converter em curvas', () => { void converterEmCurvas(); })}
-                </>}
-                {m === 'exibir' && <>
-                  <div className="dz-menu-rotulo">Zoom</div>
-                  {ZOOMS.map(z => item(`${z * 100}%`, () => setZoom(z), undefined, zoom === z))}
-                  <div className="dz-menu-divisoria" />
-                  {item('Ver em 64, 32 e 16 px', abrirTamanhos)}
-                  <div className="dz-menu-divisoria" />
-                  <div className="dz-menu-rotulo">Simular visão</div>
-                  {item('Normal', () => setVisao('normal'), undefined, visao === 'normal')}
-                  {item('Deuteranopia (verde e vermelho)', () => setVisao('deuteranopia'), undefined, visao === 'deuteranopia')}
-                  {item('Tons de cinza', () => setVisao('cinza'), undefined, visao === 'cinza')}
-                  <div className="dz-menu-divisoria" />
-                  {item('Prova de impressão (CMYK)', () => setProva(v => !v), undefined, prova)}
-                </>}
-                {m === 'plugins' && item('Medidor de contraste', abrirMedidor)}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      <BarraDeMenusDeCriacao programa="design" prefixo="dz" aberto={menu} aoAbrir={setMenu}
+        comandos={comandosDoMenu} aoAvisar={avisar} />
 
-      <div className="dz-barra" role="toolbar" aria-label="Ferramentas">
-        {ferramentaBt('Selecionar (V)', MousePointer2, 'selecionar')}
-        {ferramentaBt('Editar nós (A)', Spline, 'nos')}
-        {ferramentaBt('Caneta (P)', PenTool, 'caneta')}
-        {ferramentaBt('Texto (T)', Type, 'texto')}
-        {ferramentaBt('Retângulo (R)', Square, 'retangulo')}
-        {ferramentaBt('Elipse (E)', Circle, 'elipse')}
-        {ferramentaBt('Triângulo', Triangle, 'triangulo')}
+      <div className="dz-barra" role="toolbar" aria-label="Controle">
+        <span className="dz-barra-rotulo">{selecao.length === 0 ? NOME_DA_FERRAMENTA[ferramenta]
+          : selecao.length === 1 ? (selecionados[0]?.nome ?? '1 objeto') : `${selecao.length} objetos`}</span>
         <span className="dz-separador" />
         {bt('Alinhar à esquerda', AlignStartVertical, () => comandos.alinhar('esquerda'), { desligado: selecao.length === 0 })}
         {bt('Centralizar na horizontal', AlignCenterVertical, () => comandos.alinhar('centro-h'), { desligado: selecao.length === 0 })}
@@ -1131,6 +1141,15 @@ export function EditorDeDesign({
       </div>
 
       <div className="dz-corpo">
+        <PaletaDeFerramentas programa="design" ferramentas={ferramentas} aoAvisar={avisar}
+          cores={<>
+            <button type="button" className={`cr-cor-frente${frente ? '' : ' cr-cor-vazia'}`} aria-label="Amostra do preenchimento"
+              title={frente ? `Preenchimento ${frente}` : 'Preenchimento'} style={frente ? { background: frente } : undefined}
+              onClick={() => setAba('propriedades')} />
+            <button type="button" className={`cr-cor-fundo cr-cor-traco${contorno ? '' : ' cr-cor-vazia'}`} aria-label="Amostra do traço"
+              title={contorno ? `Traço ${contorno}` : 'Traço'} style={contorno ? { borderColor: contorno } : undefined}
+              onClick={() => setAba('propriedades')} />
+          </>} />
         <div className="dz-esquerda">
           <div className="dz-secao">
             <div className="dz-secao-titulo"><span>Pranchas</span></div>
@@ -1156,10 +1175,17 @@ export function EditorDeDesign({
           </div>
         </div>
 
+        <div className="dz-centro">
+        <AbaDoDocumento programa="design" nome={nomeDoArquivo ?? 'Sem título'} aoAvisar={avisar}
+          detalhe={`${Math.round(k * 100)}% (RGB/Visualização)`} />
         <div className="dz-mesa" ref={mesaRef} tabIndex={0} aria-label="Mesa de trabalho"
           onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}
           onPointerDown={e => { if (e.target === e.currentTarget) comecarLaco(e); }}>
           <div className="dz-prancha-e-guias" ref={pranchaRef} style={{ width: p.largura * k, height: p.altura * k }}>
+            {reguas && <>
+              <Regua orientacao="h" inicio={0} fim={p.largura} escala={k} />
+              <Regua orientacao="v" inicio={0} fim={p.altura} escala={k} />
+            </>}
             <DesenhoDaPrancha
               prancha={p} escala={k} selecionados={selecao} visao={visao} prova={prova}
               aoApertar={(id, e) => {
@@ -1225,6 +1251,8 @@ export function EditorDeDesign({
           </div>
         </div>
 
+        </div>
+
         <div className="dz-direita">
           <div className="dz-abas" role="tablist">
             <button type="button" role="tab" className="dz-aba" aria-selected={aba === 'propriedades'} onClick={() => setAba('propriedades')}>Propriedades</button>
@@ -1270,7 +1298,12 @@ export function EditorDeDesign({
       <div className="dz-status">
         <span>{p.nome} · {p.largura} × {p.altura} px</span>
         <span>{selecao.length === 0 ? 'Nada selecionado' : selecao.length === 1 ? '1 selecionado' : `${selecao.length} selecionados`}</span>
-        <span>Zoom {Math.round(k * 100)}%</span>
+        <label className="cr-zoom">Zoom
+          <select aria-label="Zoom" value={String(zoom)} onChange={e => setZoom(Number(e.target.value))}>
+            {ZOOMS.map(z => <option key={z} value={z}>{Math.round(escala * z * 100)}%</option>)}
+          </select>
+        </label>
+        <span>{NOME_DA_FERRAMENTA[ferramenta]}</span>
         {rascunho && <span>Caneta: clique para pôr nós, arraste para curvar, Enter termina, clique no primeiro fecha</span>}
         {visao !== 'normal' && <span>Simulando: {visao === 'deuteranopia' ? 'deuteranopia' : 'tons de cinza'}</span>}
         {prova && <span>Prova de impressão</span>}
@@ -1462,16 +1495,11 @@ function Propriedades({ prancha, selecionados: os, mudarSelecionados, mudarPranc
                 <TextoEditavel valor={ts[0].texto} aoMudar={v => doTexto(t => ({ ...t, texto: v }))} />
               </label>
             )}
-            <label className="dz-campo dz-campo-largo">
+            <div className="dz-campo dz-campo-largo">
               Família
-              <select className="dz-entrada" aria-label="Família" value={comum(ts, o => (o as Texto).familia) ?? ''}
-                onChange={e => doTexto(t => ({ ...t, familia: e.target.value as Familia }))}>
-                {comum(ts, o => (o as Texto).familia) === undefined && <option value="">Várias</option>}
-                {LISTA_DE_FAMILIAS.map(f => (
-                  <option key={f} value={f}>{f} — {NOME_DA_CLASSIFICACAO[FAMILIAS[f].classificacao].toLowerCase()}</option>
-                ))}
-              </select>
-            </label>
+              <SeletorDeFonte valor={comum(ts, o => (o as Texto).familia)} amostra={ts[0]?.texto}
+                aoEscolher={f => doTexto(t => ({ ...t, familia: f }))} />
+            </div>
             <label className="dz-campo">
               Peso
               <select className="dz-entrada" aria-label="Peso" value={String(comum(ts, o => (o as Texto).peso) ?? '')}
