@@ -7017,6 +7017,38 @@ manifesto no projeto, a linha de `POST_NOTIFICATIONS` que falta devolve
 `main` assíncrono, que espera o plugin antes do `runApp`, monta a tela quando
 o `runApp` chega.
 
+**A CC-MB005 é um aplicativo, e a pessoa escolhe em que plataforma.** O
+requisito diz "construir um aplicativo", e não em qual; o dono da plataforma
+decidiu que cada um faz o seu em Flutter, em Kotlin ou em Swift. As Saídas do
+clube — os feriados da BrasilAPI, a anotação de cada um, o aviso e o tablet —
+existem nas três (`saidasDoClubeFlutter.ts`, `saidasDoClubeAndroid.ts`,
+`saidasDoClubeIos.ts`), etapa por etapa, e as tarefas são escritas **uma vez**:
+elas falam com `AppDoProjeto`, que cada simulador atende do jeito dele, e cada
+tarefa leva o passo a passo das três. Três listas de tarefas divergiriam no
+primeiro ajuste. A escolha fica no navegador, por conta: perdê-la só faz a
+pergunta voltar.
+
+**Quatro das dez lições não acontecem dentro do app, e mesmo assim são da
+plataforma escolhida.** A proposta e o teste de uso são caderno
+(`projetoDeAplicativo.ts`), iguais para as três. As versões abrem o terminal da
+CC003 no repositório da plataforma (`repositorioDasSaidas.ts`): a história é o
+texto de cada etapa das lições, quinze commits em quatro dias, e cinco mudanças
+de um assunto cada no quinto — a conta da agenda da CC-FE007. O README de um
+aplicativo é cobrado pelo que o repositório pede, e não por uma lista escrita
+à mão: as permissões saem das linhas `uses-permission` do manifesto, ou do
+pedido de notificação no Swift (`permissoesDoApp`). E a instalação tem de trazer
+o passo de permitir apps desconhecidos, porque é ali que quem recebe trava.
+
+**O instalável vai ao celular de outra pessoa, e o que se confere é o celular
+dela.** `instalavelDoApp.ts` tem o computador de um lado e o celular da Ana do
+outro, e três armadilhas que acontecem de verdade: o APK da semana passada
+na pasta de saída, com o mesmo nome do novo; o App Bundle, que o assistente do
+Android Studio propõe primeiro e o celular não abre; e o convite do TestFlight
+mandado antes de o build novo sair do processamento, que instala o velho. O app
+que abre no celular da Ana é o simulador das lições na etapa do arquivo
+instalado (`hospedeiroDoProjeto`), e é tocando num feriado sem o botão Avisar
+que se descobre que ele era o velho.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7637,6 +7669,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/appAndroid.test.ts` | rede chamada da thread da tela sem derrubar o app, `delay` que congela, `LaunchedEffect` que sobrevive à rotação, ou notificação que aparece sem licença |
 | `src/labs/appFlutter.test.ts` | licença perguntada de novo depois de negada para sempre, manifesto sem a linha que não nega, ou tablet estreito |
 | `src/labs/kotlinSimulado.test.ts` | função suspensa chamada de onde o `kotlinc` recusa, ou `suspend fun main` que escreve diferente da JVM |
+| `src/labs/repositorioDasSaidas.test.ts` | git add . das cinco mudanças chegando a vinte commits, README de app sem o passo de apps desconhecidos ou o TestFlight, ou permissão do manifesto sem dizer para que serve |
+| `src/labs/projetoDeAplicativo.test.ts` | proposta aprovada com tela que recebe de ninguém ou permissão sem motivo, programar antes da aprovação, ou teste de uso feito por quem ajudou a programar |
+| `src/labs/instalavelDoApp.test.ts` | APK da semana passada, App Bundle ou build do TestFlight ainda em processamento chegando ao celular da Ana como se fosse o de agora |
+| `src/components/LaboratorioDoInstalavel.test.tsx` | instalável impossível de levar ao celular da Ana pelos botões, ou app aberto nele que não é o da etapa instalada |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

@@ -24,6 +24,7 @@
 import type { ModuloDeVereda, TopicoDeVereda } from './veredas';
 import { QUESTOES_DO_PROJETO_MOBILE } from './questoesDoProjetoMobile';
 import { VERIFICACOES_DAS_VERSOES, type LicaoDaCcMb005 } from '../labs/metasDaCcMb005';
+import { METAS_DO_INSTALAVEL } from '../labs/instalavelDoApp';
 
 const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
   {
@@ -318,6 +319,56 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
     ],
   },
   {
+    id: 'instalavel',
+    topicos: [
+      {
+        id: 'o-arquivo-instalavel',
+        titulo: 'O arquivo que se instala',
+        resumo: 'O Run da IDE não é instalar no celular de alguém.',
+        explicacao: [
+          'O botão de rodar do Android Studio, do Xcode ou o `flutter run` instalam o aplicativo por baixo dos panos, no aparelho ligado ao computador. Quem nunca abriu o projeto não tem esse caminho.',
+          'O requisito 5 pede o **arquivo instalável**, instalado no aparelho de **outra pessoa**, sem a IDE. No Android esse arquivo é o **APK**; no iPhone, o caminho é o **TestFlight**.',
+          'O arquivo guarda o código de quando foi gerado. Mudou o código depois? O arquivo continua com o de antes, até ser gerado de novo.',
+        ],
+        atencao: 'Um APK antigo na pasta tem o mesmo nome do novo. Confira a data antes de mandar.',
+        marcas: ['APK', 'TestFlight', 'instalável'],
+      },
+      {
+        id: 'apk-e-aab',
+        titulo: 'APK ou App Bundle',
+        resumo: 'O que a loja pede não é o que o celular instala.',
+        explicacao: [
+          'O Android Studio oferece dois formatos. O **Android App Bundle** (`.aab`) é o que a Play Store pede: a loja monta, a partir dele, o APK de cada aparelho. O celular não instala um `.aab`.',
+          'O **APK** é o que se manda direto para alguém. No Flutter, `flutter build apk` o gera em `build/app/outputs/flutter-apk/`.',
+          'Todo APK é **assinado** com uma chave. A senha dessa chave precisa ser guardada: a próxima versão do app precisa ser assinada com a mesma, senão o celular recusa a atualização.',
+        ],
+        marcas: ['APK', 'App Bundle', 'assinatura', 'chave'],
+      },
+      {
+        id: 'apps-desconhecidos',
+        titulo: 'Instalar apps desconhecidos',
+        resumo: 'A licença que o Android pede para arquivo de fora da loja.',
+        explicacao: [
+          'O Android recusa um APK que não veio da loja até a pessoa **permitir instalar apps desconhecidos** — e a licença é por aplicativo de origem: o chat, o navegador ou o gerenciador de arquivos.',
+          'O caminho é: tocar no arquivo, tocar em Configurações na caixa que aparece, ligar a opção, voltar e tocar em Instalar.',
+          'É uma proteção de verdade: é por ela que app falso não entra sozinho. Por isso se permite só para a fonte em que se confia, e só na hora.',
+        ],
+        marcas: ['apps desconhecidos', 'fonte', 'segurança'],
+      },
+      {
+        id: 'testflight',
+        titulo: 'O TestFlight',
+        resumo: 'Archive, enviar, esperar, convidar.',
+        explicacao: [
+          'No Xcode, **Product › Archive** gera o arquivo do app, e o Organizer o envia ao **App Store Connect** com **Distribute App › TestFlight & App Store**. Isso pede o Apple Developer Program, pago por ano e assinado por um adulto.',
+          'O build enviado fica alguns minutos **em processamento**. Só depois ele pode ser instalado.',
+          'A pessoa convidada recebe um e-mail, instala o app **TestFlight**, aceita o convite e toca em Instalar. O TestFlight instala o build pronto mais novo: convidar antes de o novo terminar entrega o antigo.',
+        ],
+        marcas: ['Archive', 'TestFlight', 'convite', 'processamento'],
+      },
+    ],
+  },
+  {
     id: 'versoes',
     topicos: [
       {
@@ -454,6 +505,9 @@ export const MODULOS_DO_PROJETO_MOBILE: ModuloDeVereda[] = [
   modulo('adaptar', 7, 'Telas de todo tamanho', 'O celular em pé, deitado, e o tablet.',
     { titulo: 'Interface que se adapta', resumo: 'Largura, girar sem perder nada, e o painel com outro feriado.' },
     { titulo: 'As Saídas no tablet', resumo: 'Duas colunas, girar com a anotação no meio, e trocar de feriado.', licao: 'adaptar', verificacoes: ['duas-colunas-no-tablet', 'deitado', 'troca-o-feriado'] }),
+  modulo('instalavel', 8, 'O instalável', 'O arquivo que se instala no celular de outra pessoa, sem a IDE.',
+    { titulo: 'Gerar e instalar fora da IDE', resumo: 'O APK, o App Bundle, os apps desconhecidos e o TestFlight.' },
+    { titulo: 'As Saídas no celular da Ana', resumo: 'Gerar o arquivo de agora, mandar o que abre, e ver o app certo abrir.', licao: 'instalavel', verificacoes: METAS_DO_INSTALAVEL.map(m => m.id) }),
   modulo('versoes', 9, 'Versões e README', 'Vinte commits em cinco dias, e o README que instala o app.',
     { titulo: 'Versionar e documentar', resumo: 'Um assunto por commit, a instalação e as permissões.' },
     { titulo: 'O repositório das Saídas', resumo: 'Guardar as cinco mudanças, uma por commit, e escrever o README.', licao: 'versoes', verificacoes: VERIFICACOES_DAS_VERSOES }),

@@ -7,6 +7,7 @@ import LaboratorioDeFlutter from './LaboratorioDeFlutter';
 import LaboratorioDeAndroid from './LaboratorioDeAndroid';
 import LaboratorioDeXcode from './LaboratorioDeXcode';
 import LaboratorioDeTerminal from './LaboratorioDeTerminal';
+import LaboratorioDoInstalavel from './LaboratorioDoInstalavel';
 import { NOME_DA_PLATAFORMA, type PlataformaMobile } from '../labs/appDoProjeto';
 import { definicaoNoFlutter, definicaoNoAndroid, definicaoNoXcode, ehLicaoDeApp } from '../labs/metasDaCcMb005';
 import type { LicaoDeVereda, Vereda } from '../curriculum/veredas';
@@ -151,6 +152,9 @@ function LaboratorioDeAplicativo({ vereda, licao, userId, aoVencer, aoSair }: Pr
       computador: `saidas-${plataforma}` as const, verificacoes: licao.verificacoes,
     };
     return <LaboratorioDeTerminal key={plataforma} vereda={vereda} licao={terminal} aoVencer={aoVencer} aoSair={aoSair} extra={trocar} />;
+  }
+  if (app === 'instalavel') {
+    return <LaboratorioDoInstalavel key={plataforma} vereda={vereda} titulo={licao.titulo} plataforma={plataforma} aoVencer={aoVencer} aoSair={aoSair} extra={trocar} />;
   }
   if (!ehLicaoDeApp(app)) return null;
   const comum = { vereda, licao: sub, userId, aoVencer, aoSair, extra: trocar };
