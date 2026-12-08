@@ -38,6 +38,8 @@ export class Sequencia {
 export class Funcao {
   /** A lambda escrita, quando o delegado nasceu de uma: o servidor lê dela o nome de cada parâmetro. */
   lambda?: Expr & { k: 'lambda' };
+  /** Onde a lambda nasceu: o EF Core avalia ali o que ela captura (`minimo`, em `m => m.Idade > minimo`). */
+  contexto?: unknown;
   constructor(public chamar: (args: Valor[]) => Valor, public tipo: Tipo = DYN) {}
 }
 
@@ -87,3 +89,10 @@ export class ExcecaoCs extends Error {
   constructor(public obj: Objeto) { super('ExcecaoCs'); }
 }
 
+
+/** `Date.UTC` lê os anos de 0 a 99 como 1900 a 1999; o `DateTime` começa no ano 1, e o padrão dele é 01/01/0001. */
+export function utc(ano: number, mes: number, dia = 1, h = 0, mi = 0, s = 0, ms = 0): number {
+  const d = new Date(0);
+  d.setUTCFullYear(ano, mes, dia);
+  return d.getTime() + Date.UTC(1970, 0, 1, h, mi, s, ms);
+}

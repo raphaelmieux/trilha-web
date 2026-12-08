@@ -9,6 +9,8 @@ import { lerMolde, casar, compararEspecificidade, RotaInvalida, type MoldeDeRota
 import type { PedidoHttp, RespostaHttp, RotaRegistrada } from './servidorSimulado';
 import type { FalhaDoPedido } from './nodeSimulado';
 import { Car, Dec, lerInteiro } from './csharpValores';
+import { EfCore } from './efCoreSimulado';
+import type { Bancos, MotorSqlJs } from './sqliteNoNode';
 
 /**
  * O `dotnet run` de um projeto web: o Kestrel, o roteamento, a injeção de
@@ -66,6 +68,9 @@ export interface OpcoesDoAspNet {
   entrada?: string[];
   /** O limite de passos de cada pedido e da subida. */
   passos?: number;
+  /** O SQLite do EF Core, e os arquivos de banco da pasta: o que o programa grava fica aqui. */
+  sqlite?: MotorSqlJs;
+  bancos?: Bancos;
 }
 
 export interface EstadoDoAspNet {
@@ -80,6 +85,7 @@ export interface EstadoDoAspNet {
   portas: number[];
   rotas: RotaRegistrada[];
   vivo: boolean;
+  bancos: Bancos;
 }
 
 export interface ProcessoAspNet {
@@ -103,6 +109,8 @@ interface Descritor {
   vida: Vida;
   impl?: InfoDeTipo;
   instancia?: Valor;
+  /** O serviço que o próprio ASP.NET monta: as opções do `AddDbContext`. */
+  fabrica?: () => Valor;
 }
 
 interface Rota {
@@ -209,7 +217,9 @@ class Servidor {
   rotas: Rota[] = [];
   raiz: Escopo = { instancias: new Map(), descartaveis: [], raiz: true };
   /** O valor do C# de cada peça do ASP.NET, com o que a peça guarda. */
-  pecas = new WeakMap<Objeto, { k: string; escopo?: Escopo; prefixo?: string; resultado?: Resultado; categoria?: string }>();
+  pecas = new WeakMap<Objeto, { k: string; escopo?: Escopo; prefixo?: string; resultado?: Resultado; categoria?: string; [x: string]: unknown }>();
+  bancos: Bancos;
+  ef: EfCore;
   construido = false;
   ouvindo = false;
   caiu = false;
@@ -226,9 +236,38 @@ class Servidor {
     this.pasta = opcoes.pasta ?? '/home/desbravador/Clube';
     this.config = lerConfiguracao(fontes, this.ambiente);
     this.limite = opcoes.passos ?? 2_000_000;
+    this.bancos = opcoes.bancos ?? {};
+    const nativos: Record<string, Nativo> = {};
     this.ex = new Executor(leitura.analise!, leitura.arquivos, {
-      entrada: opcoes.entrada, agora: opcoes.agora, pasta: this.pasta, passos: this.limite, nativos: this.nativos(),
+      entrada: opcoes.entrada, agora: opcoes.agora, pasta: this.pasta, passos: this.limite, nativos,
     });
+    this.ef = new EfCore({
+      ex: this.ex, bancos: this.bancos, sqlite: opcoes.sqlite,
+      log: (n, c, t) => this.log(n, c, t),
+      permite: (c, n) => this.permite(c, n),
+      peca: (k, tipo, extra) => this.peca(k, tipo, extra as Partial<{ escopo: Escopo }>),
+      pecaDe: v => (v instanceof Objeto ? this.pecas.get(v) : undefined),
+    });
+    Object.assign(nativos, this.nativos(), this.ef.nativos());
+  }
+
+  /**
+   * O nível do log que a configuração deixa sair: a chave mais comprida de
+   * `Logging:LogLevel` que é começo da categoria, ou o `Default`.
+   */
+  permite(categoria: string, nivel: 'info' | 'warn' | 'fail'): boolean {
+    const ordem = ['trace', 'debug', 'information', 'warning', 'error', 'critical', 'none'];
+    let melhor = '';
+    let valor = this.config.get('logging:loglevel:default') ?? 'Information';
+    for (const [k, v] of this.config) {
+      if (!k.startsWith('logging:loglevel:')) continue;
+      const c = k.slice('logging:loglevel:'.length);
+      if (c === 'default') continue;
+      if ((categoria.toLowerCase() === c || categoria.toLowerCase().startsWith(`${c}.`)) && c.length > melhor.length) { melhor = c; valor = v; }
+    }
+    const minimo = ordem.indexOf(valor.toLowerCase());
+    const pedido = ordem.indexOf(nivel === 'info' ? 'information' : nivel === 'warn' ? 'warning' : 'error');
+    return pedido >= (minimo < 0 ? 2 : minimo);
   }
 
   get dev(): boolean { return this.ambiente === 'Development'; }
@@ -236,10 +275,11 @@ class Servidor {
   agora(): number { return this.ex.agora(); }
 
   log(nivel: 'info' | 'warn' | 'fail', categoria: string, texto: string): void {
+    if (!this.permite(categoria.replace(/\[\d+\]$/, ''), nivel)) return;
     this.ex.escrever(`${nivel}: ${categoria}\n${indentar(texto, 6)}\n`);
   }
 
-  peca(k: string, tipo: string, extra: Partial<{ escopo: Escopo; prefixo: string; resultado: Resultado; categoria: string }> = {}): Objeto {
+  peca(k: string, tipo: string, extra: Partial<{ escopo: Escopo; prefixo: string; resultado: Resultado; categoria: string; [x: string]: unknown }> = {}): Objeto {
     const o = new Objeto(this.ex.tipoDaBiblioteca(tipo));
     this.pecas.set(o, { k, ...extra });
     return o;
@@ -374,6 +414,7 @@ class Servidor {
     if (guardado?.instancias.has(d)) return guardado.instancias.get(d);
     let v: Valor;
     if (d.instancia !== undefined) v = d.instancia;
+    else if (d.fabrica) v = d.fabrica();
     else {
       const c = this.escolherConstrutor(d.impl!);
       if (!c.ctor) this.lancarInvalida(c.faltou);
@@ -492,6 +533,20 @@ class Servidor {
       'Results.Content': (_ex, _e, a) => resultado({ status: 200, texto: (a[0] as string | null) ?? '', tipoDoConteudo: (a[1] as string | null) ?? 'text/plain; charset=utf-8' }),
       'Results.Redirect': (_ex, _e, a) => resultado({ status: 302, location: a[0] as string }),
       'Results.Problem': (_ex, _e, a) => resultado({ status: (a[2] as number | null) ?? 500, problema: { detail: a[0], instance: a[1], title: a[3] } }),
+      'EntityFrameworkServiceCollectionExtensions.AddDbContext': (_ex, _e, a, info) => {
+        const t = semAnul(info.genericos?.get('TContext') ?? DYN);
+        if (t.k !== 'nom') throw new Falha('o AddDbContext deste tipo');
+        const impl = this.ex.analise.tipos.get(t.nome);
+        const acao = a[1] instanceof Funcao ? a[1] : null;
+        this.descritores.push({ servico: 'DbContextOptions', nomeDoServico: `Microsoft.EntityFrameworkCore.DbContextOptions\`1[${impl?.nomeCompleto ?? t.nome}]`, vida: 'Scoped',
+          fabrica: () => {
+            const op = this.peca('opcoes', 'DbContextOptionsBuilder', { arquivo: null, daInjecao: true });
+            if (acao) acao.chamar([op]);
+            return op;
+          } });
+        this.descritores.push({ servico: t.nome, nomeDoServico: this.nomeNoNet(t), vida: 'Scoped', impl });
+        return a[0];
+      },
       'ServiceCollectionServiceExtensions.AddSingleton': registrar('Singleton'),
       'ServiceCollectionServiceExtensions.AddScoped': registrar('Scoped'),
       'ServiceCollectionServiceExtensions.AddTransient': registrar('Transient'),
@@ -866,7 +921,7 @@ export function iniciarAspNet(pasta: PastaCs, opcoes: OpcoesDoAspNet = {}): Proc
   const avisos = ordenarProblemas(leitura.avisos).map(p => problemaNoTerminal(p, pasta, 'warning'));
   if (leitura.problemas.length || !leitura.analise) {
     const erro = ordenarProblemas(leitura.problemas).map(p => problemaNoTerminal(p, pasta)).join('\n');
-    const estado: EstadoDoAspNet = { saida: '', erro, semFim: false, avisos, compilou: false, portas: [], rotas: [], vivo: false };
+    const estado: EstadoDoAspNet = { saida: '', erro, semFim: false, avisos, compilou: false, portas: [], rotas: [], vivo: false, bancos: opcoes.bancos ?? {} };
     return { estado: () => estado, pedir: p => ({ falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${p.porta}` }), parar: () => undefined, leitura };
   }
   const s = new Servidor(leitura, pasta, opcoes);
@@ -882,6 +937,7 @@ export function iniciarAspNet(pasta: PastaCs, opcoes: OpcoesDoAspNet = {}): Proc
       portas: s.ouvindo ? [Number(new URL(s.url).port || 80)] : [],
       rotas: s.rotas.map(r => ({ metodo: r.metodo, caminho: r.molde.texto })),
       vivo: s.ouvindo,
+      bancos: s.bancos,
     }),
     pedir: p => s.pedir(p),
     parar: () => s.parar(),

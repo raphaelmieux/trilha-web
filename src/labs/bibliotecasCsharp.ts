@@ -389,6 +389,11 @@ public class InvalidCastException : SystemException
     public InvalidCastException(string? message);
 }
 
+public class ObjectDisposedException : InvalidOperationException
+{
+    public ObjectDisposedException(string? objectName);
+}
+
 public class AggregateException : Exception
 {
     public AggregateException();
@@ -530,6 +535,55 @@ namespace System.Linq;
 
 public interface IOrderedEnumerable<out TElement> : IEnumerable<TElement>
 {
+}
+
+/* A consulta que ainda não rodou: o EF Core a traduz para SQL. Os métodos do
+   Queryable recebem Func aqui, e não Expression<Func<...>>: o simulador lê a
+   lambda escrita, que é o que a árvore de expressão guardaria. */
+public interface IQueryable<out T> : IEnumerable<T>
+{
+}
+
+public interface IOrderedQueryable<out T> : IQueryable<T>
+{
+}
+
+public static class Queryable
+{
+    public static IQueryable<TSource> Where<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static IQueryable<TResult> Select<TSource, TResult>(this IQueryable<TSource> source, Func<TSource, TResult> selector);
+    public static IOrderedQueryable<TSource> OrderBy<TSource, TKey>(this IQueryable<TSource> source, Func<TSource, TKey> keySelector);
+    public static IOrderedQueryable<TSource> OrderByDescending<TSource, TKey>(this IQueryable<TSource> source, Func<TSource, TKey> keySelector);
+    public static IOrderedQueryable<TSource> ThenBy<TSource, TKey>(this IOrderedQueryable<TSource> source, Func<TSource, TKey> keySelector);
+    public static IOrderedQueryable<TSource> ThenByDescending<TSource, TKey>(this IOrderedQueryable<TSource> source, Func<TSource, TKey> keySelector);
+    public static IQueryable<TSource> Skip<TSource>(this IQueryable<TSource> source, int count);
+    public static IQueryable<TSource> Take<TSource>(this IQueryable<TSource> source, int count);
+    public static TSource First<TSource>(this IQueryable<TSource> source);
+    public static TSource First<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static TSource? FirstOrDefault<TSource>(this IQueryable<TSource> source);
+    public static TSource? FirstOrDefault<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static TSource Single<TSource>(this IQueryable<TSource> source);
+    public static TSource Single<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static TSource? SingleOrDefault<TSource>(this IQueryable<TSource> source);
+    public static TSource? SingleOrDefault<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static bool Any<TSource>(this IQueryable<TSource> source);
+    public static bool Any<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static bool All<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static int Count<TSource>(this IQueryable<TSource> source);
+    public static int Count<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static int Sum<TSource>(this IQueryable<TSource> source, Func<TSource, int> selector);
+    public static double Sum<TSource>(this IQueryable<TSource> source, Func<TSource, double> selector);
+    public static long Sum<TSource>(this IQueryable<TSource> source, Func<TSource, long> selector);
+    public static decimal Sum<TSource>(this IQueryable<TSource> source, Func<TSource, decimal> selector);
+    public static int? Sum<TSource>(this IQueryable<TSource> source, Func<TSource, int?> selector);
+    public static double? Sum<TSource>(this IQueryable<TSource> source, Func<TSource, double?> selector);
+    public static decimal? Sum<TSource>(this IQueryable<TSource> source, Func<TSource, decimal?> selector);
+    public static double Average<TSource>(this IQueryable<TSource> source, Func<TSource, int> selector);
+    public static double Average<TSource>(this IQueryable<TSource> source, Func<TSource, double> selector);
+    public static double Average<TSource>(this IQueryable<TSource> source, Func<TSource, long> selector);
+    public static decimal Average<TSource>(this IQueryable<TSource> source, Func<TSource, decimal> selector);
+    public static TResult? Max<TSource, TResult>(this IQueryable<TSource> source, Func<TSource, TResult> selector);
+    public static TResult? Min<TSource, TResult>(this IQueryable<TSource> source, Func<TSource, TResult> selector);
 }
 
 public interface IGrouping<out TKey, out TElement> : IEnumerable<TElement>

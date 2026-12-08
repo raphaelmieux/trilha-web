@@ -2983,6 +2983,9 @@ class Analisador implements Hierarquia {
         }
       }
       if (expandido) nota += 50;
+      /* O receptor do método de extensão também conta: `db.Membros.Where(...)` vai para o
+         `Queryable`, que recebe `IQueryable`, e não para o `Enumerable`. */
+      if (ext) nota += this.notaDaConversao(ext.t, substituir(m.params[0].tipo, mapa), ext.e);
       const t: Tentativa = { m, mapa, casados, nota, falha, expandido };
       if (falha) melhorFalha ??= t;
       else tentativas.push(t);

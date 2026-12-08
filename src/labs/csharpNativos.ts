@@ -2,7 +2,7 @@ import type { MetodoInfo } from './csharpAnalisador';
 import { type Tipo, DYN, INT, nom, semAnul, descrever } from './csharpTipos';
 import { Car, Dec, lerInteiro, lerReal, lerDecimal, arredondarPar, arredondarCasas } from './csharpValores';
 import type { Executor } from './csharpExecucao';
-import { Objeto, Colecao, Dicio, Sequencia, Funcao, TuplaCs, Tarefa, EnumValor, Par, DataCs, Grupo, Construtor$, Ref, type Valor } from './csharpObjetos';
+import { Objeto, Colecao, Dicio, Sequencia, Funcao, TuplaCs, Tarefa, EnumValor, Par, DataCs, Grupo, Construtor$, Ref, utc, type Valor } from './csharpObjetos';
 
 /**
  * Os corpos da biblioteca do .NET, pelo nome do tipo e do membro:
@@ -217,8 +217,8 @@ function somarMeses(d: DataCs, meses: number): DataCs {
   const x = partesDaData(d);
   const ano = x.getUTCFullYear();
   const mes = x.getUTCMonth() + meses;
-  const fim = new Date(Date.UTC(ano, mes + 1, 0)).getUTCDate();
-  return data(Date.UTC(ano, mes, Math.min(x.getUTCDate(), fim), x.getUTCHours(), x.getUTCMinutes(), x.getUTCSeconds()));
+  const fim = new Date(utc(ano, mes + 1, 0)).getUTCDate();
+  return data(utc(ano, mes, Math.min(x.getUTCDate(), fim), x.getUTCHours(), x.getUTCMinutes(), x.getUTCSeconds()));
 }
 
 export const NATIVOS: Record<string, Nativo> = {
@@ -770,12 +770,12 @@ export const NATIVOS: Record<string, Nativo> = {
   /* ── DateTime ── */
   'DateTime..new': (_ex, _e, args) => {
     const [a, m, d, h = 0, mi = 0, s = 0, ms = 0] = args as number[];
-    return data(Date.UTC(a, m - 1, d, h, mi, s, ms));
+    return data(utc(a, m - 1, d, h, mi, s, ms));
   },
   'DateTime.Now.get': ex => data(ex.agora()),
   'DateTime.Today.get': ex => {
     const x = new Date(ex.agora());
-    return data(Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()));
+    return data(utc(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()));
   },
   'DateTime.Year.get': (_ex, este) => partesDaData(este as DataCs).getUTCFullYear(),
   'DateTime.Month.get': (_ex, este) => partesDaData(este as DataCs).getUTCMonth() + 1,
@@ -790,7 +790,7 @@ export const NATIVOS: Record<string, Nativo> = {
   },
   'DateTime.Date.get': (_ex, este) => {
     const x = partesDaData(este as DataCs);
-    return data(Date.UTC(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()));
+    return data(utc(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()));
   },
   'DateTime.AddDays': (_ex, este, [n]) => data((este as DataCs).ms + num(n) * 86400000),
   'DateTime.AddHours': (_ex, este, [n]) => data((este as DataCs).ms + num(n) * 3600000),
@@ -801,7 +801,7 @@ export const NATIVOS: Record<string, Nativo> = {
   'DateTime.Parse': (ex, _e, [s]) => {
     const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*$/.exec(String(s));
     if (!m) return ex.lancar('FormatException', `String '${s}' was not recognized as a valid DateTime.`);
-    return data(Date.UTC(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0)));
+    return data(utc(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0)));
   },
   'TimeSpan.Days.get': (_ex, este) => Math.trunc(((este as Objeto).campos.get('ms') as number) / 86400000),
   'TimeSpan.TotalDays.get': (_ex, este) => ((este as Objeto).campos.get('ms') as number) / 86400000,

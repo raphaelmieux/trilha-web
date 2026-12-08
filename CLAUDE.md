@@ -7342,6 +7342,44 @@ gravada na expressão — `lista.Max(m => m.Id) + 1` dava 0, porque o `m.Id`
 ficava marcado para virar `decimal`. A sobrecarga com lambda também passou a
 ser escolhida pelo que a lambda devolve.
 
+**O EF Core da CC-BE002 traduz o LINQ para SQL, e o SQL roda no SQLite.**
+`efCoreSimulado.ts` é o EF Core 8 com o provedor do SQLite, na parte que a
+vereda ensina, e o caminho óbvio — rodar o `Where` na memória — daria a
+lista certa na ordem errada: ordenar no SQLite segue a ordem dele
+(maiúscula antes de minúscula, acento depois de tudo), e não a do C#. Então
+a consulta vira o SQL que o EF Core escreveria, com os parâmetros dele
+(`@__minimo_0`), roda no sql.js do `node:sqlite` da CC-BE001, e sai no
+terminal como `Executed DbCommand`. O banco é o arquivo do `Data Source`, e
+sobrevive a parar e subir o servidor. Os casos do EF moram em
+`casosDoAspNet.ts`, com os outros, e `REINICIAR` entre dois pedidos é o
+Ctrl+C e o `dotnet run` de novo, nos dois lados.
+
+Seis coisas do EF Core erram calado se escritas do jeito óbvio:
+
+- **o método do programa não traduz, e o EF Core recusa a consulta
+  inteira** (`Util.Dobro(m.Idade)` no `Where`), com a mensagem dele. O que o
+  tradutor daqui não sabe e o EF Core talvez saiba sai como limite do
+  simulador, e não como recusa inventada;
+- **o `decimal` é texto no SQLite**: ordenar e somar por ele é recusado, como
+  no EF Core, porque a ordem de texto não é a de número;
+- **o `SaveChanges` escreve só as colunas que mudaram**, na ordem do EF
+  Core — as exclusões, as alterações e as inclusões —, e numa transação só
+  quando há mais de um comando;
+- **o contexto criado com `new` não escreve no log.** Só o que vem do
+  `AddDbContext` usa o registro do ASP.NET; o do `OnConfiguring` usa o de
+  dentro do EF Core, que não escreve em lugar nenhum. Mostrar o SQL dele
+  ensinaria um terminal que o computador do clube não mostra;
+- **o arquivo que já existe é perguntado se tem tabela, e o novo não**: o
+  `EnsureCreated` da segunda subida escreve o `SELECT COUNT(*)` no
+  `sqlite_master`, e o da primeira escreve o `PRAGMA journal_mode`;
+- **a exceção no log do EF Core não tem os quadros do programa**, porque é
+  escrita de dentro dele, antes de subir — e a interna do `DbUpdateException`
+  nunca passa pelo programa.
+
+E o `Date.UTC` do JavaScript lê os anos de 0 a 99 como 1900 a 1999: o
+`DateTime` padrão, 01/01/0001, saía 1901 no JSON. Toda data do C# passa por
+`utc`, em `csharpObjetos.ts`.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7976,6 +8014,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/exemplosDeServidor.test.ts` | exemplo de servidor da teoria cuja troca não é a que a lição mostra, ou que o Express de verdade responde diferente |
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
 | `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
+| `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |
 | `src/labs/csharpValores.test.ts` | número escrito diferente do .NET em pt-BR: o expoente da notação científica, o empate do `F2`, a escala do decimal, o `Parse` com ponto |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |

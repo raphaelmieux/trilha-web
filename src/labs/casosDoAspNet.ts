@@ -680,4 +680,384 @@ app.Run();
       terminal: "Subindo o servidor do clube...\ninfo: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
     },
   },
+  {
+    nome: "ef: crud com banco",
+    arquivos: {
+      "Program.cs": `using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ClubeDb>(o => o.UseSqlite("Data Source=clube.db"));
+var app = builder.Build();
+
+using (var escopo = app.Services.CreateScope())
+{
+    var db = escopo.ServiceProvider.GetRequiredService<ClubeDb>();
+    db.Database.EnsureCreated();
+}
+
+app.MapGet("/membros", async (ClubeDb db) => await db.Membros.OrderBy(m => m.Nome).ToListAsync());
+
+app.MapGet("/membros/{id:int}", async (int id, ClubeDb db) =>
+    await db.Membros.FindAsync(id) is Membro m ? Results.Ok(m) : Results.NotFound());
+
+app.MapPost("/membros", async (Membro novo, ClubeDb db) =>
+{
+    db.Membros.Add(novo);
+    await db.SaveChangesAsync();
+    return Results.Created($"/membros/{novo.Id}", novo);
+});
+
+app.MapPut("/membros/{id:int}", async (int id, Membro dados, ClubeDb db) =>
+{
+    var m = await db.Membros.FindAsync(id);
+    if (m is null) return Results.NotFound();
+    m.Nome = dados.Nome;
+    m.Idade = dados.Idade;
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+
+app.MapDelete("/membros/{id:int}", async (int id, ClubeDb db) =>
+{
+    var m = await db.Membros.FindAsync(id);
+    if (m is null) return Results.NotFound();
+    db.Membros.Remove(m);
+    await db.SaveChangesAsync();
+    return Results.NoContent();
+});
+
+app.Run();
+
+class ClubeDb : DbContext
+{
+    public ClubeDb(DbContextOptions<ClubeDb> options) : base(options) { }
+    public DbSet<Membro> Membros => Set<Membro>();
+}
+
+class Membro
+{
+    public int Id { get; set; }
+    public string Nome { get; set; } = "";
+    public int Idade { get; set; }
+}
+`,
+    },
+    pedidos: [
+      "POST /membros {\"nome\":\"Ana\",\"idade\":12}",
+      "POST /membros {\"nome\":\"Beto\",\"idade\":13}",
+      "GET /membros",
+      "PUT /membros/1 {\"nome\":\"Ana Clara\",\"idade\":12}",
+      "GET /membros/1",
+      "DELETE /membros/2",
+      "DELETE /membros/2",
+      "GET /membros",
+      "REINICIAR",
+      "GET /membros",
+      "POST /membros {\"nome\":\"Caio\",\"idade\":11}",
+      "GET /membros/3",
+    ],
+    esperado: {
+      respostas: [
+        {"status":201,"tipo":"application/json; charset=utf-8","location":"/membros/1","allow":null,"corpo":"{\"id\":1,\"nome\":\"Ana\",\"idade\":12}"},
+        {"status":201,"tipo":"application/json; charset=utf-8","location":"/membros/2","allow":null,"corpo":"{\"id\":2,\"nome\":\"Beto\",\"idade\":13}"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":1,\"nome\":\"Ana\",\"idade\":12},{\"id\":2,\"nome\":\"Beto\",\"idade\":13}]"},
+        {"status":204,"tipo":null,"location":null,"allow":null,"corpo":""},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"{\"id\":1,\"nome\":\"Ana Clara\",\"idade\":12}"},
+        {"status":204,"tipo":null,"location":null,"allow":null,"corpo":""},
+        {"status":404,"tipo":null,"location":null,"allow":null,"corpo":""},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":1,\"nome\":\"Ana Clara\",\"idade\":12}]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":1,\"nome\":\"Ana Clara\",\"idade\":12}]"},
+        {"status":201,"tipo":"application/json; charset=utf-8","location":"/membros/3","allow":null,"corpo":"{\"id\":3,\"nome\":\"Caio\",\"idade\":11}"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"{\"id\":3,\"nome\":\"Caio\",\"idade\":11}"},
+      ],
+      terminal: "info: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      PRAGMA journal_mode = 'wal';\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      CREATE TABLE \"Membros\" (\n          \"Id\" INTEGER NOT NULL CONSTRAINT \"PK_Membros\" PRIMARY KEY AUTOINCREMENT,\n          \"Nome\" TEXT NOT NULL,\n          \"Idade\" INTEGER NOT NULL\n      );\ninfo: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Int32), @p1='?' (Size = 3)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Membros\" (\"Idade\", \"Nome\")\n      VALUES (@p0, @p1)\n      RETURNING \"Id\";\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Int32), @p1='?' (Size = 4)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Membros\" (\"Idade\", \"Nome\")\n      VALUES (@p0, @p1)\n      RETURNING \"Id\";\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      ORDER BY \"m\".\"Nome\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Id\" = @__p_0\n      LIMIT 1\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p1='?' (DbType = Int32), @p0='?' (Size = 9)], CommandType='Text', CommandTimeout='30']\n      UPDATE \"Membros\" SET \"Nome\" = @p0\n      WHERE \"Id\" = @p1\n      RETURNING 1;\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Id\" = @__p_0\n      LIMIT 1\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Id\" = @__p_0\n      LIMIT 1\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      DELETE FROM \"Membros\"\n      WHERE \"Id\" = @p0\n      RETURNING 1;\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Id\" = @__p_0\n      LIMIT 1\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      ORDER BY \"m\".\"Nome\"\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT COUNT(*) FROM \"sqlite_master\" WHERE \"type\" = 'table' AND \"rootpage\" IS NOT NULL;\ninfo: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      ORDER BY \"m\".\"Nome\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Int32), @p1='?' (Size = 4)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Membros\" (\"Idade\", \"Nome\")\n      VALUES (@p0, @p1)\n      RETURNING \"Id\";\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Idade\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Id\" = @__p_0\n      LIMIT 1\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
+    },
+  },
+  {
+    nome: "ef: consultas traduzidas",
+    arquivos: {
+      "Program.cs": `using Microsoft.EntityFrameworkCore;
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ClubeDb>(o => o.UseSqlite("Data Source=clube.db"));
+var app = builder.Build();
+using (var e = app.Services.CreateScope()) {
+  var db = e.ServiceProvider.GetRequiredService<ClubeDb>();
+  db.Database.EnsureCreated();
+  db.Membros.AddRange(new Membro { Nome = "ana", Idade = 12, Unidade = "Águia" }, new Membro { Nome = "Beto", Idade = 13, Unidade = "Falcão", Ativo = true }, new Membro { Nome = "Ávila", Idade = 11, Unidade = "Águia", Apelido = "Avi" });
+  db.SaveChanges();
+}
+string termo = "e";
+int minimo = 12;
+app.MapGet("/1", (ClubeDb db) => db.Membros.Where(m => m.Idade >= minimo && m.Nome != "x").OrderBy(m => m.Nome).ToList());
+app.MapGet("/2", (ClubeDb db) => db.Membros.Where(m => m.Nome.Contains(termo) || m.Nome.StartsWith("A")).OrderByDescending(m => m.Idade).ThenBy(m => m.Id).ToList());
+app.MapGet("/3", (ClubeDb db) => db.Membros.Count(m => m.Ativo));
+app.MapGet("/4", (ClubeDb db) => db.Membros.Any(m => m.Apelido == null));
+app.MapGet("/5", (ClubeDb db) => db.Membros.FirstOrDefault(m => m.Unidade == "Águia"));
+app.MapGet("/6", (ClubeDb db, int pagina) => db.Membros.OrderBy(m => m.Id).Skip((pagina - 1) * 2).Take(2).ToList());
+app.MapGet("/7", (ClubeDb db) => db.Membros.Select(m => m.Nome).ToList());
+app.MapGet("/8", (ClubeDb db) => db.Membros.Where(m => !m.Ativo && m.Idade < 13).Select(m => new { m.Nome, m.Idade }).ToList());
+app.MapGet("/9", (ClubeDb db) => db.Membros.Sum(m => m.Idade));
+app.MapGet("/10", (ClubeDb db) => db.Membros.Max(m => m.Idade));
+app.MapGet("/11", (ClubeDb db) => db.Membros.Where(m => m.Nome.ToLower() == "ana").Single());
+app.MapGet("/12", (ClubeDb db) => db.Membros.Count());
+app.MapGet("/13", (ClubeDb db) => db.Membros.Where(m => m.Nome.EndsWith("o")).ToList());
+app.MapGet("/14", (ClubeDb db) => db.Membros.OrderBy(m => m.Unidade).ThenByDescending(m => m.Nome).Select(m => m.Unidade + ":" + m.Nome).ToList());
+app.MapGet("/15", (ClubeDb db) => db.Membros.Average(m => m.Idade));
+app.MapGet("/16", (ClubeDb db) => db.Membros.Where(m => m.Apelido != null).ToList());
+app.MapGet("/17", (ClubeDb db) => db.Membros.Where(m => Util.Dobro(m.Idade) > 20).ToList());
+app.MapGet("/18", (ClubeDb db, string unidade) => db.Membros.Where(m => m.Unidade == unidade).Select(m => m.Id).ToList());
+app.MapGet("/19", (ClubeDb db) => db.Membros.Where(m => m.Idade == 12 || m.Idade == 13 && m.Ativo).ToList());
+app.MapGet("/20", (ClubeDb db) => { var m = db.Membros.Find(2)!; m.Idade++; m.Apelido = "B"; db.SaveChanges(); var n = db.Membros.Find(3)!; db.Membros.Remove(n); return db.SaveChanges(); });
+app.Run();
+static class Util { public static int Dobro(int x) => x * 2; }
+class ClubeDb : DbContext
+{
+    public ClubeDb(DbContextOptions<ClubeDb> options) : base(options) { }
+    public DbSet<Membro> Membros => Set<Membro>();
+}
+class Membro { public int Id { get; set; } public string Nome { get; set; } = ""; public int Idade { get; set; } public string Unidade { get; set; } = ""; public string? Apelido { get; set; } public bool Ativo { get; set; } public double Altura { get; set; } public DateTime Entrada { get; set; } }
+`,
+    },
+    pedidos: [
+      "GET /1",
+      "GET /2",
+      "GET /3",
+      "GET /4",
+      "GET /5",
+      "GET /6?pagina=2",
+      "GET /7",
+      "GET /8",
+      "GET /9",
+      "GET /10",
+      "GET /11",
+      "GET /12",
+      "GET /13",
+      "GET /14",
+      "GET /15",
+      "GET /16",
+      "GET /17",
+      "GET /18?unidade=%C3%81guia",
+      "GET /19",
+      "GET /20",
+    ],
+    esperado: {
+      respostas: [
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":2,\"nome\":\"Beto\",\"idade\":13,\"unidade\":\"Falcão\",\"apelido\":null,\"ativo\":true,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"},{\"id\":1,\"nome\":\"ana\",\"idade\":12,\"unidade\":\"Águia\",\"apelido\":null,\"ativo\":false,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":2,\"nome\":\"Beto\",\"idade\":13,\"unidade\":\"Falcão\",\"apelido\":null,\"ativo\":true,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"},{\"id\":1,\"nome\":\"ana\",\"idade\":12,\"unidade\":\"Águia\",\"apelido\":null,\"ativo\":false,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"1"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"true"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"{\"id\":1,\"nome\":\"ana\",\"idade\":12,\"unidade\":\"Águia\",\"apelido\":null,\"ativo\":false,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":3,\"nome\":\"Ávila\",\"idade\":11,\"unidade\":\"Águia\",\"apelido\":\"Avi\",\"ativo\":false,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[\"ana\",\"Beto\",\"Ávila\"]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"nome\":\"ana\",\"idade\":12},{\"nome\":\"Ávila\",\"idade\":11}]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"36"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"13"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"{\"id\":1,\"nome\":\"ana\",\"idade\":12,\"unidade\":\"Águia\",\"apelido\":null,\"ativo\":false,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"3"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":2,\"nome\":\"Beto\",\"idade\":13,\"unidade\":\"Falcão\",\"apelido\":null,\"ativo\":true,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[\"Falcão:Beto\",\"Águia:Ávila\",\"Águia:ana\"]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"12"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":3,\"nome\":\"Ávila\",\"idade\":11,\"unidade\":\"Águia\",\"apelido\":\"Avi\",\"ativo\":false,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}]"},
+        {"status":500,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"System.InvalidOperationException: The LINQ expression 'DbSet<Membro>()\n    .Where(m => Util.Dobro(m.Idade) > 20)' could not be translated. Additional information: Translation of method 'Util.Dobro' failed. If this method can be mapped to your custom function, see https://go.microsoft.com/fwlink/?linkid=2132413 for more information. Either rewrite the query in a form that can be translated, or switch to client evaluation explicitly by inserting a call to 'AsEnumerable', 'AsAsyncEnumerable', 'ToList', or 'ToListAsync'. See https://go.microsoft.com/fwlink/?linkid=2101038 for more information.\n   at Program.cs:line 29"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[1,3]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"id\":1,\"nome\":\"ana\",\"idade\":12,\"unidade\":\"Águia\",\"apelido\":null,\"ativo\":false,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"},{\"id\":2,\"nome\":\"Beto\",\"idade\":13,\"unidade\":\"Falcão\",\"apelido\":null,\"ativo\":true,\"altura\":0,\"entrada\":\"0001-01-01T00:00:00\"}]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"1"},
+      ],
+      terminal: "info: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      PRAGMA journal_mode = 'wal';\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      CREATE TABLE \"Membros\" (\n          \"Id\" INTEGER NOT NULL CONSTRAINT \"PK_Membros\" PRIMARY KEY AUTOINCREMENT,\n          \"Nome\" TEXT NOT NULL,\n          \"Idade\" INTEGER NOT NULL,\n          \"Unidade\" TEXT NOT NULL,\n          \"Apelido\" TEXT NULL,\n          \"Ativo\" INTEGER NOT NULL,\n          \"Altura\" REAL NOT NULL,\n          \"Entrada\" TEXT NOT NULL\n      );\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Double), @p1='?', @p2='?' (DbType = Boolean), @p3='?' (DbType = DateTime), @p4='?' (DbType = Int32), @p5='?' (Size = 3), @p6='?' (Size = 5)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Membros\" (\"Altura\", \"Apelido\", \"Ativo\", \"Entrada\", \"Idade\", \"Nome\", \"Unidade\")\n      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6)\n      RETURNING \"Id\";\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Double), @p1='?', @p2='?' (DbType = Boolean), @p3='?' (DbType = DateTime), @p4='?' (DbType = Int32), @p5='?' (Size = 4), @p6='?' (Size = 6)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Membros\" (\"Altura\", \"Apelido\", \"Ativo\", \"Entrada\", \"Idade\", \"Nome\", \"Unidade\")\n      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6)\n      RETURNING \"Id\";\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Double), @p1='?' (Size = 3), @p2='?' (DbType = Boolean), @p3='?' (DbType = DateTime), @p4='?' (DbType = Int32), @p5='?' (Size = 5), @p6='?' (Size = 5)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Membros\" (\"Altura\", \"Apelido\", \"Ativo\", \"Entrada\", \"Idade\", \"Nome\", \"Unidade\")\n      VALUES (@p0, @p1, @p2, @p3, @p4, @p5, @p6)\n      RETURNING \"Id\";\ninfo: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__minimo_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Idade\" >= @__minimo_0 AND \"m\".\"Nome\" <> 'x'\n      ORDER BY \"m\".\"Nome\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__termo_0='?' (Size = 1)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE instr(\"m\".\"Nome\", @__termo_0) > 0 OR \"m\".\"Nome\" LIKE 'A%'\n      ORDER BY \"m\".\"Idade\" DESC, \"m\".\"Id\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT COUNT(*)\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Ativo\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT EXISTS (\n          SELECT 1\n          FROM \"Membros\" AS \"m\"\n          WHERE \"m\".\"Apelido\" IS NULL)\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Unidade\" = 'Águia'\n      LIMIT 1\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      ORDER BY \"m\".\"Id\"\n      LIMIT @__p_0 OFFSET @__p_0\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Nome\", \"m\".\"Idade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE NOT (\"m\".\"Ativo\") AND \"m\".\"Idade\" < 13\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT COALESCE(SUM(\"m\".\"Idade\"), 0)\n      FROM \"Membros\" AS \"m\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT MAX(\"m\".\"Idade\")\n      FROM \"Membros\" AS \"m\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE lower(\"m\".\"Nome\") = 'ana'\n      LIMIT 2\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT COUNT(*)\n      FROM \"Membros\" AS \"m\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Nome\" LIKE '%o'\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Unidade\" || ':' || \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\n      ORDER BY \"m\".\"Unidade\", \"m\".\"Nome\" DESC\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT AVG(CAST(\"m\".\"Idade\" AS REAL))\n      FROM \"Membros\" AS \"m\"\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Apelido\" IS NOT NULL\nfail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]\n      An unhandled exception has occurred while executing the request.\n      System.InvalidOperationException: The LINQ expression 'DbSet<Membro>()\n          .Where(m => Util.Dobro(m.Idade) > 20)' could not be translated. Additional information: Translation of method 'Util.Dobro' failed. If this method can be mapped to your custom function, see https://go.microsoft.com/fwlink/?linkid=2132413 for more information. Either rewrite the query in a form that can be translated, or switch to client evaluation explicitly by inserting a call to 'AsEnumerable', 'AsAsyncEnumerable', 'ToList', or 'ToListAsync'. See https://go.microsoft.com/fwlink/?linkid=2101038 for more information.\n         at Program.cs:line 29\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__unidade_0='?' (Size = 5)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Unidade\" = @__unidade_0\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Idade\" = 12 OR (\"m\".\"Idade\" = 13 AND \"m\".\"Ativo\")\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Id\" = @__p_0\n      LIMIT 1\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p2='?' (DbType = Int32), @p0='?' (Size = 1), @p1='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      UPDATE \"Membros\" SET \"Apelido\" = @p0, \"Idade\" = @p1\n      WHERE \"Id\" = @p2\n      RETURNING 1;\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@__p_0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Altura\", \"m\".\"Apelido\", \"m\".\"Ativo\", \"m\".\"Entrada\", \"m\".\"Idade\", \"m\".\"Nome\", \"m\".\"Unidade\"\n      FROM \"Membros\" AS \"m\"\n      WHERE \"m\".\"Id\" = @__p_0\n      LIMIT 1\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Int32)], CommandType='Text', CommandTimeout='30']\n      DELETE FROM \"Membros\"\n      WHERE \"Id\" = @p0\n      RETURNING 1;\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
+    },
+  },
+  {
+    nome: "ef: restrição e decimal",
+    arquivos: {
+      "Program.cs": `using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ClubeDb>(o => o.UseSqlite("Data Source=clube.db"));
+var app = builder.Build();
+
+using (var escopo = app.Services.CreateScope())
+    escopo.ServiceProvider.GetRequiredService<ClubeDb>().Database.EnsureCreated();
+
+app.MapPost("/unidades", async (Unidade u, ClubeDb db) =>
+{
+    db.Unidades.Add(u);
+    await db.SaveChangesAsync();
+    return Results.Created($"/unidades/{u.UnidadeId}", u);
+});
+app.MapGet("/unidades", (ClubeDb db) => db.Unidades.AsNoTracking().ToList());
+app.MapGet("/conta", (ClubeDb db) => db.Unidades.Sum(u => u.Caixa));
+
+app.Run();
+
+class ClubeDb : DbContext
+{
+    public ClubeDb(DbContextOptions<ClubeDb> options) : base(options) { }
+    public DbSet<Unidade> Unidades { get; set; } = null!;
+}
+
+class Unidade
+{
+    public int UnidadeId { get; set; }
+    public string Nome { get; set; } = null!;
+    public decimal Caixa { get; set; }
+    public DateTime Fundada { get; set; }
+}
+`,
+    },
+    pedidos: [
+      "POST /unidades {\"nome\":\"Águia\",\"caixa\":10.50,\"fundada\":\"2020-03-01T00:00:00\"}",
+      "POST /unidades {\"caixa\":3}",
+      "POST /unidades {\"nome\":\"Falcão\",\"caixa\":\"2.25\"}",
+      "GET /unidades",
+      "GET /conta",
+    ],
+    esperado: {
+      respostas: [
+        {"status":201,"tipo":"application/json; charset=utf-8","location":"/unidades/1","allow":null,"corpo":"{\"unidadeId\":1,\"nome\":\"Águia\",\"caixa\":10.50,\"fundada\":\"2020-03-01T00:00:00\"}"},
+        {"status":500,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.\n ---> Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'NOT NULL constraint failed: Unidades.Nome'.\n   --- End of inner exception stack trace ---\n   at Program.cs:line 13"},
+        {"status":201,"tipo":"application/json; charset=utf-8","location":"/unidades/2","allow":null,"corpo":"{\"unidadeId\":2,\"nome\":\"Falcão\",\"caixa\":2.25,\"fundada\":\"0001-01-01T00:00:00\"}"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[{\"unidadeId\":1,\"nome\":\"Águia\",\"caixa\":10.5,\"fundada\":\"2020-03-01T00:00:00\"},{\"unidadeId\":2,\"nome\":\"Falcão\",\"caixa\":2.25,\"fundada\":\"0001-01-01T00:00:00\"}]"},
+        {"status":500,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"System.NotSupportedException: SQLite cannot apply aggregate operator 'Sum' on expressions of type 'decimal'. Convert the values to a supported type, or use LINQ to Objects to aggregate the results on the client side.\n   at Program.cs:line 17"},
+      ],
+      terminal: "info: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      PRAGMA journal_mode = 'wal';\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      CREATE TABLE \"Unidades\" (\n          \"UnidadeId\" INTEGER NOT NULL CONSTRAINT \"PK_Unidades\" PRIMARY KEY AUTOINCREMENT,\n          \"Nome\" TEXT NOT NULL,\n          \"Caixa\" TEXT NOT NULL,\n          \"Fundada\" TEXT NOT NULL\n      );\ninfo: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Decimal), @p1='?' (DbType = DateTime), @p2='?' (Size = 5)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Unidades\" (\"Caixa\", \"Fundada\", \"Nome\")\n      VALUES (@p0, @p1, @p2)\n      RETURNING \"UnidadeId\";\nfail: Microsoft.EntityFrameworkCore.Database.Command[20102]\n      Failed executing DbCommand (0ms) [Parameters=[@p0='?' (DbType = Decimal), @p1='?' (DbType = DateTime), @p2='?'], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Unidades\" (\"Caixa\", \"Fundada\", \"Nome\")\n      VALUES (@p0, @p1, @p2)\n      RETURNING \"UnidadeId\";\nfail: Microsoft.EntityFrameworkCore.Update[10000]\n      An exception occurred in the database while saving changes for context type 'ClubeDb'.\n      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.\n       ---> Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'NOT NULL constraint failed: Unidades.Nome'.\n         --- End of inner exception stack trace ---\n      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.\n       ---> Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'NOT NULL constraint failed: Unidades.Nome'.\n         --- End of inner exception stack trace ---\nfail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]\n      An unhandled exception has occurred while executing the request.\n      Microsoft.EntityFrameworkCore.DbUpdateException: An error occurred while saving the entity changes. See the inner exception for details.\n       ---> Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 19: 'NOT NULL constraint failed: Unidades.Nome'.\n         --- End of inner exception stack trace ---\n         at Program.cs:line 13\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[@p0='?' (DbType = Decimal), @p1='?' (DbType = DateTime), @p2='?' (Size = 6)], CommandType='Text', CommandTimeout='30']\n      INSERT INTO \"Unidades\" (\"Caixa\", \"Fundada\", \"Nome\")\n      VALUES (@p0, @p1, @p2)\n      RETURNING \"UnidadeId\";\ninfo: Microsoft.EntityFrameworkCore.Database.Command[20101]\n      Executed DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"u\".\"UnidadeId\", \"u\".\"Caixa\", \"u\".\"Fundada\", \"u\".\"Nome\"\n      FROM \"Unidades\" AS \"u\"\nfail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]\n      An unhandled exception has occurred while executing the request.\n      System.NotSupportedException: SQLite cannot apply aggregate operator 'Sum' on expressions of type 'decimal'. Convert the values to a supported type, or use LINQ to Objects to aggregate the results on the client side.\n         at Program.cs:line 17\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
+    },
+  },
+  {
+    nome: "ef: sem provedor",
+    arquivos: {
+      "Program.cs": `using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ClubeDb>();
+var app = builder.Build();
+app.MapGet("/", (ClubeDb db) => db.Membros.Count());
+app.Run();
+
+class ClubeDb : DbContext
+{
+    public ClubeDb(DbContextOptions<ClubeDb> options) : base(options) { }
+    public DbSet<Membro> Membros => Set<Membro>();
+}
+
+class Membro
+{
+    public int Id { get; set; }
+    public string Nome { get; set; } = "";
+}
+`,
+    },
+    pedidos: [
+      "GET /",
+    ],
+    esperado: {
+      respostas: [
+        {"status":500,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"System.InvalidOperationException: No database provider has been configured for this DbContext. A provider can be configured by overriding the 'DbContext.OnConfiguring' method or by using 'AddDbContext' on the application service provider. If 'AddDbContext' is used, then also ensure that your DbContext type accepts a DbContextOptions<TContext> object in its constructor and passes it to the base constructor for DbContext.\n   at Program.cs:line 12\n   at Program.cs:line 6"},
+      ],
+      terminal: "info: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\nfail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]\n      An unhandled exception has occurred while executing the request.\n      System.InvalidOperationException: No database provider has been configured for this DbContext. A provider can be configured by overriding the 'DbContext.OnConfiguring' method or by using 'AddDbContext' on the application service provider. If 'AddDbContext' is used, then also ensure that your DbContext type accepts a DbContextOptions<TContext> object in its constructor and passes it to the base constructor for DbContext.\n         at Program.cs:line 12\n         at Program.cs:line 6\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
+    },
+  },
+  {
+    nome: "ef: sem tabela",
+    arquivos: {
+      "Program.cs": `using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.AddDbContext<ClubeDb>(o => o.UseSqlite("Data Source=clube.db"));
+var app = builder.Build();
+app.MapGet("/", (ClubeDb db) => db.Membros.ToList());
+app.Run();
+
+class ClubeDb : DbContext
+{
+    public ClubeDb(DbContextOptions<ClubeDb> options) : base(options) { }
+    public DbSet<Membro> Membros => Set<Membro>();
+}
+
+class Membro
+{
+    public int Id { get; set; }
+    public string Nome { get; set; } = "";
+}
+`,
+    },
+    pedidos: [
+      "GET /",
+    ],
+    esperado: {
+      respostas: [
+        {"status":500,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 1: 'no such table: Membros'.\n   at Program.cs:line 6"},
+      ],
+      terminal: "info: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\nfail: Microsoft.EntityFrameworkCore.Database.Command[20102]\n      Failed executing DbCommand (0ms) [Parameters=[], CommandType='Text', CommandTimeout='30']\n      SELECT \"m\".\"Id\", \"m\".\"Nome\"\n      FROM \"Membros\" AS \"m\"\nfail: Microsoft.EntityFrameworkCore.Query[10100]\n      An exception occurred while iterating over the results of a query for context type 'ClubeDb'.\n      Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 1: 'no such table: Membros'.\n      Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 1: 'no such table: Membros'.\nfail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]\n      An unhandled exception has occurred while executing the request.\n      Microsoft.Data.Sqlite.SqliteException (0x80004005): SQLite Error 1: 'no such table: Membros'.\n         at Program.cs:line 6\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
+    },
+  },
+  {
+    nome: "ef: OnConfiguring",
+    arquivos: {
+      "Program.cs": `using Microsoft.EntityFrameworkCore;
+
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+
+using (var db = new ClubeDb())
+{
+    db.Database.EnsureCreated();
+    if (!db.Tarefas.Any())
+    {
+        db.Tarefas.Add(new Tarefa { Titulo = "Montar a barraca" });
+        db.Tarefas.Add(new Tarefa { Titulo = "Acender o fogo", Feita = true });
+        db.SaveChanges();
+    }
+}
+
+app.MapGet("/tarefas", () =>
+{
+    using var db = new ClubeDb();
+    return db.Tarefas.Where(t => !t.Feita).Select(t => t.Titulo).ToList();
+});
+
+app.MapPost("/tarefas/{id}/feita", (int id) =>
+{
+    using var db = new ClubeDb();
+    var t = db.Tarefas.Find(id);
+    if (t is null) return Results.NotFound();
+    t.Feita = true;
+    db.SaveChanges();
+    return Results.Ok(t);
+});
+
+app.Run();
+
+class ClubeDb : DbContext
+{
+    public DbSet<Tarefa> Tarefas => Set<Tarefa>();
+    protected override void OnConfiguring(DbContextOptionsBuilder o) => o.UseSqlite("Data Source=tarefas.db");
+}
+
+class Tarefa
+{
+    public int Id { get; set; }
+    public string Titulo { get; set; } = "";
+    public bool Feita { get; set; }
+}
+`,
+    },
+    pedidos: [
+      "GET /tarefas",
+      "POST /tarefas/1/feita",
+      "POST /tarefas/9/feita",
+      "GET /tarefas",
+      "REINICIAR",
+      "GET /tarefas",
+    ],
+    esperado: {
+      respostas: [
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[\"Montar a barraca\"]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"{\"id\":1,\"titulo\":\"Montar a barraca\",\"feita\":true}"},
+        {"status":404,"tipo":null,"location":null,"allow":null,"corpo":""},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[]"},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"[]"},
+      ],
+      terminal: "info: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\ninfo: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
+    },
+  },
 ];

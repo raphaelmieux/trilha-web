@@ -40,6 +40,9 @@ const PROJETO = `<Project Sdk="Microsoft.NET.Sdk.Web">
     <ImplicitUsings>enable</ImplicitUsings>
     <AssemblyName>Clube</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.EntityFrameworkCore.Sqlite" Version="8.0.11" />
+  </ItemGroup>
 </Project>
 `;
 
@@ -87,7 +90,11 @@ function limparPilha(texto: string): string {
 
 /** O terminal como se compara: sem a pasta do projeto e sem os quadros de dentro. */
 export function normalizarTerminal(texto: string, pasta: string): string {
-  return limparPilha(texto.split(pasta).join('<pasta>')).replace(/localhost:\d+/g, 'localhost:<porta>').replace(/\n+$/, '\n');
+  return limparPilha(texto.split(pasta).join('<pasta>'))
+    .replace(/localhost:\d+/g, 'localhost:<porta>')
+    .replace(/Executed DbCommand \(\d+ms\)/g, 'Executed DbCommand (0ms)')
+    .replace(/Failed executing DbCommand \(\d+ms\)/g, 'Failed executing DbCommand (0ms)')
+    .replace(/\n+$/, '\n');
 }
 
 function portaLivre(): Promise<number> {
@@ -101,6 +108,9 @@ function portaLivre(): Promise<number> {
     s.on('error', reject);
   });
 }
+
+/** Entre os pedidos de um caso: o Ctrl+C e o `dotnet run` de novo, que é como se confere o que sobrevive. */
+export const REINICIAR = 'REINICIAR';
 
 /** O pedido do caso: `POST /membros {"nome":"Ana"}`. */
 export function lerPedido(linha: string): { metodo: string; caminho: string; corpo: string } {
@@ -155,7 +165,7 @@ export async function rodarNoAspNet(casos: { arquivos: Record<string, string>; p
     const rest = spawnSync('dotnet', ['restore', '-v', 'q'], { cwd: dir, encoding: 'utf8', timeout: 300000, env: AMBIENTE });
     if (rest.status !== 0) throw new Error(`dotnet restore falhou: ${rest.stdout}${rest.stderr}`);
     for (const caso of casos) {
-      for (const f of readdirSync(dir)) if (f.endsWith('.cs') || f.startsWith('appsettings')) unlinkSync(join(dir, f));
+      for (const f of readdirSync(dir)) if (f.endsWith('.cs') || f.startsWith('appsettings') || /\.db(-wal|-shm)?$/.test(f)) unlinkSync(join(dir, f));
       for (const [nome, fonte] of Object.entries({ ...CONFIGURACAO_DO_MODELO, ...caso.arquivos })) {
         mkdirSync(dirname(join(dir, nome)), { recursive: true });
         writeFileSync(join(dir, nome), fonte);
@@ -169,30 +179,47 @@ export async function rodarNoAspNet(casos: { arquivos: Record<string, string>; p
         continue;
       }
       const porta = await portaLivre();
-      const proc = spawn('dotnet', [join(dir, 'bin/Debug/net8.0/Clube.dll')], {
-        cwd: dir, env: { ...AMBIENTE, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: `http://localhost:${porta}` },
-      });
       let saida = '';
       let erro = '';
-      proc.stdout.on('data', (d: Buffer) => { saida += d.toString('utf8'); });
-      proc.stderr.on('data', (d: Buffer) => { erro += d.toString('utf8'); });
-      const acabou = new Promise<void>(resolve => proc.on('exit', () => resolve()));
-      let vivo = true;
-      void acabou.then(() => { vivo = false; });
-      const inicio = Date.now();
-      while (vivo && !saida.includes('Application started.') && Date.now() - inicio < 60000) await new Promise(r => setTimeout(r, 100));
+      let vivo = false;
+      let acabou: Promise<void> = Promise.resolve();
+      let proc: ReturnType<typeof spawn> | null = null;
+      /* Subir: o mesmo processo que o `dotnet run` deixa de pé, e espera ele dizer que começou. */
+      const subir = async () => {
+        const p = spawn('dotnet', [join(dir, 'bin/Debug/net8.0/Clube.dll')], {
+          cwd: dir, env: { ...AMBIENTE, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: `http://localhost:${porta}` },
+        });
+        proc = p;
+        vivo = true;
+        const antes = saida.length;
+        p.stdout!.on('data', (d: Buffer) => { saida += d.toString('utf8'); });
+        p.stderr!.on('data', (d: Buffer) => { erro += d.toString('utf8'); });
+        acabou = new Promise<void>(resolve => p.on('exit', () => resolve()));
+        void acabou.then(() => { vivo = false; });
+        const inicio = Date.now();
+        while (vivo && !saida.slice(antes).includes('Application started.') && Date.now() - inicio < 60000) await new Promise(r => setTimeout(r, 100));
+      };
+      /* Parar com Ctrl+C, como no terminal, e esperar o processo acabar. */
+      const parar = async () => {
+        if (vivo) proc!.kill('SIGINT');
+        await Promise.race([acabou, new Promise(r => setTimeout(r, 15000))]);
+        if (vivo) proc!.kill('SIGKILL');
+      };
+      await subir();
       const respostas: RespostaComparavel[] = [];
-      if (vivo) {
-        for (const linha of caso.pedidos) {
-          const r = await pedir(porta, linha);
-          respostas.push(r ?? { status: 0, tipo: null, location: null, allow: null, corpo: '(sem resposta)' });
-          /* O log do console é escrito por outra thread: espera ele assentar antes do próximo pedido. */
-          await new Promise(res => setTimeout(res, 150));
+      for (const linha of caso.pedidos) {
+        if (!vivo) break;
+        if (linha === REINICIAR) {
+          await parar();
+          await subir();
+          continue;
         }
-        proc.kill('SIGINT');
+        const r = await pedir(porta, linha);
+        respostas.push(r ?? { status: 0, tipo: null, location: null, allow: null, corpo: '(sem resposta)' });
+        /* O log do console é escrito por outra thread: espera ele assentar antes do próximo pedido. */
+        await new Promise(res => setTimeout(res, 150));
       }
-      await Promise.race([acabou, new Promise(r => setTimeout(r, 15000))]);
-      if (vivo) proc.kill('SIGKILL');
+      await parar();
       const linhas = erro.split('\n');
       const primeira = linhas.find(l => l.startsWith('Unhandled exception.'));
       const quadro = linhas.find(l => /^\s+at .* in .*\.cs:line \d+/.test(l));
