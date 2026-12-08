@@ -81,6 +81,11 @@ const porRotulo = (r: string) => container.querySelector(`[aria-label="${r}"]`);
 const porTexto = (seletor: string, comeco: string, raiz: ParentNode = container) =>
   [...raiz.querySelectorAll(seletor)].find(e => e.textContent?.trim().startsWith(comeco));
 const botao = (comeco: string) => porTexto('button', comeco);
+/** A fonte se escolhe abrindo a lista e clicando no nome, como na tela. */
+const escolherFonte = (familia: string) => {
+  clicar(porRotulo('Família'), 'a lista de fontes');
+  clicar(container.querySelector(`[role="option"][data-familia="${familia}"]`), `a fonte ${familia}`);
+};
 const faltam = (): number => {
   const casa = (container.textContent ?? '').match(/(\d+) de (\d+) concluídas/);
   return casa ? Number(casa[2]) - Number(casa[1]) : -1;
@@ -188,10 +193,10 @@ describe('as nove lições da CC-DG004, pela tela', () => {
     clicar(porTexto('.dz-aba', 'Propriedades'), 'a aba de propriedades');
     prancha('Tipografia');
     texto(40, 40, 'Unidade Ipê');
-    escrever(porRotulo('Família'), 'Trebuchet MS', 'família');
+    escolherFonte('Trebuchet MS');
     campo('Corpo', 32);
     texto(40, 120, 'O texto corrido do manual e dos avisos da unidade sai nesta letra, boa de ler pequena.');
-    escrever(porRotulo('Família'), 'Georgia', 'família');
+    escolherFonte('Georgia');
     campo('Corpo', 14);
     expect(faltam()).toBe(0);
   });
@@ -248,7 +253,7 @@ describe('as nove lições da CC-DG004, pela tela', () => {
     colar(120, 150, 250);
     colar(120, 40, 420);
     camada('Logotipo');
-    escrever(porRotulo('Família'), 'Comic Sans MS', 'família');
+    escolherFonte('Comic Sans MS');
     expect(faltam()).toBe(0);
   });
 

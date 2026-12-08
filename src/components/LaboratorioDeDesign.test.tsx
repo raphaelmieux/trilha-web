@@ -124,6 +124,12 @@ const camadas = (...nomes: string[]) => nomes.forEach((n, i) => camada(n, i > 0)
 const prancha = (nome: string) =>
   clicar([...container.querySelectorAll('.dz-esquerda .dz-lista-item')].find(b => b.textContent?.trim() === nome), `a prancha ${nome}`);
 
+/** A fonte se escolhe abrindo a lista e clicando no nome, como na tela. */
+const escolherFonte = (familia: string) => {
+  clicar(porRotulo('Família'), 'a lista de fontes');
+  clicar(container.querySelector(`[role="option"][data-familia="${familia}"]`), `a fonte ${familia}`);
+};
+
 /** Um campo numérico do painel: escrever e confirmar com Enter. */
 const campo = (rotulo: string, valor: string | number) => {
   escrever(porRotulo(rotulo), String(valor), rotulo);
@@ -134,7 +140,7 @@ const mudarTexto = (opcoes: {
   familia?: string; peso?: '400' | '700'; corpo?: number; entrelinha?: number; cor?: string;
   x?: number; y?: number; l?: number; alinhamento?: 'esquerda' | 'centro';
 }) => {
-  if (opcoes.familia) escolher(porRotulo('Família'), opcoes.familia, 'família');
+  if (opcoes.familia) escolherFonte(opcoes.familia);
   if (opcoes.peso) escolher(porRotulo('Peso'), opcoes.peso, 'peso');
   if (opcoes.corpo !== undefined) campo('Corpo', opcoes.corpo);
   if (opcoes.entrelinha !== undefined) campo('Entrelinha', opcoes.entrelinha);
@@ -393,9 +399,11 @@ describe('o editor como programa', () => {
   it('a lista de famílias diz a classificação de cada uma', () => {
     montar('tipografia');
     camada('Título');
-    const opcoes = [...(porRotulo('Família') as HTMLSelectElement).options].map(o => o.textContent);
-    expect(opcoes).toContain('Georgia — serifada');
-    expect(opcoes).toContain('Courier New — monoespaçada');
+    clicar(porRotulo('Família'), 'a lista de fontes');
+    const grupo = (nome: string) => [...container.querySelectorAll(`[role="group"][aria-label="${nome}"] [role="option"]`)]
+      .map(o => (o as HTMLElement).dataset.familia);
+    expect(grupo('Serifada')).toContain('Georgia');
+    expect(grupo('Monoespaçada')).toContain('Courier New');
   });
 
   it('o medidor relata a medida e nunca a tarefa', () => {

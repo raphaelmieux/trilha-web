@@ -8,7 +8,7 @@ import {
 
 const V = 'CC-DG003';
 const TELA = '.ft-tela[aria-label="Área da imagem"]';
-const ferramenta = (rotulo: string) => `.ft-ferramentas button[aria-label="${rotulo}"]`;
+const ferramenta = (rotulo: string) => `.cr-paleta button[aria-label="${rotulo}"]`;
 const campo = (rotulo: string) => `.ft-entrada[aria-label="${rotulo}"]`;
 const menu = (nome: string) => `.ft-menu-botao:text-is("${nome}")`;
 const item = (nome: string) => `.ft-menu-item:has-text("${nome}")`;
@@ -52,7 +52,7 @@ const PISO: Acao[] = [
 const cliquesNoPiso = CLIQUES_NO_PISO.map((p, i): Acao => ({ ponto: TELA, em: noEmblema(p.x, p.y), ...(i ? { com: 'Shift' as const } : {}) }));
 const excluirEDesmarcar: Acao[] = [
   { clicar: menu('Editar') }, { clicar: item('Excluir') },
-  { clicar: menu('Seleção') }, { clicar: item('Desmarcar') },
+  { clicar: menu('Selecionar') }, { clicar: item('Desmarcar') },
 ];
 const semPiso: Acao[] = [...PISO, ...cliquesNoPiso, ...excluirEDesmarcar];
 const exportarComo: Acao[] = [{ clicar: menu('Arquivo') }, { clicar: item('Exportar como') }];

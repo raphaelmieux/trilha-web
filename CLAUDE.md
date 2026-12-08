@@ -5790,6 +5790,57 @@ borda dele. O grupo entra inteiro ou não entra, e a guia do examinador fica
 de fora, como no Ctrl+A. No dedo o arrasto rola a mesa, o navegador cancela o
 ponteiro e o laço some sem escolher nada.
 
+**Os três programas de criação mostram o programa inteiro.** O editor de
+design nasceu com cinco menus, o de foto com seis ferramentas e o diagramador
+com três, e quem saía dali e abria o programa do clube achava dez menus de
+trinta itens e uma coluna de vinte ferramentas que nunca tinha visto. É a
+decisão das faixas do Office, trazida para o design: os menus inteiros e a
+coluna de ferramentas de cada um moram em `menusDeCriacao.ts`, que é dado, e
+as peças que os desenham — barra de menus, coluna de ferramentas com as cores
+de preenchimento e traço embaixo, aba do documento e réguas — em
+`suiteDeCriacao.tsx`, uma vez para os três. A janela entrega os comandos dela
+**por rótulo**: o item que casa age, no lugar em que o programa o põe; o que
+não casa avisa que existe no programa de verdade e não faz parte do exercício.
+O que a janela tem e a lista não traz (os SVG para reabrir) entra logo depois
+do último comando que casou, e nunca some.
+
+Isso inverteu a regra da presença do setter **nos menus**: sem `aoExportar`, o
+Exportar continua no menu Arquivo e avisa, em vez de o menu sumir. A regra
+continua valendo para o que só faz sentido com o laboratório por trás — a
+alça de preenchimento, a caixa de pesquisa do Explorador. Três decisões erram
+calado se invertidas:
+
+- **atalho só se escreve no item que funciona.** O dado traz os atalhos do
+  programa de verdade, e a barra só os mostra no item que a janela faz agir:
+  "Ctrl+N" ao lado de Novo abriria uma janela do navegador. Foi assim que o
+  Shift+Ctrl+I de Inverter seleção apareceu escrito no editor de foto sem
+  nada no teclado — hoje ele inverte;
+- **o rótulo não se repete no mesmo menu**, senão o comando casa com o item
+  errado. `suiteDeCriacao.test.tsx` confere;
+- **a cor e a régua não são da janela.** As peças `cr-` leem a cor de
+  destaque de `--cr-acento`, que cada janela declara, e a coluna vira fileira
+  no celular por uma regra **na folha de cada janela**, dentro do corte de
+  largura dela: os três cortam em larguras diferentes, e uma regra só viraria
+  fileira dentro de uma janela ainda em colunas.
+
+A régua é presa à prancha e começa no zero dela; no diagramador, a sangria
+sai com número negativo, como nos programas de verdade. Ela não recebe
+clique, senão engoliria o laço de quem começa a arrastar rente à borda, e
+Ctrl+R a liga e desliga — o programa toma o atalho antes de o navegador
+recarregar a página. O menu do editor de foto passou a se chamar
+**Selecionar**, que é o nome nos programas de foto em português.
+
+**A fonte se escolhe vendo a fonte.** A lista de famílias era um `<select>`,
+e o `<select>` nativo escreve toda opção na letra do sistema: "Georgia —
+serifada" e "Impact — decorativa" saíam iguais, e quem escolhia escolhia pelo
+nome — o contrário do que a lição de tipografia pede. `SeletorDeFonte` desenha
+cada nome na própria fonte, agrupado pela classificação (que deixou de ser
+sufixo e virou o título do grupo), com uma prévia em cima: o texto que está
+selecionado na prancha, escrito na fonte sob o ponteiro, sem mudar nada até o
+clique. É um combobox: abre na seta, a caixa de procurar acha por nome e por
+classificação, as setas andam, Enter escolhe e Esc fecha devolvendo o foco. As
+contas moram em `listaDeFontes.ts`.
+
 **A CC-DG002 desenha forma nova, e o editor ganhou o vetor de verdade.** A
 CC-DG001 arruma peças que chegam prontas; esta desenha. As ferramentas entraram
 na janela compartilhada, e não num segundo editor — a caneta, a edição de nós,
@@ -7502,6 +7553,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDoProjeto.test.tsx` | lição com metas em dois programas sem caminho entre eles |
 | `src/components/LaboratorioDoProjeto.test.tsx` | transferência pendurada na linha do dono, onde o seletor a descarta |
 | `src/labs/classesDoPrograma.test.ts` | classe de programa imitado usada na tela e definida em folha nenhuma |
+| `src/labs/suiteDeCriacao.test.tsx` | programa de criação com menu ou coluna de ferramentas magra, item que não age sem avisar, atalho escrito em item que não funciona, ou rótulo repetido no mesmo menu |
+| `src/labs/suiteDeCriacao.test.tsx` | lista de fontes que não desenha cada nome na própria fonte, prévia que muda a escolhida, ou que não se usa pelo teclado |
 | `src/labs/edicao.test.ts` | Enter no começo que muda o id do parágrafo de texto, ou negrito desligado que deixa formatação direta |
 | `src/labs/edicao.test.ts` | campo apagado letra por letra, ou controle de alterações que tira o texto em vez de riscar |
 | `src/components/LaboratorioDaCircular.test.tsx` | circular que volta a precisar de botão que o Word não tem, ou fonte do documento vazando para a janela |

@@ -248,10 +248,35 @@ describe('exibir', () => {
     montar();
     menu('Exibir', '800%');
     expect(vistos).toContain('zoom:8:p');
-    expect(container.textContent).toContain('Zoom 800%');
+    expect((porRotulo('Zoom') as HTMLSelectElement).value).toBe('8');
     menu('Exibir', 'Ver em 64, 32 e 16 px');
     expect(vistos).toContain('tamanhos:p');
     expect(porRotulo('Ícone em 16 pixels')).toBeTruthy();
+  });
+});
+
+describe('a janela de programa de criação', () => {
+  it('as réguas acompanham a prancha, e Exibir → Réguas as tira e devolve', () => {
+    montar();
+    expect(container.querySelectorAll('.dz-prancha-e-guias .cr-regua')).toHaveLength(2);
+    menu('Exibir', 'Réguas');
+    expect(container.querySelectorAll('.cr-regua')).toHaveLength(0);
+    menu('Exibir', 'Réguas');
+    expect(container.querySelectorAll('.cr-regua')).toHaveLength(2);
+  });
+
+  it('a ferramenta que o exercício não usa avisa, e a de forma continua funcionando', () => {
+    montar();
+    clicar(porRotulo('Estrela'), 'a estrela');
+    expect(recados[recados.length - 1]).toMatch(/não faz parte deste exercício/);
+    clicar(porRotulo('Elipse (E)'), 'a elipse');
+    expect(porRotulo('Elipse (E)')?.getAttribute('aria-pressed')).toBe('true');
+  });
+
+  it('Janela → Cores abre o painel de cores', () => {
+    montar();
+    menu('Janela', 'Cores');
+    expect([...container.querySelectorAll('.dz-aba')].find(a => a.textContent === 'Cores')?.getAttribute('aria-selected')).toBe('true');
   });
 });
 
@@ -285,12 +310,14 @@ describe('o arquivo', () => {
     expect(prancha().objetos).toHaveLength(4);
   });
 
-  it('sem aoExportar não há menu Arquivo', () => {
+  it('sem aoExportar o menu Arquivo continua lá, e exportar avisa que não faz parte', () => {
     container = document.createElement('div');
     document.body.appendChild(container);
     root = createRoot(container);
-    act(() => { root.render(<EditorDeDesign arte={ARTE} mudar={vi.fn()} pranchaInicial="p" />); });
-    expect([...container.querySelectorAll('.dz-menu-botao')].map(b => b.textContent)).not.toContain('Arquivo');
+    const avisos: string[] = [];
+    act(() => { root.render(<EditorDeDesign arte={ARTE} mudar={vi.fn()} pranchaInicial="p" aoAvisar={t => avisos.push(t)} />); });
+    menu('Arquivo', 'Exportar como SVG');
+    expect(avisos[avisos.length - 1]).toMatch(/não faz parte deste exercício/);
   });
 });
 
