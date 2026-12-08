@@ -7211,6 +7211,86 @@ ao remover um id que não existe. O aviso embaixo dele diz que é de propósito
 e o que falta. Mostrar o defeito rodando ensina mais do que descrevê-lo, e a
 trava confere que ele de fato acontece.
 
+**A CC-BE002 roda num simulador de C#, e o CI o confere contra o .NET de
+verdade.** O dono da plataforma escolheu o caminho das veredas de Dart, de
+Kotlin e de Swift: um interpretador do pedaço da linguagem que a vereda
+ensina, em TypeScript (`csharpLexico.ts`, `csharpSintaxe.ts`,
+`csharpTipos.ts`, `csharpAnalisador.ts`, `csharpExecucao.ts`, juntados em
+`csharpSimulado.ts`), e a biblioteca do .NET escrita em C# por cima
+(`bibliotecasCsharp.ts`), com os corpos em `csharpNativos.ts`. O `ci.yml`
+instala o SDK 8.0.134 e `csharpSimulado.test.ts` roda cada caso nos dois
+(`EXIGE_DOTNET`); `csharpDeVerdade.ts` prende a versão com um `global.json`,
+porque a imagem do runner já traz SDKs mais novos e o `dotnet` escolhe o mais
+novo que achar.
+
+**O computador é o do clube, e ele fala português pela metade.** O
+compilador do .NET é traduzido: num computador em português ele escreve
+`error CS1003: Erro de sintaxe, "," esperado`, e o simulador também — o dono
+da plataforma decidiu, pelo motivo do TypeScript da CC-FE005. O runtime não é
+traduzido: a exceção sai `Unhandled exception. System.FormatException: The
+input string 'abc' was not in a correct format.`, em inglês, nos dois. E a
+cultura é pt-BR, também por decisão: `Console.WriteLine(3.5)` escreve `3,5`,
+dinheiro sai `R$ 10,50`, e `double.Parse("3.5")` devolve **35**, porque o
+ponto é separador de milhar — a armadilha que todo programa brasileiro
+encontra uma vez, e que acontece aqui de verdade. O teste liga as duas
+coisas com `LANG` e `DOTNET_CLI_UI_LANGUAGE`, e desliga o servidor de
+compilação antes, porque ele guarda a língua de quando subiu.
+
+As mensagens em português têm as aspas do tradutor, e elas não são
+uniformes: `‘string’ não contém uma definição para "Tamanho"` mistura aspas
+curvas simples e retas duplas na mesma frase, e o CS8604 usa simples onde o
+CS0029 usa duplas. Elas estão em `MSG` e `AVISO`, copiadas do compilador, e
+nenhuma foi escrita de memória.
+
+**Os números foram medidos, e não lembrados.** `csharpValores.ts` escreve o
+`double` com os algarismos mais curtos que voltam ao mesmo número, e passa à
+notação científica a partir do expoente 17 e abaixo de -4 (o `float`, a
+partir do 9); o empate exato no `F2` vai para o par (`0,125` vira `0,12`,
+porque o formato lê o valor exato do `double`); o `decimal` guarda a escala
+(`10.50m` escreve `10,50`, e `10.50m / 3` dá `3,50`). E o `N` e o `P` sem
+casas usam **três** em pt-BR no Linux — `1.234,500`, `25,600%` —, porque é o
+que o ICU diz da cultura; no Windows seriam duas. O simulador segue o Linux,
+que é contra quem ele é conferido.
+
+**O `dotnet run` escreve os avisos, e eles são metade da lição.** O projeto
+do `dotnet new console` liga `<Nullable>enable</Nullable>`, e a primeira
+coisa que todo iniciante vê é `string nome = Console.ReadLine();` compilar
+com o CS8600, e a classe com `public string Nome { get; set; }` compilar com
+o CS8618. O analisador faz uma versão pequena da análise de nulo do
+compilador: o estado de cada local dentro do método, estreitado por
+`if (x != null)`, pelo `is not null` e pelo uso. Depois do CS8600 o local
+continua talvez nulo — o compilador não o considera consertado pelo aviso —,
+e usá-lo dá CS8602.
+
+**A tentativa de uma sobrecarga não pode deixar rastro.** Para escolher entre
+`WriteLine(int)` e `WriteLine(object)`, o analisador analisa cada argumento em
+silêncio antes de decidir. A primeira versão silenciava só os problemas, e a
+tentativa mudava o resto: declarava o `out var n` e o `is Conselheiro c` (a
+passada de verdade os achava declarados e dava CS0128), marcava o `int x;`
+como atribuído (o CS0165 nunca saía) e o `nome` como conferido (o CS8602
+nunca saía). Hoje toda tentativa passa por `tentativa`, que analisa num
+escopo jogado fora e devolve o estado de atribuição e de nulo ao de antes.
+
+**Os diagnósticos se comparam como conjunto.** O compilador os escreve na
+ordem em que as fases os acham — o CS0163 de fluxo depois dos de tipo,
+mesmo estando antes no arquivo —, e o simulador os põe por linha e coluna,
+que é como se leem. Comparar em ordem reprovaria o certo.
+
+**`Task` e `Task<TResult>` são um tipo só na biblioteca.** Declarados como
+dois, os dois se registravam com o mesmo nome, o de baixo virava mãe de si
+mesmo, e todo laço que sobe pela herança girava para sempre: `Task.Delay(1)`
+travava o analisador. Hoje é um `Task<TResult>`, que sem argumento é o
+`Task` — e toda subida pela herança se protege de laço, porque uma
+declaração errada não pode travar a aba de quem estuda.
+
+O que o simulador não faz, e diz que não faz: a estrutura escrita por quem
+estuda é copiada por referência, e não por valor; o `long` mora num número
+do JavaScript, que guarda 53 bits; e o `async` roda até o fim na hora da
+chamada, então duas tarefas esperando ao mesmo tempo não se intercalam. A
+pilha da exceção traz só os quadros do programa, e não os do .NET por
+dentro. Membro que existe no .NET e não está aqui é recusado como **limite
+do simulador**, em português (`MEMBROS_REAIS`), e não como erro do programa.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7843,6 +7923,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcBe001.test.ts` | meta da CC-BE001 que abre verde, que a referência não fecha, referência que o Express de verdade responde diferente, ou caminho errado da lição — lista na rota, id como texto, `splice(-1)`, chave no código — passando |
 | `src/components/LaboratorioDeServidor.test.tsx` | lição da CC-BE001 impossível de vencer pela tela, ou resposta que muda sem o servidor subir de novo |
 | `src/curriculum/exemplosDeServidor.test.ts` | exemplo de servidor da teoria cuja troca não é a que a lição mostra, ou que o Express de verdade responde diferente |
+| `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
+| `src/labs/csharpValores.test.ts` | número escrito diferente do .NET em pt-BR: o expoente da notação científica, o empate do `F2`, a escala do decimal, o `Parse` com ponto |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |
