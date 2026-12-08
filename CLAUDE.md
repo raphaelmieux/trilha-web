@@ -878,6 +878,26 @@ andamento. A lista é escrita à mão, e é decisão: "é uma escolha exata" nã
 do código. Tarefa de escolha nova entra na lista no mesmo trabalho que a
 escreve.
 
+**E todas pedem dica item por item, como a caixa do clube.** A conta diz
+quantos; quem leu "2 de 3 conferem" ainda não sabe qual reler, e reler tudo é
+o caminho até desistir. `dicas`, na tarefa da moldura, é uma lista com uma dica
+por item errado agora — o marcado a mais e o mal classificado dizem **por que
+não**, o que falta diz **onde olhar** —, montada por `dicasDoConjunto` e
+`dicasDaClassificacao`, em `dicasDaTarefa.ts`. A moldura desenha "Pedir uma
+dica" no cartão da tarefa e mostra uma por vez, só a pedido.
+
+Três decisões erram calado se invertidas. A moldura guarda as pedidas **pelo
+texto**, e não por quantas: guardando a conta, consertar o item da primeira
+dica faria a do item seguinte aparecer sem ninguém pedir, que é corrigir
+enquanto a pessoa ainda pensa. Antes de qualquer resposta a lista é vazia e o
+botão não existe. E a dica **pergunta pelo que decide**, e nunca diz a classe:
+com duas opções qualquer dica aponta para um lado, e por isso a de "vetor ou
+pontos" pergunta se o uso vai crescer, e não qual é o tipo. A CC-ES005 tem as
+suas na própria mensagem, e continua com elas.
+
+A CC-DG005 entrou na lista nesta volta: as exigências da gráfica e as cores que
+mudam no papel tinham a conta e não estavam nela.
+
 **Segurar o dedo é o botão direito.** É assim no Windows com tela de toque, no
 Excel e no PowerPoint do tablet, e no Drive. No celular nenhum menu de contexto
 abria: o Safari do iPhone nunca dispara `contextmenu` num toque longo, e o
@@ -7346,6 +7366,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/andamentoDoConjunto.test.ts` | andamento de conjunto exato que nomeia o que sobra ou o que falta |
 | `src/labs/andamentoDoConjunto.test.ts` | classificação que conta a errada como sem resposta, ou escolha de três entre quatro certas dizendo "falta 1" |
 | `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata de vereda que fica vermelha sem dizer quanto já confere |
+| `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata sem dica pedida, ou dica que diz a classe certa do item |
+| `src/components/LaboratorioEmTelaCheia.test.tsx` | dica que abre sozinha, que vem mais de uma por pedido, ou a do item seguinte aparecendo quando o anterior é consertado |
 | `src/labs/gerenciadorDeSenhas.test.tsx` | medidor que diz a força só pela cor, ou senha que abre à mostra no cofre |
 | `src/labs/paginaDaConta.test.tsx` | método de duas etapas sem o lado que ele não cobre, ou escopo cru na tela |
 | `src/labs/paginaDaConta.test.tsx` | consulta vazia virando atestado de segurança |

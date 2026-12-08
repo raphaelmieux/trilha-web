@@ -129,7 +129,7 @@ function Moldura({
     .filter(m => licao.verificacoes.includes(m.id))
     .map(m => ({
       id: m.id, titulo: m.titulo, detalhe: m.detalhe,
-      onde: m.onde, passos: m.passos, feita: m.feita(contexto), andamento: m.andamento?.(contexto),
+      onde: m.onde, passos: m.passos, feita: m.feita(contexto), andamento: m.andamento?.(contexto), dicas: m.dicas?.(contexto),
     }));
   const faltam = tarefas.filter(t => !t.feita).length;
 

@@ -35,6 +35,7 @@ import { D_DO_NOME_DO_CLUBE } from './nomeDoClubeEmCurvas';
 import { pranchaDoSvg, svgDaPrancha } from './svg';
 import type { ArquivoExportado } from './editorDeDesign';
 import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
+import { dicasDaClassificacao } from './dicasDaTarefa';
 
 /* ── A lição, e o que viaja com ela ───────────────────────────────────────── */
 
@@ -62,6 +63,21 @@ export const USOS: { id: Uso; texto: string; certo: Tipo }[] = [
   { id: 'camiseta', texto: 'O desenho da camiseta do campori, que vai para a estamparia', certo: 'vetor' },
   { id: 'foto-perfil', texto: 'A foto de perfil do conselheiro na página do clube', certo: 'pontos' },
 ];
+
+/**
+ * A dica de cada uso classificado errado: a pergunta que decide, e não a
+ * resposta. Com duas opções qualquer dica aponta para um lado — por isso ela
+ * pergunta pelo que o uso pede (crescer, ser foto), e deixa a conta para quem
+ * lê.
+ */
+export const DICA_DO_USO: Record<Uso, string> = {
+  'logotipo': 'O logotipo vai do papel timbrado a uma faixa de três metros. O que acontece com uma imagem de pontos quando ela cresce tanto?',
+  'foto-acampamento': 'Uma fotografia tem milhares de cores mudando aos poucos. Dá para desenhar isso com formas e linhas?',
+  'icone-app': 'O ícone vai do tamanho de uma unha até o telão. Qual dos dois tipos aguenta esse caminho sem virar escada?',
+  'ficha-escaneada': 'O digitalizador fotografa o papel, ponto por ponto. O que ele entrega: um desenho ou uma foto?',
+  'camiseta': 'A estamparia imprime o desenho grande, em cores chapadas. Qual tipo guarda as formas, e não os pontos?',
+  'foto-perfil': 'É uma foto de uma pessoa, tirada com uma câmera. De que é feita uma foto?',
+};
 
 export interface CadernoVetorial {
   usos: Record<Uso, Tipo | null>;
@@ -114,6 +130,8 @@ export interface MetaVetorial {
   feita: (c: ContextoVetorial) => boolean;
   /** Quanto já confere, nas tarefas de classificar — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoVetorial) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoVetorial) => string[];
 }
 
 /* Módulo 1 — vetor e pontos */
@@ -145,6 +163,7 @@ const METAS_DO_VETOR: MetaVetorial[] = [
     ],
     feita: c => USOS.every(u => c.caderno.usos[u.id] === u.certo),
     andamento: c => andamentoDaClassificacao(USOS.map(u => acerto(c.caderno.usos[u.id], c.caderno.usos[u.id] === u.certo))),
+    dicas: c => dicasDaClassificacao(USOS.map(u => [acerto(c.caderno.usos[u.id], c.caderno.usos[u.id] === u.certo), DICA_DO_USO[u.id]] as const)),
   },
   {
     id: 'explicou-a-diferenca',

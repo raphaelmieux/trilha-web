@@ -4,7 +4,7 @@ import { instalarToqueLongo } from '../labs/toqueLongo';
 import { ouvirCuriosidadesDaMoldura } from '../labs/curiosidadesDaMoldura';
 import { NoBastidor } from './bastidor';
 import { Link } from 'react-router-dom';
-import { ChevronDown, ChevronUp, ArrowLeft, X, ListChecks, MonitorSmartphone, LifeBuoy } from 'lucide-react';
+import { ChevronDown, ChevronUp, ArrowLeft, X, ListChecks, MonitorSmartphone, LifeBuoy, Lightbulb } from 'lucide-react';
 
 /*
  * A moldura do laboratório que imita um programa.
@@ -65,6 +65,18 @@ export interface TarefaDoLaboratorio {
    * conta partes; dizer **quais** é do programa, onde a coisa está.
    */
   andamento?: string;
+  /**
+   * Uma dica por item que está errado agora, na ordem em que vale pedir: o que
+   * foi marcado a mais ou classificado errado diz **por que não**, o que falta
+   * diz **onde olhar**. Nunca a resposta.
+   *
+   * A moldura mostra uma de cada vez, e só a pedido ("Pedir uma dica"). Ela
+   * lembra as pedidas pelo texto, então a dica de um item consertado some
+   * sozinha, e a do item seguinte só aparece quando alguém pede — corrigir
+   * enquanto a pessoa ainda pensa seria responder por ela. Antes de qualquer
+   * resposta a lista é vazia, e o botão não aparece.
+   */
+  dicas?: readonly string[];
   feita: boolean;
 }
 
@@ -247,6 +259,14 @@ export default function LaboratorioEmTelaCheia({
     return nova;
   });
 
+  /* As dicas pedidas, por tarefa, guardadas pelo texto — ver `dicas`. */
+  const [dicasPedidas, setDicasPedidas] = useState<Readonly<Record<string, readonly string[]>>>({});
+  const pedirDica = (tarefa: TarefaDoLaboratorio) => {
+    const ja = dicasPedidas[tarefa.id] ?? [];
+    const proxima = (tarefa.dicas ?? []).find(d => !ja.includes(d));
+    if (proxima) setDicasPedidas(atual => ({ ...atual, [tarefa.id]: [...(atual[tarefa.id] ?? []), proxima] }));
+  };
+
   const feitas = tarefas.filter(t => t.feita).length;
   const proporcao = tarefas.length ? feitas / tarefas.length : 0;
 
@@ -336,6 +356,42 @@ export default function LaboratorioEmTelaCheia({
       </p>
     );
 
+  /*
+    A dica pedida, item por item. É o `porque` das alternativas erradas das
+    questões, levado às tarefas de escolher: o erro vira explicação, e não
+    mais uma tentativa às cegas.
+  */
+  const Dicas = ({ tarefa, escuro }: { tarefa: TarefaDoLaboratorio; escuro?: boolean }) => {
+    const todas = tarefa.dicas ?? [];
+    if (tarefa.feita || !todas.length) return null;
+    const ja = dicasPedidas[tarefa.id] ?? [];
+    const vistas = todas.filter(d => ja.includes(d));
+    const resta = todas.some(d => !ja.includes(d));
+    const cor = escuro ? 'var(--color-secondary)' : '#2B579A';
+    return (
+      <div data-dicas style={{ marginTop: 4 }}>
+        {vistas.map(d => (
+          <p key={d} data-dica style={{
+            marginTop: 4, padding: '6px 8px', borderRadius: 6, fontSize: 11.5,
+            background: escuro ? 'rgba(255,255,255,0.06)' : '#EEF4FB',
+            color: escuro ? 'var(--color-text-muted)' : '#201F1E',
+          }}>
+            <Lightbulb className="w-3.5 h-3.5 inline-block mr-1 -mt-0.5" style={{ color: cor }} aria-hidden="true" />
+            {d}
+          </p>
+        ))}
+        {resta && (
+          <button onClick={() => pedirDica(tarefa)}
+            className="flex items-center gap-1.5 text-left"
+            style={{ marginTop: 4, fontSize: 11.5, fontWeight: 600, color: cor }}>
+            <Lightbulb className="w-3.5 h-3.5 flex-none" aria-hidden="true" />
+            {vistas.length ? 'Pedir outra dica' : 'Pedir uma dica'}
+          </button>
+        )}
+      </div>
+    );
+  };
+
   const Marca = ({ feita }: { feita: boolean }) => (
     <span aria-hidden="true" style={{
       flex: 'none', width: 15, height: 15, borderRadius: '50%', marginTop: 2,
@@ -397,6 +453,7 @@ export default function LaboratorioEmTelaCheia({
                       <p style={{ marginTop: 2, color: '#605E5C' }}>{t.detalhe}</p>
                     )}
                     <Andamento tarefa={t} />
+                    <Dicas tarefa={t} />
                     {!t.feita && t.onde && (
                       <p style={{ marginTop: 3, color: '#2B579A', fontSize: 10.5 }}>{t.onde}</p>
                     )}
@@ -503,6 +560,7 @@ export default function LaboratorioEmTelaCheia({
                   <div className="min-w-0">
                     <p style={{ color: t.feita ? 'var(--color-success)' : 'var(--color-text)' }}>{t.titulo}</p>
                     <Andamento tarefa={t} escuro />
+                    <Dicas tarefa={t} escuro />
                     {!t.feita && t.onde && (
                       <p style={{ fontSize: 11, color: 'var(--color-secondary)' }}>{t.onde}</p>
                     )}

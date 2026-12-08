@@ -76,6 +76,7 @@ import {
   ACHADOS, GRAUS, grauCoerente,
 } from './confiancaNaConclusao';
 import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
+import { dicasDaClassificacao, dicasDoConjunto } from './dicasDaTarefa';
 
 /* ── A forma de uma meta ──────────────────────────────────────────────────── */
 
@@ -91,6 +92,40 @@ export interface Meta {
   feita: (c: ContextoDaEstatistica) => boolean;
   /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDaEstatistica) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDaEstatistica) => string[];
+}
+
+/*
+  As dicas pedidas na moldura — ver `dicasDaTarefa.ts`. Cada uma faz a
+  pergunta que separa as classes, sobre aquele item; nenhuma diz a classe.
+*/
+const DICA_DA_COLETA: Record<string, string> = {
+  whatsapp: 'No grupo de WhatsApp: quem não está no grupo chegou a ver a pergunta? Quem ficou de fora teve escolha?',
+  sabado: 'No sábado de manhã: quem faltou ficou sabendo da pergunta? Faltar foi escolha de quem?',
+  pergunta: 'Na pergunta do formulário: alguém ficou de fora? Se ninguém ficou, releia como a pergunta foi escrita.',
+  lista: 'Na lista da secretaria: quem ficou de fora dessa coleta?',
+};
+
+const DICA_DA_PROVIDENCIA_QUE_FALTA: Record<string, string> = {
+  'mais-gente': 'Falta uma: pense no tamanho dos dois grupos — sete pessoas de cada lado.',
+  'repetir-a-coleta': 'Falta uma: pense no que aconteceria numa segunda vez.',
+  'decidir-antes': 'Falta uma: pense em quando a comparação foi escolhida.',
+};
+
+function dicaDaProvidencia(id: string): string {
+  const pr = PROVIDENCIAS.find(x => x.id === id);
+  if (pr?.aumenta) return DICA_DA_PROVIDENCIA_QUE_FALTA[id];
+  return `Releia a explicação de "${pr?.frase.replace(/\*\*/g, '')}": ela aumenta a confiança na conclusão, ou só a aparência dela?`;
+}
+
+function dicaDoAchado(id: string): string {
+  if (id === 'r2-inflado') {
+    return 'O r² que subiu quando você tirou o valor atípico: o que subiu foi o acerto, ou a confiança aparente?';
+  }
+  const a = ACHADOS.find(x => x.id === id);
+  const inicio = (a?.frase ?? '').split(' ').slice(0, 6).join(' ');
+  return `O achado que começa com "${inicio}…": releia a explicação embaixo dele. É um número a seu favor, ou um aviso de até onde você pode ir?`;
 }
 
 /* ── O contexto ───────────────────────────────────────────────────────────── */
@@ -276,6 +311,8 @@ export const METAS_DA_AMOSTRA: Meta[] = [
     feita: c => COLETAS.every(co => c.classificacoes[co.id] === certaPara(co.forma)),
     andamento: c => andamentoDaClassificacao(COLETAS.map(co =>
       acerto(c.classificacoes[co.id], c.classificacoes[co.id] === certaPara(co.forma)))),
+    dicas: c => dicasDaClassificacao(COLETAS.map(co =>
+      [acerto(c.classificacoes[co.id], c.classificacoes[co.id] === certaPara(co.forma)), DICA_DA_COLETA[co.id]] as const)),
   },
 ];
 
@@ -1320,6 +1357,7 @@ export const METAS_DO_ACASO: Meta[] = [
       return marcadas.size === certas.length && certas.every(id => marcadas.has(id));
     },
     andamento: c => andamentoDoConjunto(c.providencias, providenciasQueAumentam()),
+    dicas: c => dicasDoConjunto(c.providencias, providenciasQueAumentam(), dicaDaProvidencia, dicaDaProvidencia),
   },
 ];
 
@@ -1368,6 +1406,7 @@ export const METAS_DA_CONFIANCA: Meta[] = [
     ],
     feita: c => ACHADOS.every(a => c.pesos[a.id] === a.peso),
     andamento: c => andamentoDaClassificacao(ACHADOS.map(a => acerto(c.pesos[a.id], c.pesos[a.id] === a.peso))),
+    dicas: c => dicasDaClassificacao(ACHADOS.map(a => [acerto(c.pesos[a.id], c.pesos[a.id] === a.peso), dicaDoAchado(a.id)] as const)),
   },
   {
     id: 'declarou-um-grau-que-se-sustenta',

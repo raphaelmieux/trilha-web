@@ -22,6 +22,7 @@ import {
   type Arte, type Prancha,
 } from './design';
 import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
+import { dicasDaClassificacao, dicasDoConjunto } from './dicasDaTarefa';
 import { exportarPdf, type Documento as Diagramacao, type Pdf } from './diagramacao';
 import type { Documento as Foto } from './raster';
 import { imagemDo } from './raster';
@@ -33,7 +34,7 @@ import { arquivoDe, mandarParaALixeira, mover, pastasAcima, type Nuvem } from '.
 import {
   CREDITO_DA_FOGUEIRA, HOJE, IMAGENS_DO_PROJETO, MAPA_DA_ENTREGA, NOMES_DOS_FINAIS, NOME_DA_CRUA,
   NOME_DA_TRATADA, PASTA_DO_PROJETO, RESPONDENTES, arteComPost, arteComSimbolo, arteDePartida,
-  conviteArrumado, conviteComoChegou, imagemDoProjeto, pastaComoChegou, postAdaptado, postEncolhido,
+  conviteArrumado, conviteComoChegou, imagemDoProjeto, respondente, pastaComoChegou, postAdaptado, postEncolhido,
 } from './acampamentoDasFamilias';
 import {
   PALAVRAS_DA_ALTERACAO, PALAVRAS_DA_DEMANDA, PALAVRAS_DA_IDEIA, PARTES_DA_FALA, PECAS_DO_PROJETO,
@@ -104,7 +105,39 @@ export interface MetaDoProjetoDeDesign {
   feita: (c: ContextoDoProjetoDeDesign) => boolean;
   /** Quanto falta, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDoProjetoDeDesign) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDoProjetoDeDesign) => string[];
 }
+
+/*
+  As dicas pedidas na moldura — ver `dicasDaTarefa.ts`. Perguntam pelo que
+  decide, e deixam a escolha com quem lê.
+*/
+const DICA_DA_LICENCA_DO_PROJETO: Record<string, string> = {
+  acampamento: 'A foto do acampamento saiu do celular da secretária do clube. De quem ela é?',
+  fogueira: 'Leia a fonte da fogueira: ela diz a licença com todas as letras.',
+  clipart: 'O site diz "grátis", mas não diz a licença. Sem licença escrita, o que vale?',
+};
+
+function dicaDaOrigem(id: string, d: OrigemDeclarada | undefined): string {
+  const img = imagemDoProjeto(id);
+  if (!d || d.licenca !== img.licenca) return DICA_DA_LICENCA_DO_PROJETO[id];
+  return `${img.nome}: a licença confere. Falta escrever quem fez, com o sobrenome — ele está na fonte.`;
+}
+
+/* Quem não é do público: por que não; quem é e ficou de fora: releia quem é. */
+const DICA_DE_FORA_DO_PUBLICO: Record<string, string> = {
+  marcio: 'O Tio Márcio é conselheiro da unidade: ele faz o convite, e não o recebe. Para quem é a peça?',
+  lucas: 'O Lucas é desbravador da unidade: ele já vai. Para quem é a peça?',
+};
+
+const DICA_DA_LEITURA: Record<string, string> = {
+  lucia: 'A Lúcia não sabe que horas começa. Sem isso, ela consegue decidir se vai?',
+  jorge: 'O Jorge gostou da foto. Esse comentário pede alguma coisa que falta no post?',
+  claudia: 'A Cláudia não sabe se pode levar o filho menor. Sem isso, ela consegue decidir se vai?',
+  antonio: 'O Antônio conseguiu ler. Isso pede alguma mudança?',
+  renata: 'Mais cores é gosto da Renata. Sem elas, alguém deixa de saber o que precisa para ir?',
+};
 
 const mesmoConjunto = (a: string[], b: string[]) => a.length === b.length && a.every(x => b.includes(x));
 const prancha = (c: ContextoDoProjetoDeDesign, id: string): Prancha | undefined => umaPrancha(c.arte, id);
@@ -206,6 +239,10 @@ const METAS_DAS_IMAGENS: MetaDoProjetoDeDesign[] = [
     feita: c => IMAGENS_DO_PROJETO.every(i => origemCerta(i, c.caderno.origens[i.id])),
     andamento: c => andamentoDaClassificacao(IMAGENS_DO_PROJETO.map(i =>
       acerto(c.caderno.origens[i.id]?.licenca, origemCerta(i, c.caderno.origens[i.id])))),
+    dicas: c => dicasDaClassificacao(IMAGENS_DO_PROJETO.map(i => [
+      acerto(c.caderno.origens[i.id]?.licenca, origemCerta(i, c.caderno.origens[i.id])),
+      dicaDaOrigem(i.id, c.caderno.origens[i.id]),
+    ] as const)),
   },
   {
     id: 'escreveu-o-credito',
@@ -413,6 +450,9 @@ const METAS_DO_RETORNO: MetaDoProjetoDeDesign[] = [
     passos: ['Leia quem é cada pessoa.', 'Marque só as que são do público que a proposta escolheu.'],
     feita: c => mesmoConjunto(c.caderno.doPublico, doPublico.map(r => r.id)),
     andamento: c => andamentoDoConjunto(c.caderno.doPublico, doPublico.map(r => r.id)),
+    dicas: c => dicasDoConjunto(c.caderno.doPublico, doPublico.map(r => r.id),
+      id => DICA_DE_FORA_DO_PUBLICO[id],
+      id => { const r = respondente(id)!; return `Falta alguém. Releia quem é ${r.nome}: ${r.quem}.`; }),
   },
   {
     id: 'leu-cada-um',
@@ -423,6 +463,8 @@ const METAS_DO_RETORNO: MetaDoProjetoDeDesign[] = [
     feita: c => doPublico.every(r => c.caderno.leitura[r.id] === r.leitura),
     andamento: c => andamentoDaClassificacao(doPublico.map(r =>
       acerto(c.caderno.leitura[r.id], c.caderno.leitura[r.id] === r.leitura))),
+    dicas: c => dicasDaClassificacao(doPublico.map(r =>
+      [acerto(c.caderno.leitura[r.id], c.caderno.leitura[r.id] === r.leitura), DICA_DA_LEITURA[r.id]] as const)),
   },
   {
     id: 'mudou-a-peca',

@@ -30,12 +30,13 @@ import {
 } from './design';
 import { contrastRatio } from '../lib/imageTools';
 import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
+import { dicasDaClassificacao } from './dicasDaTarefa';
 import {
   ARTE_INICIAL, AVISO, BATISMO, BATISMO_PECA, CARTAZ, CARTOES, CLASSE_DA_PECA,
   CORPO_DO_FOLHETO, ESCALA, ESCALA_DA_CANTINA, FOLHETO, GRUPOS_DO_AVISO,
   HORAS_DOS_CARTOES, PALAVRA_DA_SITUACAO, PECAS_DA_ANALISE, PROGRAMACAO, TINTA,
   TITULOS_DOS_CARTOES, linhaDaEscala, tituloDaPeca,
-  type Classe, type PecaDaAnalise, type Situacao,
+  type Classe, type PecaDaAnalise, type Situacao, GINCANA, CAMPORI,
 } from './arteDoClube';
 
 /* ── A lição, e o que viaja com ela ───────────────────────────────────────── */
@@ -146,6 +147,8 @@ export interface MetaDoDesign {
   feita: (c: ContextoDoDesign) => boolean;
   /** Quanto já confere, nas tarefas de classificar — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDoDesign) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDoDesign) => string[];
 }
 
 /* Módulo 1 — hierarquia */
@@ -547,6 +550,48 @@ const notaCerta = (p: Prancha, principio: Principio, n: NotaDoPrincipio) => {
   return palavrasDe(n.texto).length >= PALAVRAS_DA_NOTA;
 };
 
+/* O nome da peça como a aba o mostra, com a preposição que o gênero pede,
+   para a dica dizer onde olhar. */
+const NA_PECA: Record<PecaDaAnalise, string> = {
+  [GINCANA]: 'No Cartaz da gincana', [BATISMO]: 'No Convite do batismo', [CAMPORI]: 'Na Convocação do campori',
+};
+
+/* O que perguntar à peça, quando o veredito não confere: a pergunta que a
+   medida faz, e não a resposta dela. */
+const PERGUNTA_DO_PRINCIPIO: Record<Principio, string> = {
+  hierarquia: 'olhe de longe: o que se lê primeiro é o que mais importa?',
+  contraste: 'cada texto se destaca do que está atrás dele, em todos os pontos? O medidor de contraste ajuda.',
+  alinhamento: 'as bordas dos textos caem numa mesma linha, ou cada um começa num lugar?',
+};
+
+/* Onde procurar o elemento, quando o apontado não é o que falha. */
+const QUEM_FALHA: Record<Principio, string> = {
+  hierarquia: 'o texto que disputa a atenção com o título',
+  contraste: 'o texto que some no que está atrás dele',
+  alinhamento: 'o texto que sai da linha dos outros',
+};
+
+/**
+ * A dica de uma nota que não confere, pelo primeiro motivo que a derruba:
+ * o veredito, o elemento ou a frase. Diz onde olhar, e não o veredito.
+ */
+function dicaDaNota(p: Prancha | undefined, id: PecaDaAnalise, principio: Principio, n: NotaDoPrincipio): string {
+  const na = NA_PECA[id];
+  if (!p || n.veredito !== vereditoMedido(p, principio)) return `${na}, ${PERGUNTA_DO_PRINCIPIO[principio]}`;
+  if (!n.elemento || !umObjeto(p, n.elemento)) return `${na}, falta apontar o elemento: clique em "Apontar" e depois na peça.`;
+  if (n.veredito === 'falha' && !culpados(p, principio).includes(n.elemento)) {
+    return `${na}, o elemento apontado não é o que falha. Procure ${QUEM_FALHA[principio]}.`;
+  }
+  return `${na}, a frase tem menos de ${PALAVRAS_DA_NOTA} palavras: escreva o que você viu, com as suas palavras.`;
+}
+
+/* Onde olhar, por peça, quando a classificação não confere. */
+const DICA_DA_CLASSE: Record<PecaDaAnalise, string> = {
+  [GINCANA]: 'No Cartaz da gincana, procure um lugar que não se lê ou um texto fora da linha. Se não achar nenhum, o que isso diz da peça?',
+  [BATISMO]: 'No Convite do batismo, conte os lugares que falham: as linhas estão no mesmo centro? O título se lê no papel branco?',
+  [CAMPORI]: 'Na Convocação do campori, olhe o título em cima da foto: ele se lê na foto inteira, ou só numa parte dela?',
+};
+
 const metaDoPrincipio = (principio: Principio, onde: string): MetaDoDesign => ({
   id: `analise-de-${principio}`,
   titulo: `Analisar ${PRINCIPIO_COM_ARTIGO[principio]} das três peças`,
@@ -568,6 +613,11 @@ const metaDoPrincipio = (principio: Principio, onde: string): MetaDoDesign => ({
     const nota = c.analise[id].notas[principio];
     return acerto(nota.veredito, !!p && notaCerta(p, principio, nota));
   })),
+  dicas: c => dicasDaClassificacao(PECAS_DA_ANALISE.map(id => {
+    const p = prancha(c, id);
+    const nota = c.analise[id].notas[principio];
+    return [acerto(nota.veredito, !!p && notaCerta(p, principio, nota)), dicaDaNota(p, id, principio, nota)] as const;
+  })),
 });
 
 const METAS_DA_ANALISE: MetaDoDesign[] = [
@@ -584,6 +634,8 @@ const METAS_DA_ANALISE: MetaDoDesign[] = [
     feita: c => PECAS_DA_ANALISE.every(id => c.analise[id].classe === CLASSE_DA_PECA[id]),
     andamento: c => andamentoDaClassificacao(PECAS_DA_ANALISE.map(id =>
       acerto(c.analise[id].classe, c.analise[id].classe === CLASSE_DA_PECA[id]))),
+    dicas: c => dicasDaClassificacao(PECAS_DA_ANALISE.map(id =>
+      [acerto(c.analise[id].classe, c.analise[id].classe === CLASSE_DA_PECA[id]), DICA_DA_CLASSE[id]] as const)),
   },
   metaDoPrincipio('hierarquia', 'Análise → Hierarquia'),
   metaDoPrincipio('contraste', 'Análise → Contraste'),

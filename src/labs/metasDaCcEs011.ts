@@ -38,6 +38,7 @@ import {
   type IdeiaEssencial,
 } from './apresentacaoDoAcampamento';
 import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
+import { dicasDaClassificacao } from './dicasDaTarefa';
 
 /* ── A lição, e o que viaja com ela ───────────────────────────────────────── */
 
@@ -457,6 +458,8 @@ export interface MetaDaApresentacao {
   feita: (c: ContextoDaApresentacao) => boolean;
   /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDaApresentacao) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDaApresentacao) => string[];
 }
 
 /**
@@ -639,6 +642,20 @@ const METAS_DO_CONTRASTE: MetaDaApresentacao[] = [
   },
 ];
 
+/**
+ * A dica de uma escolha errada no caderno dos erros, pedida na moldura — ver
+ * `dicasDaTarefa.ts`. A opção que não responde a nenhum slide diz o porquê
+ * dela; a que responde a outro slide diz só isso, e manda olhar este de novo.
+ */
+function dicaDaEscolha(
+  e: ErroDeApresentacao, escolhida: string, opcoes: readonly { diz: string; porque?: string }[], o: string,
+): string {
+  const slide = `No slide ${e.slide.replace(/\D/g, '')}`;
+  const porque = opcoes.find(x => x.diz === escolhida)?.porque;
+  if (porque) return `${slide}, "${escolhida}" não responde: ${porque}`;
+  return `${slide}, ${o} escolhido é de outro dos três slides. Entre na apresentação e olhe este como a sala o veria.`;
+}
+
 const METAS_DOS_ERROS: MetaDaApresentacao[] = [
   {
     id: 'nomeou-os-erros',
@@ -653,6 +670,10 @@ const METAS_DOS_ERROS: MetaDaApresentacao[] = [
     feita: c => ERROS_FREQUENTES.every(e => c.caderno.erros[e.id]?.erro === e.erro),
     andamento: c => andamentoDaClassificacao(ERROS_FREQUENTES.map(e =>
       acerto(c.caderno.erros[e.id]?.erro || null, c.caderno.erros[e.id]?.erro === e.erro))),
+    dicas: c => dicasDaClassificacao(ERROS_FREQUENTES.map(e => [
+      acerto(c.caderno.erros[e.id]?.erro || null, c.caderno.erros[e.id]?.erro === e.erro),
+      dicaDaEscolha(e, c.caderno.erros[e.id]?.erro ?? '', OPCOES_DE_ERRO, 'o erro'),
+    ] as const)),
   },
   {
     id: 'nomeou-os-efeitos',
@@ -666,6 +687,10 @@ const METAS_DOS_ERROS: MetaDaApresentacao[] = [
     feita: c => ERROS_FREQUENTES.every(e => c.caderno.erros[e.id]?.efeito === e.efeito),
     andamento: c => andamentoDaClassificacao(ERROS_FREQUENTES.map(e =>
       acerto(c.caderno.erros[e.id]?.efeito || null, c.caderno.erros[e.id]?.efeito === e.efeito))),
+    dicas: c => dicasDaClassificacao(ERROS_FREQUENTES.map(e => [
+      acerto(c.caderno.erros[e.id]?.efeito || null, c.caderno.erros[e.id]?.efeito === e.efeito),
+      dicaDaEscolha(e, c.caderno.erros[e.id]?.efeito ?? '', OPCOES_DE_EFEITO, 'o efeito'),
+    ] as const)),
   },
   {
     id: 'o-que-fazer-em-vez',

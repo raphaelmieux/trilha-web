@@ -62,6 +62,8 @@ export interface MetaDeAndroid {
   motivo?: (ctx: ContextoDoAndroid) => string | undefined;
   /** Quanto já confere, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (ctx: ContextoDoAndroid) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (ctx: ContextoDoAndroid) => string[];
 }
 
 export interface DefinicaoDaLicaoDeAndroid {
@@ -1140,6 +1142,12 @@ export const AFIRMACOES: Afirmacao[] = [
 
 const QUANTAS: Record<Classificacao, number> = { vantagem: 3, desvantagem: 3, mito: 4 };
 
+const FALTA: Record<Classificacao, string> = {
+  vantagem: 'Falta vantagem: procure o que o nativo faz melhor que o multiplataforma, e que é verdade.',
+  desvantagem: 'Falta desvantagem: procure o que o nativo custa a mais — em tempo, em gente ou em código.',
+  mito: 'Falta mito: procure uma frase que se ouve por aí e que a CC-MB002 já desmentiu fazendo.',
+};
+
 function metasDoCaderno(): MetaDeAndroid[] {
   const de = (ctx: ContextoDoAndroid, c: Classificacao) => AFIRMACOES.filter(a => ctx.caderno[a.id] === c);
   /* "Há 4 marcadas como vantagem" dizia que sobrava, e não dizia nada de quem
@@ -1148,6 +1156,31 @@ function metasDoCaderno(): MetaDeAndroid[] {
      foram marcadas e quantas delas não são o que a marca diz. */
   const conta = (ctx: ContextoDoAndroid, c: Classificacao) =>
     andamentoDaEscolha(de(ctx, c).map(a => a.verdade === c), QUANTAS[c], c);
+  /* A afirmação, curta, para a dica dizer qual sem copiar o parágrafo. */
+  const curta = (a: Afirmacao) => {
+    const palavras = a.texto.split(' ');
+    return palavras.length > 7 ? `${palavras.slice(0, 7).join(' ')}…` : a.texto;
+  };
+  /*
+    As dicas pedidas na moldura — ver `dicasDaTarefa.ts`. A marcada fora do
+    lugar diz por que não; o que falta diz o que procurar. O porquê de um mito
+    só aparece quando ele foi posto como verdade, que é quando ele é o "por que
+    não".
+  */
+  const dicas = (ctx: ContextoDoAndroid, c: Classificacao): string[] => {
+    const marcadas = de(ctx, c);
+    if (!marcadas.length) return [];
+    const erradas = marcadas.filter(a => a.verdade !== c).map(a => {
+      if (a.verdade === 'mito') return `"${curta(a)}": confira se isto é verdade. ${a.porque}`;
+      if (c === 'mito') return `"${curta(a)}": isto acontece de verdade. Releia a afirmação inteira.`;
+      return `"${curta(a)}" é verdade, mas releia: é o que o nativo faz melhor, ou o que ele cobra a mais?`;
+    });
+    const certas = marcadas.length - erradas.length;
+    const resto = certas < QUANTAS[c]
+      ? [FALTA[c]]
+      : marcadas.length > QUANTAS[c] && !erradas.length ? [`A tarefa pede ${QUANTAS[c]}. Deixe só ${QUANTAS[c]}.`] : [];
+    return [...erradas, ...resto];
+  };
   return [
     {
       id: 'vantagens',
@@ -1155,6 +1188,7 @@ function metasDoCaderno(): MetaDeAndroid[] {
       passos: ['Marque Vantagem em exatamente três afirmações.', 'Vantagem é o que o nativo faz melhor que o multiplataforma — e é verdade.'],
       feita: ctx => { const v = de(ctx, 'vantagem'); return v.length === 3 && v.every(a => a.verdade === 'vantagem'); },
       andamento: ctx => conta(ctx, 'vantagem'),
+      dicas: ctx => dicas(ctx, 'vantagem'),
     },
     {
       id: 'desvantagens',
@@ -1162,6 +1196,7 @@ function metasDoCaderno(): MetaDeAndroid[] {
       passos: ['Marque Desvantagem em exatamente três afirmações.', 'Desvantagem é o que o nativo cobra a mais — e é verdade.'],
       feita: ctx => { const d = de(ctx, 'desvantagem'); return d.length === 3 && d.every(a => a.verdade === 'desvantagem'); },
       andamento: ctx => conta(ctx, 'desvantagem'),
+      dicas: ctx => dicas(ctx, 'desvantagem'),
     },
     {
       id: 'mitos',
@@ -1169,6 +1204,7 @@ function metasDoCaderno(): MetaDeAndroid[] {
       passos: ['Algumas afirmações se ouvem por aí e não são verdade. Marque-as como Não é verdade.'],
       feita: ctx => AFIRMACOES.filter(a => a.verdade === 'mito').every(a => ctx.caderno[a.id] === 'mito') && de(ctx, 'mito').length === 4,
       andamento: ctx => conta(ctx, 'mito'),
+      dicas: ctx => dicas(ctx, 'mito'),
     },
   ];
 }
