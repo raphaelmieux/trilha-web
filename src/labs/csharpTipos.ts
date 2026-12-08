@@ -300,28 +300,37 @@ export function cabe(de: Tipo, para: Tipo, h: Hierarquia): boolean {
  * `T` do parâmetro. `Where<T>(this IEnumerable<T>, Func<T, bool>)` chamado
  * numa `List<Membro>` descobre `T = Membro`.
  */
-export function unificar(param: Tipo, arg: Tipo, m: Map<string, Tipo>, h: Hierarquia): void {
+export function unificar(param: Tipo, arg: Tipo, m: Map<string, Tipo>, h: Hierarquia, topo = true): void {
   if (arg.k === 'dyn') return;
   if (param.k === 'var') {
-    if (!m.has(param.nome) && arg.k !== 'nulo' && arg.k !== 'lambda') m.set(param.nome, arg);
+    if (arg.k === 'nulo' || arg.k === 'lambda') return;
+    const ja = m.get(param.nome);
+    if (!ja) { m.set(param.nome, arg); return; }
+    /*
+     * Dois argumentos para o mesmo `T`: fica o tipo para o qual o outro se
+     * converte. `Assert.Equal(10, saldo)` com o saldo em `decimal` é
+     * `Equal<decimal>`, e não um `int` que recusa o segundo argumento. Dentro
+     * de `List<T>` a inferência é exata, e não se troca.
+     */
+    if (topo && conversao(ja, arg, h) === 'implicita' && conversao(arg, ja, h) !== 'implicita') m.set(param.nome, arg);
     return;
   }
   if (param.k === 'anul') {
-    unificar(param.t, semAnul(arg), m, h);
+    unificar(param.t, semAnul(arg), m, h, topo);
     return;
   }
   if (param.k === 'vetor' && arg.k === 'vetor') {
-    unificar(param.t, arg.t, m, h);
+    unificar(param.t, arg.t, m, h, false);
     return;
   }
   if (param.k === 'tupla' && arg.k === 'tupla') {
-    param.itens.forEach((p, i) => { if (arg.itens[i]) unificar(p, arg.itens[i], m, h); });
+    param.itens.forEach((p, i) => { if (arg.itens[i]) unificar(p, arg.itens[i], m, h, false); });
     return;
   }
   if (param.k === 'nom' && param.args.length) {
     const a = semAnul(arg);
     const b = a.k === 'nom' && a.nome === param.nome ? a : comoBase(a, param.nome, h);
-    if (b && b.k === 'nom') param.args.forEach((p, i) => { if (b.args[i]) unificar(p, b.args[i], m, h); });
+    if (b && b.k === 'nom') param.args.forEach((p, i) => { if (b.args[i]) unificar(p, b.args[i], m, h, false); });
   }
 }
 

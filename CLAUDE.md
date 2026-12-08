@@ -7380,6 +7380,38 @@ E o `Date.UTC` do JavaScript lê os anos de 0 a 99 como 1900 a 1999: o
 `DateTime` padrão, 01/01/0001, saía 1901 no JSON. Toda data do C# passa por
 `utc`, em `csharpObjetos.ts`.
 
+**O `dotnet test` da CC-BE002 roda dois projetos, e o que não é `public` num
+não se vê no outro.** O requisito 5 pede testes automatizados, e eles moram
+onde moram no computador do clube: `Clube/` é a API e `Clube.Testes/` é o
+`dotnet new xunit` com `dotnet add reference ../Clube`. `xunitSimulado.ts`
+compila os dois juntos, cada um com os seus `using` implícitos e o seu
+`global using`, acha os testes pelos atributos e roda cada um num objeto
+novo. O analisador ganhou a noção de projeto por isso — a pasta de cima do
+arquivo —, porque o primeiro tropeço de quem escreve o primeiro teste é a
+`class Conta` sem `public`, que é `internal` e dá CS0122 no teste.
+
+O xUnit é o 2.4.2, que é o que o `dotnet new xunit` do SDK 8 instala, e as
+mensagens do `Assert` são as dele, em inglês: o texto aponta a primeira letra
+diferente com ↓ e ↑, a lista aponta o primeiro item, e o `double` sai com
+dezessete algarismos — `0,1 + 0,2` aparece `0,30000000000000004`, e o `0,3`
+esperado aparece `0,29999999999999999`. `xunitSimulado.test.ts` confere oito
+casos contra o `dotnet test` de verdade, e quatro coisas erram calado se
+escritas do jeito óbvio:
+
+- **a ordem é a do arquivo aqui, e a de um hash lá.** O xUnit ordena os testes
+  de uma classe pelo hash do nome; a comparação os põe em ordem de nome dos
+  dois lados, e o simulador mostra a do arquivo, que é a que se lê;
+- **`Assert.Equal(10, conta.Saldo)` é `Equal<decimal>`.** Com dois candidatos
+  para o mesmo `T`, a inferência fica com o tipo para o qual o outro se
+  converte — `unificar`, em `csharpTipos.ts`. Ficar com o primeiro recusava o
+  teste mais comum que existe;
+- **com erro nas declarações, o compilador não diz nada dos corpos.** Sem o
+  `using Xunit`, o `[Fact]` não se acha e o `Assert` logo abaixo não é
+  acusado: o Roslyn nem chega a conferir o corpo. O analisador lê os corpos
+  calado quando há erro de declaração;
+- **a pilha do `Assert.Throws` é a da exceção de dentro**, com a lambda nela e
+  sem o método de teste, escrita duas vezes em volta do "Inner Stack Trace".
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8015,6 +8047,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
 | `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
 | `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |
+| `src/labs/xunitSimulado.test.ts` | `dotnet test` simulado escrevendo outro erro, outra mensagem do `Assert` ou outro resumo que o .NET 8 com xUnit 2.4.2 de verdade, ou classe sem `public` visível do projeto de testes |
 | `src/labs/csharpValores.test.ts` | número escrito diferente do .NET em pt-BR: o expoente da notação científica, o empate do `F2`, a escala do decimal, o `Parse` com ponto |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |

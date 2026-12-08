@@ -855,7 +855,10 @@ export class Executor {
       } else env.def(p.nome, args[i]);
     });
     const ctx: Ctx = { este: m.estatico ? null : (este as Objeto | null), tipo: m.dono ?? tipoDoDono, env, arquivo: arq, async: m.async };
-    this.pilha.push({ nome: this.nomeDoQuadro(m), arquivo: m.arquivo, ini: decl.ini });
+    /* O método de corpo de expressão (`=> ...`) não tem instrução que mova a linha: o quadro fica na linha da expressão, e não na do atributo em cima dele. */
+    const corpo = decl.corpo as { k?: string; ini?: number } | null;
+    const iniDoQuadro = corpo && corpo.k !== 'bloco' && typeof corpo.ini === 'number' ? corpo.ini : decl.ini;
+    this.pilha.push({ nome: this.nomeDoQuadro(m), arquivo: m.arquivo, ini: iniDoQuadro });
     if (this.pilha.length > 4000) {
       this.pilha.pop();
       throw new RangeError('pilha');
@@ -1193,6 +1196,13 @@ export class Executor {
   }
 
   /* ── Expressões ── */
+
+  /** O valor de uma expressão solta, sem método em volta: o argumento de um atributo, como o `[InlineData(1, 2)]`. */
+  avaliarSolto(e: Expr, arquivo: string): Valor {
+    const a = this.arquivos.get(arquivo);
+    if (!a) throw new Falha(`o arquivo ${arquivo}`);
+    return this.avaliar(e, { este: null, tipo: null, env: new Ambiente(), arquivo: a, async: false });
+  }
 
   avaliar(e: Expr, ctx: Ctx): Valor {
     const v = this.avaliar0(e, ctx);
