@@ -769,8 +769,8 @@ export const NATIVOS: Record<string, Nativo> = {
 
   /* ── DateTime ── */
   'DateTime..new': (_ex, _e, args) => {
-    const [a, m, d, h = 0, mi = 0, s = 0] = args as number[];
-    return data(Date.UTC(a, m - 1, d, h, mi, s));
+    const [a, m, d, h = 0, mi = 0, s = 0, ms = 0] = args as number[];
+    return data(Date.UTC(a, m - 1, d, h, mi, s, ms));
   },
   'DateTime.Now.get': ex => data(ex.agora()),
   'DateTime.Today.get': ex => {

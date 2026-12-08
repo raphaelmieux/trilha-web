@@ -45,6 +45,8 @@ export type Expr =
   | { k: 'novo'; t: TipoEscrito | null; args: Argumento[] | null; init: Inicializador | null; ini: number; fim: number }
   | { k: 'novoVetor'; t: TipoEscrito | null; tamanho: Expr | null; itens: Expr[] | null; ini: number; fim: number }
   | { k: 'anonimo'; campos: { nome: string; e: Expr; ini: number }[]; ini: number; fim: number }
+  /** `membro with { Nome = "Bia" }`: a cópia do registro com o que muda. */
+  | { k: 'with'; e: Expr; init: Inicializador & { k: 'objeto' }; ini: number; fim: number }
   | { k: 'colecao'; itens: Expr[]; ini: number; fim: number }
   | { k: 'lambda'; params: ParamLambda[]; corpo: Expr | Bloco; async: boolean; ini: number; fim: number }
   | { k: 'unario'; op: string; e: Expr; ini: number; fim: number }
@@ -82,6 +84,8 @@ export interface ParamLambda {
   nome: string;
   t: TipoEscrito | null;
   atributos: Atributo[];
+  /** `(int pagina = 1) => ...`: o valor padrão do C# 12. */
+  padrao?: Expr;
   ini: number;
 }
 
@@ -1226,7 +1230,8 @@ class Leitor {
           } else {
             const t = this.tipoEscrito();
             const n = this.identificador();
-            params.push({ nome: n.v, t, atributos, ini: iniP });
+            const padrao = this.aceitar('=') ? this.expressao() : undefined;
+            params.push({ nome: n.v, t, atributos, ini: iniP, ...(padrao ? { padrao } : {}) });
           }
         } while (this.aceitar(','));
       }
@@ -1380,6 +1385,13 @@ class Leitor {
       }
       if (this.ehId('switch') || this.eh('switch')) {
         e = this.switchExpr(e);
+        continue;
+      }
+      if (this.ehId('with') && this.ehEm(1, '{')) {
+        this.avancar();
+        const init = this.inicializador();
+        if (init.k !== 'objeto') throw new ErroDeSintaxe(e.fim, e.fim, 'CS1525', 'Termo de expressão inválido "with"');
+        e = { k: 'with', e, init, ini: e.ini, fim: this.pecas[this.i - 1].fim };
         continue;
       }
       return e;

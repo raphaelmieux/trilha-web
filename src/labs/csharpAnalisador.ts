@@ -178,6 +178,7 @@ export const MSG = {
   CS1061: (t: string, n: string) => `‘${t}’ não contém uma definição para "${n}" e não foi possível encontrar nenhum método de extensão "${n}" que aceite um primeiro argumento do tipo ‘${t}’ (você está se esquecendo de usar uma diretiva ou uma referência de assembly?)`,
   CS0019: (op: string, a: string, b: string) => `O operador "${op}" não pode ser aplicado a operandos dos tipos "${a}" e "${b}"`,
   CS0023: (op: string, a: string) => `O operador "${op}" não pode ser aplicado ao operando do tipo "${a}"`,
+  CS1662: 'Não é possível converter expressão lambda para o tipo delegate pretendido porque alguns dos tipos de retorno no bloco não são implicitamente conversíveis para o tipo de retorno delegate',
   CS1503: (i: number, de: string, para: string) => `Argumento ${i}: não é possível converter de "${de}" para "${para}"`,
   CS1501: (n: string, q: number) => `Nenhuma sobrecarga para o método "${n}" leva ${q} argumentos`,
   CS1729: (t: string, q: number) => `"${t}" não contém um construtor que aceita ${q} argumentos`,
@@ -859,6 +860,11 @@ class Analisador implements Hierarquia {
     const f: Funcao = { ret: DYN, sig: 'Main', async: false, temAwait: false, lambda: false, topo: true };
     ctx.funcao = f;
     this.escopo = new Escopo(undefined, true);
+    /* O `args` das instruções de topo: o parâmetro do `Main` que o compilador escreve. */
+    this.escopo.vars.set('args', {
+      tipo: { k: 'vetor', t: STRING }, atribuida: true, usada: true, recebeu: true, valorConstante: false, ini: 0, fim: 0,
+      arquivo: a.nome, local: false, constante: false, talvezNulo: false, parametro: true,
+    });
     this.morto = false;
     this.avisouMorto = false;
     this.lista(a.topo, ctx, true);
@@ -1612,6 +1618,10 @@ class Analisador implements Hierarquia {
       const st = semAnul(t);
       if (sp.k === 'nom' && st.k === 'nom' && sp.nome !== st.nome && (ehNumerico(sp) || sp.nome === 'char') && (ehNumerico(st) || st.nome === 'char')) {
         this.conversoes.set(e, sp);
+      } else if (!this.silencio) {
+        /* Uma sobrecarga tentada em silêncio pode ter deixado aqui a conversão dela
+           (`int` para `decimal`, no `Max` de `decimal`): a escolhida é quem decide. */
+        this.conversoes.delete(e);
       }
       this.nulos(e, t, para, onde);
       return true;
@@ -1880,6 +1890,25 @@ class Analisador implements Hierarquia {
         this.operacoes.set(e, semAnul(t));
         return t;
       }
+      case 'with': {
+        /* A cópia muda só o que se escreve, e só o que se pode escrever: `init` vale aqui. */
+        const t = this.expr(e.e, ctx);
+        const s = semAnul(t);
+        const info = s.k === 'nom' ? this.tipos.get(s.nome) : undefined;
+        if (s.k !== 'dyn' && (!info || (info.tipo !== 'record' && info.tipo !== 'record struct' && info.tipo !== 'struct'))) {
+          this.erro(e.e.ini, e.e.fim, 'CS8858', `O tipo de receptor "${descrever(t)}" não é um tipo de registro válido e não é um tipo de struct.`);
+        }
+        for (const c of e.init.campos) {
+          const r = this.acharMembro(s, c.nome);
+          if (!r) {
+            if (s.k !== 'dyn') this.erro(c.ini, c.ini + c.nome.length, 'CS0117', MSG.CS0117(descrever(s), c.nome));
+            this.expr(c.e, ctx);
+            continue;
+          }
+          this.valorPara(c.e, r.tipo, ctx, 'membro');
+        }
+        return s;
+      }
       case 'binario': return this.binario(e, ctx);
       case 'atrib': return this.atribuicao(e, ctx);
       case 'cond': {
@@ -2115,6 +2144,24 @@ class Analisador implements Hierarquia {
   /* ── Lambda ── */
 
   lambda(e: Expr & { k: 'lambda' }, ctx: Contexto, alvo?: Tipo): Tipo {
+    const sa = alvo ? semAnul(alvo) : null;
+    if (sa?.k === 'nom' && sa.nome === 'Delegate' && e.params.length === 1 && !e.params[0].t) {
+      /* No `MapGet`, é a sobrecarga do `RequestDelegate`: recebe o `HttpContext` e
+         devolve `Task`. Quem esqueceu o tipo do parâmetro cai aqui, e o compilador
+         diz os dois nomes por inteiro. */
+      const ft = nom('Func', [nom('HttpContext'), tarefa()]);
+      if (!e.async && e.corpo.k !== 'bloco') {
+        const corpo = e.corpo;
+        const r = this.tentativa(() => this.corpoDeLambda(e, [nom('HttpContext')], null, ctx));
+        if (!ehVoid(r) && conversao(r, tarefa(), this) === 'nenhuma') {
+          const completo = (t: Tipo) => (t.k === 'nom' && this.tipos.get(t.nome)?.biblioteca ? this.tipos.get(t.nome)!.nomeCompleto : descrever(t));
+          this.erro(corpo.ini, corpo.fim, 'CS0029', MSG.CS0029(completo(r), 'System.Threading.Tasks.Task'));
+          this.erro(corpo.ini, corpo.fim, 'CS1662', MSG.CS1662);
+          return ft;
+        }
+      }
+      return this.lambda(e, ctx, ft);
+    }
     const sig = alvo ? assinaturaDeDelegado(semAnul(alvo)) : null;
     if (!sig) {
       /* Sem destino: só dá para tipar se cada parâmetro disser o tipo. */
@@ -2126,7 +2173,7 @@ class Analisador implements Hierarquia {
       return { k: 'lambda', params: e.params.length };
     }
     if (sig.params.length !== e.params.length) {
-      this.erro(e.ini, e.fim, 'CS1593', `Delegado "${descrever(semAnul(alvo!))}" não usa ${e.params.length} argumentos`);
+      this.erro(e.ini, e.fim, 'CS1593', `Delegado "${descrever(semAnul(alvo!))}" não obtém ${e.params.length} argumentos`);
       return DYN;
     }
     const ps = e.params.map((p, i) => (p.t ? this.resolverTipo(p.t, ctx) : sig.params[i]));
@@ -2772,6 +2819,14 @@ class Analisador implements Hierarquia {
     ini: number, nome: string, ext?: { e: Expr; t: Tipo }, alvo?: Tipo, reportar = true, ehConstrutor = false,
   ): Tipo {
     const args = (e.k === 'chamada' ? e.args : e.args) ?? [];
+    /* `AddScoped<IRepo, Repo>()`: os genéricos escritos valem antes de qualquer inferência,
+       e só servem os métodos com essa quantidade deles. */
+    const escritos = e.k === 'chamada' && (e.alvo.k === 'membro' || e.alvo.k === 'nome') ? e.alvo.args : null;
+    if (escritos?.length) {
+      const ts = escritos.map(t => this.resolverTipo(t, ctx));
+      cands = cands.filter(c => c.m.genericos.length === ts.length)
+        .map(c => ({ m: c.m, mapa: new Map([...c.mapa, ...c.m.genericos.map((g, i) => [g, ts[i]] as [string, Tipo])]) }));
+    }
     /* Os tipos dos argumentos que não dependem do destino: uma vez só. */
     const tipos = new Map<Argumento, Tipo>();
     for (const x of args) {
@@ -2867,11 +2922,43 @@ class Analisador implements Hierarquia {
           if (!t) {
             if (x.e.k === 'lambda') {
               const sig = assinaturaDeDelegado(semAnul(pt));
+              const alvoDelegate = semAnul(pt).k === 'nom' && (semAnul(pt) as Tipo & { k: 'nom' }).nome === 'Delegate';
+              if (alvoDelegate) {
+                /* `MapGet("/", (int id) => ...)`: a lambda vai com o tipo natural dela, que só
+                   existe quando cada parâmetro diz o próprio tipo. */
+                if (!x.e.params.every(p => p.t)) {
+                  /* Sem tipo nos parâmetros não há tipo natural, e quem sobra é a outra
+                     sobrecarga do `MapGet`: a do `RequestDelegate`, que recebe o
+                     `HttpContext` e devolve `Task`. */
+                  if (x.e.params.length !== 1) {
+                    const n = x.e.params.length;
+                    falha = () => this.erro(x.e.ini, x.e.fim, 'CS1593', `Delegado "RequestDelegate" não obtém ${n} argumentos`);
+                    break;
+                  }
+                  tipos.set(x, nom('Func', [nom('HttpContext'), tarefa()]));
+                }
+                continue;
+              }
               if (!sig || sig.params.length !== x.e.params.length) {
                 const n = args.indexOf(x) + 1;
                 falha = () => this.erro(x.e.ini, x.e.fim, 'CS1660', `Não é possível converter expressão lambda em tipo "${descrever(pt)}" porque ele não é um tipo delegado`);
                 void n;
                 break;
+              }
+              /* O que a lambda devolve também escolhe a sobrecarga: `m => m.Id` vai para o
+                 `Max` de `int`, e `m => m.Id * 1.5` não cabe nele. */
+              const lam = x.e;
+              if (!lam.async && !ehVoid(sig.ret) && sig.ret.k !== 'var' && !variaveisLivres(sig.ret).size && !sig.params.some(sp => variaveisLivres(sp).size)) {
+                const ps = lam.params.map((p, k) => (p.t ? this.tentativa(() => this.resolverTipo(p.t!, ctx)) : sig.params[k]));
+                const corpo = this.tentativa(() => this.corpoDeLambda(lam, ps, null, ctx));
+                if (!ehVoid(corpo) && corpo.k !== 'dyn' && corpo.k !== 'lambda') {
+                  const c = conversao(corpo, sig.ret, this);
+                  if (c === 'nenhuma' || c === 'explicita') {
+                    falha = () => { this.lambda(lam, ctx, pt); };
+                    break;
+                  }
+                  nota += this.notaDaConversao(corpo, sig.ret, lam.corpo.k === 'bloco' ? lam : lam.corpo as Expr);
+                }
               }
               continue;
             }
@@ -2880,13 +2967,14 @@ class Analisador implements Hierarquia {
           if (x.declara && !x.declara.t) continue;
           const modo = params[i].modo;
           if ((modo === 'out' || modo === 'ref') && x.modo !== modo) {
-            const n = args.indexOf(x) + 1;
+            /* No método de extensão, o receptor é o argumento 1. */
+            const n = args.indexOf(x) + 1 + (ext ? 1 : 0);
             falha = () => this.erro(x.e.ini, x.e.fim, 'CS1620', MSG.CS1620(n, modo));
             break;
           }
           const c2 = x.e.k === 'num' && x.e.tipo === 'double' && pt.k === 'nom' && (pt.nome === 'decimal' || pt.nome === 'float') ? 'nenhuma' : conversao(t, pt, this);
           if (c2 === 'nenhuma' || c2 === 'explicita') {
-            const n = args.indexOf(x) + 1;
+            const n = args.indexOf(x) + 1 + (ext ? 1 : 0);
             const tt = t;
             falha = () => this.erro(x.e.ini, x.e.fim, 'CS1503', MSG.CS1503(n, descrever(tt), descrever(pt)));
             break;
@@ -2945,6 +3033,7 @@ class Analisador implements Hierarquia {
       }
     });
     this.chamadas.set(e, { m: escolhida.m, args: escolhida.casados, genericos: escolhida.mapa, extensao: ext?.e });
+    if (reportar) this.conferirRestricoes(escolhida.m, escolhida.mapa, ini, nome, ctx);
     if (ehConstrutor) return VOID;
     let ret = substituir(escolhida.m.ret, escolhida.mapa);
     /* O genérico que sobrou sem inferência: o compilador pede para escrever. */
@@ -2957,6 +3046,30 @@ class Analisador implements Hierarquia {
     }
     void alvo;
     return ret;
+  }
+
+  /**
+   * O `where` do método chamado: `AddScoped<IRepo, Repo>()` com um `Repo` que
+   * não implementa `IRepo` não compila — é o CS0311, e é o compilador
+   * pegando o registro errado antes de o servidor subir.
+   */
+  conferirRestricoes(m: MetodoInfo, mapa: Map<string, Tipo>, ini: number, nome: string, ctx: Contexto): void {
+    const rs = m.decl?.restricoes ?? {};
+    for (const [g, escritos] of Object.entries(rs)) {
+      const real = mapa.get(g);
+      if (!real || real.k === 'dyn' || variaveisLivres(real).size) continue;
+      for (const te of escritos) {
+        const lim = te.k === 'nome' && !te.args.length && m.genericos.includes(te.nome)
+          ? mapa.get(te.nome)
+          : this.tentativa(() => this.resolverTipo(te, ctx));
+        if (!lim || lim.k === 'dyn' || variaveisLivres(lim).size) continue;
+        const c = conversao(real, lim, this);
+        if (c === 'identidade' || c === 'implicita') continue;
+        const sig = `${this.sigCompleta(m).replace(/\(.*$/, '')}<${m.genericos.join(', ')}>(${m.params.map(p => descrever(p.tipo)).join(', ')})`;
+        this.erro(ini, ini + nome.length, 'CS0311', `O tipo "${descrever(real)}" não pode ser usado como parâmetro de tipo "${g}" no tipo ou método genérico "${sig}". Não há conversão de referência implícita de "${descrever(real)}" em "${descrever(lim)}".`);
+        return;
+      }
+    }
   }
 
   atribuivelSilencioso(e: Expr, ctx: Contexto): Tipo {

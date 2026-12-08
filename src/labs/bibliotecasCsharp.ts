@@ -158,6 +158,7 @@ public struct DateTime : IComparable<DateTime>
 {
     public DateTime(int year, int month, int day);
     public DateTime(int year, int month, int day, int hour, int minute, int second);
+    public DateTime(int year, int month, int day, int hour, int minute, int second, int millisecond);
     public static DateTime Now { get; }
     public static DateTime Today { get; }
     public int Year { get; }
@@ -280,6 +281,15 @@ public interface IDisposable
     void Dispose();
 }
 
+public abstract class Delegate
+{
+}
+
+public interface IServiceProvider
+{
+    object? GetService(Type serviceType);
+}
+
 public class Exception
 {
     public Exception();
@@ -377,6 +387,12 @@ public class InvalidCastException : SystemException
 {
     public InvalidCastException();
     public InvalidCastException(string? message);
+}
+
+public class AggregateException : Exception
+{
+    public AggregateException();
+    public AggregateException(string? message);
 }
 `,
 
@@ -564,10 +580,16 @@ public static class Enumerable
     public static int Max(this IEnumerable<int> source);
     public static double Max(this IEnumerable<double> source);
     public static decimal Max(this IEnumerable<decimal> source);
+    public static int Max<TSource>(this IEnumerable<TSource> source, Func<TSource, int> selector);
+    public static double Max<TSource>(this IEnumerable<TSource> source, Func<TSource, double> selector);
+    public static decimal Max<TSource>(this IEnumerable<TSource> source, Func<TSource, decimal> selector);
     public static TResult? Max<TSource, TResult>(this IEnumerable<TSource> source, Func<TSource, TResult> selector);
     public static int Min(this IEnumerable<int> source);
     public static double Min(this IEnumerable<double> source);
     public static decimal Min(this IEnumerable<decimal> source);
+    public static int Min<TSource>(this IEnumerable<TSource> source, Func<TSource, int> selector);
+    public static double Min<TSource>(this IEnumerable<TSource> source, Func<TSource, double> selector);
+    public static decimal Min<TSource>(this IEnumerable<TSource> source, Func<TSource, decimal> selector);
     public static TResult? Min<TSource, TResult>(this IEnumerable<TSource> source, Func<TSource, TResult> selector);
     public static IEnumerable<TSource> Distinct<TSource>(this IEnumerable<TSource> source);
     public static IEnumerable<TSource> Take<TSource>(this IEnumerable<TSource> source, int count);

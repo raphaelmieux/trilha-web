@@ -7291,6 +7291,57 @@ pilha da exceção traz só os quadros do programa, e não os do .NET por
 dentro. Membro que existe no .NET e não está aqui é recusado como **limite
 do simulador**, em português (`MEMBROS_REAIS`), e não como erro do programa.
 
+**O servidor da CC-BE002 é o ASP.NET Core 8 escrito aqui, e conferido contra
+ele.** O Minimal API mora em `aspnetSimulado.ts`, por cima do simulador de C#:
+as assinaturas em `bibliotecasAspNet.ts`, como texto C#, e os corpos como
+nativos que o executor recebe pela opção `nativos`. O programa roda de cima
+para baixo até o `app.Run()`, que sai como `Ouvindo` pelo topo; as lambdas
+das rotas continuam enxergando as variáveis do `Program.cs`, e cada pedido é
+uma chamada a uma delas. `aspnetSimulado.test.ts` sobe cada caso de
+`casosDoAspNet.ts` aqui e no ASP.NET de verdade (`aspnetDeVerdade.ts`, no
+`ci.yml`, com o mesmo `EXIGE_DOTNET`), e compara o código, o tipo do
+conteúdo, o `Location`, o `Allow`, o corpo e o terminal. Os casos levam os
+dois `appsettings` do `dotnet new web` (`CONFIGURACAO_DO_MODELO`): sem eles o
+log do ASP.NET fica em `Information` e cada pedido escreve quatro linhas.
+
+Cinco regras do ASP.NET que erram calado se escritas do jeito óbvio:
+
+- **ganha a rota mais específica, e não a primeira** (`rotasDoAspNet.ts`): o
+  pedaço escrito vence o parâmetro com restrição, que vence o sem ela, e
+  duas igualmente específicas são o `AmbiguousMatchException`. A restrição
+  que não casa é 404, e não erro de conversão;
+- **o parâmetro diz de onde vem, na ordem do `RequestDelegateFactory`**: o
+  nome que está na rota, o tipo simples na busca, o serviço registrado no
+  contêiner, o resto no corpo. É por isso que esquecer o `AddScoped` num GET
+  dá "Body was inferred but the method does not allow inferred body
+  parameters" — e dá em **todas** as rotas, porque o ASP.NET as monta juntas
+  no primeiro pedido;
+- **a raiz sai pelo tipo de verdade, e o que está dentro pelo declarado**: a
+  lambda que diz devolver `Pessoa` manda o `Diretor` inteiro, e as
+  propriedades da filha vêm antes das da mãe;
+- **o JSON é o da web** (`jsonDoDotnet.ts`): camelCase pela regra do .NET
+  (`URLBase` vira `urlBase`), número entre aspas lido como número, nome sem
+  diferença de maiúscula, e o erro de sintaxe com o `Path` de onde o
+  conversor estava e a posição contada em bytes de UTF-8;
+- **o contêiner confere no `Build()`, no `Development`**: serviço que depende
+  de quem ninguém registrou e singleton que guarda um scoped derrubam a
+  subida com o `AggregateException` do .NET, e o scoped pedido à raiz é
+  recusado.
+
+A página de erro do `Development` e o log trazem os quadros do programa e
+não os de dentro do ASP.NET; a comparação fica com o arquivo e a linha,
+porque os nomes que o compilador dá às lambdas (`<>c.<<Main>$>b__0_6`)
+dependem de quais capturam variável, e aqui saem pela ordem das rotas.
+
+Três defeitos do simulador de C# apareceram escrevendo o servidor, e valiam
+para todo programa: o `using` nunca chamava o `Dispose`; o genérico escrito
+na chamada (`GetRequiredService<Contador>()`) era ignorado, e com ele o
+`where` (o CS0311 do `AddScoped<IRepo, Repo>` com um `Repo` que não
+implementa); e uma sobrecarga tentada em silêncio deixava a conversão dela
+gravada na expressão — `lista.Max(m => m.Id) + 1` dava 0, porque o `m.Id`
+ficava marcado para virar `decimal`. A sobrecarga com lambda também passou a
+ser escolhida pelo que a lambda devolve.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7924,6 +7975,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeServidor.test.tsx` | lição da CC-BE001 impossível de vencer pela tela, ou resposta que muda sem o servidor subir de novo |
 | `src/curriculum/exemplosDeServidor.test.ts` | exemplo de servidor da teoria cuja troca não é a que a lição mostra, ou que o Express de verdade responde diferente |
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
+| `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
 | `src/labs/csharpValores.test.ts` | número escrito diferente do .NET em pt-BR: o expoente da notação científica, o empate do `F2`, a escala do decimal, o `Parse` com ponto |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |

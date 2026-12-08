@@ -1,4 +1,5 @@
 import type { InfoDeTipo } from './csharpAnalisador';
+import type { Expr } from './csharpSintaxe';
 import { type Tipo, DYN } from './csharpTipos';
 import type { Car, Dec } from './csharpValores';
 
@@ -13,6 +14,8 @@ export class Objeto {
   campos = new Map<string, Valor>();
   /** Os quadros da pilha de quando a exceção foi lançada. */
   pilha?: string[];
+  /** O tipo de cada campo do objeto anônimo, que o valor sozinho não diz: `3.0` e `3` são o mesmo número aqui. */
+  tiposDosCampos?: Map<string, Tipo>;
   constructor(public tipo: InfoDeTipo, public args: Tipo[] = []) {}
 }
 
@@ -33,6 +36,8 @@ export class Sequencia {
 }
 
 export class Funcao {
+  /** A lambda escrita, quando o delegado nasceu de uma: o servidor lê dela o nome de cada parâmetro. */
+  lambda?: Expr & { k: 'lambda' };
   constructor(public chamar: (args: Valor[]) => Valor, public tipo: Tipo = DYN) {}
 }
 

@@ -237,6 +237,8 @@ export function conversao(de: Tipo, para: Tipo, h: Hierarquia): Conversao {
     return c === 'nenhuma' ? 'nenhuma' : 'explicita';
   }
   if (para.k === 'nom' && para.nome === 'object') return 'implicita';
+  /* Todo delegado é um `System.Delegate`: é por isso que a lambda cabe no `MapGet`. */
+  if (de.k === 'nom' && para.k === 'nom' && para.nome === 'Delegate' && ['Func', 'Action', 'Predicate', 'Comparison'].includes(de.nome)) return 'implicita';
   if (de.k === 'nom' && para.k === 'nom') {
     if (NUMERICA_IMPLICITA[de.nome]?.includes(para.nome)) return 'implicita';
     if (NUMERICOS.includes(de.nome) && (NUMERICOS.includes(para.nome) || para.nome === 'char')) return 'explicita';
