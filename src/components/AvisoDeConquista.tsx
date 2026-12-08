@@ -24,11 +24,21 @@ import { explicacaoEmUmaLinha } from '../lib/explicacaoDaInsignia';
  * "O alto" é o alto do conteúdo, e não o da janela. Preso em `top: 0`, o aviso
  * caía em cima da barra de navegação, que também é fixa no alto — e com três
  * insígnias em fila são quase quinze segundos sem poder clicar em Trilhas nem
- * no próprio nome. Ele mede a barra e pousa logo abaixo dela; um
- * `ResizeObserver` acompanha o menu do celular, que cresce ao abrir. A medida
- * é a da barra de verdade, e não um número escrito aqui: altura escrita à mão
+ * no próprio nome. Ele mede a barra e pousa logo abaixo dela; a medida é a da
+ * barra de verdade, e não um número escrito aqui: altura escrita à mão
  * envelhece no primeiro ajuste de espaçamento, sem nada avisar.
  *
+ * ── No laboratório em tela cheia, embaixo ────────────────────────────────
+ * Lá o alto é a barra de título e a faixa de opções do programa imitado, que a
+ * moldura não deixa ninguém cobrir: são a matéria. O pé é da plataforma — a
+ * cápsula, a bolha de tarefas, o aviso de tela pequena —, e é ali que o aviso
+ * mora, empilhado **logo acima** das peças da moldura, e não em cima delas: o
+ * botão de entregar e o caminho de volta continuam onde estavam. Centrado na
+ * coluna do programa, e não na janela, para não cair sobre o painel de
+ * tarefas. A moldura marca as peças (`data-plataforma-no-pe`) e a coluna
+ * (`data-programa-da-moldura`), e o aviso as mede: a bolha cresce ao abrir, e
+ * número escrito aqui erraria na primeira.
+
  * ── Três elementos, e nada mais ──────────────────────────────────────────
  * Desenho, título, explicação. Sem botão de fechar, sem link, sem contagem:
  * ele sai sozinho. Aviso que pede uma ação vira tarefa, e uma tarefa em cima
@@ -80,6 +90,8 @@ const CSS = `
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical;
   overflow: hidden;
 }
+.conquista-palco-embaixo .conquista { animation-name: conquista-sobe; }
+.conquista-palco-embaixo .conquista-saindo { animation-name: conquista-desce; }
 @keyframes conquista-entra {
   from { opacity: 0; transform: translateY(-22px) scale(.96); }
   to   { opacity: 1; transform: translateY(0) scale(1); }
@@ -88,52 +100,103 @@ const CSS = `
   from { opacity: 1; transform: translateY(0) scale(1); }
   to   { opacity: 0; transform: translateY(-16px) scale(.97); }
 }
+@keyframes conquista-sobe {
+  from { opacity: 0; transform: translateY(22px) scale(.96); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+@keyframes conquista-desce {
+  from { opacity: 1; transform: translateY(0) scale(1); }
+  to   { opacity: 0; transform: translateY(16px) scale(.97); }
+}
 @media (prefers-reduced-motion: reduce) {
-  .conquista, .conquista-saindo { animation: none; }
+  .conquista, .conquista-saindo,
+  .conquista-palco-embaixo .conquista, .conquista-palco-embaixo .conquista-saindo { animation: none; }
 }
 `;
 
-/**
- * Onde termina a barra de navegação, em pixels da janela.
- *
- * Zero quando ela não existe ou não ocupa espaço — fora do `App`, nos testes,
- * ou escondida —, que devolve o aviso ao alto da janela.
- */
-function fimDaFaixaDeMenus(): number {
-  const faixa = document.querySelector('nav.app-nav');
-  if (!faixa) return 0;
-  return Math.max(0, Math.round(faixa.getBoundingClientRect().bottom));
-}
+/** Onde o palco do aviso fica: abaixo do menu, ou acima do pé da moldura. */
+type Posicao =
+  | { onde: 'alto'; topo: number }
+  | { onde: 'pe'; base: number; esquerda: number; direita: number };
+
+const visivel = (r: DOMRect) => r.width > 0 && r.height > 0;
 
 /**
- * Acompanha o fim da barra de navegação enquanto o aviso está na tela.
+ * Onde o aviso pousa agora, medido do que está na tela.
+ *
+ * Com um laboratório em tela cheia aberto, acima das peças que a plataforma
+ * põe no pé dele e sobre a coluna do programa; fora dele, logo abaixo da barra
+ * de navegação. Sem nenhuma das duas — nos testes, ou com a barra escondida —,
+ * no alto da janela.
+ */
+function posicaoDoAviso(): Posicao {
+  const moldura = document.querySelector('[data-moldura-do-laboratorio]');
+  if (moldura) {
+    const pecas = [...moldura.querySelectorAll('[data-plataforma-no-pe]')]
+      .map(p => p.getBoundingClientRect()).filter(visivel);
+    const alturaDaJanela = window.innerHeight;
+    /* Sem peça à vista o aviso fica no pé assim mesmo: subir para o alto o
+       poria em cima da faixa de opções. */
+    const teto = pecas.length ? Math.min(...pecas.map(r => r.top)) : alturaDaJanela;
+    const coluna = moldura.querySelector('[data-programa-da-moldura]')?.getBoundingClientRect();
+    const larguraDaJanela = window.innerWidth;
+    return {
+      onde: 'pe',
+      base: Math.max(0, Math.round(alturaDaJanela - teto)),
+      esquerda: coluna && visivel(coluna) ? Math.max(0, Math.round(coluna.left)) : 0,
+      direita: coluna && visivel(coluna) ? Math.max(0, Math.round(larguraDaJanela - coluna.right)) : 0,
+    };
+  }
+  const faixa = document.querySelector('nav.app-nav');
+  return { onde: 'alto', topo: faixa ? Math.max(0, Math.round(faixa.getBoundingClientRect().bottom)) : 0 };
+}
+
+const mesmaPosicao = (a: Posicao, b: Posicao) => JSON.stringify(a) === JSON.stringify(b);
+
+/**
+ * Acompanha a posição enquanto o aviso está na tela.
  *
  * `useLayoutEffect` para medir antes de pintar: com o efeito comum, o primeiro
- * quadro sairia no alto, por cima do menu, e saltaria para baixo em seguida.
+ * quadro sairia no alto, por cima do menu, e saltaria em seguida.
+ *
+ * Mede de novo quando qualquer coisa na página muda, e não só a barra: o menu
+ * do celular abre, a bolha de tarefas cresce, o laboratório que acabou de ser
+ * vencido dá lugar à tela da trilha — tudo no meio dos cinco segundos em que o
+ * aviso está de pé. A medida custa um `querySelector` e uns retângulos, uma
+ * vez por quadro no máximo, e só enquanto há aviso.
  */
-function useTopoAbaixoDoMenu(ativo: boolean): number {
-  const [topo, setTopo] = useState(0);
+function usePosicaoDoAviso(ativo: boolean): Posicao {
+  const [posicao, setPosicao] = useState<Posicao>({ onde: 'alto', topo: 0 });
   useLayoutEffect(() => {
     if (!ativo) return;
-    const medir = () => setTopo(fimDaFaixaDeMenus());
+    const medir = () => setPosicao(antes => {
+      const agora = posicaoDoAviso();
+      return mesmaPosicao(antes, agora) ? antes : agora;
+    });
     medir();
-    const faixa = document.querySelector('nav.app-nav');
-    const observador = faixa && typeof ResizeObserver !== 'undefined'
-      ? new ResizeObserver(medir) : null;
-    if (faixa) observador?.observe(faixa);
-    /* A barra é `sticky`: rolando, ela continua presa no alto e a medida não
-       muda; mas a janela pode mudar de largura e o menu do celular sumir. */
+    let quadro = 0;
+    const remedir = () => {
+      if (quadro) return;
+      quadro = window.requestAnimationFrame(() => { quadro = 0; medir(); });
+    };
+    const observador = typeof MutationObserver !== 'undefined'
+      ? new MutationObserver(remedir) : null;
+    observador?.observe(document.body, {
+      subtree: true, childList: true, attributes: true, attributeFilter: ['class', 'style'],
+    });
     window.addEventListener('resize', medir);
     return () => {
       observador?.disconnect();
+      if (quadro) window.cancelAnimationFrame(quadro);
       window.removeEventListener('resize', medir);
     };
   }, [ativo]);
-  return topo;
+  return posicao;
 }
 
 /**
- * Escuta as conquistas e mostra uma de cada vez, no alto da tela.
+ * Escuta as conquistas e mostra uma de cada vez, no alto da tela — ou no pé
+ * do laboratório em tela cheia.
  *
  * Monta uma vez só, em `App`: ele não pertence a nenhuma tela, porque a
  * conquista pode cair em qualquer uma — num laboratório, numa lição, na prova.
@@ -145,7 +208,7 @@ export default function AvisoDeConquista() {
   /* Guarda o código do que está na tela para o efeito abaixo não reiniciar o
      relógio a cada re-render da fila — só quando o aviso de fato troca. */
   const codigoAtual = atual?.code;
-  const topo = useTopoAbaixoDoMenu(Boolean(atual));
+  const posicao = usePosicaoDoAviso(Boolean(atual));
 
   useEffect(() => ouvirConquistas(novas => {
     setFila(f => {
@@ -184,8 +247,11 @@ export default function AvisoDeConquista() {
         e `alert` interrompe o leitor de tela no meio da frase de quem está
         lendo a questão seguinte. `polite` espera a pausa.
       */}
-      <div className="conquista-palco no-print" role="status" aria-live="polite"
-        style={{ top: topo }}>
+      <div className={`conquista-palco no-print${posicao.onde === 'pe' ? ' conquista-palco-embaixo' : ''}`}
+        role="status" aria-live="polite"
+        style={posicao.onde === 'pe'
+          ? { top: 'auto', bottom: posicao.base, left: posicao.esquerda, right: posicao.direita }
+          : { top: posicao.topo }}>
         <div className={`conquista${saindo ? ' conquista-saindo' : ''}`}>
           <BadgeIcon badge={atual} size="md" rotulo={`Insígnia conquistada: ${atual.name}`} />
           <div className="conquista-texto">
