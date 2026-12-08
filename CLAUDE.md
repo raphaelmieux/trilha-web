@@ -7192,6 +7192,25 @@ contra o Express de verdade em todo cenário. Na trava que clica, o servidor
 sobe na mesma thread (`servidorNaMesmaThread.ts`), porque o jsdom não sobe
 worker de módulo.
 
+**O exemplo da teoria da CC-BE001 é a troca, e não o terminal.** Um servidor
+não escreve a resposta na tela: ele a manda pela rede, e o terminal só diz
+que subiu. `exemploComo: 'servidor'` mostra o código ao lado do que o
+cliente de testes recebe, e `exemploPedidos` diz o que se pede a ele. A
+transcrição mora em `exemploSaida`, e a monta `transcrever`, em
+`exemploDeServidor.ts`: o comando, o terminal, e cada pedido com o código e o
+corpo. O JSON vem arrumado para caber, com objeto raso numa linha e lista com
+um item por linha. `exemplosDeServidor.test.ts` sobe cada exemplo no simulado
+e cobra a transcrição caractere por caractere. Depois sobe no Express de
+verdade e cobra as mesmas respostas, senão a lição mostraria uma troca que o
+computador do clube não faria.
+
+O exemplo é a cantina — lanches, preço —, e não os membros do clube que os
+laboratórios constroem: exemplo que fosse o exercício viraria cópia. E um
+exemplo está errado de propósito, o do `splice(-1)`, que apaga o suco de caju
+ao remover um id que não existe. O aviso embaixo dele diz que é de propósito
+e o que falta. Mostrar o defeito rodando ensina mais do que descrevê-lo, e a
+trava confere que ele de fato acontece.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7823,6 +7842,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/servidorSimulado.test.ts` | servidor simulado respondendo código, cabeçalho, corpo ou terminal diferente do Express 5 de verdade, ou banco que não sobrevive a parar e subir de novo |
 | `src/labs/metasDaCcBe001.test.ts` | meta da CC-BE001 que abre verde, que a referência não fecha, referência que o Express de verdade responde diferente, ou caminho errado da lição — lista na rota, id como texto, `splice(-1)`, chave no código — passando |
 | `src/components/LaboratorioDeServidor.test.tsx` | lição da CC-BE001 impossível de vencer pela tela, ou resposta que muda sem o servidor subir de novo |
+| `src/curriculum/exemplosDeServidor.test.ts` | exemplo de servidor da teoria cuja troca não é a que a lição mostra, ou que o Express de verdade responde diferente |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |
