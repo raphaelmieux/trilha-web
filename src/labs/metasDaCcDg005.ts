@@ -22,6 +22,7 @@ import {
   type Documento, type Papel, type Pdf, type QuadroDeImagem,
 } from './diagramacao';
 import { andamentoDoConjunto } from './andamentoDoConjunto';
+import { dicasDoConjunto } from './dicasDaTarefa';
 import { HISTORIA_ARRUMADA, IMAGENS_COMO_CHEGARAM, MALHA_FEITA, boletim, quadrosDaMalha } from './boletimDoClube';
 
 /* ── A lição, e o que viaja com ela ───────────────────────────────────────── */
@@ -103,7 +104,26 @@ export interface MetaDaDiagramacao {
   feita: (c: ContextoDaDiagramacao) => boolean;
   /** Quanto falta, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDaDiagramacao) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDaDiagramacao) => string[];
 }
+
+/*
+  As dicas pedidas na moldura — ver `dicasDaTarefa.ts`. A marcada a mais diz
+  por que a gráfica não a pede; a que falta diz de que parte da tabela ela é.
+*/
+const DICA_DA_EXIGENCIA: Record<string, string> = {
+  pdf: 'Falta uma: releia o que a tabela diz sobre o formato do arquivo.',
+  cmyk: 'Falta uma: releia o que a tabela diz sobre as cores.',
+  sangria: 'Falta uma: releia o que a tabela diz sobre a borda do papel.',
+  marcas: 'Falta uma: releia o que a tabela diz sobre onde cortar.',
+  resolucao: 'Falta uma: releia o que a tabela diz sobre as imagens.',
+  fontes: 'Falta uma: releia o que a tabela diz sobre as letras.',
+  docx: 'A gráfica não mexe no seu arquivo: releia que formato a tabela diz que ela recebe.',
+  rgb: 'RGB é a cor da tela. A tabela pede a cor de qual máquina?',
+  png: '72 ppi é a resolução do site. Releia o que a tabela pede das imagens.',
+};
+const dicaDaExigencia = (id: string) => DICA_DA_EXIGENCIA[id] ?? '';
 
 /* Módulo 1 — a malha */
 
@@ -283,6 +303,7 @@ const METAS_DA_GRAFICA: MetaDaDiagramacao[] = [
     passos: ['Leia a tabela de serviços da gráfica.', 'Marque cada exigência que ela faz quanto ao arquivo.'],
     feita: c => mesmoConjunto(c.caderno.exigencias, EXIGENCIAS.filter(e => e.pede).map(e => e.id)),
     andamento: c => andamentoDoConjunto(c.caderno.exigencias, EXIGENCIAS.filter(e => e.pede).map(e => e.id)),
+    dicas: c => dicasDoConjunto(c.caderno.exigencias, EXIGENCIAS.filter(e => e.pede).map(e => e.id), dicaDaExigencia, dicaDaExigencia),
   },
   {
     id: 'escolheu-o-papel', titulo: 'Escolher a gramatura da capa e do miolo',
@@ -323,6 +344,10 @@ const METAS_DA_PROVA: MetaDaDiagramacao[] = [
     passos: ['Ligue e desligue a prova olhando cada cor do boletim.', 'Marque no caderno as que mudaram.'],
     feita: c => mesmoConjunto(c.caderno.coresQueMudam.map(x => x.toLowerCase()), coresForaDaGama(c.documento).map(x => x.toLowerCase())),
     andamento: c => andamentoDoConjunto(c.caderno.coresQueMudam.map(x => x.toLowerCase()), coresForaDaGama(c.documento).map(x => x.toLowerCase())),
+    dicas: c => dicasDoConjunto(
+      c.caderno.coresQueMudam.map(x => x.toLowerCase()), coresForaDaGama(c.documento).map(x => x.toLowerCase()),
+      cor => `A cor ${cor.toUpperCase()}: ligue e desligue a prova olhando só para ela. Ela muda?`,
+      () => 'Falta alguma: ligue e desligue a prova e olhe as cores mais vivas do boletim.'),
   },
   {
     id: 'relatou-a-diferenca', titulo: 'Relatar a diferença entre a tela e o papel',

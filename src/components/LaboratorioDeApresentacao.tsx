@@ -142,7 +142,7 @@ export default function LaboratorioDeApresentacao({ vereda, licao: daLicao, aoVe
 
   const tarefas = metas.filter(m => daLicao.verificacoes.includes(m.id)).map(m => ({
     id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde,
-    passos: m.passos, feita: m.feita(ctx), andamento: m.andamento?.(ctx),
+    passos: m.passos, feita: m.feita(ctx), andamento: m.andamento?.(ctx), dicas: m.dicas?.(ctx),
   }));
   const tudoFeito = tarefas.every(t => t.feita);
 

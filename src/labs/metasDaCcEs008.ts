@@ -25,7 +25,7 @@
 
 import {
   type Campo, type Formulario,
-  CAMPO_DIARIAS, CAMPO_EMAIL, CAMPO_UNIDADE, ROTULO_DO_INSTANTE, UNIDADES,
+  CAMPO_DIARIAS, CAMPO_EMAIL, CAMPO_NOME, CAMPO_OBSERVACAO, CAMPO_UNIDADE, ROTULO_DO_INSTANTE, UNIDADES,
   cabecalhoDe, campoPorId, camposComValidacao, camposObrigatorios, comCampo,
   formularioDeInscricao, linhasDe, paraComparar, respostasReais, temOpcoes, tiposUsados,
 } from './formulario';
@@ -38,6 +38,7 @@ import { LISTA_DO_CLUBE } from './metasDaAp044';
 import { toCsv } from '../lib/csv';
 import { abaDe, comAba, escritoEm, planilhaDe } from './cadernoDoClube';
 import { andamentoDoConjunto } from './andamentoDoConjunto';
+import { dicasDoConjunto } from './dicasDaTarefa';
 
 /* ── A forma de uma meta ──────────────────────────────────────────────────── */
 
@@ -53,6 +54,8 @@ export interface Meta {
   feita: (c: ContextoDeDados) => boolean;
   /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDeDados) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDeDados) => string[];
 }
 
 /* ── O contexto ───────────────────────────────────────────────────────────── */
@@ -780,6 +783,28 @@ export const CUIDADOS: Cuidado[] = [
 
 export const CUIDADOS_CERTOS = CUIDADOS.filter(x => x.certo).map(x => x.id);
 
+/*
+  As dicas pedidas na moldura — ver `dicasDaTarefa.ts`. A pergunta marcada a
+  mais diz por que não aponta para ninguém; a que falta diz o que procurar, sem
+  dizer qual é.
+*/
+const DICA_DO_CAMPO: Record<string, string> = {
+  [CAMPO_NOME]: 'Falta uma: procure a pergunta que diz quem é a criança.',
+  [CAMPO_EMAIL]: 'Falta uma: procure a pergunta que diz como falar com alguém.',
+  [CAMPO_OBSERVACAO]: 'Falta uma: procure onde a família escreve sobre a criança — a alergia, o remédio.',
+  [CAMPO_UNIDADE]: 'A unidade tem dezenas de pessoas. Sozinha, ela aponta para alguém?',
+  [CAMPO_DIARIAS]: 'Quantas diárias diz quanto tempo alguém fica. Sozinho, esse número aponta para uma pessoa?',
+};
+const dicaDoCampo = (id: string) => DICA_DO_CAMPO[id] ?? 'Releia esta pergunta: ela aponta para uma pessoa, ou fala dela?';
+
+const DICA_DO_CUIDADO_QUE_FALTA: Record<string, string> = {
+  'so-quem-precisa': 'Falta um cuidado: pense em quem consegue abrir a planilha hoje.',
+  'tira-a-copia': 'Falta um cuidado: pense na cópia que você exportou. Onde ela está agora?',
+  'prazo-para-a-base': 'Falta um cuidado: pense no que acontece com a base depois do acampamento.',
+};
+const dicaDoCuidado = (id: string) =>
+  CUIDADOS.find(x => x.id === id)?.porque ?? DICA_DO_CUIDADO_QUE_FALTA[id] ?? '';
+
 export const METAS_DA_ENTREGA: Meta[] = [
   {
     id: 'classificou-os-pessoais',
@@ -802,6 +827,7 @@ export const METAS_DA_ENTREGA: Meta[] = [
       return esperados.join('\u0000') === marcados.join('\u0000') && aEntregaEstaDePe(c);
     },
     andamento: c => andamentoDoDescarte(c, c.pessoaisMarcados, c.formulario.campos.filter(x => x.pessoal).map(x => x.id)),
+    dicas: c => dicasDoConjunto(c.pessoaisMarcados, c.formulario.campos.filter(x => x.pessoal).map(x => x.id), dicaDoCampo, dicaDoCampo),
   },
   {
     id: 'tres-cuidados',
@@ -818,6 +844,7 @@ export const METAS_DA_ENTREGA: Meta[] = [
         && aEntregaEstaDePe(c);
     },
     andamento: c => andamentoDoDescarte(c, c.cuidadosEscolhidos, CUIDADOS_CERTOS),
+    dicas: c => dicasDoConjunto(c.cuidadosEscolhidos, CUIDADOS_CERTOS, dicaDoCuidado, dicaDoCuidado),
   },
   {
     id: 'descartou-a-copia',

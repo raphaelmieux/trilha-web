@@ -11,6 +11,7 @@ import {
 } from './fotosDoClube';
 import { exportar, type ArquivoDeImagem, type Formato } from './formatosDeImagem';
 import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
+import { dicasDaClassificacao, dicasDoConjunto } from './dicasDaTarefa';
 
 /*
  * As dez lições da CC-DG003 Imagem Digital.
@@ -68,6 +69,35 @@ export const FONTES_DE_IMAGEM: { id: string; texto: string; confiavel: boolean }
   { id: 'papel-de-parede', texto: 'Um site de papéis de parede "grátis" que não diz a licença', confiavel: false },
   { id: 'perfil', texto: 'O perfil de um fotógrafo numa rede social', confiavel: false },
 ];
+
+/*
+  As dicas de cada escolha errada, pedidas na moldura — ver `dicasDaTarefa.ts`.
+  Perguntam pelo que o uso exige, e deixam a escolha com quem lê.
+*/
+export const DICA_DO_FORMATO: Record<UsoDeFormato, string> = {
+  site: 'Esta foto precisa abrir rápido no celular. Qual formato deixa uma foto leve, perdendo só o que ninguém vê?',
+  emblema: 'O emblema vai por cima de fotos, com o fundo transparente. Qual formato guarda a transparência sem pesar muito?',
+  grafica: 'A gráfica pede o arquivo sem perda nenhuma e com o ppi escrito dentro. Qual formato a teoria diz que faz as duas coisas?',
+  captura: 'Letras pequenas precisam continuar nítidas. Qual formato não borra a borda das letras ao comprimir?',
+};
+
+export const DICA_DA_LICENCA: Record<string, string> = {
+  fogueira: 'Quem tirou esta foto? De quem ela é, então?',
+  tucano: 'Leia a marca: CC BY 4.0. O que essa licença deixa fazer, desde que você dê o crédito?',
+  'barraca-cc0': 'CC0 quer dizer domínio público. Precisa pedir licença a alguém?',
+  mapa: 'Achar na busca não diz nada sobre a licença. Sem licença escrita, o que vale?',
+  'logo-de-outro': 'Estar público numa rede social não é estar liberado. De quem é esse logotipo?',
+  'desenho-colega': 'Ele mandou para você ver, e não para usar. De quem é o desenho, até ele dizer outra coisa?',
+};
+
+export const DICA_DA_FONTE: Record<string, string> = {
+  commons: 'Falta uma fonte: procure uma em que cada foto traz, logo abaixo, a licença e o nome de quem fez.',
+  openverse: 'Falta uma fonte: procure uma que busca só imagens com licença aberta.',
+  busca: 'A busca de imagens junta fotos de todo lugar e não diz a licença de nenhuma.',
+  pinterest: 'Num painel de imagens salvas, quem salvou não é quem fez: a licença se perde no caminho.',
+  'papel-de-parede': '"Grátis" sem licença escrita não diz o que se pode fazer com a imagem.',
+  perfil: 'O perfil mostra o trabalho do fotógrafo, mas não dá licença para usar.',
+};
 
 export interface CadernoDaFoto {
   porQueBorra: string;
@@ -266,6 +296,8 @@ export interface MetaDaFoto {
   feita: (c: ContextoDaFoto) => boolean;
   /** Quanto já confere, nas tarefas de classificar — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDaFoto) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDaFoto) => string[];
 }
 
 const imagem = (c: ContextoDaFoto) => (c.documento ? imagemDo(c.documento) : null);
@@ -517,6 +549,10 @@ const METAS_DOS_FORMATOS = (original: ArquivoNaPasta): MetaDaFoto[] => [
       const f = c.caderno.formatos[u.id];
       return acerto(f, !!f && u.certos.includes(f));
     })),
+    dicas: c => dicasDaClassificacao(USOS_DE_FORMATO.map(u => {
+      const f = c.caderno.formatos[u.id];
+      return [acerto(f, !!f && u.certos.includes(f)), DICA_DO_FORMATO[u.id]] as const;
+    })),
   },
 ];
 
@@ -530,6 +566,8 @@ const METAS_DOS_DIREITOS: MetaDaFoto[] = [
     feita: c => IMAGENS_DO_REQUISITO_6.every(i => c.caderno.licencas[i.id] === i.certa),
     andamento: c => andamentoDaClassificacao(IMAGENS_DO_REQUISITO_6.map(i =>
       acerto(c.caderno.licencas[i.id], c.caderno.licencas[i.id] === i.certa))),
+    dicas: c => dicasDaClassificacao(IMAGENS_DO_REQUISITO_6.map(i =>
+      [acerto(c.caderno.licencas[i.id], c.caderno.licencas[i.id] === i.certa), DICA_DA_LICENCA[i.id]] as const)),
   },
   {
     id: 'indicou-duas-fontes', titulo: 'Indicar duas fontes confiáveis de imagens de uso permitido',
@@ -540,6 +578,8 @@ const METAS_DOS_DIREITOS: MetaDaFoto[] = [
       return [...c.caderno.fontes].sort().join() === certas.join();
     },
     andamento: c => andamentoDoConjunto(c.caderno.fontes, FONTES_DE_IMAGEM.filter(f => f.confiavel).map(f => f.id)),
+    dicas: c => dicasDoConjunto(c.caderno.fontes, FONTES_DE_IMAGEM.filter(f => f.confiavel).map(f => f.id),
+      id => DICA_DA_FONTE[id], id => DICA_DA_FONTE[id]),
   },
   {
     id: 'escreveu-o-credito', titulo: 'Escrever o crédito da foto do tucano',

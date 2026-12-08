@@ -36,7 +36,7 @@ import {
   cabecalhoDe, linhasDe, respostasReais, valorDa,
 } from './formulario';
 import {
-  type Escala, type Natureza,
+  type Classificacao, type Escala, type Natureza,
   CAMPO_ACAMPAMENTOS, CAMPO_ALTURA, CAMPO_IDADE, ELENCO, UNIDADES_DO_CLUBE,
   ATIPICOS, CLASSIFICACAO, adesaoPorUnidade, baseDoAcampamento, camposDaBase, porSemana,
 } from './baseDoAcampamento';
@@ -50,6 +50,7 @@ import { escrever, resumoEmDia, valorCalculado } from './planilha';
 import { mostrarNumero, nomeDaColuna, numeroDoTexto, referenciasDe } from './formulas';
 import { type RecursoDeDistorcao, CASOS_ENGANOSOS } from './graficosEnganosos';
 import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
+import { dicasDaClassificacao, dicasDoConjunto } from './dicasDaTarefa';
 
 /* ── A forma de uma meta ──────────────────────────────────────────────────── */
 
@@ -65,6 +66,30 @@ export interface Meta {
   feita: (c: ContextoDaAnalise) => boolean;
   /** Quanto já confere, nas tarefas de classificar ou de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: ContextoDaAnalise) => string;
+  /** Uma dica por item errado, pedida na moldura — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: ContextoDaAnalise) => string[];
+}
+
+/*
+  A dica de uma coluna mal classificada, pedida na moldura — ver
+  `dicasDaTarefa.ts`. Ela diz qual das duas marcas não confere e faz a
+  pergunta que decide aquela marca; a resposta continua sendo de quem lê.
+*/
+const PERGUNTA_DA_ESCALA: Record<Escala, string> = {
+  nominal: 'os valores dessa coluna podem ser postos em fila, do menor para o maior?',
+  ordinal: 'os valores dessa coluna podem ser postos em fila, do menor para o maior?',
+  discreta: 'cabe alguém com um valor no meio, como 2,5? O valor vem de contar ou de medir?',
+  continua: 'entre dois valores cabe sempre outro, como 1,505 entre 1,50 e 1,51? O valor vem de contar ou de medir?',
+};
+
+function dicaDaColuna(rotulo: string, m: Marcacao | undefined, certo: Classificacao): string {
+  if (m?.natureza !== certo.natureza) {
+    return certo.natureza === 'qualitativa'
+      ? `${rotulo}: a natureza não confere. Faz sentido tirar a média dessa coluna? O que ela faz com cada pessoa: conta, mede ou dá um nome?`
+      : `${rotulo}: a natureza não confere. O valor de cada pessoa vem de contar ou medir alguma coisa, ou só dá um nome?`;
+  }
+  if (!m.escala) return `${rotulo}: a natureza confere. Falta marcar a escala.`;
+  return `${rotulo}: a natureza confere, e a escala não. ${PERGUNTA_DA_ESCALA[certo.escala]}`;
 }
 
 /* ── O contexto ───────────────────────────────────────────────────────────── */
@@ -1004,6 +1029,14 @@ export const METAS_DOS_TIPOS: Meta[] = [
       const certo = CLASSIFICACAO[campo.id];
       return acerto(m?.natureza ?? m?.escala, m?.natureza === certo.natureza && m?.escala === certo.escala);
     })),
+    dicas: c => dicasDaClassificacao(camposDaBase().map(campo => {
+      const m = c.marcacoes[campo.id];
+      const certo = CLASSIFICACAO[campo.id];
+      return [
+        acerto(m?.natureza ?? m?.escala, m?.natureza === certo.natureza && m?.escala === certo.escala),
+        dicaDaColuna(campo.rotulo, m, certo),
+      ] as const;
+    })),
   },
   {
     id: 'as-tres-que-nao-agrupam',
@@ -1020,6 +1053,11 @@ export const METAS_DOS_TIPOS: Meta[] = [
     andamento: c => andamentoDoConjunto(
       camposDaBase().filter(campo => c.marcacoes[campo.id]?.naoAgrupa).map(campo => campo.id),
       camposDaBase().filter(campo => CLASSIFICACAO[campo.id].naoAgrupa).map(campo => campo.id)),
+    dicas: c => dicasDoConjunto(
+      camposDaBase().filter(campo => c.marcacoes[campo.id]?.naoAgrupa).map(campo => campo.id),
+      camposDaBase().filter(campo => CLASSIFICACAO[campo.id].naoAgrupa).map(campo => campo.id),
+      id => `${camposDaBase().find(x => x.id === id)?.rotulo}: quantas pessoas cabem dentro de um mesmo valor? Se cabem várias, a coluna agrupa.`,
+      () => 'Falta marcar alguma: procure uma coluna em que cada valor é de uma pessoa só.'),
   },
 ];
 

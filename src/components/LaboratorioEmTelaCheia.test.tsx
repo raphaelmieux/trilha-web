@@ -213,6 +213,49 @@ describe('o passo a passo de quem travou', () => {
     desmontar();
   });
 
+  /*
+    A dica pedida, item por item. Uma de cada vez, só a pedido, e só sobre o
+    que está errado agora: a do item consertado some, e a do seguinte não
+    aparece sem alguém pedir — corrigir enquanto a pessoa ainda pensa seria
+    responder por ela.
+  */
+  describe('a dica pedida', () => {
+    const DICA_A = 'O logotipo vai para uma faixa de três metros.';
+    const DICA_B = 'Uma fotografia tem milhares de cores.';
+    const com = (dicas: string[]) => [{ id: 't1', titulo: 'Classificar os usos', feita: false, dicas }] as never;
+    const doPainel = (texto: string) => [...container.querySelectorAll<HTMLButtonElement>('aside button')]
+      .find(b => b.textContent?.includes(texto));
+    const dicasNoPainel = () => [...container.querySelectorAll('aside [data-dica]')].map(p => p.textContent);
+
+    it('não aparece antes de haver o que corrigir', () => {
+      montar(com([]));
+      expect(doPainel('Pedir uma dica')).toBeUndefined();
+      desmontar();
+    });
+
+    it('vem uma de cada vez, e só a pedido', () => {
+      montar(com([DICA_A, DICA_B]));
+      expect(dicasNoPainel(), 'abriu sozinha').toEqual([]);
+      act(() => { doPainel('Pedir uma dica')!.click(); });
+      expect(dicasNoPainel()).toEqual([DICA_A]);
+      act(() => { doPainel('Pedir outra dica')!.click(); });
+      expect(dicasNoPainel()).toEqual([DICA_A, DICA_B]);
+      expect(doPainel('Pedir outra dica'), 'acabaram as dicas').toBeUndefined();
+      desmontar();
+    });
+
+    it('a do item consertado some, e a seguinte espera ser pedida', () => {
+      montar(com([DICA_A, DICA_B]));
+      act(() => { doPainel('Pedir uma dica')!.click(); });
+      rerender(com([DICA_B]));
+      expect(dicasNoPainel(), 'a dica seguinte apareceu sem ninguém pedir').toEqual([]);
+      expect(doPainel('Pedir uma dica')).toBeTruthy();
+      rerender([{ id: 't1', titulo: 'Classificar os usos', feita: true, dicas: [DICA_B] }] as never);
+      expect(doPainel('Pedir'), 'tarefa feita não oferece dica').toBeUndefined();
+      desmontar();
+    });
+  });
+
   it('não oferece nada quando a tarefa não trouxe passos', () => {
     montar([{ id: 't1', titulo: 'Fazer alguma coisa', feita: false }]);
     correr(95_000);
