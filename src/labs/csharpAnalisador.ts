@@ -1,5 +1,5 @@
 import type {
-  ArquivoCs, DeclTipo, Metodo, Construtor, Propriedade, Campo, Parametro, TipoEscrito, Expr, Instr, Bloco, Argumento,
+  ArquivoCs, Atributo, DeclTipo, Metodo, Construtor, Propriedade, Campo, Parametro, TipoEscrito, Expr, Instr, Bloco, Argumento,
   Padrao, ParamLambda, Inicializador,
 } from './csharpSintaxe';
 import {
@@ -348,7 +348,10 @@ const PREDEFINIDOS: Record<string, Tipo> = {
   ulong: nom('ulong'), ushort: nom('ushort'), dynamic: DYN,
 };
 
-export function analisarCsharp(arquivos: ArquivoCs[], bibliotecas: ArquivoCs[], principal = 'Program.cs', usingsImplicitos = USINGS_IMPLICITOS_DE_CONSOLE): Analise {
+/** Os `using` que o projeto liga sozinho: uma lista para todos, ou uma por arquivo, quando a pasta tem dois projetos. */
+export type UsingsImplicitos = string[] | ((arquivo: string) => string[]);
+
+export function analisarCsharp(arquivos: ArquivoCs[], bibliotecas: ArquivoCs[], principal = 'Program.cs', usingsImplicitos: UsingsImplicitos = USINGS_IMPLICITOS_DE_CONSOLE): Analise {
   return new Analisador(arquivos, bibliotecas, principal, usingsImplicitos).analisar();
 }
 
@@ -371,7 +374,7 @@ class Analisador implements Hierarquia {
   /** Não alcançável: depois de `return`, `throw`, `break`. */
   morto = false;
   avisouMorto = false;
-  constructor(private arquivos: ArquivoCs[], private bibliotecas: ArquivoCs[], private principal: string, private usingsImplicitos: string[]) {}
+  constructor(private arquivos: ArquivoCs[], private bibliotecas: ArquivoCs[], private principal: string, private usingsImplicitos: UsingsImplicitos) {}
 
   /* ── Hierarquia ── */
 
@@ -387,7 +390,7 @@ class Analisador implements Hierarquia {
 
   erro(ini: number, fim: number, codigo: string, mensagem: string): void {
     if (this.silencio) return;
-    if (this.problemas.some(p => p.arquivo === this.arquivoAtual && p.ini === ini && p.codigo === codigo)) return;
+    if (this.problemas.some(p => p.arquivo === this.arquivoAtual && p.ini === ini && p.codigo === codigo && p.mensagem === mensagem)) return;
     this.problemas.push({ arquivo: this.arquivoAtual, ini, fim, codigo, mensagem });
   }
   aviso(ini: number, fim: number, codigo: string, mensagem: string): void {
@@ -419,10 +422,25 @@ class Analisador implements Hierarquia {
     }
     for (const a of this.arquivos) {
       this.arquivoAtual = a.nome;
+      for (const d of a.tipos) this.conferirAtributosDoTipo(d, a);
+    }
+    /*
+     * Com erro nas declarações — um tipo que não existe num campo, um atributo
+     * que não se acha —, o compilador não chega a conferir o corpo dos
+     * métodos, e não diz nada sobre eles: o `Assert` sem `using Xunit` só
+     * aparece depois que o `[Fact]` se resolve. Os corpos ainda se leem aqui,
+     * calados, para a análise ficar inteira.
+     */
+    const errosDeDeclaracao = this.problemas.length > 0;
+    const silencio = this.silencio;
+    if (errosDeDeclaracao) this.silencio++;
+    for (const a of this.arquivos) {
+      this.arquivoAtual = a.nome;
       if (a.topo.length) this.analisarTopo(a);
       for (const d of a.tipos) this.analisarCorpos(d, a);
     }
-    this.avisosDeCampos();
+    this.silencio = silencio;
+    if (!errosDeDeclaracao) this.avisosDeCampos();
     return {
       problemas: this.problemas, avisos: this.avisos, tipos: this.tipos, extensoes: this.extensoes, tipoDe: this.tipoDe,
       chamadas: this.chamadas, referencias: this.referencias, conversoes: this.conversoes, operacoes: this.operacoes,
@@ -474,10 +492,14 @@ class Analisador implements Hierarquia {
   }
 
   usingsDe(a: ArquivoCs): Set<string> {
-    const r = new Set(a.biblioteca ? [] : this.usingsImplicitos);
+    const implicitos = typeof this.usingsImplicitos === 'function' ? this.usingsImplicitos(a.nome) : this.usingsImplicitos;
+    const r = new Set(a.biblioteca ? [] : implicitos);
     for (const u of a.usings) r.add(u.nome);
-    /* Os `global using` de um arquivo valem para todos. */
-    for (const outro of this.arquivos) for (const u of outro.usings) if (u.global) r.add(u.nome);
+    /* Os `global using` de um arquivo valem para todos os do mesmo projeto. */
+    for (const outro of this.arquivos) {
+      if (this.projetoDe(outro.nome) !== this.projetoDe(a.nome)) continue;
+      for (const u of outro.usings) if (u.global) r.add(u.nome);
+    }
     if (a.namespace) {
       /* O namespace do arquivo e os de cima dele: `Clube.Modelos` enxerga `Clube`. */
       const partes = a.namespace.split('.');
@@ -685,6 +707,7 @@ class Analisador implements Hierarquia {
           }
           return DYN;
         }
+        if (this.escondidoDeOutroProjeto(info, ctx)) this.erro(t.ini, t.ini + t.nome.length, 'CS0122', MSG.CS0122(t.nome));
         return nom(info.nome, args);
       }
     }
@@ -869,6 +892,50 @@ class Analisador implements Hierarquia {
     this.avisouMorto = false;
     this.lista(a.topo, ctx, true);
     this.avisosDeEscopo(this.escopo);
+  }
+
+  /**
+   * O atributo é uma classe: `[Fact]` é o `FactAttribute` do xUnit, e sem o
+   * `using Xunit` ele não se acha — o erro que se vê ao apagar o
+   * `GlobalUsings.cs`, dito duas vezes, como o compilador diz. O atributo que
+   * a biblioteca daqui não declara passa sem conferência: recusar o que o
+   * .NET aceita seria pior do que aceitar o que ele recusa.
+   */
+  conferirAtributos(lista: Atributo[], ctx: Contexto): void {
+    for (const at of lista) {
+      const longo = at.nome.endsWith('Attribute') ? at.nome : `${at.nome}Attribute`;
+      const info = this.acharTipo(longo, ctx) ?? this.acharTipo(at.nome, ctx);
+      if (!info) {
+        if (this.tipos.get(longo)?.biblioteca) {
+          this.erro(at.ini, at.ini + at.nome.length, 'CS0246', MSG.CS0246(longo));
+          if (longo !== at.nome) this.erro(at.ini, at.ini + at.nome.length, 'CS0246', MSG.CS0246(at.nome));
+        }
+        continue;
+      }
+      const fctx = { ...ctx, funcao: this.funcaoVazia() };
+      this.escopo = new Escopo(undefined, true);
+      for (const arg of at.args) {
+        const e = arg.e;
+        if (e.k === 'atrib' && e.op === '=' && e.alvo.k === 'nome') {
+          const membro = info.membros.get(e.alvo.nome);
+          if (membro) this.valorPara(e.e, membro.tipo, fctx, 'argumento');
+          else this.expr(e.e, fctx);
+          continue;
+        }
+        this.expr(e, fctx);
+      }
+    }
+  }
+
+  conferirAtributosDoTipo(d: DeclTipo, a: ArquivoCs): void {
+    const info = this.tipos.get(d.nome);
+    if (!info || info.decl !== d) return;
+    const ctx = this.ctxDeclaracao(a, info);
+    this.conferirAtributos(d.atributos, ctx);
+    for (const m of d.membros) {
+      if (m.k === 'tipo') this.conferirAtributosDoTipo(m, a);
+      else if ('atributos' in m && m.atributos.length) this.conferirAtributos(m.atributos, ctx);
+    }
   }
 
   analisarCorpos(d: DeclTipo, a: ArquivoCs): void {
@@ -1742,7 +1809,37 @@ class Analisador implements Hierarquia {
     });
   }
 
+  /**
+   * O projeto de um arquivo é a pasta de cima: `Clube/Conta.cs` e
+   * `Clube.Testes/ContaTestes.cs` são dois assemblies, e o que não é
+   * `public` num não se vê no outro. O arquivo solto na raiz é um projeto só.
+   */
+  projetoDe(arquivo: string): string {
+    const i = arquivo.indexOf('/');
+    return i > 0 ? arquivo.slice(0, i) : '';
+  }
+
+  /** O tipo se vê de outro projeto: ele e cada tipo que o contém são `public`. */
+  publicoParaFora(info: InfoDeTipo): boolean {
+    if (info.biblioteca) return true;
+    if (!info.decl?.mods.includes('public')) return false;
+    const p = info.nomeCompleto.lastIndexOf('+');
+    if (p < 0) return true;
+    const mae = [...this.tipos.values()].find(x => x.nomeCompleto === info.nomeCompleto.slice(0, p));
+    return !mae || this.publicoParaFora(mae);
+  }
+
+  /** O tipo é de outro projeto e não é público para fora dele: `internal`, que é o padrão de quem não escreve nada. */
+  escondidoDeOutroProjeto(info: InfoDeTipo, ctx: Contexto): boolean {
+    if (info.biblioteca || ctx.arquivo.biblioteca) return false;
+    if (this.projetoDe(info.arquivo) === this.projetoDe(ctx.arquivo.nome)) return false;
+    return !this.publicoParaFora(info);
+  }
+
   acessivel(dono: InfoDeTipo | undefined, acesso: Acesso, ctx: Contexto): boolean {
+    if (dono && !dono.biblioteca && !ctx.arquivo.biblioteca && this.projetoDe(dono.arquivo) !== this.projetoDe(ctx.arquivo.nome)) {
+      if (acesso === 'internal' || this.escondidoDeOutroProjeto(dono, ctx)) return false;
+    }
     if (!dono || acesso === 'public' || acesso === 'internal') return true;
     if (!ctx.tipo) return false;
     if (acesso === 'private') {
@@ -2983,6 +3080,9 @@ class Analisador implements Hierarquia {
         }
       }
       if (expandido) nota += 50;
+      /* O receptor do método de extensão também conta: `db.Membros.Where(...)` vai para o
+         `Queryable`, que recebe `IQueryable`, e não para o `Enumerable`. */
+      if (ext) nota += this.notaDaConversao(ext.t, substituir(m.params[0].tipo, mapa), ext.e);
       const t: Tentativa = { m, mapa, casados, nota, falha, expandido };
       if (falha) melhorFalha ??= t;
       else tentativas.push(t);
@@ -3183,7 +3283,8 @@ class Analisador implements Hierarquia {
     void quem;
     this.resolver(cands, fake as Expr & { k: 'novo' }, ctx, ini, nomeEscrito ?? info.nome, undefined, undefined, true, true);
     const r = this.chamadas.get(fake);
-    if (r && !this.acessivel(info, r.m.acesso, ctx) && !(quem === 'base' && r.m.acesso === 'protected')) {
+    /* O tipo que não se vê já foi dito; o construtor dele não se diz de novo. */
+    if (r && !this.escondidoDeOutroProjeto(info, ctx) && !this.acessivel(info, r.m.acesso, ctx) && !(quem === 'base' && r.m.acesso === 'protected')) {
       this.erro(ini, ini + info.nome.length, 'CS0122', MSG.CS0122(`${info.nome}.${this.sigCurta(r.m)}`));
     }
   }

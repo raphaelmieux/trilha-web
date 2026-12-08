@@ -4,7 +4,7 @@ import { type Tipo, descrever, substituir, ancestrais, nom, NOME_NO_DOTNET, DYN,
 import { Car, Dec, textoDeDouble, formatarNumero } from './csharpValores';
 import {
   Objeto, Colecao, Dicio, Sequencia, Funcao, TuplaCs, Tarefa, EnumValor, Par, DataCs, Grupo, Construtor$, Ref, ExcecaoCs,
-  DoFim, type Valor,
+  DoFim, utc, type Valor,
 } from './csharpObjetos';
 
 export { Objeto, Colecao, Dicio, Sequencia, Funcao, TuplaCs, Tarefa, EnumValor, Par, DataCs, Grupo, Construtor$, Ref, ExcecaoCs };
@@ -233,7 +233,9 @@ export class Executor {
    * própria, depois de ` ---> `, com a pilha dela e o aviso de que ela acabou.
    */
   excecaoComoTexto(obj: Objeto): string {
-    let s = `${obj.tipo.nomeCompleto}: ${this.mensagemDe(obj)}`;
+    /* O `ExternalException` escreve o código de erro dele junto do nome. */
+    const codigo = obj.tipo.nome === 'SqliteException' ? ' (0x80004005)' : '';
+    let s = `${obj.tipo.nomeCompleto}${codigo}: ${this.mensagemDe(obj)}`;
     const inner = obj.campos.get('InnerException');
     if (inner instanceof Objeto) s += `\n ---> ${this.excecaoComoTexto(inner)}\n   --- End of inner exception stack trace ---`;
     if (obj.pilha?.length) s += `\n${obj.pilha.join('\n')}`;
@@ -467,8 +469,15 @@ export class Executor {
   }
 
   /** O que se percorre: lista, vetor, dicionário, texto, sequência do LINQ. */
+  /** Quem sabe percorrer o que o executor não conhece: a consulta do EF Core, que roda o SQL dela. */
+  enumeradores: ((v: Valor) => Valor[] | undefined)[] = [];
+
   enumerar(v: Valor): Valor[] {
     if (v === null || v === undefined) this.lancar('NullReferenceException');
+    for (const f of this.enumeradores) {
+      const r = f(v);
+      if (r) return r;
+    }
     if (v instanceof Colecao) return v.itens;
     if (v instanceof Sequencia) return v.gerar();
     if (v instanceof Dicio) return [...v.mapa.values()].map(x => new Par(x.k, x.v, v.tk, v.tv));
@@ -662,7 +671,7 @@ export class Executor {
         case 'decimal': return new Dec(0n, 0);
         case 'bool': return false;
         case 'char': return new Car(0);
-        case 'DateTime': return new DataCs(Date.UTC(1, 0, 1) - Date.UTC(1, 0, 1) + -62135596800000);
+        case 'DateTime': return new DataCs(utc(1, 0, 1));
       }
       const info = this.analise.tipos.get(t.nome);
       if (info?.tipo === 'enum') return new EnumValor(info, info.valores[0] ?? '0', 0);
@@ -846,7 +855,10 @@ export class Executor {
       } else env.def(p.nome, args[i]);
     });
     const ctx: Ctx = { este: m.estatico ? null : (este as Objeto | null), tipo: m.dono ?? tipoDoDono, env, arquivo: arq, async: m.async };
-    this.pilha.push({ nome: this.nomeDoQuadro(m), arquivo: m.arquivo, ini: decl.ini });
+    /* O método de corpo de expressão (`=> ...`) não tem instrução que mova a linha: o quadro fica na linha da expressão, e não na do atributo em cima dele. */
+    const corpo = decl.corpo as { k?: string; ini?: number } | null;
+    const iniDoQuadro = corpo && corpo.k !== 'bloco' && typeof corpo.ini === 'number' ? corpo.ini : decl.ini;
+    this.pilha.push({ nome: this.nomeDoQuadro(m), arquivo: m.arquivo, ini: iniDoQuadro });
     if (this.pilha.length > 4000) {
       this.pilha.pop();
       throw new RangeError('pilha');
@@ -1184,6 +1196,13 @@ export class Executor {
   }
 
   /* ── Expressões ── */
+
+  /** O valor de uma expressão solta, sem método em volta: o argumento de um atributo, como o `[InlineData(1, 2)]`. */
+  avaliarSolto(e: Expr, arquivo: string): Valor {
+    const a = this.arquivos.get(arquivo);
+    if (!a) throw new Falha(`o arquivo ${arquivo}`);
+    return this.avaliar(e, { este: null, tipo: null, env: new Ambiente(), arquivo: a, async: false });
+  }
 
   avaliar(e: Expr, ctx: Ctx): Valor {
     const v = this.avaliar0(e, ctx);
@@ -1595,6 +1614,7 @@ export class Executor {
       }
     }, t);
     f.lambda = e;
+    f.contexto = ctx;
     return f;
   }
 

@@ -1,6 +1,7 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, beforeAll } from 'vitest';
+import initSqlJs from 'sql.js';
 import { iniciarAspNet, CONFIGURACAO_DO_MODELO } from './aspnetSimulado';
-import { normalizarCorpo, normalizarTerminal, lerPedido, cabecalhosDoCliente, rodarNoAspNet, type ResultadoDoAspNet, type RespostaComparavel } from './aspnetDeVerdade';
+import { normalizarCorpo, normalizarTerminal, lerPedido, cabecalhosDoCliente, rodarNoAspNet, REINICIAR, type ResultadoDoAspNet, type RespostaComparavel } from './aspnetDeVerdade';
 import { dotnetDisponivel } from './csharpDeVerdade';
 import { CASOS_WEB, type CasoWeb } from './casosDoAspNet';
 import { camelCase } from './jsonDoDotnet';
@@ -17,13 +18,30 @@ import { lerMolde, casar, compararEspecificidade } from './rotasDoAspNet';
   a linha, que é o que a lição manda ler.
 */
 
+let SQL: Awaited<ReturnType<typeof initSqlJs>>;
+beforeAll(async () => { SQL = await initSqlJs(); });
+
 /** O caso no simulador, com as mesmas regras de normalização do .NET de verdade. */
 function rodarNoSimulador(c: CasoWeb): ResultadoDoAspNet {
-  const p = iniciarAspNet({ ...CONFIGURACAO_DO_MODELO, ...c.arquivos }, { agora: () => Date.UTC(2026, 11, 8, 9, 0, 0) });
+  /* O disco da pasta do projeto: o banco que um processo grava, o seguinte encontra. */
+  const bancos = {};
+  const subir = () => iniciarAspNet({ ...CONFIGURACAO_DO_MODELO, ...c.arquivos }, { agora: () => Date.UTC(2026, 11, 8, 9, 0, 0), sqlite: SQL as never, bancos });
+  let p = subir();
   const e = p.estado();
   if (!e.compilou) return { erros: (e.erro ?? '').split('\n'), avisos: e.avisos, queda: null, respostas: [], terminal: '' };
   const respostas: RespostaComparavel[] = [];
-  for (const l of e.vivo ? c.pedidos : []) {
+  let saida = '';
+  let caiu = !e.vivo;
+  let erro: string | null = null;
+  for (const l of c.pedidos) {
+    if (caiu) break;
+    if (l === REINICIAR) {
+      p.parar();
+      saida += p.estado().saida;
+      p = subir();
+      if (!p.estado().vivo) { caiu = true; erro = p.estado().erro ?? null; }
+      continue;
+    }
     const { metodo, caminho, corpo } = lerPedido(l);
     const r = p.pedir({ metodo, caminho, porta: 5000, cabecalhos: cabecalhosDoCliente(5000, corpo), corpo });
     if ('falha' in r) { respostas.push({ status: 0, tipo: null, location: null, allow: null, corpo: '(sem resposta)' }); continue; }
@@ -32,13 +50,15 @@ function rodarNoSimulador(c: CasoWeb): ResultadoDoAspNet {
   }
   p.parar();
   const f = p.estado();
+  saida += f.saida;
+  if (caiu && erro === null) erro = f.erro ?? null;
   let queda: string | null = null;
-  if (f.erro && !e.vivo) {
-    const linhas = f.erro.split('\n');
+  if (caiu && erro) {
+    const linhas = erro.split('\n');
     const q = linhas.find(l => /^\s+at .* in .*\.cs:line \d+/.test(l));
     queda = `${linhas[0]}${q ? ` @ ${/([^/\\]+\.cs:line \d+)/.exec(q)![1]}` : ''}`;
   }
-  return { erros: [], avisos: e.avisos, queda, respostas, terminal: normalizarTerminal(f.saida, '/home/desbravador/Clube') };
+  return { erros: [], avisos: e.avisos, queda, respostas, terminal: normalizarTerminal(saida, '/home/desbravador/Clube') };
 }
 
 /** O que o caso espera, com os campos que ele não escreve no valor vazio. */

@@ -1,5 +1,5 @@
 import { lerArquivoCs, ErroDeSintaxe, NaoSuportado, type ArquivoCs } from './csharpSintaxe';
-import { analisarCsharp, type Analise, type Problema } from './csharpAnalisador';
+import { analisarCsharp, type Analise, type Problema, type UsingsImplicitos } from './csharpAnalisador';
 import { Executor, Falha, ExcecaoCs, SemFim, type OpcoesDoExecutor } from './csharpExecucao';
 import { linhaEColuna } from './csharpLexico';
 import { BIBLIOTECAS_CSHARP, USINGS_IMPLICITOS_DE_CONSOLE } from './bibliotecasCsharp';
@@ -51,7 +51,7 @@ export interface Leitura {
 }
 
 /** Lê e confere: o que o `dotnet build` faz antes de gerar qualquer coisa. */
-export function compilarCsharp(pasta: PastaCs, opcoes: { bibliotecas?: Record<string, string>; usings?: string[] } = {}): Leitura {
+export function compilarCsharp(pasta: PastaCs, opcoes: { bibliotecas?: Record<string, string>; usings?: UsingsImplicitos; principal?: string } = {}): Leitura {
   const arquivos: ArquivoCs[] = [];
   const problemas: Problema[] = [];
   for (const [nome, fonte] of Object.entries(pasta)) {
@@ -67,7 +67,7 @@ export function compilarCsharp(pasta: PastaCs, opcoes: { bibliotecas?: Record<st
     }
   }
   if (problemas.length) return { arquivos, problemas, avisos: [], analise: null };
-  const analise = analisarCsharp(arquivos, bibliotecasDoCsharp(opcoes.bibliotecas), 'Program.cs', opcoes.usings ?? USINGS_IMPLICITOS_DE_CONSOLE);
+  const analise = analisarCsharp(arquivos, bibliotecasDoCsharp(opcoes.bibliotecas), opcoes.principal ?? 'Program.cs', opcoes.usings ?? USINGS_IMPLICITOS_DE_CONSOLE);
   return { arquivos, problemas: analise.problemas, avisos: analise.avisos, analise };
 }
 

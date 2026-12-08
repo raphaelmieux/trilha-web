@@ -1,7 +1,7 @@
 import type { InfoDeTipo, MembroInfo } from './csharpAnalisador';
 import { type Tipo, DYN, nom, semAnul } from './csharpTipos';
 import { Car, Dec, textoDeDouble } from './csharpValores';
-import { Objeto, Colecao, Dicio, Sequencia, TuplaCs, EnumValor, DataCs, Par, type Valor } from './csharpObjetos';
+import { Objeto, Colecao, Dicio, Sequencia, TuplaCs, EnumValor, DataCs, Par, utc, type Valor } from './csharpObjetos';
 import type { Executor } from './csharpExecucao';
 
 /**
@@ -484,7 +484,7 @@ class Conversor {
       const m = /^(\d{4})-(\d{2})-(\d{2})(?:T(\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,7}))?)?)?$/.exec(p.texto);
       if (!m) this.falhar(quem, caminho, p, { tipo: 'System.FormatException', mensagem: 'The JSON value is not in a supported DateTime format.' });
       const [, a, me, d, h = '0', mi = '0', se = '0', fr = ''] = m;
-      return new DataCs(Date.UTC(+a, +me - 1, +d, +h, +mi, +se, Math.floor(Number(`0.${fr || '0'}`) * 1000)));
+      return new DataCs(utc(+a, +me - 1, +d, +h, +mi, +se, Math.floor(Number(`0.${fr || '0'}`) * 1000)));
     }
     const info = this.ex.analise.tipos.get(n);
     if (!info || info.biblioteca) throw new Falha(`ler ${this.ex.nomeDotnet(s)} de JSON`);

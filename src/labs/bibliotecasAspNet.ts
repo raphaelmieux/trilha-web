@@ -188,6 +188,98 @@ public static class ServiceProviderServiceExtensions
 }
 `,
 
+  'Microsoft.EntityFrameworkCore': `
+namespace Microsoft.EntityFrameworkCore;
+
+public class DbContext : IDisposable
+{
+    public DbContext(DbContextOptions options);
+    protected DbContext();
+    public DatabaseFacade Database { get; }
+    public virtual int SaveChanges();
+    public virtual Task<int> SaveChangesAsync();
+    public virtual DbSet<TEntity> Set<TEntity>() where TEntity : class;
+    protected virtual void OnConfiguring(DbContextOptionsBuilder optionsBuilder);
+    public virtual void Dispose();
+}
+
+public abstract class DbContextOptions
+{
+}
+
+public class DbContextOptions<TContext> : DbContextOptions where TContext : DbContext
+{
+}
+
+public class DbContextOptionsBuilder
+{
+}
+
+public abstract class DbSet<TEntity> : IQueryable<TEntity> where TEntity : class
+{
+    public virtual void Add(TEntity entity);
+    public virtual void AddRange(params TEntity[] entities);
+    public virtual void Remove(TEntity entity);
+    public virtual void Update(TEntity entity);
+    public virtual TEntity? Find(params object?[] keyValues);
+    public virtual Task<TEntity?> FindAsync(params object?[] keyValues);
+}
+
+public class DatabaseFacade
+{
+    public virtual bool EnsureCreated();
+    public virtual bool EnsureDeleted();
+}
+
+public static class SqliteDbContextOptionsBuilderExtensions
+{
+    public static DbContextOptionsBuilder UseSqlite(this DbContextOptionsBuilder optionsBuilder, string? connectionString);
+}
+
+public static class EntityFrameworkQueryableExtensions
+{
+    public static IQueryable<TEntity> AsNoTracking<TEntity>(this IQueryable<TEntity> source) where TEntity : class;
+    public static Task<List<TSource>> ToListAsync<TSource>(this IQueryable<TSource> source);
+    public static Task<TSource[]> ToArrayAsync<TSource>(this IQueryable<TSource> source);
+    public static Task<TSource?> FirstOrDefaultAsync<TSource>(this IQueryable<TSource> source);
+    public static Task<TSource?> FirstOrDefaultAsync<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static Task<TSource?> SingleOrDefaultAsync<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static Task<bool> AnyAsync<TSource>(this IQueryable<TSource> source);
+    public static Task<bool> AnyAsync<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+    public static Task<int> CountAsync<TSource>(this IQueryable<TSource> source);
+    public static Task<int> CountAsync<TSource>(this IQueryable<TSource> source, Func<TSource, bool> predicate);
+}
+
+public class DbUpdateException : Exception
+{
+    public DbUpdateException(string message);
+}
+
+public class DbUpdateConcurrencyException : DbUpdateException
+{
+    public DbUpdateConcurrencyException(string message);
+}
+`,
+
+  'Microsoft.Data.Sqlite': `
+namespace Microsoft.Data.Sqlite;
+
+public class SqliteException : Exception
+{
+    public SqliteException(string? message, int errorCode);
+    public int SqliteErrorCode { get; }
+}
+`,
+
+  'Microsoft.Extensions.DependencyInjection.EntityFramework': `
+namespace Microsoft.Extensions.DependencyInjection;
+
+public static class EntityFrameworkServiceCollectionExtensions
+{
+    public static IServiceCollection AddDbContext<TContext>(this IServiceCollection serviceCollection, Action<DbContextOptionsBuilder>? optionsAction = null) where TContext : DbContext;
+}
+`,
+
   'Microsoft.Extensions.Logging': `
 namespace Microsoft.Extensions.Logging;
 
