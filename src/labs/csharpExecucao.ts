@@ -41,6 +41,14 @@ class Continua {}
 
 export class SemFim extends Error {}
 
+/**
+ * O `app.Run()`: o programa para de descer e fica esperando pedidos. Sai
+ * pelo topo como uma exceção que ninguém captura, e o servidor a recebe —
+ * as variáveis continuam vivas nas lambdas que as rotas guardaram, e o
+ * `using` do caminho não descarta nada, porque o programa não acabou.
+ */
+export class Ouvindo extends Error {}
+
 /** O que o simulador não sabe fazer rodando: sai marcado como limite, e não como erro do programa. */
 export class Falha extends Error {}
 
@@ -76,6 +84,11 @@ export interface OpcoesDoExecutor {
   /** O relógio do `DateTime.Now`, em milissegundos de parede de Brasília. */
   agora?: () => number;
   aleatorio?: () => number;
+  /**
+   * Corpos a mais, pelo mesmo nome de `NATIVOS`, procurados antes deles: o
+   * servidor da CC-BE002 os entrega para o `MapGet` guardar a rota dele.
+   */
+  nativos?: Record<string, Nativo>;
 }
 
 export class Executor {
@@ -99,6 +112,14 @@ export class Executor {
     this.pasta = opcoes.pasta ?? '/home/desbravador/Clube';
     this.agora = opcoes.agora ?? (() => Date.now() - 3 * 3600_000);
     this.aleatorio = opcoes.aleatorio ?? Math.random;
+    this.extras = opcoes.nativos ?? {};
+  }
+
+  extras: Record<string, Nativo>;
+
+  /** O corpo pelo nome: primeiro os que o hospedeiro entregou, depois os do .NET. */
+  corpoNativo(chave: string): Nativo | undefined {
+    return this.extras[chave] ?? NATIVOS[chave];
   }
 
   passo(): void {
@@ -113,6 +134,7 @@ export class Executor {
     const principal = [...this.arquivos.values()].find(a => a.topo.length) ;
     if (principal) {
       const env = new Ambiente();
+      env.def('args', new Colecao('Array', [], nom('string')));
       const ctx: Ctx = { este: null, tipo: null, env, arquivo: principal, async: false };
       this.pilha.push({ nome: 'Program.<Main>$(String[] args)', arquivo: principal.nome, ini: 0 });
       try {
@@ -203,13 +225,19 @@ export class Executor {
 
   /** `Unhandled exception. System.FormatException: The input string 'abc' was not in a correct format.` */
   textoDaExcecao(obj: Objeto): string {
-    const linhas = [`Unhandled exception. ${obj.tipo.nomeCompleto}: ${this.mensagemDe(obj)}`];
-    let inner = obj.campos.get('InnerException');
-    while (inner instanceof Objeto) {
-      linhas[0] += ` ---> ${inner.tipo.nomeCompleto}: ${this.mensagemDe(inner)}`;
-      inner = inner.campos.get('InnerException');
-    }
-    return [...linhas, ...(obj.pilha ?? [])].join('\n');
+    return `Unhandled exception. ${this.excecaoComoTexto(obj)}`;
+  }
+
+  /**
+   * O `ToString()` da exceção, como o .NET o monta: a de dentro numa linha
+   * própria, depois de ` ---> `, com a pilha dela e o aviso de que ela acabou.
+   */
+  excecaoComoTexto(obj: Objeto): string {
+    let s = `${obj.tipo.nomeCompleto}: ${this.mensagemDe(obj)}`;
+    const inner = obj.campos.get('InnerException');
+    if (inner instanceof Objeto) s += `\n ---> ${this.excecaoComoTexto(inner)}\n   --- End of inner exception stack trace ---`;
+    if (obj.pilha?.length) s += `\n${obj.pilha.join('\n')}`;
+    return s;
   }
 
   /* ── Texto dos valores ── */
@@ -706,7 +734,7 @@ export class Executor {
   /* ── Nativos ── */
 
   temNativo(dono: InfoDeTipo, nome: string, sufixo: string): boolean {
-    for (const nivel of this.cadeia(dono)) if (NATIVOS[`${nivel.nome}.${nome}${sufixo ? '.' + sufixo : ''}`]) return true;
+    for (const nivel of this.cadeia(dono)) if (this.corpoNativo(`${nivel.nome}.${nome}${sufixo ? '.' + sufixo : ''}`)) return true;
     return false;
   }
 
@@ -735,11 +763,11 @@ export class Executor {
   nativo(dono: InfoDeTipo, nome: string, sufixo = '', este?: Valor): Nativo {
     const doValor = este === undefined ? undefined : this.donoDoValor(este);
     if (doValor) {
-      const f = NATIVOS[`${doValor.nome}.${nome}${sufixo ? '.' + sufixo : ''}`];
+      const f = this.corpoNativo(`${doValor.nome}.${nome}${sufixo ? '.' + sufixo : ''}`);
       if (f) return f;
     }
     for (const nivel of this.cadeia(dono)) {
-      const f = NATIVOS[`${nivel.nome}.${nome}${sufixo ? '.' + sufixo : ''}`];
+      const f = this.corpoNativo(`${nivel.nome}.${nome}${sufixo ? '.' + sufixo : ''}`);
       if (f) return f;
     }
     if (nome === 'GetType' || nome === 'GetHashCode' || nome === 'Equals' || nome === 'ToString') {
@@ -954,7 +982,34 @@ export class Executor {
       const mi = this.analise.funcoesLocais.get(i.f);
       if (mi) this.fechamentos.set(mi, env);
     }
-    for (const i of corpo) this.instrucao(i, c);
+    /* `using var x = ...;`: o `Dispose` roda no fim do bloco, na ordem inversa. */
+    const usados: Valor[] = [];
+    let ouvindo = false;
+    try {
+      for (const i of corpo) {
+        this.instrucao(i, c);
+        if (i.k === 'var' && i.using) for (const d of i.decl) usados.push(env.vars.get(d.nome)?.v);
+      }
+    } catch (e) {
+      ouvindo = e instanceof Ouvindo;
+      throw e;
+    } finally {
+      if (!ouvindo) this.descartar(usados);
+    }
+  }
+
+  /** Chama o `Dispose` de cada recurso, do último para o primeiro, como o `using` do C#. */
+  descartar(recursos: Valor[]): void {
+    for (const v of [...recursos].reverse()) {
+      if (!(v instanceof Objeto)) continue;
+      if (v.tipo.biblioteca) {
+        const f = this.corpoNativo(`${v.tipo.nome}.Dispose`);
+        if (f) f(this, v, [], { m: null, tipos: [] });
+        continue;
+      }
+      const m = this.acharVirtual(v.tipo, 'Dispose', 0);
+      if (m) this.chamarMetodo(m, v, [], v.tipo);
+    }
   }
 
   marcar(ini: number): void {
@@ -1089,8 +1144,20 @@ export class Executor {
       }
       case 'using': {
         const env = new Ambiente(ctx.env);
-        this.instrucao(i.recurso, { ...ctx, env });
-        this.instrucao(i.corpo, { ...ctx, env });
+        let recursos: Valor[];
+        if (i.recurso.k === 'var') {
+          this.instrucao(i.recurso, { ...ctx, env });
+          recursos = i.recurso.decl.map(d => env.vars.get(d.nome)?.v);
+        } else recursos = [this.avaliar((i.recurso as Instr & { k: 'expr' }).e, { ...ctx, env })];
+        let ouvindo = false;
+        try {
+          this.instrucao(i.corpo, { ...ctx, env });
+        } catch (e) {
+          ouvindo = e instanceof Ouvindo;
+          throw e;
+        } finally {
+          if (!ouvindo) this.descartar(recursos);
+        }
         return;
       }
     }
@@ -1167,6 +1234,14 @@ export class Executor {
       case 'chamada': return this.chamada(e, ctx);
       case 'indice': return this.lerIndice(e, ctx);
       case 'novo': return this.novo(e, ctx);
+      case 'with': {
+        const o = this.avaliar(e.e, ctx);
+        if (!(o instanceof Objeto)) throw new Falha('o with deste valor');
+        const copia = new Objeto(o.tipo, o.args);
+        for (const [k, v] of o.campos) copia.campos.set(k, v);
+        this.inicializar(copia, e.init, ctx, nom(o.tipo.nome, o.args));
+        return copia;
+      }
       case 'novoVetor': {
         const t = this.analise.tipoDe.get(e);
         const el = t && t.k === 'vetor' ? t.t : DYN;
@@ -1177,7 +1252,11 @@ export class Executor {
       }
       case 'anonimo': {
         const o = new Objeto(this.anonimo());
-        for (const c of e.campos) o.campos.set(c.nome, this.avaliar(c.e, ctx));
+        o.tiposDosCampos = new Map();
+        for (const c of e.campos) {
+          o.campos.set(c.nome, this.avaliar(c.e, ctx));
+          o.tiposDosCampos.set(c.nome, this.analise.tipoDe.get(c.e) ?? DYN);
+        }
         return o;
       }
       case 'colecao': {
@@ -1344,6 +1423,10 @@ export class Executor {
       if (!x) this.lancar('KeyNotFoundException', `The given key '${this.texto(i, alvo.tk)}' was not present in the dictionary.`);
       return x.v;
     }
+    if (alvo instanceof Objeto && alvo.tipo.biblioteca) {
+      const f = this.corpoNativo(`${alvo.tipo.nome}.this.get`);
+      if (f) return f(this, alvo, [i], { m: null, tipos: [] });
+    }
     if (alvo instanceof Objeto) {
       const ix = this.cadeia(alvo.tipo).flatMap(t => t.indexadores)[0];
       const decl = ix?.decl;
@@ -1499,9 +1582,9 @@ export class Executor {
 
   criarLambda(e: Expr & { k: 'lambda' }, ctx: Ctx): Funcao {
     const t = this.analise.tipoDe.get(e) ?? DYN;
-    return new Funcao(args => {
+    const f = new Funcao(args => {
       const env = new Ambiente(ctx.env);
-      e.params.forEach((p, i) => env.def(p.nome, args[i]));
+      e.params.forEach((p, i) => env.def(p.nome, args[i] === undefined && p.padrao ? this.avaliar(p.padrao, ctx) : args[i]));
       const c = { ...ctx, env, async: e.async };
       try {
         const r = e.corpo.k === 'bloco' ? this.rodarCorpo(e.corpo, c) : this.avaliar(e.corpo, c);
@@ -1511,6 +1594,8 @@ export class Executor {
         throw err;
       }
     }, t);
+    f.lambda = e;
+    return f;
   }
 
   /* ── Padrões ── */
