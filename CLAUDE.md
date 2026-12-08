@@ -5799,6 +5799,57 @@ borda dele. O grupo entra inteiro ou não entra, e a guia do examinador fica
 de fora, como no Ctrl+A. No dedo o arrasto rola a mesa, o navegador cancela o
 ponteiro e o laço some sem escolher nada.
 
+**Os três programas de criação mostram o programa inteiro.** O editor de
+design nasceu com cinco menus, o de foto com seis ferramentas e o diagramador
+com três, e quem saía dali e abria o programa do clube achava dez menus de
+trinta itens e uma coluna de vinte ferramentas que nunca tinha visto. É a
+decisão das faixas do Office, trazida para o design: os menus inteiros e a
+coluna de ferramentas de cada um moram em `menusDeCriacao.ts`, que é dado, e
+as peças que os desenham — barra de menus, coluna de ferramentas com as cores
+de preenchimento e traço embaixo, aba do documento e réguas — em
+`suiteDeCriacao.tsx`, uma vez para os três. A janela entrega os comandos dela
+**por rótulo**: o item que casa age, no lugar em que o programa o põe; o que
+não casa avisa que existe no programa de verdade e não faz parte do exercício.
+O que a janela tem e a lista não traz (os SVG para reabrir) entra logo depois
+do último comando que casou, e nunca some.
+
+Isso inverteu a regra da presença do setter **nos menus**: sem `aoExportar`, o
+Exportar continua no menu Arquivo e avisa, em vez de o menu sumir. A regra
+continua valendo para o que só faz sentido com o laboratório por trás — a
+alça de preenchimento, a caixa de pesquisa do Explorador. Três decisões erram
+calado se invertidas:
+
+- **atalho só se escreve no item que funciona.** O dado traz os atalhos do
+  programa de verdade, e a barra só os mostra no item que a janela faz agir:
+  "Ctrl+N" ao lado de Novo abriria uma janela do navegador. Foi assim que o
+  Shift+Ctrl+I de Inverter seleção apareceu escrito no editor de foto sem
+  nada no teclado — hoje ele inverte;
+- **o rótulo não se repete no mesmo menu**, senão o comando casa com o item
+  errado. `suiteDeCriacao.test.tsx` confere;
+- **a cor e a régua não são da janela.** As peças `cr-` leem a cor de
+  destaque de `--cr-acento`, que cada janela declara, e a coluna vira fileira
+  no celular por uma regra **na folha de cada janela**, dentro do corte de
+  largura dela: os três cortam em larguras diferentes, e uma regra só viraria
+  fileira dentro de uma janela ainda em colunas.
+
+A régua é presa à prancha e começa no zero dela; no diagramador, a sangria
+sai com número negativo, como nos programas de verdade. Ela não recebe
+clique, senão engoliria o laço de quem começa a arrastar rente à borda, e
+Ctrl+R a liga e desliga — o programa toma o atalho antes de o navegador
+recarregar a página. O menu do editor de foto passou a se chamar
+**Selecionar**, que é o nome nos programas de foto em português.
+
+**A fonte se escolhe vendo a fonte.** A lista de famílias era um `<select>`,
+e o `<select>` nativo escreve toda opção na letra do sistema: "Georgia —
+serifada" e "Impact — decorativa" saíam iguais, e quem escolhia escolhia pelo
+nome — o contrário do que a lição de tipografia pede. `SeletorDeFonte` desenha
+cada nome na própria fonte, agrupado pela classificação (que deixou de ser
+sufixo e virou o título do grupo), com uma prévia em cima: o texto que está
+selecionado na prancha, escrito na fonte sob o ponteiro, sem mudar nada até o
+clique. É um combobox: abre na seta, a caixa de procurar acha por nome e por
+classificação, as setas andam, Enter escolhe e Esc fecha devolvendo o foco. As
+contas moram em `listaDeFontes.ts`.
+
 **A CC-DG002 desenha forma nova, e o editor ganhou o vetor de verdade.** A
 CC-DG001 arruma peças que chegam prontas; esta desenha. As ferramentas entraram
 na janela compartilhada, e não num segundo editor — a caneta, a edição de nós,
@@ -7026,6 +7077,38 @@ manifesto no projeto, a linha de `POST_NOTIFICATIONS` que falta devolve
 `main` assíncrono, que espera o plugin antes do `runApp`, monta a tela quando
 o `runApp` chega.
 
+**A CC-MB005 é um aplicativo, e a pessoa escolhe em que plataforma.** O
+requisito diz "construir um aplicativo", e não em qual; o dono da plataforma
+decidiu que cada um faz o seu em Flutter, em Kotlin ou em Swift. As Saídas do
+clube — os feriados da BrasilAPI, a anotação de cada um, o aviso e o tablet —
+existem nas três (`saidasDoClubeFlutter.ts`, `saidasDoClubeAndroid.ts`,
+`saidasDoClubeIos.ts`), etapa por etapa, e as tarefas são escritas **uma vez**:
+elas falam com `AppDoProjeto`, que cada simulador atende do jeito dele, e cada
+tarefa leva o passo a passo das três. Três listas de tarefas divergiriam no
+primeiro ajuste. A escolha fica no navegador, por conta: perdê-la só faz a
+pergunta voltar.
+
+**Quatro das dez lições não acontecem dentro do app, e mesmo assim são da
+plataforma escolhida.** A proposta e o teste de uso são caderno
+(`projetoDeAplicativo.ts`), iguais para as três. As versões abrem o terminal da
+CC003 no repositório da plataforma (`repositorioDasSaidas.ts`): a história é o
+texto de cada etapa das lições, quinze commits em quatro dias, e cinco mudanças
+de um assunto cada no quinto — a conta da agenda da CC-FE007. O README de um
+aplicativo é cobrado pelo que o repositório pede, e não por uma lista escrita
+à mão: as permissões saem das linhas `uses-permission` do manifesto, ou do
+pedido de notificação no Swift (`permissoesDoApp`). E a instalação tem de trazer
+o passo de permitir apps desconhecidos, porque é ali que quem recebe trava.
+
+**O instalável vai ao celular de outra pessoa, e o que se confere é o celular
+dela.** `instalavelDoApp.ts` tem o computador de um lado e o celular da Ana do
+outro, e três armadilhas que acontecem de verdade: o APK da semana passada
+na pasta de saída, com o mesmo nome do novo; o App Bundle, que o assistente do
+Android Studio propõe primeiro e o celular não abre; e o convite do TestFlight
+mandado antes de o build novo sair do processamento, que instala o velho. O app
+que abre no celular da Ana é o simulador das lições na etapa do arquivo
+instalado (`hospedeiroDoProjeto`), e é tocando num feriado sem o botão Avisar
+que se descobre que ele era o velho.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7479,6 +7562,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDoProjeto.test.tsx` | lição com metas em dois programas sem caminho entre eles |
 | `src/components/LaboratorioDoProjeto.test.tsx` | transferência pendurada na linha do dono, onde o seletor a descarta |
 | `src/labs/classesDoPrograma.test.ts` | classe de programa imitado usada na tela e definida em folha nenhuma |
+| `src/labs/suiteDeCriacao.test.tsx` | programa de criação com menu ou coluna de ferramentas magra, item que não age sem avisar, atalho escrito em item que não funciona, ou rótulo repetido no mesmo menu |
+| `src/labs/suiteDeCriacao.test.tsx` | lista de fontes que não desenha cada nome na própria fonte, prévia que muda a escolhida, ou que não se usa pelo teclado |
 | `src/labs/edicao.test.ts` | Enter no começo que muda o id do parágrafo de texto, ou negrito desligado que deixa formatação direta |
 | `src/labs/edicao.test.ts` | campo apagado letra por letra, ou controle de alterações que tira o texto em vez de riscar |
 | `src/components/LaboratorioDaCircular.test.tsx` | circular que volta a precisar de botão que o Word não tem, ou fonte do documento vazando para a janela |
@@ -7646,6 +7731,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/appAndroid.test.ts` | rede chamada da thread da tela sem derrubar o app, `delay` que congela, `LaunchedEffect` que sobrevive à rotação, ou notificação que aparece sem licença |
 | `src/labs/appFlutter.test.ts` | licença perguntada de novo depois de negada para sempre, manifesto sem a linha que não nega, ou tablet estreito |
 | `src/labs/kotlinSimulado.test.ts` | função suspensa chamada de onde o `kotlinc` recusa, ou `suspend fun main` que escreve diferente da JVM |
+| `src/labs/repositorioDasSaidas.test.ts` | git add . das cinco mudanças chegando a vinte commits, README de app sem o passo de apps desconhecidos ou o TestFlight, ou permissão do manifesto sem dizer para que serve |
+| `src/labs/projetoDeAplicativo.test.ts` | proposta aprovada com tela que recebe de ninguém ou permissão sem motivo, programar antes da aprovação, ou teste de uso feito por quem ajudou a programar |
+| `src/labs/instalavelDoApp.test.ts` | APK da semana passada, App Bundle ou build do TestFlight ainda em processamento chegando ao celular da Ana como se fosse o de agora |
+| `src/components/LaboratorioDoInstalavel.test.tsx` | instalável impossível de levar ao celular da Ana pelos botões, ou app aberto nele que não é o da etapa instalada |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

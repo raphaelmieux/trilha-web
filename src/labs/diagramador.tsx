@@ -1,12 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
-import { Image as IconeDeImagem, MousePointer2, Redo2, Type, Undo2 } from 'lucide-react';
+import { Redo2, Undo2 } from 'lucide-react';
 import {
   PONTO_EM_MM, PPI_DE_IMPRESSAO, SANGRIA_DA_GRAFICA, cabecalhoDaPagina, colunasDa, efetivo, estiloDe,
   exportarPdf, fluxo, guiasVerticais, imagemDe, margensDa, numeroDaPagina, ppiEfetivo, temFormatacaoDireta,
   type Documento, type Malha, type OpcoesDoPdf, type Papel, type Pdf, type QuadroDeImagem, type QuadroDeTexto, type TextoSolto,
 } from './diagramacao';
 import { FAMILIAS, provaDeImpressao } from './design';
+import { naoFazParteDaCriacao } from './menusDeCriacao';
+import {
+  AbaDoDocumento, BarraDeMenusDeCriacao, CSS_DA_SUITE_DE_CRIACAO, PaletaDeFerramentas, Regua,
+  type EntradaDaJanela, type FerramentaDaJanela,
+} from './suiteDeCriacao';
 
 /**
  * A janela do programa de diagramação.
@@ -30,7 +35,7 @@ import { FAMILIAS, provaDeImpressao } from './design';
 
 /* Comentário dentro deste template não leva crase: fecha a string. */
 export const CSS_DO_DIAGRAMADOR = `
-.dg-janela { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #2A2B30; color: #E4E4E7; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; }
+.dg-janela { flex: 1; min-height: 0; display: flex; flex-direction: column; background: #2A2B30; color: #E4E4E7; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px; --cr-acento: #C2185B; --cr-fundo: #26272B; --cr-borda: #3A3B41; }
 .dg-titulo { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #1E1F23; border-bottom: 1px solid #3A3B41; }
 .dg-titulo-app { font-weight: 600; color: #FFFFFF; }
 .dg-titulo-arquivo { color: #C4C5CA; }
@@ -39,11 +44,17 @@ export const CSS_DO_DIAGRAMADOR = `
 .dg-menu-ancora { position: relative; }
 .dg-menu-botao { padding: 4px 8px; border-radius: 4px; color: #E4E4E7; background: transparent; }
 .dg-menu-botao:hover, .dg-menu-botao[aria-expanded="true"] { background: #3A3B41; }
-.dg-menu { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 220px; padding: 4px; background: #33343A; border: 1px solid #4A4B52; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+.dg-menu { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 240px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #33343A; border: 1px solid #4A4B52; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
 .dg-menu-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border-radius: 4px; text-align: left; color: #E4E4E7; background: transparent; }
 .dg-menu-item:hover { background: #C2185B; color: #FFFFFF; }
 .dg-menu-item[aria-checked="true"]::before { content: '✓'; margin-right: 6px; }
-.dg-ferramentas { display: flex; gap: 4px; align-items: center; padding: 4px 8px; background: #26272B; border-bottom: 1px solid #3A3B41; flex-wrap: wrap; }
+.dg-menu-atalho { color: #A1A1AA; }
+.dg-menu-item:hover .dg-menu-atalho { color: #FFFFFF; }
+.dg-menu-divisoria { height: 1px; margin: 4px 2px; background: #4A4B52; }
+.dg-menu-rotulo { padding: 6px 10px 2px; font-size: 10.5px; color: #A1A1AA; text-transform: uppercase; letter-spacing: .05em; }
+.dg-controle-nome { font-weight: 600; color: #FFFFFF; padding: 0 4px; }
+.dg-centro { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.dg-ferramentas { display: flex; gap: 8px; align-items: center; min-height: 32px; padding: 3px 8px; background: #26272B; border-bottom: 1px solid #3A3B41; flex-wrap: wrap; }
 .dg-bt { display: inline-flex; align-items: center; justify-content: center; gap: 4px; min-width: 30px; height: 30px; padding: 0 6px; border-radius: 5px; color: #D4D4D8; background: transparent; }
 .dg-bt:hover { background: #3A3B41; }
 .dg-bt[aria-pressed="true"] { background: #C2185B; color: #FFFFFF; }
@@ -104,11 +115,18 @@ export const CSS_DO_DIAGRAMADOR = `
   .dg-corpo { flex-direction: column; overflow-y: auto; }
   .dg-esquerda { width: auto; flex: none; flex-direction: row; overflow-x: auto; border-right: none; border-bottom: 1px solid #3A3B41; }
   .dg-pagina-item { flex: none; }
-  .dg-mesa { flex: none; height: 62vh; min-height: 320px; padding: 14px; }
+  .dg-corpo > .cr-paleta { order: -3; }
+  .dg-corpo > .cr-paleta { width: auto; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; border-right: none; border-bottom: 1px solid #3A3B41; }
+  .dg-corpo .cr-paleta-divisoria { flex-basis: auto; width: 1px; height: auto; margin: 2px 3px; }
+  .dg-corpo .cr-ferramenta { flex: none; }
+  .dg-corpo .cr-cores { display: none; }
+  .dg-centro { flex: none; }
+  .dg-mesa { flex: none; height: 62vh; min-height: 320px; padding: 22px; }
   .dg-direita { width: auto; flex: none; border-left: none; border-top: 1px solid #3A3B41; overflow: visible; }
   .dg-materia-linha { grid-template-columns: 1fr; }
   .dg-fundo-do-dialogo { align-items: flex-start; padding-top: 24px; }
 }
+${CSS_DA_SUITE_DE_CRIACAO}
 `;
 
 /** Pixels por milímetro na tela: A5 sai com 385 de largura. */
@@ -142,10 +160,10 @@ function encaixar(inicio: number, tamanho: number, alvos: number[]): number {
 type Selecao = { tipo: 'texto' | 'imagem' | 'solto'; id: string } | null;
 type Ferramenta = 'selecionar' | 'texto' | 'imagem';
 type Dialogo = null | 'margens' | 'documento' | 'mestre' | 'pdf' | 'materia';
-type Menu = null | 'arquivo' | 'editar' | 'layout' | 'texto' | 'paginas' | 'exibir';
+type Menu = string | null;
 
-const NOME_DO_MENU: Record<Exclude<Menu, null>, string> = {
-  arquivo: 'Arquivo', editar: 'Editar', layout: 'Layout', texto: 'Texto', paginas: 'Páginas', exibir: 'Exibir',
+const NOME_DA_FERRAMENTA: Record<Ferramenta, string> = {
+  selecionar: 'Selecionar', texto: 'Quadro de texto', imagem: 'Quadro de imagem',
 };
 
 const arredonda = (v: number) => Math.round(v * 100) / 100;
@@ -174,7 +192,7 @@ export interface PropsDoDiagramador {
   paginaInicial?: number;
   aoVer?: (chave: string) => void;
   aoAvisar?: (texto: string) => void;
-  /** Exportar PDF só existe quando o laboratório recebe o arquivo. */
+  /** Exportar PDF só age quando o laboratório recebe o arquivo; sem ele, avisa. */
   aoExportar?: (pdf: Pdf) => void;
 }
 
@@ -187,6 +205,7 @@ export function Diagramador({ documento: d, mudar, paginaInicial = 0, aoVer, aoA
   const [menu, setMenu] = useState<Menu>(null);
   const [prova, setProva] = useState(false);
   const [guias, setGuias] = useState(true);
+  const [reguas, setReguas] = useState(true);
   const [desfazer, setDesfazer] = useState<Documento[]>([]);
   const [refazer, setRefazer] = useState<Documento[]>([]);
   const papelRef = useRef<HTMLDivElement>(null);
@@ -269,6 +288,8 @@ export function Diagramador({ documento: d, mudar, paginaInicial = 0, aoVer, aoA
     const ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) avancar(); else voltar(); return; }
     if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); avancar(); return; }
+    /* Ctrl+R recarrega a página no navegador: o programa o toma antes. */
+    if (ctrl && e.key.toLowerCase() === 'r') { e.preventDefault(); setReguas(v => !v); return; }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); excluir(); return; }
     if (e.key === 'Escape') { setSelecao(null); setMenu(null); setDialogo(null); }
   };
@@ -328,12 +349,37 @@ export function Diagramador({ documento: d, mudar, paginaInicial = 0, aoVer, aoA
     if (a?.moveu) { setDesfazer(h => [...h.slice(-49), a.antes]); setRefazer([]); }
   };
 
-  const item = (rotulo: string, acao: () => void, atalho?: string, marcado?: boolean) => (
-    <button key={rotulo} type="button" role="menuitem" className="dg-menu-item" aria-checked={marcado}
-      onClick={() => { setMenu(null); acao(); }}>
-      <span>{rotulo}</span>{atalho && <span style={{ color: '#A1A1AA' }}>{atalho}</span>}
-    </button>
-  );
+  const avisar = (t: string) => avisos.current.aoAvisar?.(t);
+  const irPara = (i: number) => { setPagina(Math.max(0, Math.min(d.paginas.length - 1, i))); setSelecao(null); };
+
+  /* O que a janela faz funcionar, por menu. O resto vem de menusDeCriacao.ts. */
+  const comandosDoMenu: Record<string, EntradaDaJanela[]> = {
+    arquivo: [
+      ...(aoExportar ? [{ rotulo: 'Exportar PDF…', acao: () => setDialogo('pdf') }] : []),
+      { rotulo: 'Configurar documento…', acao: () => setDialogo('documento') },
+    ],
+    editar: [
+      { rotulo: 'Desfazer', acao: voltar }, { rotulo: 'Refazer', acao: avancar }, { rotulo: 'Excluir', acao: excluir },
+      { rotulo: 'Desmarcar tudo', acao: () => setSelecao(null) },
+    ],
+    layout: [
+      { rotulo: 'Margens e colunas…', acao: () => setDialogo('margens') },
+      { rotulo: 'Primeira página', acao: () => irPara(0) },
+      { rotulo: 'Página anterior', acao: () => irPara(pagina - 1) },
+      { rotulo: 'Próxima página', acao: () => irPara(pagina + 1) },
+      { rotulo: 'Última página', acao: () => irPara(d.paginas.length - 1) },
+    ],
+    texto: [{ rotulo: 'Editar matéria…', acao: () => setDialogo('materia') }],
+    paginas: [{ rotulo: 'Página-mestre A…', acao: () => setDialogo('mestre') }],
+    exibir: [
+      { rotulo: 'Prova de cores (CMYK)', acao: () => setProva(v => !v), marcado: prova },
+      { rotulo: 'Réguas', acao: () => setReguas(v => !v), marcado: reguas },
+      { rotulo: 'Mostrar guias', acao: () => setGuias(v => !v), marcado: guias },
+    ],
+  };
+  const ferramentas: Record<string, FerramentaDaJanela> = Object.fromEntries(([
+    ['Selecionar (V)', 'selecionar'], ['Quadro de texto (T)', 'texto'], ['Quadro de imagem (F)', 'imagem'],
+  ] as [string, Ferramenta][]).map(([rotulo, f]) => [rotulo, { ativo: ferramenta === f, acao: () => setFerramenta(f) }]));
 
   /* ── O que se desenha ── */
 
@@ -373,40 +419,11 @@ export function Diagramador({ documento: d, mudar, paginaInicial = 0, aoVer, aoA
         </span>
       </div>
 
-      <div className="dg-menus" role="menubar">
-        {(Object.keys(NOME_DO_MENU) as Exclude<Menu, null>[]).map(mm => (
-          <div key={mm} className="dg-menu-ancora">
-            <button type="button" className="dg-menu-botao" aria-haspopup="menu" aria-expanded={menu === mm} onClick={() => setMenu(menu === mm ? null : mm)}>
-              {NOME_DO_MENU[mm]}
-            </button>
-            {menu === mm && (
-              <div className="dg-menu" role="menu">
-                {mm === 'arquivo' && <>
-                  {item('Configurar documento…', () => setDialogo('documento'))}
-                  {aoExportar && item('Exportar PDF…', () => setDialogo('pdf'))}
-                </>}
-                {mm === 'editar' && <>
-                  {item('Desfazer', voltar, 'Ctrl+Z')}
-                  {item('Refazer', avancar, 'Ctrl+Y')}
-                  {item('Excluir', excluir, 'Del')}
-                </>}
-                {mm === 'layout' && item('Margens e colunas…', () => setDialogo('margens'))}
-                {mm === 'texto' && item('Editar matéria…', () => setDialogo('materia'))}
-                {mm === 'paginas' && item('Página-mestre A…', () => setDialogo('mestre'))}
-                {mm === 'exibir' && <>
-                  {item('Prova de cores (CMYK)', () => setProva(v => !v), undefined, prova)}
-                  {item('Mostrar guias', () => setGuias(v => !v), undefined, guias)}
-                </>}
-              </div>
-            )}
-          </div>
-        ))}
-      </div>
+      <BarraDeMenusDeCriacao programa="diagramacao" prefixo="dg" aberto={menu} aoAbrir={setMenu}
+        comandos={comandosDoMenu} aoAvisar={avisar} />
 
-      <div className="dg-ferramentas" role="toolbar" aria-label="Ferramentas">
-        <button type="button" className="dg-bt" aria-label="Selecionar (V)" aria-pressed={ferramenta === 'selecionar'} onClick={() => setFerramenta('selecionar')}><MousePointer2 className="w-4 h-4" /></button>
-        <button type="button" className="dg-bt" aria-label="Quadro de texto (T)" aria-pressed={ferramenta === 'texto'} onClick={() => setFerramenta('texto')}><Type className="w-4 h-4" /></button>
-        <button type="button" className="dg-bt" aria-label="Quadro de imagem (F)" aria-pressed={ferramenta === 'imagem'} onClick={() => setFerramenta('imagem')}><IconeDeImagem className="w-4 h-4" /></button>
+      <div className="dg-ferramentas" role="toolbar" aria-label="Controle">
+        <span className="dg-controle-nome">{NOME_DA_FERRAMENTA[ferramenta]}</span>
         {ferramenta === 'imagem' && (
           <select className="dg-entrada" style={{ width: 'auto' }} aria-label="Imagem a pôr" value={imagemNova} onChange={e => setImagemNova(e.target.value)}>
             {d.biblioteca.map(i => <option key={i.id} value={i.id}>{i.nome}</option>)}
@@ -416,6 +433,13 @@ export function Diagramador({ documento: d, mudar, paginaInicial = 0, aoVer, aoA
       </div>
 
       <div className="dg-corpo">
+        <PaletaDeFerramentas programa="diagramacao" ferramentas={ferramentas} aoAvisar={avisar}
+          cores={<>
+            <button type="button" className="cr-cor-frente" aria-label="Amostra do preenchimento" title="Preenchimento: papel"
+              style={{ background: '#FFFFFF' }} onClick={() => avisar(naoFazParteDaCriacao('diagramacao', 'Trocar o preenchimento pela coluna de ferramentas'))} />
+            <button type="button" className="cr-cor-fundo cr-cor-traco cr-cor-vazia" aria-label="Amostra do traço" title="Traço: nenhum"
+              onClick={() => avisar(naoFazParteDaCriacao('diagramacao', 'Trocar o traço pela coluna de ferramentas'))} />
+          </>} />
         <div className="dg-esquerda" aria-label="Páginas">
           {d.paginas.map((pg, i) => (
             <div key={pg.id} className="dg-pagina-item" aria-current={i === pagina}>
@@ -438,10 +462,17 @@ export function Diagramador({ documento: d, mudar, paginaInicial = 0, aoVer, aoA
             corpo da página, e o Delete e o Ctrl+Z de quem acabou de escolher
             um quadro não chegavam à janela — "exclua o quadro do clipart"
             não fazia nada pelo teclado. */}
+        <div className="dg-centro">
+        <AbaDoDocumento programa="diagramacao" nome={d.nome} aoAvisar={avisar}
+          detalhe={`100%${prova ? ' [Prova de cores]' : ''}`} />
         <div className="dg-mesa" aria-label="Mesa de montagem" tabIndex={0} ref={mesaRef}
           onPointerDownCapture={() => mesaRef.current?.focus({ preventScroll: true })}
           onPointerMove={arrastar} onPointerUp={soltarArraste} onPointerCancel={soltarArraste}>
           <div className="dg-papel-externo" style={{ width: W + 2 * S, height: H + 2 * S }}>
+            {reguas && <>
+              <Regua orientacao="h" inicio={-d.sangria} fim={d.formato.largura + d.sangria} escala={ESCALA} />
+              <Regua orientacao="v" inicio={-d.sangria} fim={d.formato.altura + d.sangria} escala={ESCALA} />
+            </>}
             {d.sangria > 0 && <div className="dg-sangria" style={{ left: 0, top: 0, width: W + 2 * S, height: H + 2 * S }} aria-hidden="true" />}
             <div ref={papelRef} className="dg-papel" aria-label={`Página ${pagina + 1}`} style={{ left: S, top: S, width: W, height: H }}
               onPointerDown={criar}>
@@ -490,6 +521,8 @@ export function Diagramador({ documento: d, mudar, paginaInicial = 0, aoVer, aoA
               {numero && <div className="dg-mestre" aria-label="Número da página" style={{ left: (d.formato.largura / 2) * ESCALA, top: (d.formato.altura - m.base + 6) * ESCALA }}>{numero}</div>}
             </div>
           </div>
+        </div>
+
         </div>
 
         <div className="dg-direita">

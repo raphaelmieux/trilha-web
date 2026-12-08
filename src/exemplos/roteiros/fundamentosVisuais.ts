@@ -4,8 +4,8 @@ import type { Acao, Roteiro } from '../roteiros';
 
 const V = 'CC-DG001';
 const obj = (id: string) => `.dz-mesa [data-objeto="${id}"]`;
-const campo = (rotulo: string) => `.dz-entrada[aria-label="${rotulo}"]`;
-const botao = (rotulo: string) => `.dz-barra button[aria-label="${rotulo}"]`;
+const campo = (rotulo: string) => `:is(.dz-entrada, .dz-fonte-botao)[aria-label="${rotulo}"]`;
+const botao = (rotulo: string) => `:is(.dz-barra, .cr-paleta) button[aria-label="${rotulo}"]`;
 const menu = (nome: string) => `.dz-menu-botao:text-is("${nome}")`;
 const item = (nome: string) => `.dz-menu-item:has-text("${nome}")`;
 const prancha = (nome: string) => `.dz-esquerda .dz-secao:first-child .dz-lista-item:text-is("${nome}")`;

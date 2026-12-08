@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type React from 'react';
 import {
-  Crop, Eye, EyeOff, Image as IconeDeImagem, Layers, MousePointer2, Paintbrush, Pipette, Redo2, Stamp, Undo2, Wand2,
+  Eye, EyeOff, Image as IconeDeImagem, Layers, Redo2, Undo2,
 } from 'lucide-react';
 import {
   AJUSTE_NEUTRO, adicionarMascara, ajustar, apagarSelecao, camadaAtiva, carimbar, comPpi, duplicarCamada,
@@ -13,6 +13,11 @@ import {
   COM_PERDA, NOME_DO_FORMATO, exportar, tamanhoEscrito,
   type ArquivoDeImagem, type Formato,
 } from './formatosDeImagem';
+import { naoFazParteDaCriacao } from './menusDeCriacao';
+import {
+  AbaDoDocumento, BarraDeMenusDeCriacao, CSS_DA_SUITE_DE_CRIACAO, PaletaDeFerramentas,
+  type EntradaDaJanela, type FerramentaDaJanela,
+} from './suiteDeCriacao';
 
 /**
  * A janela do editor de foto.
@@ -30,11 +35,12 @@ import {
  * aplicado, os controles de ajuste antes do Aplicar — e o histórico do
  * Ctrl+Z, que é do programa em todo programa.
  *
- * ── E o que aparece pela presença do setter ──────────────────────────────
- * O menu Arquivo só tem Exportar quando o laboratório entrega `aoExportar`, e
- * Abrir quando entrega `aoAbrir`; Antes e depois só existe com `antes`. É a
- * regra do `aoBuscar` do Explorador: comando que não faz nada naquela lição
- * ensinaria a desconfiar do programa.
+ * ── E o que age pela presença do setter ──────────────────────────────────
+ * Os menus e a coluna de ferramentas são os do programa inteiro, de
+ * `menusDeCriacao.ts`. Exportar só age quando o laboratório entrega
+ * `aoExportar`, Abrir quando entrega `aoAbrir`, Antes e depois quando há
+ * `antes`; sem eles, o item continua lá e avisa que não faz parte do
+ * exercício — é a decisão das faixas do Office.
  */
 
 /* ── A folha ──────────────────────────────────────────────────────────────── */
@@ -48,6 +54,7 @@ export const CSS_DO_EDITOR_DE_FOTO = `
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   background: #26272B; color: #E4E4E7;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 12.5px;
+  --cr-acento: #3D6FE0; --cr-fundo: #1C1D20; --cr-borda: #38393E;
 }
 .ft-titulo { display: flex; align-items: center; gap: 8px; padding: 6px 10px; background: #1C1D20; border-bottom: 1px solid #38393E; font-size: 12px; }
 .ft-titulo-app { font-weight: 600; color: #FFFFFF; }
@@ -57,15 +64,19 @@ export const CSS_DO_EDITOR_DE_FOTO = `
 .ft-menu-ancora { position: relative; }
 .ft-menu-botao { padding: 4px 8px; border-radius: 4px; color: #E4E4E7; background: transparent; }
 .ft-menu-botao:hover, .ft-menu-botao[aria-expanded="true"] { background: #3A3B41; }
-.ft-menu { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 210px; padding: 4px; background: #2F3036; border: 1px solid #45464D; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+.ft-menu { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 230px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #2F3036; border: 1px solid #45464D; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
 .ft-menu-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border-radius: 4px; text-align: left; color: #E4E4E7; background: transparent; }
 .ft-menu-item:hover { background: #3D6FE0; color: #FFFFFF; }
 .ft-menu-item[aria-checked="true"]::before { content: '✓'; margin-right: 6px; }
 .ft-menu-atalho { color: #A1A1AA; }
 .ft-menu-item:hover .ft-menu-atalho { color: #FFFFFF; }
 .ft-menu-divisoria { height: 1px; margin: 4px 2px; background: #45464D; }
+.ft-menu-rotulo { padding: 6px 10px 2px; font-size: 10.5px; color: #A1A1AA; text-transform: uppercase; letter-spacing: .05em; }
+.ft-opcoes { display: flex; align-items: center; gap: 12px; min-height: 32px; padding: 3px 10px; background: #2B2C31; border-bottom: 1px solid #38393E; font-size: 12px; overflow: hidden; }
+.ft-opcoes-nome { font-weight: 600; color: #FFFFFF; flex: none; }
+.ft-opcoes-dica { color: #A1A1AA; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ft-centro { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .ft-corpo { flex: 1; min-height: 0; display: flex; }
-.ft-ferramentas { display: flex; flex-direction: column; gap: 2px; padding: 6px 4px; background: #1C1D20; border-right: 1px solid #38393E; }
 .ft-bt { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 5px; color: #D4D4D8; background: transparent; }
 .ft-bt:hover { background: #3A3B41; }
 .ft-bt[aria-pressed="true"] { background: #3D6FE0; color: #FFFFFF; }
@@ -117,11 +128,17 @@ export const CSS_DO_EDITOR_DE_FOTO = `
    painéis empurravam a mesa e a barra para fora da vista. */
 @media (max-width: 760px) {
   .ft-corpo { flex-direction: column; overflow-y: auto; }
-  .ft-ferramentas { flex: none; flex-direction: row; border-right: none; border-bottom: 1px solid #38393E; overflow-x: auto; }
+  .ft-corpo > .cr-paleta { order: -2; }
+  .ft-corpo > .cr-paleta { width: auto; flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; border-right: none; border-bottom: 1px solid #38393E; }
+  .ft-corpo .cr-paleta-divisoria { flex-basis: auto; width: 1px; height: auto; margin: 2px 3px; }
+  .ft-corpo .cr-ferramenta { flex: none; }
+  .ft-corpo .cr-cores { display: none; }
+  .ft-centro { flex: none; order: -1; }
   .ft-mesa { flex: none; height: 46vh; min-height: 240px; padding: 10px; }
   .ft-direita { flex: none; width: auto; border-left: none; border-top: 1px solid #38393E; overflow: visible; }
   .ft-fundo-do-dialogo { align-items: flex-start; padding-top: 24px; }
 }
+${CSS_DA_SUITE_DE_CRIACAO}
 `;
 
 /* ── Peças ────────────────────────────────────────────────────────────────── */
@@ -208,7 +225,23 @@ const MAXIMO_DE_LADO = 6000;
 /* ── A janela ────────────────────────────────────────────────────────────── */
 
 type Ferramenta = 'mover' | 'recortar' | 'conta-gotas' | 'carimbo' | 'pincel' | 'varinha';
-type Menu = 'arquivo' | 'editar' | 'imagem' | 'camada' | 'selecao' | 'exibir' | null;
+type Menu = string | null;
+
+const ZOOMS_DA_FOTO = [0.25, 0.5, 1, 2, 4, 8, 16];
+
+const NOME_DA_FERRAMENTA: Record<Ferramenta, string> = {
+  mover: 'Mover', recortar: 'Recortar', 'conta-gotas': 'Conta-gotas', carimbo: 'Carimbo', pincel: 'Pincel', varinha: 'Varinha',
+};
+
+/** A linha que a barra de opções escreve: o que a ferramenta faz com o clique. */
+const DICA_DA_FERRAMENTA: Record<Ferramenta, string> = {
+  mover: 'Arraste a camada ativa para mudá-la de lugar.',
+  recortar: 'Ajuste o quadro e o ângulo no painel ao lado, e aplique.',
+  'conta-gotas': 'Clique na imagem para ler a cor de um pixel no painel Info.',
+  carimbo: 'Defina a origem e pinte por cima do que vai sumir.',
+  pincel: 'Arraste para pintar com a cor de primeiro plano.',
+  varinha: 'Clique para selecionar a área de cor parecida. Shift soma.',
+};
 type Zoom = 'ajustar' | number;
 
 export interface PropsDoEditorDeFoto {
@@ -284,6 +317,10 @@ export function EditorDeFoto({ documento: d, mudar, pasta = [], aoAbrir, aoExpor
          não tem ensina a pessoa a achar que ela errou. */
       else if (mod && !e.shiftKey && !e.altKey && e.key.toLowerCase() === 'd') { e.preventDefault(); mudar({ ...d, selecao: null }); }
       else if (mod && e.altKey && e.key.toLowerCase() === 'i') { e.preventDefault(); setDialogo('tamanho'); }
+      else if (mod && e.shiftKey && !e.altKey && e.key.toLowerCase() === 'i') {
+        e.preventDefault();
+        if (d.selecao) mudar({ ...d, selecao: inverterMascara(d.selecao) }); else avisar('Não há seleção para inverter.');
+      }
       else if (mod && !e.shiftKey && e.key.toLowerCase() === 'o' && aoAbrir) { e.preventDefault(); setDialogo('abrir'); }
       else if (mod && e.shiftKey && e.key.toLowerCase() === 'e' && aoExportar) { e.preventDefault(); setDialogo('exportar'); }
     };
@@ -384,23 +421,41 @@ export function EditorDeFoto({ documento: d, mudar, pasta = [], aoAbrir, aoExpor
     ? { width: largura * escala, height: altura * escala }
     : { width: `min(100%, ${largura}px)`, aspectRatio: `${largura} / ${altura}` };
 
-  const item = (rotulo: string, acao: () => void, atalho?: string, marcado?: boolean) => (
-    <button key={rotulo} type="button" className="ft-menu-item" role={marcado === undefined ? 'menuitem' : 'menuitemcheckbox'}
-      aria-checked={marcado} onClick={() => { acao(); setMenu(null); }}>
-      <span>{rotulo}</span>{atalho && <span className="ft-menu-atalho">{atalho}</span>}
-    </button>
-  );
-
-  const NOME_DO_MENU: Record<Exclude<Menu, null>, string> = {
-    arquivo: 'Arquivo', editar: 'Editar', imagem: 'Imagem', camada: 'Camada', selecao: 'Seleção', exibir: 'Exibir',
+  const comandosDoMenu: Record<string, EntradaDaJanela[]> = {
+    arquivo: [
+      ...(aoAbrir ? [{ rotulo: 'Abrir…', acao: () => setDialogo('abrir') }] : []),
+      ...(aoExportar ? [{ rotulo: 'Exportar como…', acao: () => setDialogo('exportar') }] : []),
+    ],
+    editar: [
+      { rotulo: 'Desfazer', acao: voltar }, { rotulo: 'Refazer', acao: avancar },
+      { rotulo: 'Excluir', acao: excluirSelecao },
+    ],
+    imagem: [{ rotulo: 'Tamanho da imagem…', acao: () => setDialogo('tamanho') }],
+    camada: [
+      { rotulo: 'Duplicar camada', acao: () => aplicar(duplicarCamada(d, `camada-${d.camadas.length + 1}`)) },
+      { rotulo: 'Adicionar máscara', acao: () => {
+        if (ativa.mascara) { avisar('Esta camada já tem máscara.'); return; }
+        aplicar(adicionarMascara(d));
+      } },
+      { rotulo: 'Achatar imagem', acao: () => aplicar(achatarDocumento(d)) },
+    ],
+    selecao: [
+      { rotulo: 'Desmarcar', acao: () => mudar({ ...d, selecao: null }) },
+      { rotulo: 'Inverter seleção', acao: () => { if (d.selecao) mudar({ ...d, selecao: inverterMascara(d.selecao) }); else avisar('Não há seleção para inverter.'); } },
+    ],
+    exibir: [
+      { rotulo: 'Ajustar à tela', acao: () => mudarZoom('ajustar'), marcado: zoom === 'ajustar' },
+      ...ZOOMS_DA_FOTO.map(z => ({ rotulo: `${z * 100}%`, acao: () => mudarZoom(z), marcado: zoom === z })),
+      ...(antes ? [{ rotulo: 'Antes e depois', acao: () => { setComparando(v => !v); avisos.current.aoVer?.('antes-e-depois'); }, marcado: comparando }] : []),
+    ],
   };
 
-  const ferramentaBt = (rotulo: string, Icone: typeof Crop, f: Ferramenta) => (
-    <button type="button" className="ft-bt" title={rotulo} aria-label={rotulo} aria-pressed={ferramenta === f}
-      onClick={() => { setFerramenta(f); setDefinindoOrigem(false); }}>
-      <Icone className="w-4 h-4" aria-hidden="true" />
-    </button>
-  );
+  const ferramentas: Record<string, FerramentaDaJanela> = Object.fromEntries(([
+    ['Mover (V)', 'mover'], ['Recortar (C)', 'recortar'], ['Conta-gotas (I)', 'conta-gotas'],
+    ['Carimbo (S)', 'carimbo'], ['Pincel (B)', 'pincel'], ['Varinha (W)', 'varinha'],
+  ] as [string, Ferramenta][]).map(([rotulo, f]) => [rotulo, {
+    ativo: ferramenta === f, acao: () => { setFerramenta(f); setDefinindoOrigem(false); },
+  }]));
 
   const numero = (rotulo: string, valor: number, aoMudar: (v: number) => void, min: number, max: number, passo = 1, faixa = false) => (
     <div className="ft-campo">
@@ -432,62 +487,27 @@ export function EditorDeFoto({ documento: d, mudar, pasta = [], aoAbrir, aoExpor
         </span>
       </div>
 
-      <div className="ft-menus" role="menubar">
-        {(Object.keys(NOME_DO_MENU) as Exclude<Menu, null>[]).filter(m => m !== 'arquivo' || aoExportar || aoAbrir).map(m => (
-          <div key={m} className="ft-menu-ancora">
-            <button type="button" className="ft-menu-botao" aria-haspopup="menu" aria-expanded={menu === m}
-              onClick={() => setMenu(menu === m ? null : m)}>
-              {NOME_DO_MENU[m]}
-            </button>
-            {menu === m && (
-              <div className="ft-menu" role="menu">
-                {m === 'arquivo' && <>
-                  {aoAbrir && item('Abrir…', () => setDialogo('abrir'), 'Ctrl+O')}
-                  {aoExportar && item('Exportar como…', () => setDialogo('exportar'), 'Ctrl+Shift+E')}
-                </>}
-                {m === 'editar' && <>
-                  {item('Desfazer', voltar, 'Ctrl+Z')}
-                  {item('Refazer', avancar, 'Ctrl+Y')}
-                  <div className="ft-menu-divisoria" />
-                  {item('Excluir', excluirSelecao, 'Del')}
-                </>}
-                {m === 'imagem' && item('Tamanho da imagem…', () => setDialogo('tamanho'), 'Alt+Ctrl+I')}
-                {m === 'camada' && <>
-                  {item('Duplicar camada', () => aplicar(duplicarCamada(d, `camada-${d.camadas.length + 1}`)))}
-                  {item('Adicionar máscara', () => {
-                    if (ativa.mascara) { avisar('Esta camada já tem máscara.'); return; }
-                    aplicar(adicionarMascara(d));
-                  })}
-                  {item('Achatar imagem', () => aplicar(achatarDocumento(d)))}
-                </>}
-                {m === 'selecao' && <>
-                  {item('Inverter seleção', () => { if (d.selecao) mudar({ ...d, selecao: inverterMascara(d.selecao) }); else avisar('Não há seleção para inverter.'); }, 'Shift+Ctrl+I')}
-                  {item('Desmarcar', () => mudar({ ...d, selecao: null }), 'Ctrl+D')}
-                </>}
-                {m === 'exibir' && <>
-                  {item('Ajustar à tela', () => mudarZoom('ajustar'), undefined, zoom === 'ajustar')}
-                  {[0.25, 0.5, 1, 2, 4, 8, 16].map(z => item(`${z * 100}%`, () => mudarZoom(z), undefined, zoom === z))}
-                  {antes && <>
-                    <div className="ft-menu-divisoria" />
-                    {item('Antes e depois', () => { setComparando(v => !v); avisos.current.aoVer?.('antes-e-depois'); }, undefined, comparando)}
-                  </>}
-                </>}
-              </div>
-            )}
-          </div>
-        ))}
+      <BarraDeMenusDeCriacao programa="foto" prefixo="ft" aberto={menu} aoAbrir={setMenu}
+        comandos={comandosDoMenu} aoAvisar={avisar} />
+
+      <div className="ft-opcoes" role="toolbar" aria-label="Opções da ferramenta">
+        <span className="ft-opcoes-nome">{NOME_DA_FERRAMENTA[ferramenta]}</span>
+        <span className="ft-opcoes-dica">{DICA_DA_FERRAMENTA[ferramenta]}</span>
       </div>
 
       <div className="ft-corpo">
-        <div className="ft-ferramentas" role="toolbar" aria-label="Ferramentas">
-          {ferramentaBt('Mover (V)', MousePointer2, 'mover')}
-          {ferramentaBt('Recortar (C)', Crop, 'recortar')}
-          {ferramentaBt('Conta-gotas (I)', Pipette, 'conta-gotas')}
-          {ferramentaBt('Carimbo (S)', Stamp, 'carimbo')}
-          {ferramentaBt('Pincel (B)', Paintbrush, 'pincel')}
-          {ferramentaBt('Varinha (W)', Wand2, 'varinha')}
-        </div>
+        <PaletaDeFerramentas programa="foto" ferramentas={ferramentas} aoAvisar={avisar}
+          cores={<>
+            <input type="color" className="cr-cor-frente" aria-label="Cor de primeiro plano" title="Cor de primeiro plano"
+              value={corDoPincel} onChange={e => setCorDoPincel(e.target.value)} />
+            <button type="button" className="cr-cor-fundo" aria-label="Cor de fundo" title="Cor de fundo #FFFFFF"
+              style={{ background: '#FFFFFF' }}
+              onClick={() => avisar(naoFazParteDaCriacao('foto', 'A cor de fundo'))} />
+          </>} />
 
+        <div className="ft-centro">
+        <AbaDoDocumento programa="foto" nome={d.nome} aoAvisar={avisar}
+          detalhe={`${zoom === 'ajustar' ? 'Ajustado' : `${zoom * 100}%`} (RGB/8)`} />
         <div className="ft-mesa" aria-label="Mesa">
           {comparando && antes ? (
             <div className="ft-comparar">
@@ -507,6 +527,8 @@ export function EditorDeFoto({ documento: d, mudar, pasta = [], aoAbrir, aoExpor
               )}
             </div>
           )}
+        </div>
+
         </div>
 
         <div className="ft-direita">
@@ -550,7 +572,7 @@ export function EditorDeFoto({ documento: d, mudar, pasta = [], aoAbrir, aoExpor
               <div className="ft-painel-titulo">Varinha</div>
               {numero('Tolerância', tolerancia, setTolerancia, 0, 255)}
               <label className="ft-linha"><input type="checkbox" checked={contigua} onChange={e => setContigua(e.target.checked)} /> Contígua</label>
-              <p className="ft-ajuda">Shift + clique soma à seleção. Seleção → Inverter troca o escolhido pelo resto.</p>
+              <p className="ft-ajuda">Shift + clique soma à seleção. Selecionar → Inverter seleção troca o escolhido pelo resto.</p>
             </div>
           )}
 
@@ -606,7 +628,12 @@ export function EditorDeFoto({ documento: d, mudar, pasta = [], aoAbrir, aoExpor
         <span>{largura} × {altura} px</span>
         <span>{vista.ppi} ppi</span>
         <span>{cm(papel.l)} × {cm(papel.a)} cm no papel</span>
-        <span>Zoom {zoom === 'ajustar' ? 'ajustado' : `${zoom * 100}%`}</span>
+        <label className="cr-zoom">Zoom
+          <select aria-label="Zoom" value={String(zoom)} onChange={e => mudarZoom(e.target.value === 'ajustar' ? 'ajustar' : Number(e.target.value))}>
+            <option value="ajustar">Ajustado</option>
+            {ZOOMS_DA_FOTO.map(z => <option key={z} value={z}>{z * 100}%</option>)}
+          </select>
+        </label>
         {d.selecao && <span>Seleção ativa</span>}
       </div>
 

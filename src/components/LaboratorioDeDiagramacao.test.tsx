@@ -251,10 +251,13 @@ describe('as sete lições da CC-DG005, pela tela', () => {
 });
 
 describe('o que a janela não pode deixar fácil', () => {
-  it('Exportar PDF só existe na lição que exporta', () => {
+  it('Exportar PDF só exporta na lição que exporta', () => {
     montar('paginas');
-    clicar(porTexto('.dg-menu-botao', 'Arquivo'), 'arquivo');
-    expect(porTexto('.dg-menu-item', 'Exportar PDF')).toBeUndefined();
+    /* O item continua no menu, como todo item do programa, e avisa que não
+       faz parte: o PDF que sai dali não teria para onde ir. */
+    menu('Arquivo', 'Exportar PDF');
+    expect(container.querySelector('.dg-dialogo')).toBeNull();
+    expect(container.textContent).toMatch(/não faz parte deste exercício/);
   });
 
   it('a foto grande demais mostra o ppi em vermelho', () => {

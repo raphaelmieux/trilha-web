@@ -86,13 +86,13 @@ const BOOLEANAS: TopicoDeVereda[] = [
     'Quase todo ícone é feito de retângulos, círculos e triângulos.',
     [
       'Olhe o desenho de uma casa: é um quadrado com um triângulo em cima. Uma bandeirola de unidade é um retângulo com um triângulo recortado na ponta. Uma fatia de melancia é metade de um círculo. Antes de desenhar curva por curva, quem desenha em vetor pergunta: **de que formas simples isto é feito?**',
-      'Essas formas simples se chamam **formas primitivas**: o **Retângulo**, a **Elipse** e o **Triângulo**, os três botões depois do T na barra de ferramentas. Elas já nascem certas — o círculo é redondo de verdade e o triângulo tem os lados retos —, o que nenhuma mão consegue com a caneta.',
+      'Essas formas simples se chamam **formas primitivas**: o **Retângulo**, a **Elipse** e o **Triângulo**, três botões do grupo de formas, na coluna de ferramentas à esquerda. Elas já nascem certas — o círculo é redondo de verdade e o triângulo tem os lados retos —, o que nenhuma mão consegue com a caneta.',
       'Depois elas são **combinadas** numa forma só. Juntas na prancha, elas ainda são peças soltas: a lista de camadas mostra uma linha para cada, mudar a cor do telhado não muda a da parede, e um contorno passaria pelo meio do desenho.',
     ],
     'Desenhar uma fatia redonda com a caneta é possível, mas a curva sai torta. Um círculo e um retângulo dão a fatia certa em dez segundos.',
     ['forma primitiva', 'combinar'],
     [
-      ['As ferramentas **Retângulo**, **Elipse** e **Triângulo** ficam juntas na barra. A casa da prancha é um retângulo e um triângulo, ainda soltos.', 'O editor com três desenhos de peças soltas: uma casa marrom, uma bandeirola azul com um triângulo cinza na ponta e um círculo vermelho com um retângulo cinza por cima. Os três botões de forma da barra e as duas peças da casa estão circulados.'],
+      ['As ferramentas **Retângulo**, **Elipse** e **Triângulo** ficam juntas na coluna de ferramentas. A casa da prancha é um retângulo e um triângulo, ainda soltos.', 'O editor com três desenhos de peças soltas: uma casa marrom, uma bandeirola azul com um triângulo cinza na ponta e um círculo vermelho com um retângulo cinza por cima. Os três botões de forma da coluna de ferramentas e as duas peças da casa estão circulados.'],
     ],
   ),
   t(
@@ -108,7 +108,7 @@ const BOOLEANAS: TopicoDeVereda[] = [
     'Se a forma errada sumiu, Ctrl+Z desfaz e Trazer para frente troca qual fica em cima.',
     ['união', 'subtração', 'interseção'],
     [
-      ['A parede e o telhado selecionados juntos, com **Shift + clique**, e o botão **Unir** na barra.', 'O editor com a parede e o telhado da casa selecionados, contornados de azul e circulados juntos. O botão Unir, na barra de ferramentas, está circulado.'],
+      ['A parede e o telhado selecionados juntos, com **Shift + clique**, e o botão **Unir** na barra de controle.', 'O editor com a parede e o telhado da casa selecionados, contornados de azul e circulados juntos. O botão Unir, na barra de controle, está circulado.'],
       ['Na lista de camadas, o triângulo "o que sai" está **acima** do retângulo da bandeirola. É ele que corta. O botão é **Subtrair**.', 'A lista de camadas com Bandeirola — o que sai e Bandeirola selecionadas e circuladas, a primeira acima da segunda. O botão Subtrair está circulado; a casa já virou uma forma só.'],
       ['O resultado das três: a casa numa forma só, a bandeirola com o rabo de andorinha e, com **Intersectar**, a fatia de melancia.', 'A prancha com a casa marrom inteiriça, a bandeirola azul com um corte em V na ponta e uma meia-lua vermelha, os três circulados. A lista de camadas mostra só três linhas.'],
     ],
