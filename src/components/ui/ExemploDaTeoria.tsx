@@ -370,6 +370,33 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
     );
   }
 
+  if (como === 'servidor') {
+    /*
+      O quadro do lado é a troca com o cliente de testes, e não só o
+      terminal: o servidor não escreve a resposta na tela, ele a manda pela
+      rede. É a transcrição que o cliente do laboratório mostra, conferida no
+      Express de verdade por `exemplosDeServidor.test.ts`.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, no servidor.js</p>
+            <Codigo linhas={realcarLinhasJavascript(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o cliente de testes recebe</p>
+              <pre className="ex-saida">{topico.exemploSaida}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
   if (como === 'flutter') {
     /*
       O código e o aplicativo dele rodando num celular — o mesmo hospedeiro do

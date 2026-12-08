@@ -1,6 +1,7 @@
 import { MODULOS_DE_HTML } from './sintaxeHtml';
 import { MODULOS_DE_CSS } from './folhaDeEstilo';
 import { MODULOS_DE_JAVASCRIPT } from './javascript';
+import { MODULOS_DE_NODE } from './node';
 import { MODULOS_DE_DART } from './dart';
 import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_KOTLIN } from './kotlin';
@@ -137,7 +138,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -177,6 +178,14 @@ export interface TopicoDeVereda {
    * confere linha por linha.
    */
   exemploSaida?: string;
+  /**
+   * Só para `'servidor'`: os pedidos que o cliente de testes manda ao exemplo,
+   * um por linha — o método, o caminho e o corpo em JSON quando houver
+   * (`POST /lanches {"nome":"Pipoca"}`). A transcrição do que volta mora em
+   * `exemploSaida`, e `exemplosDeServidor.test.ts` a confere no simulado e no
+   * Express de verdade.
+   */
+  exemploPedidos?: string[];
   /** Só para `'python'`, `'dart'` e `'kotlin'`: as linhas que o `input()`, o `readLineSync()` ou o `readlnOrNull()` do exemplo vão ler. */
   exemploEntrada?: string[];
   /** O engano que este tópico costuma produzir. Aparece em destaque. */
@@ -1983,8 +1992,24 @@ export const VEREDAS: Vereda[] = [
   },
 
   /* ── Back-end ── */
-  anunciada('CC-BE001', 'Node', 'Back-end',
-    'JavaScript fora do navegador: um servidor que responde ao que a página pede.'),
+  {
+    id: 'cc-be001',
+    code: 'CC-BE001',
+    name: 'Node',
+    familia: 'Back-end',
+    description: 'JavaScript fora do navegador: um servidor que responde ao que a página pede.',
+    /*
+      O requisito 1 pede duas: a CC005, porque os dados vão para um banco e as
+      consultas são as de lá, e a CC-FE003, porque o servidor é JavaScript no
+      mesmo Node do terminal. A origem é a de JavaScript, de onde a vereda
+      continua — o programa que terminava passa a esperar pedidos. O id é o
+      que o cartão anunciado já tinha.
+    */
+    origem: 'CC-FE003',
+    preRequisitos: ['cc005', 'cc-fe003'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_NODE,
+  },
   anunciada('CC-BE002', 'C#', 'Back-end',
     'A linguagem da plataforma .NET, e o que se constrói com ela do lado do servidor.'),
   anunciada('CC-BE003', 'Java', 'Back-end',
