@@ -118,7 +118,7 @@ async function node(args: string[], pasta: Pasta, amb: Ambiente): Promise<Omit<P
   if (!(nome in pasta)) {
     return {
       tipo: 'node', codigo: 1, pasta,
-      saida: `node:internal/modules/cjs/loader\n  throw err;\n  ^\n\nError: Cannot find module '/projeto/${nome}'\n    code: 'MODULE_NOT_FOUND'\n\nNode.js v22.0.0\n`,
+      saida: `node:internal/modules/cjs/loader\n  throw err;\n  ^\n\nError: Cannot find module '/projeto/${nome}'\n    code: 'MODULE_NOT_FOUND'\n\nNode.js v22.13.0\n`,
     };
   }
   const execucao = await amb.rodar(pasta, nome);

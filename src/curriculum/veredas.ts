@@ -1008,6 +1008,23 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O servidor da CC-BE001: o editor com a pasta do projeto, o terminal com
+      npm e node, e o cliente de testes ao lado. O que se confere não é a
+      saída de um programa que termina: é o servidor de pé, respondendo a
+      pedidos — por isso não é \`laboratorio\` com \`linguagem: 'javascript'\`.
+      \`licao\` diz de onde se parte e o que se cobra, pelo motivo do campo da
+      CC-ES005.
+    */
+    id: string;
+    tipo: 'servidor';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcBe001').LicaoDaCcBe001;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       A redação guiada, e por que ela é um terceiro tipo.
 
       O requisito 1 da CC001 pede um relatório escrito. Isso não é teoria — não

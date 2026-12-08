@@ -7166,6 +7166,32 @@ exportar o banco fecha as declarações por dentro; o pragma de chave estrangeir
 se liga a parâmetro nenhum — é o `req.body.nome` que não veio, e o Node recusa
 em vez de gravar nulo.
 
+**Os nove laboratórios da CC-BE001 são uma API só, e o servidor de pé não
+muda sozinho.** Todos abrem a mesma janela (`LaboratorioDeServidor`): o
+editor com a pasta do projeto, o terminal embaixo e o cliente de testes ao
+lado, que pede ao localhost:3000. Cada lição parte da solução de referência da
+anterior (`referenciasDaCcBe001.ts`), e a API dos membros do clube vai
+crescendo. A primeira coisa estranha de um servidor é que o comando não
+termina: `npm start` deixa o terminal sem prompt até o Ctrl+C, e mudar o
+código não muda o que está respondendo. Por isso o pedido do cliente guarda
+**as fontes do servidor que respondeu**, e a meta que pede o efeito de uma
+mudança só aceita o pedido de uma subida feita depois dela. O terminal
+(`terminalDoServidor.ts`) não roda nada, só diz o que subir. O `ls` esconde o
+`.env`, como todo terminal, e a lição de ambiente conta com isso.
+
+As tarefas leem duas coisas, como na CC-FE004. A **conferência** sobe o
+programa de agora num processo escondido e manda os pedidos de cada cenário. A
+**variante** troca os dados ou o `.env` antes de subir: a lista escrita dentro
+da rota acerta o clube e erra a outra lista, e a chave escrita no código passa
+na porta e não passa na chave. O **gesto** é o que a pessoa fez no cliente e no
+terminal. Cada caminho errado que uma lição existe para mostrar tem trava
+própria: o id comparado como texto, o middleware depois das rotas, o
+`splice(-1)`, o corpo inteiro gravado com o `admin` do cliente, os membros
+inseridos a cada subida, o `--env-file` esquecido. E cada referência é conferida
+contra o Express de verdade em todo cenário. Na trava que clica, o servidor
+sobe na mesma thread (`servidorNaMesmaThread.ts`), porque o jsdom não sobe
+worker de módulo.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -7795,6 +7821,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/instalavelDoApp.test.ts` | APK da semana passada, App Bundle ou build do TestFlight ainda em processamento chegando ao celular da Ana como se fosse o de agora |
 | `src/components/LaboratorioDoInstalavel.test.tsx` | instalável impossível de levar ao celular da Ana pelos botões, ou app aberto nele que não é o da etapa instalada |
 | `src/labs/servidorSimulado.test.ts` | servidor simulado respondendo código, cabeçalho, corpo ou terminal diferente do Express 5 de verdade, ou banco que não sobrevive a parar e subir de novo |
+| `src/labs/metasDaCcBe001.test.ts` | meta da CC-BE001 que abre verde, que a referência não fecha, referência que o Express de verdade responde diferente, ou caminho errado da lição — lista na rota, id como texto, `splice(-1)`, chave no código — passando |
+| `src/components/LaboratorioDeServidor.test.tsx` | lição da CC-BE001 impossível de vencer pela tela, ou resposta que muda sem o servidor subir de novo |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

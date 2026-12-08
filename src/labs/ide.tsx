@@ -2,7 +2,7 @@ import {
   Files, Search, GitBranch, Blocks, Play, RotateCw, Lock,
   FileCode, ChevronDown, CircleAlert, TriangleAlert, Code2, Eye, BookOpen,
 } from 'lucide-react';
-import { realcarLinhasCss, realcarLinhas, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasSwift, realcarLinhasJavascript, realcarLinhasTypescript, realcarLinhasPython, realcarLinhasSql } from './realce';
+import { escapar, realcarLinhasCss, realcarLinhas, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasSwift, realcarLinhasJavascript, realcarLinhasTypescript, realcarLinhasPython, realcarLinhasSql } from './realce';
 
 /*
  * A moldura do editor de código, compartilhada pelos laboratórios de HTML.
@@ -365,7 +365,7 @@ function escrever(
 export function EditorDeCodigo({ codigo, aoMudar, rotulo, somenteLeitura = false, linguagem = 'html' }: {
   codigo: string; aoMudar: (c: string) => void; rotulo: string;
   /** Decide o realce. O arranjo do editor é o mesmo; a coloração, não. */
-  linguagem?: 'html' | 'css' | 'python' | 'sql' | 'javascript' | 'typescript' | 'json' | 'dart' | 'kotlin' | 'swift';
+  linguagem?: 'html' | 'css' | 'python' | 'sql' | 'javascript' | 'typescript' | 'json' | 'dart' | 'kotlin' | 'swift' | 'texto';
   /**
    * Arquivo de referência, aberto e não editável.
    *
@@ -386,7 +386,10 @@ export function EditorDeCodigo({ codigo, aoMudar, rotulo, somenteLeitura = false
             : linguagem === 'dart' ? realcarLinhasDart
               : linguagem === 'kotlin' ? realcarLinhasKotlin
                 : linguagem === 'swift' ? realcarLinhasSwift
-                : realcarLinhas)(codigo);
+                  /* O .env, o .gitignore e o Markdown: sem realce, porque
+                     colorir como HTML acenderia o que não é tag. */
+                  : linguagem === 'texto' ? (c: string) => c.split('\n').map(escapar)
+                    : realcarLinhas)(codigo);
 
   const aoTeclar = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     const campo = e.currentTarget;

@@ -5,6 +5,7 @@ import { LICOES_DA_CC_MB003 } from '../labs/metasDaCcMb003';
 import { METAS_DA_CC_MB005, ehLicaoDeApp } from '../labs/metasDaCcMb005';
 import { metasDoCadernoDaCcMb005 } from '../labs/projetoDeAplicativo';
 import { LICOES_DA_CC_MB004 } from '../labs/metasDaCcMb004';
+import { LICOES_DA_CC_BE001 } from '../labs/metasDaCcBe001';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -622,6 +623,8 @@ describe('os modelos dos laboratórios da vereda', () => {
           : l.licao === 'versoes' ? PASSOS_DO_TERMINAL
             : l.licao === 'instalavel' ? Object.fromEntries(METAS_DO_INSTALAVEL.map(m => [m.id, [...m.passos.flutter, ...m.passos.android, ...m.passos.ios]]))
             : Object.fromEntries(metasDoCadernoDaCcMb005(l.licao).map(m => [m.id, m.passos]));
+        case 'servidor': return Object.fromEntries(
+          LICOES_DA_CC_BE001[l.licao].metas.map(m => [m.id, m.passos]));
         case 'laboratorio': return passosDe(l.linguagem);
         /* Teoria e redação não têm verificação com passo a passo. */
         case 'teoria': case 'redacao': return null;
