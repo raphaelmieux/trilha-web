@@ -121,6 +121,17 @@ jobs:
           echo "$RUNNER_TEMP/swift-6.0.3-RELEASE-ubuntu24.04/usr/bin" >> "$GITHUB_PATH"
       - run: swiftc --version 2>&1 | tee /dev/stderr | grep -q 'Swift version 6.0.3'
 
+      # The C# labs of CC-BE002 run on a simulator written for the platform,
+      # for the reason the Dart, Kotlin and Swift ones do. The SDK is fixed at
+      # 8.0.134 (the tests pin it with a global.json, since the runner image
+      # ships newer ones), and the tests build every case in Portuguese, as
+      # the club's computer does: LANG for the pt-BR culture and
+      # DOTNET_CLI_UI_LANGUAGE for the compiler's messages.
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.134
+      - run: dotnet --list-sdks | tee /dev/stderr | grep -q '^8.0.134 '
+
       - run: npm run lint
       - run: npm run typecheck
       # EXIGE_DART turns the real-Dart comparison from optional into required:
@@ -129,7 +140,8 @@ jobs:
       # on a commit that already passed here.
       # EXIGE_FLUTTER does the same for the real `flutter analyze`,
       # EXIGE_KOTLIN for the real kotlinc, EXIGE_ANDROID for the real
-      # Gradle build, and EXIGE_SWIFT for the real swiftc.
+      # Gradle build, EXIGE_SWIFT for the real swiftc, and EXIGE_DOTNET for
+      # the real .NET SDK.
       - run: npm test
         env:
           EXIGE_DART: '1'
@@ -137,6 +149,7 @@ jobs:
           EXIGE_KOTLIN: '1'
           EXIGE_ANDROID: '1'
           EXIGE_SWIFT: '1'
+          EXIGE_DOTNET: '1'
       - run: npm run build
 
   # The SwiftUI labs of CC-MB004 run on a SwiftUI written by hand for the
