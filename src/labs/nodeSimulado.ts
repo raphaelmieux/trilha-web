@@ -2,8 +2,8 @@ import { parse } from 'acorn';
 import { COMO_SE_ESCREVE, formatarLinha, marcarComoModulo } from './inspecionar';
 import { corpoParaMensagem, formatoDe, traduzirModulo, type Formato } from './esm';
 import {
-  Emissor, PedidoQueChega, RespostaQueSai, criarExpress, criarHttp,
-  type AmbienteDoServidor, type PedidoHttp, type RespostaHttp, type ServidorSimulado,
+  Emissor, PedidoQueChega, RespostaQueSai, criarExpress, criarHttp, rotasDoApp,
+  type AmbienteDoServidor, type PedidoHttp, type RespostaHttp, type RotaRegistrada, type ServidorSimulado,
 } from './servidorSimulado';
 import { criarSqlite, type Bancos, type MotorSqlJs } from './sqliteNoNode';
 
@@ -231,7 +231,7 @@ export type FalhaDoPedido =
   | { falha: 'sem-resposta'; mensagem: string };
 
 export interface ProcessoNode {
-  resultado(): ResultadoDoNode & { bancos: Bancos; portas: number[] };
+  resultado(): ResultadoDoNode & { bancos: Bancos; portas: number[]; rotas: RotaRegistrada[] };
   /** Ainda ouvindo numa porta, e sem ter caído. */
   vivo(): boolean;
   pedir(p: PedidoHttp): Promise<RespostaHttp | FalhaDoPedido>;
@@ -251,6 +251,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
   const pasta: Pasta = { ...pastaInicial };
   const bancos: Bancos = { ...(opcoes.bancos ?? {}) };
   const portas = new Map<number, ServidorSimulado>();
+  const apps: unknown[] = [];
   let saida = '';
   let transbordou = false;
   let erro: string | null = null;
@@ -319,8 +320,8 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     argv: ['/usr/local/bin/node', `${RAIZ}/${principal}`],
     env: { LANG: 'pt_BR.UTF-8', ...(opcoes.env ?? {}) } as Record<string, string | undefined>,
     platform: 'linux',
-    version: 'v22.0.0',
-    versions: { node: '22.0.0' },
+    version: 'v22.13.0',
+    versions: { node: '22.13.0' },
     exitCode: undefined as number | undefined,
     cwd: () => RAIZ,
     exit: (codigo?: number) => { throw new Saida(codigo ?? 0); },
@@ -425,6 +426,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     semTratamento: e => { relatar(e, true); },
     lerArquivo: nome => pasta[nome],
     portas,
+    apps,
   };
   const http = criarHttp(amb);
   const sqlite = opcoes.sqlite ? criarSqlite(opcoes.sqlite, bancos) : null;
@@ -652,7 +654,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
 
   let parado = false;
   return {
-    resultado: () => ({ saida, erro, semFim, pasta, bancos, portas: [...portas.keys()] }),
+    resultado: () => ({ saida, erro, semFim, pasta, bancos, portas: [...portas.keys()], rotas: apps.flatMap(rotasDoApp) }),
     vivo: () => !encerrado && !parado && portas.size > 0,
     parar: () => {
       if (parado) return;

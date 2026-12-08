@@ -1,8 +1,8 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import initSqlJs from 'sql.js';
 import { iniciarNode, lerArquivoDeAmbiente, type Pasta } from './nodeSimulado';
-import { rodarServidorDeVerdade } from './servidorDeVerdade';
-import type { PedidoHttp, RespostaHttp } from './servidorSimulado';
+import { normalizar, normalizarSaida, rodarServidorDeVerdade } from './servidorDeVerdade';
+import type { PedidoHttp } from './servidorSimulado';
 import type { MotorSqlJs } from './sqliteNoNode';
 import { etagFraco } from './etag';
 
@@ -29,44 +29,6 @@ const pedido = (metodo: string, caminho: string, corpo = '', tipo = 'application
   metodo, caminho, porta: 3000, corpo,
   cabecalhos: [['accept', '*/*'], ...(corpo ? [['content-type', tipo], ['content-length', String(new TextEncoder().encode(corpo).length)]] as [string, string][] : []), ...extra],
 });
-
-type Normalizada = { status: number; mensagem: string; cabecalhos: string[]; corpo: string } | { falha: string };
-
-const SEM_ORDEM = new Set(['date', 'connection', 'keep-alive']);
-function normalizar(r: RespostaHttp | { falha: string }): Normalizada {
-  if ('falha' in r) return { falha: r.falha };
-  const erroHtml = /<pre>/.test(r.corpo);
-  const doDisco = r.cabecalhos.some(([k]) => k.toLowerCase() === 'accept-ranges');
-  const cab = r.cabecalhos
-    .map(([k, v]) => [k.toLowerCase(), v] as const)
-    .filter(([k]) => !SEM_ORDEM.has(k) && !(erroHtml && k === 'content-length') && !(doDisco && (k === 'etag' || k === 'last-modified')))
-    .map(([k, v]) => `${k}: ${v}`)
-    .sort();
-  const corpo = r.corpo.replace(/<br> &nbsp; &nbsp;at [^<]*/g, '');
-  return { status: r.status, mensagem: r.mensagem, cabecalhos: cab, corpo };
-}
-
-/*
-  O bloco de lugar — arquivo e linha, a linha de código e a seta — fica de
-  fora: no erro que nasce dentro do Express, o Node de verdade aponta para o
-  `node_modules`, e o simulado aponta para a linha do programa que chamou,
-  que é onde está o que se conserta. A mensagem embaixo é comparada.
-*/
-function semBlocoDeLugar(linhas: string[]): string[] {
-  const r: string[] = [];
-  for (let i = 0; i < linhas.length; i++) {
-    if (/^\S+\.(c?js):\d+$/.test(linhas[i]) && /^\s*\^+\s*$/.test(linhas[i + 2] ?? '')) { i += 2; continue; }
-    r.push(linhas[i]);
-  }
-  return r;
-}
-
-function normalizarSaida(s: string): string[] {
-  return semBlocoDeLugar(s.replace(/\/tmp\/servidor-de-verdade-[^/]+\//g, '').split('\n'))
-    .filter(l => !/^\s+at /.test(l) && !/^Node\.js v/.test(l) && !/^\s*originalPath:/.test(l) && !/^\}$/.test(l) && l.trim() !== '')
-    .map(l => l.replace(/ \{$/, ''))
-    .sort();
-}
 
 interface Caso {
   nome: string;

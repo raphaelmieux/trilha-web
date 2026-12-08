@@ -29,6 +29,7 @@ import LaboratorioDeAndroid from '../components/LaboratorioDeAndroid';
 import LaboratorioDeXcode from '../components/LaboratorioDeXcode';
 import LaboratorioDoProjetoMobile from '../components/LaboratorioDoProjetoMobile';
 import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
+import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
 import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
@@ -597,6 +598,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'hospedagem' && profile?.id) {
     return (
       <LaboratorioDeHospedagem vereda={vereda} licao={licaoAberta} aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-BE001: o editor, o terminal com npm e node, e o cliente de testes. */
+  if (licaoAberta?.tipo === 'servidor' && profile?.id) {
+    return (
+      <LaboratorioDeServidor vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
     );
   }
 

@@ -39,7 +39,11 @@ export interface AmbienteDoServidor {
   lerArquivo(nome: string): string | undefined;
   /** O que está ouvindo, por porta. */
   portas: Map<number, ServidorSimulado>;
+  /** Os aplicativos Express que o programa criou, para listar as rotas. */
+  apps?: unknown[];
 }
+
+export interface RotaRegistrada { metodo: string; caminho: string }
 
 /* ────────────────────────────────────────────────────────────────────────
    O emissor de eventos — o pedaço do `events` que o http usa
@@ -213,8 +217,10 @@ export class RespostaQueSai extends Emissor {
 }
 
 function paraBytes(v: unknown): Uint8Array {
-  if (v instanceof Uint8Array) return v;
-  if (v && typeof v === 'object' && 'bytes' in v && (v as { bytes: unknown }).bytes instanceof Uint8Array) return (v as { bytes: Uint8Array }).bytes;
+  /* isView, e não instanceof: o TextEncoder pode devolver um Uint8Array de
+     outro reino — no jsdom é o do Node —, e o instanceof diria que não é. */
+  if (ArrayBuffer.isView(v)) return new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+  if (v && typeof v === 'object' && 'bytes' in v && ArrayBuffer.isView((v as { bytes: unknown }).bytes)) return (v as { bytes: Uint8Array }).bytes;
   if (typeof v === 'string') return new TextEncoder().encode(v);
   const e = new TypeError(`The "chunk" argument must be of type string or an instance of Buffer, TypedArray, or DataView. Received ${v === null ? 'null' : typeof v === 'object' ? 'an instance of Object' : `type ${typeof v} (${String(v)})`}`) as TypeError & { code: string };
   e.code = 'ERR_INVALID_ARG_TYPE';
@@ -385,7 +391,8 @@ class Camada {
   params: Record<string, unknown> = Object.create(null);
   caminho = '';
   private casar: Casador | null;
-  constructor(caminho: string, fim: boolean, public fn: Funcao) {
+  constructor(public original: string, fim: boolean, public fn: Funcao) {
+    const caminho = original;
     this.casar = caminho === '/' && !fim ? null : compilarCaminho(caminho, fim);
   }
   casa(alvo: string) {
@@ -666,7 +673,7 @@ export function criarExpress(amb: AmbienteDoServidor, http: ReturnType<typeof cr
           break;
         case 'boolean': case 'number': case 'object':
           if (pedaco === null) pedaco = '';
-          else if (pedaco instanceof Uint8Array || (pedaco && typeof pedaco === 'object' && (pedaco as { bytes?: unknown }).bytes instanceof Uint8Array)) {
+          else if (ArrayBuffer.isView(pedaco) || (pedaco && typeof pedaco === 'object' && ArrayBuffer.isView((pedaco as { bytes?: unknown }).bytes))) {
             if (!res.getHeader('Content-Type')) (res.type as Funcao)('bin');
           } else return (res.json as Funcao)(pedaco);
           break;
@@ -702,6 +709,7 @@ export function criarExpress(amb: AmbienteDoServidor, http: ReturnType<typeof cr
     };
     const app = function app(req: Req, res: Res, next?: Proximo) { ((app as unknown as Record<string, Funcao>).handle)(req, res, next); } as unknown as Record<string, unknown> & Funcao;
     app.settings = configuracao;
+    amb.apps?.push(app);
     app.locals = Object.assign(Object.create(null), { settings: configuracao });
     app.router = roteador;
     app.handle = (req: Req, res: Res, callback?: Proximo) => {
@@ -810,6 +818,28 @@ export function criarExpress(amb: AmbienteDoServidor, http: ReturnType<typeof cr
   return Object.assign(express, {
     json, urlencoded, text, static: estatico, Router: () => criarRoteador(),
   });
+}
+
+/**
+ * As rotas de um aplicativo, com o caminho inteiro — o do `app.use` que montou
+ * o roteador mais o da rota. É o que a documentação da API tem de cobrir.
+ */
+export function rotasDoApp(app: unknown): RotaRegistrada[] {
+  const r: RotaRegistrada[] = [];
+  const juntar2 = (a: string, b: string) => (`${a === '/' ? '' : a}${b === '/' && a !== '/' && a !== '' ? '' : b}` || '/');
+  const andar = (pilha: unknown, prefixo: string) => {
+    if (!Array.isArray(pilha)) return;
+    for (const c of pilha as Camada[]) {
+      if (c.rota) {
+        for (const m of c.rota.metodos) r.push({ metodo: m === '_all' ? 'ALL' : m.toUpperCase(), caminho: juntar2(prefixo, c.original) });
+      } else {
+        const sub = (c.fn as unknown as { pilha?: unknown; router?: { pilha?: unknown } });
+        andar(sub.pilha ?? sub.router?.pilha, juntar2(prefixo, c.original));
+      }
+    }
+  };
+  andar((app as { router?: { pilha?: unknown } })?.router?.pilha, '');
+  return r;
 }
 
 function decodeURIOuIgual(s: string) {

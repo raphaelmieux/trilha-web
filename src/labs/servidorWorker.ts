@@ -38,7 +38,7 @@ function carregarSqlite(): Promise<MotorSqlJs> {
 
 const estado = () => {
   const r = processo!.resultado();
-  return { saida: r.saida, erro: r.erro, semFim: r.semFim, pasta: r.pasta, bancos: r.bancos, portas: r.portas, vivo: processo!.vivo() };
+  return { saida: r.saida, erro: r.erro, semFim: r.semFim, pasta: r.pasta, bancos: r.bancos, portas: r.portas, rotas: r.rotas, vivo: processo!.vivo() };
 };
 
 self.onmessage = async (ev: MessageEvent<MensagemAoServidor>) => {

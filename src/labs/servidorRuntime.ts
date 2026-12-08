@@ -1,6 +1,6 @@
 import type { FalhaDoPedido, Pasta } from './nodeSimulado';
 import type { Bancos } from './sqliteNoNode';
-import type { PedidoHttp, RespostaHttp } from './servidorSimulado';
+import type { PedidoHttp, RespostaHttp, RotaRegistrada } from './servidorSimulado';
 import type { MensagemAoServidor } from './servidorWorker';
 
 /**
@@ -24,6 +24,7 @@ export interface EstadoDoServidor {
   pasta: Pasta;
   bancos: Bancos;
   portas: number[];
+  rotas: RotaRegistrada[];
   vivo: boolean;
 }
 
@@ -32,7 +33,15 @@ const travou = (o_que: string) =>
   + 'Quase sempre é um laço — "while", ou um "for" — cuja condição nunca fica falsa: '
   + 'confira se algo dentro dele muda a variável que a condição testa.';
 
-export class ServidorNoNavegador {
+/** O servidor como a tela o usa — o worker no navegador, o mesmo processo nas travas. */
+export interface ServidorDaTela {
+  iniciar(pasta: Pasta, principal: string, opcoes: { modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos }): Promise<EstadoDoServidor>;
+  pedir(pedido: PedidoHttp): Promise<{ resposta: RespostaHttp | FalhaDoPedido } & EstadoDoServidor>;
+  parar(): Promise<EstadoDoServidor | null>;
+  encerrar(): void;
+}
+
+export class ServidorNoNavegador implements ServidorDaTela {
   private worker: Worker | null = null;
   private ultimo: EstadoDoServidor | null = null;
 
@@ -71,13 +80,13 @@ export class ServidorNoNavegador {
   iniciar(pasta: Pasta, principal: string, opcoes: { modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos }) {
     this.encerrar();
     this.worker = new Worker(new URL('./servidorWorker.ts', import.meta.url), { type: 'module' });
-    const base: EstadoDoServidor = { saida: '', erro: null, semFim: false, pasta, bancos: opcoes.bancos, portas: [], vivo: false };
+    const base: EstadoDoServidor = { saida: '', erro: null, semFim: false, pasta, bancos: opcoes.bancos, portas: [], rotas: [], vivo: false };
     return this.conversar<object>({ tipo: 'iniciar', pasta, principal, ...opcoes }, 'subiu', base);
   }
 
   async pedir(pedido: PedidoHttp): Promise<{ resposta: RespostaHttp | FalhaDoPedido } & EstadoDoServidor> {
     if (!this.worker || !this.ultimo?.vivo) {
-      const estado = this.ultimo ?? { saida: '', erro: null, semFim: false, pasta: {}, bancos: {}, portas: [], vivo: false };
+      const estado = this.ultimo ?? { saida: '', erro: null, semFim: false, pasta: {}, bancos: {}, portas: [], rotas: [], vivo: false };
       return { ...estado, resposta: { falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${pedido.porta}` } };
     }
     return this.conversar<{ resposta: RespostaHttp | FalhaDoPedido }>({ tipo: 'pedir', pedido }, 'respondeu', this.ultimo);
