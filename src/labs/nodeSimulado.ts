@@ -1,6 +1,11 @@
 import { parse } from 'acorn';
 import { COMO_SE_ESCREVE, formatarLinha, marcarComoModulo } from './inspecionar';
 import { corpoParaMensagem, formatoDe, traduzirModulo, type Formato } from './esm';
+import {
+  Emissor, PedidoQueChega, RespostaQueSai, criarExpress, criarHttp,
+  type AmbienteDoServidor, type PedidoHttp, type RespostaHttp, type ServidorSimulado,
+} from './servidorSimulado';
+import { criarSqlite, type Bancos, type MotorSqlJs } from './sqliteNoNode';
 
 /**
  * Um `node programa.js`, dentro do navegador.
@@ -200,10 +205,52 @@ function assentar(): Promise<void> {
  * encerra, pelo prazo. Aqui dentro só se protege o que é possível proteger:
  * saída grande demais e fila de temporizadores que não esvazia.
  */
-export async function executarNode(pastaInicial: Pasta, principal: string, opcoes: {
+export async function executarNode(pastaInicial: Pasta, principal: string, opcoes: OpcoesDoNode = {}): Promise<ResultadoDoNode> {
+  const p = await iniciarNode(pastaInicial, principal, opcoes);
+  const r = p.resultado();
+  p.parar();
+  return { saida: r.saida, erro: r.erro, semFim: r.semFim, pasta: r.pasta };
+}
+
+export interface OpcoesDoNode {
   ouvirRejeicoes?: OuvirRejeicoes;
-} = {}): Promise<ResultadoDoNode> {
+  /** Os pacotes que o `npm install` pôs em `node_modules`, pelo nome. */
+  modulos?: Record<string, string>;
+  /** O que entra em `process.env` além do padrão — o `--env-file` já lido. */
+  env?: Record<string, string>;
+  /** O SQLite em WebAssembly, para o `node:sqlite`. Sem ele, o módulo não existe aqui. */
+  sqlite?: MotorSqlJs;
+  /** Os arquivos de banco de dados, em bytes, de antes desta execução. */
+  bancos?: Bancos;
+}
+
+/** O que o cliente de testes recebe quando não há resposta nenhuma. */
+export type FalhaDoPedido =
+  | { falha: 'recusado'; mensagem: string }
+  | { falha: 'caiu'; mensagem: string }
+  | { falha: 'sem-resposta'; mensagem: string };
+
+export interface ProcessoNode {
+  resultado(): ResultadoDoNode & { bancos: Bancos; portas: number[] };
+  /** Ainda ouvindo numa porta, e sem ter caído. */
+  vivo(): boolean;
+  pedir(p: PedidoHttp): Promise<RespostaHttp | FalhaDoPedido>;
+  /** O Ctrl+C: o processo acaba, e a porta fica livre. */
+  parar(): void;
+}
+
+/**
+ * Sobe o programa e o deixa de pé enquanto ele ouvir numa porta.
+ *
+ * Um programa que só escreve termina quando a fila esvazia, como sempre
+ * terminou. Um que chama `app.listen` não termina: o Node fica esperando
+ * pedidos, e o `pedir` é a única porta por onde eles chegam — o cliente de
+ * testes da lição chama ele, e o laço de eventos anda até a resposta sair.
+ */
+export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes: OpcoesDoNode = {}): Promise<ProcessoNode> {
   const pasta: Pasta = { ...pastaInicial };
+  const bancos: Bancos = { ...(opcoes.bancos ?? {}) };
+  const portas = new Map<number, ServidorSimulado>();
   let saida = '';
   let transbordou = false;
   let erro: string | null = null;
@@ -270,13 +317,25 @@ export async function executarNode(pastaInicial: Pasta, principal: string, opcoe
   /* ── O processo ── */
   const processo = {
     argv: ['/usr/local/bin/node', `${RAIZ}/${principal}`],
-    env: { LANG: 'pt_BR.UTF-8' } as Record<string, string>,
+    env: { LANG: 'pt_BR.UTF-8', ...(opcoes.env ?? {}) } as Record<string, string | undefined>,
     platform: 'linux',
     version: 'v22.0.0',
     versions: { node: '22.0.0' },
     exitCode: undefined as number | undefined,
     cwd: () => RAIZ,
     exit: (codigo?: number) => { throw new Saida(codigo ?? 0); },
+    pid: 4242,
+    emitWarning: (aviso: unknown, tipo?: unknown) => {
+      queueMicrotask(() => { try { escrever(`(node:4242) ${String(tipo ?? 'Warning')}: ${String(aviso)}\n`); } catch { /* saída cheia */ } });
+    },
+    /* O jeito do Node 22 de ler o .env de dentro do programa, sem pacote nenhum. */
+    loadEnvFile: (caminho: unknown = '.env') => {
+      const nome = nomeNaPasta(caminho);
+      if (!(nome in pasta)) throw erroDoSistema('ENOENT', 'open', String(caminho));
+      for (const [k, v] of Object.entries(lerArquivoDeAmbiente(pasta[nome]))) {
+        if (processo.env[k] === undefined) processo.env[k] = v;
+      }
+    },
     stdout: { write: (s: unknown) => { escrever(String(s)); return true; } },
     stderr: { write: (s: unknown) => { escrever(String(s)); return true; } },
     on: () => processo,
@@ -356,8 +415,45 @@ export async function executarNode(pastaInicial: Pasta, principal: string, opcoe
     dirname: (p: unknown) => { const s = String(p); const i = s.lastIndexOf('/'); return i <= 0 ? (i === 0 ? '/' : '.') : s.slice(0, i); },
     extname: (p: unknown) => { const b = String(p).split('/').pop() ?? ''; const i = b.lastIndexOf('.'); return i > 0 ? b.slice(i) : ''; },
   };
+  /* ── O servidor ── */
+  const amb: AmbienteDoServidor = {
+    agora: () => inicioReal + agora,
+    depois: fn => { agendar(fn, 0, [], false); },
+    escreverErro: texto => escrever(texto),
+    env: () => processo.env,
+    pilha: e => pilhaDoPrograma(e, pasta, linhasAMais),
+    semTratamento: e => { relatar(e, true); },
+    lerArquivo: nome => pasta[nome],
+    portas,
+  };
+  const http = criarHttp(amb);
+  const sqlite = opcoes.sqlite ? criarSqlite(opcoes.sqlite, bancos) : null;
+  let avisouSqlite = false;
   const EMBUTIDOS: Record<string, unknown> = {
-    fs, 'fs/promises': fsPromessas, path: caminho,
+    fs, 'fs/promises': fsPromessas, path: caminho, http,
+    events: Object.assign(Emissor, { EventEmitter: Emissor }),
+  };
+  const SO_COM_PREFIXO: Record<string, () => unknown> = {
+    sqlite: () => {
+      if (!sqlite) throw new Error('[simulador] o node:sqlite não está ligado neste laboratório.');
+      if (!avisouSqlite) {
+        avisouSqlite = true;
+        processo.emitWarning('SQLite is an experimental feature and might change at any time\n(Use `node --trace-warnings ...` to show where the warning was created)', 'ExperimentalWarning');
+      }
+      return sqlite.modulo;
+    },
+  };
+  const PACOTES: Record<string, () => unknown> = {};
+  if (opcoes.modulos?.express) {
+    let express: unknown = null;
+    PACOTES.express = () => (express ??= criarExpress(amb, http));
+  }
+  const embutido = (pedido: string): { achou: boolean; valor?: unknown } => {
+    if (pedido.startsWith('node:') && pedido.slice(5) in SO_COM_PREFIXO) return { achou: true, valor: SO_COM_PREFIXO[pedido.slice(5)]() };
+    const sem = pedido.replace(/^node:/, '');
+    if (sem in EMBUTIDOS) return { achou: true, valor: EMBUTIDOS[sem] };
+    if (!pedido.startsWith('node:') && pedido in PACOTES) return { achou: true, valor: PACOTES[pedido]() };
+    return { achou: false };
   };
 
   /* ── Os módulos ── */
@@ -367,8 +463,8 @@ export async function executarNode(pastaInicial: Pasta, principal: string, opcoe
   const cache = new Map<string, { exports: unknown }>();
   const requerer = (deQuem: string) => (pedido: unknown) => {
     const nome = String(pedido);
-    const semPrefixo = nome.replace(/^node:/, '');
-    if (semPrefixo in EMBUTIDOS) return EMBUTIDOS[semPrefixo];
+    const e0 = embutido(nome);
+    if (e0.achou) return e0.valor;
     if (nome.startsWith('./') || nome.startsWith('../') || nome.startsWith('/')) {
       const base = nomeNaPasta(nome);
       const candidatos = [base, `${base}.js`, `${base}.json`, `${base}.cjs`];
@@ -431,8 +527,8 @@ export async function executarNode(pastaInicial: Pasta, principal: string, opcoe
 
   const cacheEsm = new Map<string, Promise<Record<string, unknown>>>();
   const importar = async (pedido: string, deQuem: string): Promise<Record<string, unknown>> => {
-    const semPrefixo = pedido.replace(/^node:/, '');
-    if (semPrefixo in EMBUTIDOS) return espacoDeCjs(EMBUTIDOS[semPrefixo]);
+    const e0 = embutido(pedido);
+    if (e0.achou) return espacoDeCjs(e0.valor);
     const relativo = pedido.startsWith('./') || pedido.startsWith('../') || pedido.startsWith('/');
     const nome = nomeNaPasta(pedido);
     if (!relativo || !(nome in pasta)) {
@@ -503,36 +599,27 @@ export async function executarNode(pastaInicial: Pasta, principal: string, opcoe
     if (encerrado) return;
     erro = mensagemDoErro(e, pasta, linhasAMais, lancado);
     encerrado = true;
+    portas.clear();
   };
   const aoFalhar = (lancado: boolean) => (e: unknown) => {
-    if (e instanceof Saida) encerrado = true;
+    if (e instanceof Saida) { encerrado = true; portas.clear(); }
     else relatar(e, lancado);
   };
 
   const pararDeOuvir = opcoes.ouvirRejeicoes?.(motivo => { if (!encerrado) relatar(motivo, false); }) ?? (() => {});
 
-  try {
-    if (!(principal in pasta)) {
-      erro = `Error: Cannot find module '${RAIZ}/${principal}'`;
-      return { saida, erro, semFim, pasta };
-    }
-    /* O módulo ES roda como promessa, e não se espera por ela aqui: um
-       `await` no topo que aguarda um `setTimeout` só termina se o laço de
-       eventos andar, e é logo abaixo que ele anda. */
-    if (formatoDe(pasta[principal]) === 'esm') carregarEsm(principal).catch(aoFalhar(false));
-    else {
-      try { carregar(principal); } catch (e) { aoFalhar(true)(e); }
-    }
-
-    /* ── O laço de eventos ── */
+  /* ── O laço de eventos ──
+     Anda até a fila esvaziar, até o processo cair, ou até `chegou` dizer que
+     o que se esperava aconteceu — a resposta do pedido saiu. */
+  const girar = async (chegou?: () => boolean) => {
     let atendidos = 0;
     while (!encerrado) {
       await assentar();
-      if (encerrado || fila.length === 0) break;
-      if (++atendidos > MAX_TEMPORIZADORES) { semFim = true; break; }
+      if (encerrado || chegou?.() || fila.length === 0) break;
+      if (++atendidos > MAX_TEMPORIZADORES) { if (portas.size === 0) semFim = true; break; }
       fila.sort((a, b) => a.quando - b.quando || a.id - b.id);
       const t = fila.shift()!;
-      agora = t.quando;
+      agora = Math.max(agora, t.quando);
       if (t.intervalo !== null) fila.push({ ...t, quando: agora + t.intervalo });
       try {
         t.fn(...t.args);
@@ -543,11 +630,110 @@ export async function executarNode(pastaInicial: Pasta, principal: string, opcoe
     /* Uma última volta: a rejeição que nasceu no último temporizador só é
        avisada depois que as promessas assentam. */
     if (!encerrado) await assentar();
-  } finally {
-    pararDeOuvir();
-  }
+  };
 
-  return { saida, erro, semFim, pasta };
+  const guardarBancos = () => { try { sqlite?.guardar(); } catch { /* banco fechado */ } };
+
+  if (!(principal in pasta)) {
+    erro = `Error: Cannot find module '${RAIZ}/${principal}'`;
+    encerrado = true;
+  } else {
+    /* O módulo ES roda como promessa, e não se espera por ela aqui: um
+       `await` no topo que aguarda um `setTimeout` só termina se o laço de
+       eventos andar, e é logo abaixo que ele anda. */
+    if (formatoDe(pasta[principal]) === 'esm') carregarEsm(principal).catch(aoFalhar(false));
+    else {
+      try { carregar(principal); } catch (e) { aoFalhar(true)(e); }
+    }
+    await girar();
+  }
+  guardarBancos();
+  if (portas.size === 0) pararDeOuvir();
+
+  let parado = false;
+  return {
+    resultado: () => ({ saida, erro, semFim, pasta, bancos, portas: [...portas.keys()] }),
+    vivo: () => !encerrado && !parado && portas.size > 0,
+    parar: () => {
+      if (parado) return;
+      parado = true;
+      guardarBancos();
+      portas.clear();
+      fila.length = 0;
+      pararDeOuvir();
+    },
+    pedir: async (p: PedidoHttp) => {
+      const servidor = portas.get(p.porta);
+      if (parado || encerrado || !servidor) {
+        return { falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${p.porta}` };
+      }
+      const req = new PedidoQueChega(p, amb);
+      const res = new RespostaQueSai(amb, req.method);
+      servidor.receber(req, res);
+      await girar(() => res.writableEnded);
+      /* O que a resposta deixou para a volta seguinte — o log de quem ouve o
+         `finish`, a gravação depois de responder — acontece antes do próximo
+         pedido, como aconteceria no Node. */
+      const ate = agora + 2;
+      if (!encerrado) await girar(() => fila.every(t => t.quando > ate));
+      guardarBancos();
+      if (res.resultado) return res.resultado;
+      if (encerrado) return { falha: 'caiu', mensagem: 'socket hang up' };
+      return { falha: 'sem-resposta', mensagem: 'O servidor recebeu o pedido e não respondeu.' };
+    },
+  };
+}
+
+/**
+ * O `err.stack` como o Node o escreve, só com as linhas do programa da pessoa.
+ *
+ * As vinte linhas de dentro do roteador do Express não dizem onde consertar,
+ * e os caminhos delas seriam os do navegador, que não existem no computador
+ * do clube.
+ */
+export function pilhaDoPrograma(e: unknown, pasta: Pasta, linhasAMais: Record<string, number> = {}): string {
+  if (!(e instanceof Error)) return formatarLinha([e]);
+  const cabeca = `${e.name}: ${e.message}`;
+  if (DESLOCAMENTO === null) return cabeca;
+  const nomes = Object.keys(pasta).filter(n => /\.(c?js)$/.test(n)).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (nomes.length === 0) return cabeca;
+  const re = new RegExp(`(${nomes.join('|')}):(\\d+):(\\d+)`);
+  const linhas: string[] = [];
+  for (const l of String(e.stack ?? '').split('\n')) {
+    const m = re.exec(l);
+    if (!m) continue;
+    const arquivo = m[1].replace(/\\/g, '');
+    const linha = Number(m[2]) - DESLOCAMENTO - (linhasAMais[arquivo] ?? 0);
+    linhas.push(`    at ${RAIZ}/${arquivo}:${linha}:${m[3]}`);
+  }
+  return [cabeca, ...linhas].join('\n');
+}
+
+/**
+ * Lê um arquivo `.env` como o Node 22 lê — o `--env-file` e o
+ * `process.loadEnvFile`: `CHAVE=valor` por linha, `#` comentando, aspas
+ * tirando o que vem fora delas, e `export` na frente aceito.
+ */
+export function lerArquivoDeAmbiente(texto: string): Record<string, string> {
+  const r: Record<string, string> = {};
+  for (const bruta of texto.replace(/\r\n?/g, '\n').split('\n')) {
+    const l = bruta.trim();
+    if (!l || l.startsWith('#')) continue;
+    const m = /^(?:export\s+)?([\w.-]+)\s*=\s*(.*)$/.exec(l);
+    if (!m) continue;
+    let v = m[2];
+    const aspa = v[0];
+    if ((aspa === '"' || aspa === "'" || aspa === '`') && v.indexOf(aspa, 1) > 0) {
+      v = v.slice(1, v.indexOf(aspa, 1));
+      if (aspa === '"') v = v.replace(/\\n/g, '\n');
+    } else {
+      const c = v.indexOf(' #');
+      if (c >= 0) v = v.slice(0, c);
+      v = v.trim();
+    }
+    r[m[1]] = v;
+  }
+  return r;
 }
 
 /* No módulo ES não há `exports`, `module`, `__filename` nem `__dirname`, e o
@@ -647,8 +833,14 @@ export function mensagemDoErro(e: unknown, pasta: Pasta, linhasAMais: Record<str
      nome — `TypeError [ERR_INVALID_ARG_TYPE]` —, e é por ele que se acha a
      explicação na documentação. */
   const codigoDoErro = original instanceof Error ? (original as Error & { code?: unknown }).code : undefined;
+  /* E a classe que discorda do nome aparece ao lado dele: o PathError do
+     Express 5 é um TypeError, e o terminal escreve "PathError [TypeError]". */
+  const classe = original instanceof Error ? (original.constructor as { name?: string })?.name : undefined;
   const nome = original instanceof Error && typeof codigoDoErro === 'string' && codigoDoErro.startsWith('ERR_') && !original.name.includes('[')
-    ? `${original.name} [${codigoDoErro}]` : original instanceof Error ? original.name : '';
+    ? `${original.name} [${codigoDoErro}]`
+    : original instanceof Error && classe && classe !== original.name && !original.name.includes('[') && !original.name.includes(classe)
+      ? `${classe} [${original.name}]`
+      : original instanceof Error ? original.name : '';
   const corpo = original instanceof Error
     ? `${nome}: ${original.message}`
     : formatarLinha([original]);
