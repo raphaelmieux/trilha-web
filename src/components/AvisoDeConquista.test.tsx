@@ -163,3 +163,123 @@ describe('o canal entre a lib e a tela', () => {
     expect(ouviu).not.toHaveBeenCalled();
   });
 });
+
+describe('o aviso não cobre o menu', () => {
+  /*
+    A barra de navegação é fixa no alto, e o aviso também era: preso em
+    `top: 0`, ele tampava Trilhas, Faixa e o nome da pessoa enquanto durava —
+    e com três insígnias em fila são quase quinze segundos sem menu.
+  */
+  const plantarMenu = (fim: number) => {
+    const nav = document.createElement('nav');
+    nav.className = 'app-nav';
+    nav.getBoundingClientRect = () => ({ bottom: fim } as DOMRect);
+    document.body.prepend(nav);
+    return nav;
+  };
+  const palco = () => container.querySelector<HTMLElement>('.conquista-palco');
+
+  it('pousa logo abaixo da barra de navegação', () => {
+    const nav = plantarMenu(61);
+    anunciar(insignia('a', 'Primeira'));
+    expect(palco()?.style.top, 'o aviso ficou por cima do menu').toBe('61px');
+    nav.remove();
+  });
+
+  it('continua abaixo do menu na conquista seguinte da fila', () => {
+    const nav = plantarMenu(61);
+    anunciar(insignia('a', 'Primeira'), insignia('b', 'Segunda'));
+    avancar(6000);
+    expect(naTela()).toContain('Segunda');
+    expect(palco()?.style.top).toBe('61px');
+    nav.remove();
+  });
+
+  it('acompanha o menu que muda de altura', () => {
+    const nav = plantarMenu(61);
+    anunciar(insignia('a', 'Primeira'));
+    nav.getBoundingClientRect = () => ({ bottom: 240 } as DOMRect);
+    act(() => { window.dispatchEvent(new Event('resize')); });
+    expect(palco()?.style.top).toBe('240px');
+    nav.remove();
+  });
+
+  it('sem barra de navegação, volta ao alto da janela', () => {
+    anunciar(insignia('a', 'Primeira'));
+    expect(palco()?.style.top).toBe('0px');
+  });
+});
+
+describe('no laboratório em tela cheia, o aviso vai para o pé', () => {
+  /*
+    Dentro da moldura o alto é a barra de título e a faixa de opções do
+    programa imitado — a matéria, que a moldura não deixa ninguém cobrir. O pé
+    é da plataforma, e o aviso pousa logo acima das peças dela, sem tapar o
+    caminho de volta nem o botão de entregar.
+  */
+  const retangulo = (r: Partial<DOMRect>) => () => ({ left: 0, right: 0, top: 0, bottom: 0, width: 0, height: 0, ...r } as DOMRect);
+
+  const plantarMoldura = (pecas: Partial<DOMRect>[], coluna: Partial<DOMRect>) => {
+    const moldura = document.createElement('div');
+    moldura.setAttribute('data-moldura-do-laboratorio', '');
+    const programa = document.createElement('div');
+    programa.setAttribute('data-programa-da-moldura', '');
+    programa.getBoundingClientRect = retangulo(coluna);
+    moldura.appendChild(programa);
+    for (const p of pecas) {
+      const peca = document.createElement('div');
+      peca.setAttribute('data-plataforma-no-pe', '');
+      peca.getBoundingClientRect = retangulo(p);
+      moldura.appendChild(peca);
+    }
+    document.body.appendChild(moldura);
+    return moldura;
+  };
+  const palco = () => container.querySelector<HTMLElement>('.conquista-palco');
+
+  beforeEach(() => {
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 720 });
+  });
+
+  it('pousa acima da peça mais alta da plataforma, e não no alto', () => {
+    /* A cápsula do computador, e uma peça escondida (a bolha do celular,
+       `display: none` nessa largura), que mede zero e não conta. */
+    const moldura = plantarMoldura(
+      [{ top: 640, bottom: 676, width: 400, height: 36 }, { top: 0, height: 0, width: 0 }],
+      { left: 0, right: 994, width: 994, height: 720 },
+    );
+    anunciar(insignia('a', 'Primeira'));
+    const p = palco();
+    expect(p?.style.bottom, 'o aviso não subiu acima das peças da moldura').toBe('80px');
+    expect(p?.style.top, 'o aviso continua no alto, sobre a faixa de opções').toBe('auto');
+    expect(p?.className).toContain('conquista-palco-embaixo');
+    moldura.remove();
+  });
+
+  it('centra na coluna do programa, sem cair sobre o painel de tarefas', () => {
+    const moldura = plantarMoldura(
+      [{ top: 640, bottom: 676, width: 400, height: 36 }],
+      { left: 0, right: 994, width: 994, height: 720 },
+    );
+    anunciar(insignia('a', 'Primeira'));
+    expect(palco()?.style.left).toBe('0px');
+    expect(palco()?.style.right, 'o aviso cobre o painel de tarefas').toBe('286px');
+    moldura.remove();
+  });
+
+  it('a moldura vence a barra de navegação que ela cobre', () => {
+    const nav = document.createElement('nav');
+    nav.className = 'app-nav';
+    nav.getBoundingClientRect = retangulo({ bottom: 61, height: 61, width: 1280 });
+    document.body.prepend(nav);
+    const moldura = plantarMoldura(
+      [{ top: 500, bottom: 700, width: 320, height: 200 }],
+      { left: 0, right: 1280, width: 1280, height: 720 },
+    );
+    anunciar(insignia('a', 'Primeira'));
+    expect(palco()?.style.bottom).toBe('220px');
+    moldura.remove();
+    nav.remove();
+  });
+});

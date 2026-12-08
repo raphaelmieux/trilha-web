@@ -916,6 +916,15 @@ trocar um defeito por outro. As camadas moram em `camadas.ts`, e
 `camadas.test.ts` lê a folha de cada programa, e não a constante: é a folha que
 o navegador lê.
 
+**O aviso de conquista não cobre o menu, nem a matéria.** Fora do
+laboratório ele pousa logo abaixo da barra de navegação, medida, e não em
+`top: 0` por cima dela. Dentro da moldura o alto é a barra de título e a faixa
+de opções, então ele vai para o pé, empilhado acima das peças da plataforma e
+centrado na coluna do programa. A moldura marca o que ele mede
+(`data-moldura-do-laboratorio`, `data-programa-da-moldura`,
+`data-plataforma-no-pe`): peça flutuante nova no pé da moldura leva a marca,
+senão o aviso cai em cima dela.
+
 **O nome da lição desce do currículo.** Laboratório não escreve o próprio
 título: recebe `lessonTitle`. Oito escreviam, e a lição "Montando um site de
 quatro páginas" abria um cartão escrito "SiteLab — Site com quatro páginas".

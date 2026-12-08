@@ -356,11 +356,12 @@ export default function LaboratorioEmTelaCheia({
   }
 
   return (
-    <div ref={raiz} className="fixed inset-0 z-[60] flex flex-col" style={{ background: imitaPrograma ? FUNDO_DO_PROGRAMA : FUNDO_DA_PLATAFORMA }}>
+    <div ref={raiz} data-moldura-do-laboratorio className="fixed inset-0 z-[60] flex flex-col" style={{ background: imitaPrograma ? FUNDO_DO_PROGRAMA : FUNDO_DA_PLATAFORMA }}>
       <style>{CSS_DA_MOLDURA}</style>
       <div className="flex-1 flex min-h-0">
-        {/* O programa imitado */}
-        <div className="flex-1 min-w-0 flex flex-col overflow-hidden">{children}</div>
+        {/* O programa imitado. As marcas `data-` desta moldura dizem ao aviso
+            de conquista onde ele pousa — ver `AvisoDeConquista`. */}
+        <div data-programa-da-moldura className="flex-1 min-w-0 flex flex-col overflow-hidden">{children}</div>
 
         {/* A · painel lateral, como os painéis do próprio Word */}
         {painelAberto && (
@@ -433,7 +434,7 @@ export default function LaboratorioEmTelaCheia({
       {/* Acima da barra de status, e não em cima dela: a régua de baixo do
           programa continua legível, que é a regra desta moldura — o que a
           pessoa precisa reconhecer depois não se cobre. */}
-      <div className="hidden lg:flex absolute left-3 items-center gap-2.5 rounded-full pl-2 pr-3.5 py-1.5"
+      <div data-plataforma-no-pe className="hidden lg:flex absolute left-3 items-center gap-2.5 rounded-full pl-2 pr-3.5 py-1.5"
         style={{
           zIndex: CAMADA_DA_PLATAFORMA,
           bottom: 36 + rodape,
@@ -457,7 +458,7 @@ export default function LaboratorioEmTelaCheia({
       </div>
 
       {/* B · a bolha do celular */}
-      <div className="lg:hidden absolute right-3 rounded-2xl"
+      <div data-plataforma-no-pe className="lg:hidden absolute right-3 rounded-2xl"
         style={{
           zIndex: CAMADA_DA_PLATAFORMA,
           bottom: 36 + rodape,
@@ -526,7 +527,7 @@ export default function LaboratorioEmTelaCheia({
         em cima delas esconderia justamente a matéria.
       */}
       {avisoDeTela && (
-        <div className="md:hidden absolute inset-x-0 bottom-0 p-3"
+        <div data-plataforma-no-pe className="md:hidden absolute inset-x-0 bottom-0 p-3"
           style={{ zIndex: CAMADA_DA_PLATAFORMA + 1 }}>
           <div className="flex items-start gap-3 rounded-2xl p-3"
             style={{
