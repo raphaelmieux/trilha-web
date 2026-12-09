@@ -125,7 +125,7 @@ export const ROTEIROS_DA_ANALISE: Roteiro[] = [
   r('taxa-e-uma-divisao', 'adesao', [
     { clicar: aba('Cálculos') },
     ...LINHAS_DAS_UNIDADES.flatMap(l => [
-      ...escrever(`B${l}`, `=PROCV(A${l};Unidades!$A$2:$B$7;2;FALSO)`),
+      ...escrever(`B${l}`, `=PROCX(A${l};Unidades!$A$2:$A$7;Unidades!$B$2:$B$7)`),
       ...escrever(`C${l}`, `=CONT.SE(${R('C', true)};A${l})`),
       ...escrever(`D${l}`, `=B${l}-C${l}`),
       ...escrever(`E${l}`, `=C${l}/B${l}`),

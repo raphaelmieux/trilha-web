@@ -302,7 +302,7 @@ const TAXA_E_ABSOLUTO: TopicoDeVereda[] = [
     ['taxa', 'número absoluto', 'denominador'],
     [
       [
-        'Os membros vêm da aba Unidades por PROCV, os inscritos por CONT.SE, os de fora pela diferença, e a taxa pela divisão: o Falcão leva 12 de 16, ou 0,75.',
+        'Os membros vêm da aba Unidades por PROCX, os inscritos por CONT.SE, os de fora pela diferença, e a taxa pela divisão: o Falcão leva 12 de 16, ou 0,75.',
         'Bloco da adesão por unidade destacado, com membros, inscritos, ficaram de fora e taxa das seis unidades, e a barra de fórmulas destacada com =C3/B3.',
       ],
     ],

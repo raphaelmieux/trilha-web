@@ -1374,7 +1374,7 @@ export const METAS_DA_ADESAO: Meta[] = [
     detalhe: 'O formulário só sabe de quem se inscreveu. Quantos são ao todo vem da secretaria do clube — e sem esse número não há taxa, porque taxa é uma divisão.',
     onde: 'Na aba Cálculos, no bloco "Adesão por unidade", com a aba Unidades ao lado.',
     passos: [
-      'Em Membros, aponte para a aba Unidades — não digite o número, que ele muda quando alguém entra no clube.',
+      'Em Membros, traga o número da aba Unidades — não digite, que ele muda quando alguém entra no clube. O =PROCX( procura o nome da unidade na coluna Unidade de lá e traz o que está na coluna Membros da mesma linha.',
       'Em Inscritos, =CONT.SE( sobre a coluna de unidade da aba Respostas.',
       'Ficaram de fora é membros menos inscritos.',
       'A taxa é inscritos dividido por membros. Deixe como número entre zero e um; quem transforma em porcentagem é o formato.',
