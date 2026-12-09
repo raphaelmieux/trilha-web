@@ -849,8 +849,16 @@ tentativa. As dicas moram em `dicas`, na mensagem, e as da caixa do clube são
 cobradas para os sete indícios das cinco mensagens. Antes do veredito ela não
 diz nada: corrigir enquanto a pessoa ainda marca seria responder por ela.
 
-Laboratório novo que cobra conjunto exato faz o mesmo: `andamento` na tarefa e,
-onde der, retorno por item com dica pedida.
+**Toda escolha exata diz quanto confere e dá dica item por item, em todo
+laboratório — de trilha e de vereda, dos que existem e dos que vão existir.** É
+preferência permanente do dono da plataforma, e a medida é retenção: tarefa
+que só fecha com o conjunto exato ou com cada item classificado certo leva,
+no mesmo trabalho que a escreve, `andamento` (a conta de `andamentoDoConjunto.ts`
+que serve à forma dela) e `dicas` (de `dicasDaTarefa.ts`, pedidas, uma por
+vez, só sobre o que está errado agora e sem nunca dizer a resposta), e entra
+na lista de `andamentoDasEscolhas.test.ts`. O laboratório em cartão que diz
+na hora, item por item, "Correto" ou "Não é isso" com a explicação já cumpre
+isto por outro caminho.
 
 **E as outras escolhas exatas das veredas ganharam a conta junto.** Eram
 vinte e duas tarefas em nove veredas — as dez colunas da CC-ES009, os seis usos da
@@ -897,6 +905,20 @@ suas na própria mensagem, e continua com elas.
 
 A CC-DG005 entrou na lista nesta volta: as exigências da gráfica e as cores que
 mudam no papel tinham a conta e não estavam nela.
+
+**E as trilhas também.** Os laboratórios das trilhas em cartão — as ameaças e
+o pacto da AP034, o Filipenses, os cuidados com o computador, os sites da
+AP035 e da AP044 — já respondiam item por item na hora. Os que abrem na moldura, não:
+o correio da AP034 dizia "1 de 2 encontrados" sem dizer onde reler, os campos
+do banco da AP044 não diziam qual tinha o tipo errado, e a pesquisa e o
+diagrama da AP045 ficavam vermelhos sem conta nenhuma. Os quatro ganharam a
+conta e a dica. As setas do diagrama não dão dica antes de alguém mexer
+nelas: o rascunho chega com a seta ao contrário de propósito, e a dica antes
+da primeira tentativa seria a resposta.
+
+E o correio da AP034 tinha o buraco que a CC-ES005 fechou: "Identificar os
+dois golpes" contava só os golpes achados, e denunciar as cinco mensagens
+fechava a tarefa. Ela pede agora os dois golpes **e só eles**.
 
 **Segurar o dedo é o botão direito.** É assim no Windows com tela de toque, no
 Excel e no PowerPoint do tablet, e no Drive. No celular nenhum menu de contexto
@@ -5170,8 +5192,12 @@ mesma chave, e o relatório entregue ao clube lista todos os textos da trilha.
 6 da AP045 diz "sites especializados", e isso só se mede com páginas
 confiáveis e não confiáveis misturadas no mesmo buscador, e com o primeiro
 resultado sendo o que foi escrito para ser clicado. A tela nunca diz se uma
-página é confiável — nem ao avaliar, nem ao fazer a ficha: dito, dois botões
-viram duas tentativas. As fichas viajam no evento `pesquisa_concluida`, e o
+página é confiável — nem ao avaliar, nem ao fazer a ficha: dito na hora, dois
+botões viram duas tentativas. O que ela diz é a conta, "6 de 8 conferem", e, a
+pedido, a dica de uma página avaliada errado, que pergunta quem assina, quando
+e o que cita; a `pista`, que é o veredito, continua só na tela de conclusão.
+Antes era só vermelho, e a regra de toda escolha exata (ver "Toda escolha exata
+diz quanto confere") vale também aqui. As fichas viajam no evento `pesquisa_concluida`, e o
 relatório é a redação guiada com `projeto` e `fichas`: toda etapa de fato cita
 ficha, cópia sem aspas trava a etapa, e as referências entram sozinhas e não
 contam palavras.
@@ -7708,8 +7734,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioEmTelaCheia.test.tsx` | passo a passo que só a primeira tarefa oferece, ou tarefa de partes sem andamento |
 | `src/labs/andamentoDoConjunto.test.ts` | andamento de conjunto exato que nomeia o que sobra ou o que falta |
 | `src/labs/andamentoDoConjunto.test.ts` | classificação que conta a errada como sem resposta, ou escolha de três entre quatro certas dizendo "falta 1" |
-| `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata de vereda que fica vermelha sem dizer quanto já confere |
+| `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata de trilha ou de vereda que fica vermelha sem dizer quanto já confere |
 | `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata sem dica pedida, ou dica que diz a classe certa do item |
+| `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata de trilha sem conta ou sem dica, página da AP045 cuja dica diz o veredito, ou dica do diagrama antes de alguém mexer nas setas |
+| `src/labs/MailLab.test.tsx` | correio da AP034 em que denunciar tudo fecha a tarefa dos golpes, ou sem a dica da mensagem julgada errado |
 | `src/components/LaboratorioEmTelaCheia.test.tsx` | dica que abre sozinha, que vem mais de uma por pedido, ou a do item seguinte aparecendo quando o anterior é consertado |
 | `src/labs/gerenciadorDeSenhas.test.tsx` | medidor que diz a força só pela cor, ou senha que abre à mostra no cofre |
 | `src/labs/paginaDaConta.test.tsx` | método de duas etapas sem o lado que ele não cobre, ou escopo cru na tela |

@@ -25,7 +25,8 @@
  * no relatório (`ai-gateway/redacao.ts`, projeto `AP045-bug-do-milenio`).
  */
 
-import { andamentoDoConjunto } from './andamentoDoConjunto';
+import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
+import { dicasDaClassificacao, dicasDoConjunto } from './dicasDaTarefa';
 
 /* ── As perguntas do recorte ───────────────────────────────────────────── */
 
@@ -436,7 +437,42 @@ export interface MetaDaPesquisa {
   feita: (c: Caderno) => boolean;
   /** Quanto falta, nas tarefas de marcar um conjunto exato — ver `andamentoDoConjunto.ts`. */
   andamento?: (c: Caderno) => string;
+  /** As dicas, item por item, que a pessoa pede — ver `dicasDaTarefa.ts`. */
+  dicas?: (c: Caderno) => string[];
 }
+
+/*
+  As dicas do recorte e das páginas.
+
+  Pedidas, uma de cada vez, e só sobre o que está errado agora. A pergunta
+  marcada a mais diz por que não serve; a que falta diz em que parte da
+  história olhar, sem dizer qual é. E a página avaliada errado recebe as
+  perguntas que decidem — quem assina, quando, o que cita —, e nunca a
+  `pista`: a pista é o veredito, e ela continua só na tela de conclusão.
+*/
+export const DICA_DA_PERGUNTA: Record<PerguntaId, string> = {
+  causa: 'Falta uma: um relatório sobre um problema explica de onde ele veio.',
+  temor: 'Falta uma: pense no que se dizia antes da virada do ano.',
+  correcao: 'Falta uma: pense no que se fez nos anos antes da virada.',
+  resultado: 'Falta uma: pense no que se viu depois da meia-noite de 2000.',
+  inventor: '“Quem inventou o computador?”: ela é sobre o bug do ano 2000, ou sobre outra história?',
+  rapido: '“Qual era o computador mais rápido de 1999?”: saber a resposta explica alguma coisa sobre o bug?',
+  tudo: '“Tudo sobre a história da informática”: cabe num relatório? E o que uma busca dessas devolveria?',
+};
+
+export const DICA_DA_PAGINA: Record<string, string> = {
+  acervo: 'Em “Acervo Histórico da Computação”: confira quem assina, a data e a lista de fontes no fim. Falta alguma das três?',
+  enciclopedia: 'Em “Enciclopédia Livre de Tecnologia”: quem escreve ali, e onde se vê o que foi mudado? Olhe também as fontes no fim.',
+  reportagem: 'Em “Revista Ciência em Pauta”: quem assina, quando, e de onde a reportagem tirou o que conta?',
+  glossario: 'Em “Portal do Técnico em Informática”: a página é curta, mas diz quem escreveu, quando e o que consultou?',
+  'linha-do-tempo': 'Em “Associação de Professores de Informática”: quem assina, quando, e o que a linha do tempo cita no fim?',
+  blog: 'Em “Mistérios da Tecnologia”: quem assina esta página, e quando ela foi escrita? De onde ela tirou o que conta?',
+  video: 'Em “TopCuriosidades — vídeos”: o título foi escrito para informar ou para ser clicado? E o que o vídeo cita?',
+  forum: 'Em “Fórum Pergunte Aqui”: quem responde ali — alguém que estudou o assunto, ou qualquer pessoa?',
+};
+
+const acertoDaPagina = (c: Caderno, p: Pagina) =>
+  acerto(c.avaliacoes[p.id], c.avaliacoes[p.id] === (p.confiavel ? 'confiavel' : 'nao-confiavel'));
 
 export const METAS_DA_PESQUISA: MetaDaPesquisa[] = [
   {
@@ -453,6 +489,7 @@ export const METAS_DA_PESQUISA: MetaDaPesquisa[] = [
        sem recorte nenhum. */
     feita: c => mesmoConjunto(c.recorte, PERGUNTAS_DO_RECORTE),
     andamento: c => andamentoDoConjunto(c.recorte, PERGUNTAS_DO_RECORTE),
+    dicas: c => dicasDoConjunto(c.recorte, PERGUNTAS_DO_RECORTE, id => DICA_DA_PERGUNTA[id], id => DICA_DA_PERGUNTA[id]),
   },
   {
     id: 'fontes',
@@ -465,6 +502,8 @@ export const METAS_DA_PESQUISA: MetaDaPesquisa[] = [
       'Marque Confiável ou Não confiável e volte aos resultados para abrir o próximo.',
     ],
     feita: c => PAGINAS.every(p => c.avaliacoes[p.id] === (p.confiavel ? 'confiavel' : 'nao-confiavel')),
+    andamento: c => andamentoDaClassificacao(PAGINAS.map(p => acertoDaPagina(c, p))),
+    dicas: c => dicasDaClassificacao(PAGINAS.map(p => [acertoDaPagina(c, p), DICA_DA_PAGINA[p.id]] as const)),
   },
   {
     id: 'fichas',

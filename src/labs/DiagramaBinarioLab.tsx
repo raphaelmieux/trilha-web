@@ -59,6 +59,7 @@ export default function DiagramaBinarioLab({ specialtyCode, lessonCode, lessonTi
 
   const tarefas = METAS_DO_DIAGRAMA.map(m => ({
     id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(d),
+    andamento: m.andamento?.(d), dicas: m.dicas?.(d),
   }));
   const tudoFeito = tarefas.every(t => t.feita);
 

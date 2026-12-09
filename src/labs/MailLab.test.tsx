@@ -109,6 +109,25 @@ describe('o MailLab é um correio', () => {
     expect(porTexto('Concluir o laboratório'), 'a lição não fecha clicando').toBeDefined();
   });
 
+  /* A regra da caixa do clube da CC-ES005: sem mensagem verdadeira contando
+     contra, "é tudo golpe" fecharia a tarefa. E quem errou pede a dica da
+     mensagem errada, que pergunta pelo que decide sem dizer o lado. */
+  it('denunciar uma verdadeira deixa a tarefa vermelha, com a dica dela a pedido', () => {
+    for (const [assunto] of ROTEIRO) {
+      clicar(porRotulo(`Abrir: ${assunto}`));
+      clicar(porTexto('É golpe'));
+      const voltar = porRotulo('Voltar');
+      if (voltar) clicar(voltar);
+      else clicar(todos('button.co-pasta').find(b => b.textContent?.includes('Caixa de entrada')));
+    }
+    expect(container.textContent).toContain('2 de 5 conferem');
+    expect(container.querySelector('[data-dica]')).toBeNull();
+    clicar(porTexto('Pedir uma dica'));
+    const dica = container.querySelector('[data-dica]')?.textContent ?? '';
+    expect(dica).toContain('Em “Programação do próximo sábado”');
+    expect(dica).not.toMatch(/é golpe|é legítima/i);
+  });
+
   it('o golpe denunciado vai para o Spam, e de lá a lista conta a não lida', () => {
     clicar(porRotulo('Abrir: URGENTE: sua conta será bloqueada em 24 horas'));
     clicar(porTexto('É golpe'));

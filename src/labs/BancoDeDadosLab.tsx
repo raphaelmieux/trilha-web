@@ -109,6 +109,7 @@ export default function BancoDeDadosLab({ specialtyCode, lessonCode, lessonTitle
   const tarefas = METAS_DA_AGENDA.map(m => ({
     id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde,
     passos: m.passos, feita: m.feita(agenda),
+    andamento: m.andamento?.(agenda), dicas: m.dicas?.(agenda),
   }));
   const tudoFeito = tarefas.every(t => t.feita);
 

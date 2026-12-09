@@ -457,9 +457,31 @@ export interface MetaDaAgenda {
   onde: string;
   passos: string[];
   feita: (a: Agenda) => boolean;
+  /** Quanto falta — ver `andamentoDoConjunto.ts`. */
+  andamento?: (a: Agenda) => string;
+  /** As dicas, campo por campo, que a pessoa pede — ver `dicasDaTarefa.ts`. */
+  dicas?: (a: Agenda) => string[];
 }
 
 const campo = (a: Agenda, nome: string) => a.campos.find(c => c.nome === nome);
+
+/*
+  A dica do campo com o tipo errado pergunta pelo que o tipo decide — dá para
+  fazer conta? é um dia do calendário? —, e não diz qual escolher. A do campo
+  que falta diz o nome exato: a meta procura por ele, e "Email" sem hífen é
+  outro campo para ela.
+*/
+function dicaDoCampo(a: Agenda, p: { nome: string; tipo: TipoDeCampo }): string | null {
+  const c = campo(a, p.nome);
+  if (!c) return a.campos.length ? `Falta o campo “${p.nome}”, escrito assim, com este nome.` : null;
+  if (c.tipo === p.tipo) return null;
+  if (p.nome === 'Telefone' && c.tipo === 'numero') {
+    return 'Telefone: alguém soma dois telefones? E o parêntese, o traço e o zero da frente cabem num campo de número?';
+  }
+  return c.tipo === 'data'
+    ? `${p.nome}: o que vai nele é um dia do calendário?`
+    : `${p.nome}: o que vai nele é uma quantidade que se soma, ou letras e sinais?`;
+}
 
 export const METAS_DA_AGENDA: MetaDaAgenda[] = [
   {
@@ -474,6 +496,15 @@ export const METAS_DA_AGENDA: MetaDaAgenda[] = [
       'Telefone é Texto: ele tem parêntese e traço, e ninguém soma dois telefones.',
     ],
     feita: a => CAMPOS_PEDIDOS.every(p => campo(a, p.nome)?.tipo === p.tipo),
+    andamento: a => {
+      if (!a.campos.length) return 'nenhum campo criado ainda';
+      const certos = CAMPOS_PEDIDOS.filter(p => campo(a, p.nome)?.tipo === p.tipo).length;
+      if (certos === CAMPOS_PEDIDOS.length) return 'confere';
+      const faltam = CAMPOS_PEDIDOS.filter(p => !campo(a, p.nome)).length;
+      const conta = `${certos} de ${CAMPOS_PEDIDOS.length} com o nome e o tipo certos`;
+      return faltam ? `${conta} — falta${faltam > 1 ? 'm' : ''} ${faltam}` : conta;
+    },
+    dicas: a => [...new Set(CAMPOS_PEDIDOS.map(p => dicaDoCampo(a, p)).filter((x): x is string => x !== null))],
   },
   {
     id: 'regra',
