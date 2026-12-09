@@ -19,6 +19,8 @@ import {
   contaDosAventureiros, contaDosAventureirosInvadida, cofreDosAventureiros,
 } from './aventureirosEstrelaGuia';
 import LaboratorioDeComunicacao from '../components/LaboratorioDeComunicacao';
+import MailLab from '../labs/MailLab';
+import { CAIXA_DOS_SENTINELAS } from './caixaDosSentinelas';
 import { FANFARRA } from './fanfarraDoClube';
 import LaboratorioDaNuvem from '../components/LaboratorioDaNuvem';
 import { naFanfarra } from './nuvemDaFanfarra';
@@ -352,6 +354,13 @@ const leitor = (estado: EstadoDaGincana) => () => (
  * `aventureirosEstrelaGuia.ts`.
  */
 const LICOES_DE_CONTAS = ['senhas', 'duas-etapas', 'aplicativos', 'vazamento', 'privacidade', 'golpes', 'invasao', 'plano'] as const;
+/* O webmail da AP034, com a caixa do Davi e não a do exercício. Nada aqui
+   grava: a cena não tem conta, e o laboratório só escreve ao concluir. */
+const correioDaAp034 = () => (
+  <MailLab specialtyCode="AP034" lessonCode="AP034.7-L1" lessonTitle="Escrevendo e-mails e reconhecendo golpes"
+    requirementCodes={[]} userId="" outra={CAIXA_DOS_SENTINELAS} />
+);
+
 const contas = (n: number) => () => (
   <LaboratorioDeContas vereda={vereda('cc-es005')} licao={licaoDe('cc-es005', 'contas', n)}
     aoVencer={nada} aoSair={nada}
@@ -446,6 +455,7 @@ export const CENAS: Record<string, ComponentType> = {
   'excursao-conferir': planilha({ aba: 'Conferir' }),
   ...Object.fromEntries((Object.keys(GINCANA) as EstadoDaGincana[]).map(e => [`gincana-${e}`, leitor(e)])),
   ...Object.fromEntries(LICOES_DE_CONTAS.map((l, i) => [`aventureiros-${l}`, contas(i)])),
+  'sentinelas-correio': correioDaAp034,
   'fanfarra-correio': comunicacao(0),
   'fanfarra-calendario': comunicacao(6),
   'fanfarra-sala': comunicacao(10),

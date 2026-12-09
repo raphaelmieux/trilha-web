@@ -1,3 +1,4 @@
+import { telasDoTopico } from './telas';
 import type { Specialty, Question } from '../types';
 
 // ═══════════════════════════════════════════════════════════
@@ -193,6 +194,7 @@ const content_L2 = `
   <li>Publicar um vídeo no YouTube</li>
   <li>Salvar um documento no Google Drive</li>
 </ul>
+<div data-telas="anexo"></div>
 
 <h3 class="font-bold mt-4 mb-2">Analogia dos pacotes</h3>
 <p class="mb-3">Imagine que você está montando um quebra-cabeça. Cada peça é enviada separadamente (pacotes de dados) e, no destino, elas se encaixam para formar a imagem completa. O download recebe as peças; o upload envia as peças.</p>
@@ -333,6 +335,7 @@ const content_L3 = `
   <li><strong>Anexo:</strong> Arquivo enviado junto com a mensagem</li>
   <li><strong>Webmail:</strong> Acessar e-mail pelo navegador (Gmail, Outlook)</li>
 </ul>
+<div data-telas="email"></div>
 
 <h3 class="font-bold mt-4 mb-2">Vírus de Computador e Malware</h3>
 <p class="mb-3">Um <strong>vírus de computador</strong> é um programa malicioso que se replica inserindo cópias de si mesmo em outros programas ou arquivos. <strong>Malware</strong> (de "malicious software") é o termo genérico para qualquer software malicioso.</p>
@@ -479,6 +482,7 @@ const content_2L1 = `
   <li>Vantagem: acessa de qualquer dispositivo com navegador</li>
   <li>Desvantagem: precisa de conexão com a Internet para ler</li>
 </ul>
+<div data-telas="webmail"></div>
 
 <h3 class="font-bold mt-4 mb-2">POP3 (Post Office Protocol v3)</h3>
 <p class="mb-3">Baixa as mensagens do servidor para o seu computador e, por padrão, <strong>remove-as do servidor</strong>.</p>
@@ -945,6 +949,7 @@ const content_4L1 = `
   <li><strong>Pop-ups maliciosos:</strong> Cliques em pop-ups podem redirecionar para sites de download de malware.</li>
   <li><strong>Phishing:</strong> E-mails ou sites falsos que enganam o usuário para revelar senhas e dados pessoais.</li>
 </ul>
+<div data-telas="ameacas-por-email"></div>
 
 <h3 class="font-bold mt-4 mb-2">Por que atualizar o antivírus?</h3>
 <p class="mb-3">Novos vírus são criados <strong>diariamente</strong> — milhares deles. O antivírus funciona comparando arquivos com uma <strong>base de assinaturas</strong> de ameaças conhecidas. Sem atualização, ele só reconhece ameaças antigas e fica cego para as novas.</p>
@@ -1389,15 +1394,30 @@ export const ap034: Specialty = {
       description: 'As palavras que todo mundo usa e quase ninguém sabe explicar.',
       lessons: [
         { code: 'AP034.1-L1', title: 'O que é a Internet', type: 'theory', content: content_L1, requirementCodes: ['AP034-1.1', 'AP034-1.2'], perguntas: 8, questions: rawQuestions_L1 },
-        { code: 'AP034.1-L2', title: 'Download e Upload', type: 'theory', content: content_L2, requirementCodes: ['AP034-1.3', 'AP034-1.4'], perguntas: 6, questions: rawQuestions_L2 },
-        { code: 'AP034.1-L3', title: 'Website, e-mail e vírus', type: 'theory', content: content_L3, requirementCodes: ['AP034-1.5', 'AP034-1.6', 'AP034-1.7'], perguntas: 7, questions: rawQuestions_L3 },
+        { code: 'AP034.1-L2', title: 'Download e Upload', type: 'theory', content: content_L2, telas: { anexo: telasDoTopico('AP034', 'anexo', [
+          ['O clipe ao lado do assunto avisa que a mensagem traz um arquivo. Ele ainda está no servidor do correio, e não no seu aparelho.',
+            'A caixa de entrada do webmail com cinco mensagens. Nas mensagens da Regional Planalto e da Tesouraria do Clube, o nome do anexo aparece num cartão pequeno abaixo do assunto, circulado.'],
+          ['Clicar na seta do cartão é um **download**: o arquivo vem do servidor para o seu aparelho. Anexar um arquivo a uma mensagem é o contrário, um **upload**.',
+            'A mensagem da Regional Planalto aberta, com o cartão do anexo ficha-campori-outubro.pdf circulado, e a pequena seta de baixar no canto dele.'],
+        ]) }, requirementCodes: ['AP034-1.3', 'AP034-1.4'], perguntas: 6, questions: rawQuestions_L2 },
+        { code: 'AP034.1-L3', title: 'Website, e-mail e vírus', type: 'theory', content: content_L3, telas: { email: telasDoTopico('AP034', 'email', [
+          ['Todo e-mail diz quem mandou: o nome e, entre os sinais de menor e maior, o endereço. Antes do @ vem a pessoa ou o setor; depois dele, o domínio.',
+            'Uma mensagem aberta no webmail. No alto, circulados, o nome Regional Planalto e o endereço secretaria@regionalplanalto.org.br.'],
+          ['Clicando em "para mim", aparecem os detalhes do envio: de quem, para quem, quando e por qual domínio a mensagem saiu.',
+            'O quadro de detalhes aberto embaixo do remetente, circulado, com as linhas de, para, data, assunto e enviado por.'],
+        ]) }, requirementCodes: ['AP034-1.5', 'AP034-1.6', 'AP034-1.7'], perguntas: 7, questions: rawQuestions_L3 },
       ],
     },
     {
       code: 'AP034.2', title: 'As ferramentas do dia a dia',
       description: 'Correio, navegador, buscador e streaming — quem faz o quê.',
       lessons: [
-        { code: 'AP034.2-L1', title: 'Webmail, POP3 e IMAP', type: 'theory', content: content_2L1, requirementCodes: ['AP034-2.1'], perguntas: 7, questions: rawQuestions_2L1 },
+        { code: 'AP034.2-L1', title: 'Webmail, POP3 e IMAP', type: 'theory', content: content_2L1, telas: { webmail: telasDoTopico('AP034', 'webmail', [
+          ['No webmail, a caixa de entrada abre no navegador. A mensagem em negrito ainda não foi lida, e o número ao lado da caixa conta as não lidas.',
+            'O webmail com a lista de cinco mensagens, todas em negrito. A primeira linha e o número 5 ao lado de Caixa de entrada estão circulados.'],
+          ['Depois de aberta, a mensagem deixa de ser negrito e o número cai para 4. A marca fica no servidor, e por isso ela também aparece lida no celular.',
+            'A mesma lista depois de abrir a primeira mensagem e voltar: a linha da Regional Planalto em letra normal, circulada, e o número 4 ao lado de Caixa de entrada, também circulado.'],
+        ]) }, requirementCodes: ['AP034-2.1'], perguntas: 7, questions: rawQuestions_2L1 },
         { code: 'AP034.2-L2', title: 'Navegador, streaming, busca e antivírus', type: 'theory', content: content_2L2, requirementCodes: ['AP034-2.2', 'AP034-2.3', 'AP034-2.4', 'AP034-2.5'], perguntas: 8, questions: rawQuestions_2L2 },
       ],
     },
@@ -1413,7 +1433,12 @@ export const ap034: Specialty = {
       code: 'AP034.4', title: 'O que pode dar errado',
       description: 'Vírus, golpes, o estrago que fazem e como não cair neles.',
       lessons: [
-        { code: 'AP034.4-L1', title: 'Ameaças e proteção', type: 'theory', content: content_4L1, requirementCodes: ['AP034-4.1', 'AP034-4.2', 'AP034-4.3', 'AP034-4.4'], perguntas: 9, questions: rawQuestions_4L1 },
+        { code: 'AP034.4-L1', title: 'Ameaças e proteção', type: 'theory', content: content_4L1, telas: { 'ameacas-por-email': telasDoTopico('AP034', 'ameacas-por-email', [
+          ['Um golpe por e-mail: o link diz "videomax.com.br", mas, ao apontar para ele, o endereço de verdade aparece no canto de baixo. E quem mandou não é o site do VideoMax.',
+            'Uma mensagem do VideoMax aberta. Estão circulados o remetente cobranca@videomax-assinaturas.net, o link videomax.com.br/minha-conta e, no canto inferior esquerdo, o destino http://videomax-assinaturas.net/atualizar-cartao.'],
+          ['Um anexo pode ser um programa disfarçado. Leia o nome até o último ponto: "boleto-agosto.pdf.scr" termina em .scr, que é programa, e não documento.',
+            'Uma mensagem de Financeiro aberta, com o remetente financeiro@boletos-pendentes.info e o cartão do anexo boleto-agosto.pdf.scr circulados.'],
+        ]) }, requirementCodes: ['AP034-4.1', 'AP034-4.2', 'AP034-4.3', 'AP034-4.4'], perguntas: 9, questions: rawQuestions_4L1 },
         { code: 'AP034.4-L2', title: 'Reconhecendo ameaças e escolhendo a proteção', type: 'lab', content: '', requirementCodes: ['AP034-4.1', 'AP034-4.2', 'AP034-4.3', 'AP034-4.4'], labType: 'threat_lab' },
       ],
     },

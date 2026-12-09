@@ -1630,6 +1630,30 @@ A foto do embaralho é cortada na altura do primeiro cartão. O segundo lista as
 leituras do resultado, e elas citam a frequência e a diferença do
 acampamento: são as alternativas da lição.
 
+**A trilha também mostra a tela, e no meio do texto.** A teoria de trilha é
+HTML corrido, e não tópicos: não havia onde pôr o passo a passo, e a AP034
+explicava webmail, anexo e golpe por e-mail só em lista. O texto marca o lugar
+com `<div data-telas="<id>"></div>`, e a lição diz em `telas` as imagens de
+cada id. `partirNasTelas` (`lib/telasDaLicao.ts`) parte o HTML ali e a
+`LessonPage` desenha o mesmo `PassoAPasso` das veredas entre os pedaços — no pé
+da lição, o webmail apareceria três seções depois de alguém ter lido sobre
+ele. A receita é a mesma: roteiro em `src/exemplos/roteiros/`, imagens em
+`public/assets/exemplos/<código da trilha>/`, e `telasDasLicoes.test.ts` confere
+as trilhas junto das veredas, mais o marcador sem telas e as telas sem marcador.
+O marcador mora sozinho entre dois blocos, nunca dentro de lista ou parágrafo:
+partir um `<ul>` no meio deixaria dois pedaços que o navegador fecharia cada um
+do seu jeito.
+
+A AP034 fotografa o webmail do laboratório de correio com a caixa do Davi, dos
+Sentinelas do Cerrado (`src/exemplos/caixaDosSentinelas.ts`), e não a do
+exercício: lá as cinco mensagens são a resposta de quais são golpe e qual anexo
+é programa. O `MailLab` ganhou `outra` por isso, e a caixa do exercício saiu do
+componente para `caixaDaAp034.ts`, onde `exemplosDoCorreio.test.ts` a compara
+com a do exemplo e confere o que as legendas afirmam — o .scr, o link que diz
+um domínio e leva a outro. O navegador e a busca ficaram sem tela: o
+laboratório de navegação da AP034 é de cartões da plataforma, e não imita
+programa nenhum, então não há janela que a pessoa vá reencontrar.
+
 **No CSS, o quadro do resultado precisa de uma página, e ela é escrita à mão.**
 Folha de estilo posta dentro do `<body>` é só texto: o quadro mostrava a regra
 escrita na tela em vez do efeito dela. Hoje a folha vai no `<style>` e o que ela
@@ -7856,6 +7880,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/index.test.ts` | trilha aberta com lição, módulo ou laboratório repetido, ou requisito sem lição |
 | `src/curriculum/exemplosDaTeoria.test.ts` | seletor do exemplo de CSS que não acha ninguém na marcação do tópico |
 | `src/curriculum/telasDasLicoes.test.ts` | tela de lição sem imagem no disco, imagem sem lição, roteiro que fotografa outro número de passos, ou tela sem descrição para o leitor de tela |
+| `src/curriculum/telasDasLicoes.test.ts` | marcador de telas na teoria de trilha sem telas, telas de trilha sem marcador no texto, ou nenhuma trilha com telas |
+| `src/curriculum/exemplosDoCorreio.test.ts` | caixa de exemplo da teoria da AP034 dividindo remetente, assunto ou anexo com a do laboratório, ou legenda que afirma o que a caixa não tem |
 | `src/curriculum/qualidade.test.ts` | duas questões da mesma prova com o mesmo enunciado ou a mesma resposta certa |
 | `src/curriculum/qualidade.test.ts` | lição ou prova que sorteia sem ter três questões de sobra |
 | `src/curriculum/qualidade.test.ts` | questão de prova sem requisito, requisito de teoria sem questão, ou sorteio que não cabe a cobertura |

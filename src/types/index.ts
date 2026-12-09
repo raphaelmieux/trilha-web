@@ -277,6 +277,20 @@ export function ehListaDePares(v: RespostaDaQuestao | null | undefined): v is Pa
     && v.every(x => typeof x === 'object' && x !== null && typeof x.left === 'string');
 }
 
+/** Um passo da operação mostrada: a tela e o que ela mostra. */
+export interface TelaDoExemplo {
+  /** O caminho dentro de `public/assets/exemplos/`: `<código da trilha ou da vereda>/<arquivo>.png`. */
+  imagem: string;
+  /** O que este passo mostra, em uma ou duas frases. Aparece embaixo da tela. */
+  legenda: string;
+  /**
+   * O que está na imagem, para quem não a vê — leitor de tela, e quem está com
+   * a imagem bloqueada pela rede do clube. Diz o que a tela mostra, e não o que
+   * a legenda já disse.
+   */
+  descricao: string;
+}
+
 export interface Lesson {
   code: string;
   title: string;
@@ -295,6 +309,19 @@ export interface Lesson {
   questions?: Question[];
   perguntas?: number;
   labType?: LabType;
+  /*
+    As operações mostradas no programa, uma sequência de telas por marcador.
+
+    A teoria de trilha é HTML corrido, e a tela precisa aparecer no meio dele,
+    logo abaixo do parágrafo que a explica — no pé da lição ela mostraria o
+    webmail três seções depois de alguém ter lido sobre ele. Então o texto
+    marca o lugar com `<div data-telas="<id>"></div>`, e a lição diz aqui as
+    telas de cada id. São as mesmas `telas` das veredas, com o mesmo roteiro e
+    o mesmo `PassoAPasso`; `telasDasLicoes.test.ts` confere que todo marcador
+    tem telas, que toda tela tem marcador, e que o roteiro produz exatamente
+    estas imagens.
+  */
+  telas?: Record<string, TelaDoExemplo[]>;
 }
 
 export interface Module {
