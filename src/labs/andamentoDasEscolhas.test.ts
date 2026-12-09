@@ -10,10 +10,13 @@ import * as es009 from './metasDaCcEs009';
 import * as es010 from './metasDaCcEs010';
 import * as es011 from './metasDaCcEs011';
 import * as mb003 from './metasDaCcMb003';
+import * as ap044 from './metasDaAp044';
+import * as pesquisa from './pesquisaDoBug';
+import * as diagrama from './diagramaDoComputador';
 import { CLASSIFICACAO } from './baseDoAcampamento';
 
 /*
-  Toda tarefa de veredas que só fecha com a escolha inteira certa — o conjunto
+  Toda tarefa de trilha ou de vereda que só fecha com a escolha inteira certa — o conjunto
   exato, ou a classificação de cada item — diz quanto já confere.
 
   Vermelha sem dizer nada, ela fez gente desistir: quem tinha acertado nove de
@@ -23,6 +26,12 @@ import { CLASSIFICACAO } from './baseDoAcampamento';
 
   A lista é escrita à mão porque "é uma escolha exata" não se lê do código: uma
   tarefa de escolha nova entra aqui no mesmo trabalho que a escreve.
+
+  As trilhas entraram depois das veredas. Os laboratórios delas em cartão — as
+  ameaças da AP034, o Filipenses, os cuidados com o computador, os sites da
+  AP035 e da AP044 — dizem na hora, item por item, "Correto" ou "Não é isso" com a
+  explicação, e não precisam disto. O correio da AP034 monta as tarefas dentro
+  do componente, e a trava dele mora em `MailLab.test.tsx`.
 */
 
 type MetaComAndamento = { id: string; andamento?: unknown; dicas?: unknown; feita?: unknown };
@@ -53,6 +62,9 @@ const ESCOLHAS: Record<string, [Record<string, unknown>, string[]]> = {
   'CC-ES010': [es010, ['classificacao-certa', 'escolheu-as-tres-providencias', 'as-classificacoes-certas']],
   'CC-ES011': [es011, ['nomeou-os-erros', 'nomeou-os-efeitos']],
   'CC-MB003': [mb003, ['vantagens', 'desvantagens', 'mitos']],
+  'AP044 banco de dados': [ap044, ['campos']],
+  'AP045 pesquisa': [pesquisa, ['recorte', 'fontes']],
+  'AP045 diagrama': [diagrama, ['setas']],
 };
 
 describe('as tarefas de escolha exata dizem quanto já confere', () => {
@@ -158,6 +170,69 @@ describe('a dica diz onde olhar, e não a resposta', () => {
   e a tarefa pede três. Com a conta do conjunto exato, quem escolheu três certas
   leria "falta 1" ao lado de uma tarefa verde.
 */
+describe('a dica das trilhas diz onde olhar, e não a resposta', () => {
+  const metaDe = (mod: Record<string, unknown>, id: string) =>
+    metasDo(mod).find(m => m.id === id) as unknown as { dicas: (c: unknown) => string[]; andamento: (c: unknown) => string };
+
+  it('AP045: a página avaliada errado recebe as perguntas, e nunca o veredito nem a pista', () => {
+    const fontes = metaDe(pesquisa, 'fontes');
+    expect(fontes.dicas(pesquisa.CADERNO_VAZIO)).toEqual([]);
+    const avaliacoes = Object.fromEntries(pesquisa.PAGINAS.map(p =>
+      [p.id, p.confiavel ? 'nao-confiavel' : 'confiavel'])) as pesquisa.Caderno['avaliacoes'];
+    const dicas = fontes.dicas({ ...pesquisa.CADERNO_VAZIO, avaliacoes });
+    expect(dicas).toHaveLength(pesquisa.PAGINAS.length);
+    for (const p of pesquisa.PAGINAS) {
+      const dica = dicas.find(d => d.includes(p.site));
+      expect(dica, p.id).toBeDefined();
+      expect(dica).not.toMatch(/\b(é|não é) confiável|errad/i);
+      expect(dica).not.toContain(p.pista);
+    }
+    expect(fontes.andamento({ ...pesquisa.CADERNO_VAZIO, avaliacoes })).toBe(`0 de ${pesquisa.PAGINAS.length} conferem`);
+  });
+
+  it('AP045: a pergunta que falta no recorte não é escrita na dica', () => {
+    const recorte = metaDe(pesquisa, 'recorte');
+    const so = ['causa'] as pesquisa.PerguntaId[];
+    const dicas = recorte.dicas({ ...pesquisa.CADERNO_VAZIO, recorte: [...so, 'tudo'] });
+    expect(dicas[0]).toContain('Tudo sobre a história da informática');
+    for (const id of pesquisa.PERGUNTAS_DO_RECORTE.filter(q => !so.includes(q))) {
+      const texto = pesquisa.umaPergunta(id).texto;
+      expect(dicas.join(' ')).not.toContain(texto);
+    }
+    expect(dicas).toHaveLength(4);
+  });
+
+  it('AP044: o telefone posto como número pergunta pela conta, sem dizer o tipo', () => {
+    const campos = metaDe(ap044, 'campos');
+    expect(campos.dicas(ap044.AGENDA_INICIAL)).toEqual([]);
+    const agenda = { ...ap044.AGENDA_INICIAL, campos: [
+      { id: 'a', nome: 'Nome', tipo: 'texto' }, { id: 'b', nome: 'Telefone', tipo: 'numero' },
+      { id: 'c', nome: 'Email', tipo: 'texto' },
+    ] } as ap044.Agenda;
+    const dicas = campos.dicas(agenda);
+    expect(dicas.find(d => d.startsWith('Telefone'))).toMatch(/soma/);
+    expect(dicas.join(' ')).not.toMatch(/Texto Curto|é texto/i);
+    expect(dicas).toContain('Falta o campo “E-mail”, escrito assim, com este nome.');
+    expect(campos.andamento(agenda)).toBe('1 de 4 com o nome e o tipo certos — faltam 2');
+  });
+
+  it('AP045: o rascunho não dá dica antes de alguém mexer numa seta', () => {
+    const setas = metaDe(diagrama, 'setas');
+    const d0 = diagrama.DIAGRAMA_INICIAL;
+    expect(setas.dicas(d0)).toEqual([]);
+    expect(setas.andamento(d0)).toBe('1 seta no sentido errado ou no lugar errado e falta 1 ligação');
+    const comRam: diagrama.Diagrama = {
+      ...d0,
+      pecas: [...d0.pecas, { id: 'p-ram', tipo: 'ram', x: 400, y: 80 }],
+      setas: [...d0.setas, { id: 's-3', de: 'p-ram', para: 'p-monitor', rotulo: '' }],
+    };
+    const dicas = setas.dicas(comRam);
+    expect(dicas.some(x => x.startsWith('Olhe a seta que sai do monitor e vai para a CPU.'))).toBe(true);
+    expect(dicas.some(x => x.startsWith('Olhe a seta que sai da memória RAM'))).toBe(true);
+    expect(dicas).toContain('Falta uma seta entre a CPU e a memória RAM: onde a letra fica guardada enquanto a CPU trabalha com ela?');
+  });
+});
+
 describe('o caderno de nativo e multiplataforma', () => {
   const meta = (id: string) => mb003.LICOES_DA_CC_MB003.comparar.metas.find(m => m.id === id)!;
   const com = (caderno: Record<string, mb003.Classificacao>) => ({ ...mb003.contextoInicial('comparar'), caderno });

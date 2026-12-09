@@ -401,7 +401,45 @@ export interface MetaDoDiagrama {
   onde: string;
   passos: string[];
   feita: (d: Diagrama) => boolean;
+  /** Quanto falta — ver `andamentoDoConjunto.ts`. */
+  andamento?: (d: Diagrama) => string;
+  /** As dicas, seta por seta, que a pessoa pede — ver `dicasDaTarefa.ts`. */
+  dicas?: (d: Diagrama) => string[];
 }
+
+/*
+  As ligações que o caminho da letra C pede, com a dica de cada uma.
+
+  A dica da que falta diz entre quais peças olhar e pergunta pelo papel
+  delas; o passo a passo já diz onde ligar a memória, então nomear as duas
+  pontas não dá nada que a lição não dê.
+*/
+const LIGACOES: { ok: (d: Diagrama) => boolean; dica: string }[] = [
+  { ok: d => ligadas(d, 'teclado', 'cpu'),
+    dica: 'Falta uma seta entre o teclado e a CPU: por onde o toque da tecla chega a quem decide o que fazer com ele?' },
+  { ok: d => ligadas(d, 'cpu', 'ram'),
+    dica: 'Falta uma seta entre a CPU e a memória RAM: onde a letra fica guardada enquanto a CPU trabalha com ela?' },
+  { ok: d => ligadas(d, 'cpu', 'monitor') || (ligadas(d, 'cpu', 'video') && ligadas(d, 'video', 'monitor')),
+    dica: 'Falta o caminho até o monitor: de quem ele recebe o que é para mostrar?' },
+];
+
+/** O problema de uma seta, dito com as duas pontas: a dica precisa dizer qual. */
+function dicaDaSeta(d: Diagrama, s: Seta): string | null {
+  const problema = problemaDaSeta(d, s);
+  if (!problema) return null;
+  const de = umaPeca(d, s.de);
+  const para = umaPeca(d, s.para);
+  const daPeca = (t: TipoDePeca) => comArtigo(t).replace(/^o /, 'do ').replace(/^a /, 'da ');
+  return de && para && de.id !== para.id
+    ? `Olhe a seta que sai ${daPeca(de.tipo)} e vai para ${comArtigo(para.tipo)}. ${problema}`
+    : problema;
+}
+
+/* O rascunho chega com uma seta ao contrário e uma ligação faltando, e é isso
+   que a lição pede para achar: antes de a pessoa mexer em alguma seta, a dica
+   seria a resposta dada antes da tentativa. */
+const caminhoDasSetas = (setas: readonly Seta[]) => setas.map(s => `${s.de}>${s.para}`).sort().join(' ');
+const mexeuNasSetas = (d: Diagrama) => caminhoDasSetas(d.setas) !== caminhoDasSetas(DIAGRAMA_INICIAL.setas);
 
 export const METAS_DO_DIAGRAMA: MetaDoDiagrama[] = [
   {
@@ -436,6 +474,21 @@ export const METAS_DO_DIAGRAMA: MetaDoDiagrama[] = [
       && ligadas(d, 'teclado', 'cpu')
       && ligadas(d, 'cpu', 'ram')
       && (ligadas(d, 'cpu', 'monitor') || (ligadas(d, 'cpu', 'video') && ligadas(d, 'video', 'monitor'))),
+    /* Conta e não nomeia; quem quiser saber qual seta, pede a dica — ou clica
+       nela e lê o painel, que já diz. */
+    andamento: d => {
+      const erradas = d.setas.filter(s => problemaDaSeta(d, s) !== null).length;
+      const faltam = LIGACOES.filter(l => !l.ok(d)).length;
+      if (!erradas && !faltam) return 'confere';
+      return [
+        erradas ? `${erradas} seta${erradas > 1 ? 's' : ''} no sentido errado ou no lugar errado` : '',
+        faltam ? `falta${faltam > 1 ? 'm' : ''} ${faltam} ligaç${faltam > 1 ? 'ões' : 'ão'}` : '',
+      ].filter(Boolean).join(' e ');
+    },
+    dicas: d => !mexeuNasSetas(d) ? [] : [
+      ...d.setas.map(s => dicaDaSeta(d, s)).filter((x): x is string => x !== null),
+      ...LIGACOES.filter(l => !l.ok(d)).map(l => l.dica),
+    ],
   },
   {
     id: 'codigo',
