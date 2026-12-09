@@ -24,6 +24,19 @@ describe('o catálogo é o que o motor entende', () => {
   });
 });
 
+describe('a função antiga aponta para a de hoje', () => {
+  it('toda substituta está no catálogo, e não é ela mesma substituída', () => {
+    const antigas = FUNCOES_DO_EXCEL.filter(f => f.substituidaPor);
+    expect(antigas.map(f => f.nome)).toContain('PROCV');
+    for (const f of antigas) {
+      const nova = FUNCOES_DO_EXCEL.find(g => g.nome === f.substituidaPor);
+      expect(nova, `${f.nome} aponta para ${f.substituidaPor}, que não está no catálogo`).toBeDefined();
+      expect(nova!.substituidaPor, `${f.substituidaPor} também está substituída`).toBeUndefined();
+      expect(f.descricao, `${f.nome} não diz que é antiga`).toContain(f.substituidaPor!);
+    }
+  });
+});
+
 describe('a lista abre onde começa um nome de função', () => {
   it('=SO oferece SOMA, SOMARPRODUTO e SOMASE, e não SUBTOTAL', () => {
     const s = sugestoesDeFuncao('=SO');
@@ -31,7 +44,7 @@ describe('a lista abre onde começa um nome de função', () => {
   });
 
   it('as funções de matriz estão na lista, com o acento do Excel', () => {
-    expect(sugestoesDeFuncao('=PROC')?.nomes.map(f => f.nome)).toEqual(['PROCV', 'PROCX']);
+    expect(sugestoesDeFuncao('=PROC')?.nomes.map(f => f.nome)).toEqual(['PROCX', 'PROCV']);
     expect(sugestoesDeFuncao('=sequ')?.nomes.map(f => f.nome)).toEqual(['SEQUÊNCIA']);
     expect(sugestoesDeFuncao('=un')?.nomes.map(f => f.nome)).toEqual(['ÚNICO']);
     expect(funcaoAberta('=FILTRO(A2:A9;')).toMatchObject({ funcao: { nome: 'FILTRO' }, argumento: 1 });

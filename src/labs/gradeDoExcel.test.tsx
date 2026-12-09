@@ -388,6 +388,23 @@ const GESTOS: Record<string, Gesto> = {
     teclar(campoDaCelula()!, 'Escape');
   },
 
+  /* A função de procura de hoje é o PROCX, e é ele que o Tab escreve. Em
+     ordem alfabética o PROCV vinha primeiro, e quem aprendia pelo atalho
+     aprendia a função antiga em toda planilha da plataforma. */
+  'a procura que a lista oferece primeiro é o PROCX, e o PROCV se diz antigo': () => {
+    apontar(celula(L, 3));
+    teclar(grade(), '=');
+    digitar('proc');
+    const opcoes = [...document.querySelectorAll('.pl-ajuda-lista [role="option"]')].map(o => o.textContent);
+    expect(opcoes, 'a lista não trouxe as duas procuras').toEqual([expect.stringContaining('PROCX'), expect.stringContaining('PROCV')]);
+    teclar(campoDaCelula()!, 'ArrowDown');
+    expect(document.querySelector('.pl-ajuda-descricao')?.textContent, 'o PROCV não diz que é antigo').toMatch(/antiga.*PROCX/);
+    teclar(campoDaCelula()!, 'ArrowUp');
+    teclar(campoDaCelula()!, 'Tab');
+    expect(campoDaCelula()!.value, 'o Tab não escreveu o PROCX').toBe('=PROCX(');
+    teclar(campoDaCelula()!, 'Escape');
+  },
+
   'Ctrl+Z desfaz o que acabou de ser escrito, e Ctrl+Y traz de volta': () => {
     const antes = lido(L, 0);
     escreverNaCelula(L, 0, 'Tucano');
