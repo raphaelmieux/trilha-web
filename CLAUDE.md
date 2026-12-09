@@ -4720,6 +4720,16 @@ escrito. O catálogo (`ajudaDeFormulas.ts`) é só o que `formulas.ts` calcula:
 sugerir uma função que o motor responde com `#NOME?` seria a plataforma
 ensinando a fórmula errada, e `ajudaDeFormulas.test.ts` confere cada nome.
 
+**E a procura que a lista oferece é o PROCX, em toda planilha.** A lista ia em
+ordem alfabética, e `=PROC` com Tab escrevia PROCV só porque V vem antes de X:
+em todo simulador de Excel da plataforma — as duas trilhas e as veredas — o
+atalho ensinava a função que a CC-ES003 manda deixar. A antiga declara
+`substituidaPor` no catálogo, vai para o fim da lista e diz na descrição que é
+antiga e qual usar. Ela continua no catálogo e no motor, porque as planilhas
+do clube ainda a têm e quem as abre precisa ler o que está escrito.
+`gradeDoExcel.test.tsx` cobra o Tab escrevendo PROCX em cada laboratório de
+planilha da mesa.
+
 **O botão direito na grade abre Recortar, Copiar, Colar e Limpar** em toda
 planilha, pelo gancho. A AP043 entrega o seu `aoContexto`, com inserir e excluir
 linha, e aí desenha o seu; os outros recebem o básico. O menu e o véu ficam
@@ -8142,6 +8152,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/gradeDoExcel.test.tsx` | planilha sem o menu do botão direito, ou sem a lista de funções que o Tab completa |
 | `src/labs/planilha.test.ts` | colar uma cópia sem transpor a referência relativa, ou mover transpondo |
 | `src/labs/ajudaDeFormulas.test.ts` | função sugerida na lista que o motor responde com `#NOME?`, ou referência abrindo a lista |
+| `src/labs/gradeDoExcel.test.tsx` | lista de funções que oferece o PROCV antes do PROCX, ou função antiga sem dizer qual a substitui |
 | `src/labs/powerpoint.test.tsx` | tira de miniaturas que só se clica, ou Tab no corpo do slide que não rebaixa o tópico |
 | `src/components/ui/ListaOrdenavel.test.tsx` | lista de ordenar que volta ao arrastar nativo do HTML, que o Firefox e o celular não começam, ou dedo no texto que arrasta em vez de rolar |
 | `src/labs/toqueLongo.test.ts` | toque longo que não vira botão direito, que abre menu no texto editável, ou cujo clique de soltar cai no menu |
