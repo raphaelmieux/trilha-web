@@ -90,6 +90,10 @@ const enviar = async (metodo: string, caminho: string, corpo = '') => {
   await assentar();
 };
 const resposta = () => container.querySelector('[aria-label="Resposta"]')!.textContent ?? '';
+// O tempo de resposta é do relógio da máquina: num runner ocupado o mesmo pedido
+// leva 1 ms numa vez e 7 na seguinte. Comparar duas respostas inteiras com ele
+// dentro reprova por acaso, e é o corpo que a comparação quer.
+const respostaSemTempo = () => resposta().replace(/\d+ ms/, '');
 const concluir = () => botao(/Concluir a lição|Faltam/);
 const comReferencia = (l: LicaoDaCcBe002) => { for (const [n, t] of Object.entries(REFERENCIAS_DA_CC_BE002[l])) escreverArquivo(n, t); };
 const vencer = async (aoVencer: ReturnType<typeof vi.fn>) => {
@@ -178,10 +182,10 @@ describe('o laboratório do .NET', () => {
     await desenhar('injecao');
     await digitar('dotnet run');
     await enviar('GET', '/membros');
-    const antes = resposta();
+    const antes = respostaSemTempo();
     comReferencia('injecao');
     await enviar('GET', '/membros');
-    expect(resposta()).toBe(antes);
+    expect(respostaSemTempo()).toBe(antes);
   });
 
   it('o banco sobrevive a parar e subir de novo, e aparece na pasta', async () => {
