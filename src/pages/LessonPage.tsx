@@ -5,6 +5,8 @@ import { useAuth } from '../context/AuthContext';
 import { getSpecialty } from '../curriculum';
 import { nomeCompleto } from '../types';
 import { sortearQuestoes } from '../lib/questoes';
+import { partirNasTelas } from '../lib/telasDaLicao';
+import { PassoAPasso } from '../components/ui/PassoAPasso';
 
 import type { RequirementStatus, RespostaDaQuestao } from '../types';
 import {
@@ -280,7 +282,16 @@ export default function LessonPage() {
       </div>
 
       {lesson.content && (
-        <div className="card p-6 space-y-3" dangerouslySetInnerHTML={{ __html: lesson.content }} />
+        /* As telas entram no meio do texto, onde o marcador está: no pé da
+           lição, o webmail apareceria três seções depois de alguém ter lido
+           sobre ele. */
+        <div className="card p-6 space-y-3">
+          {partirNasTelas(lesson.content).map((p, i) => ('html' in p
+            ? <div key={i} className="space-y-3" dangerouslySetInnerHTML={{ __html: p.html }} />
+            : lesson.telas?.[p.telas]?.length
+              ? <PassoAPasso key={i} telas={lesson.telas[p.telas]} titulo={lesson.title} />
+              : null))}
+        </div>
       )}
 
       {questions.map((q, idx) => (

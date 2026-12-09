@@ -20,6 +20,7 @@ import { useAvisoDoCorreio } from './comportamentoDoCorreio';
 import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
 import { dicasDaClassificacao } from './dicasDaTarefa';
 import { CaixaDeEntrada, type MensagemNaCaixa, type PastaDaCaixa } from './caixaDeEntrada';
+import { INBOX, type CaixaDeExemplo, type Message } from './caixaDaAp034';
 import { useCaixaDoCorreio } from './caixaDoCorreio';
 import type { PropsDeLaboratorio as Props } from './tipos';
 
@@ -39,87 +40,6 @@ import type { PropsDeLaboratorio as Props } from './tipos';
  * apart from its read mark, so marking a message as unread again does not
  * undo the "read all five" check.
  */
-
-interface Attachment { name: string }
-
-interface Message {
-  id: string;
-  from: string;
-  fromName: string;
-  subject: string;
-  body: string;
-  phishing: boolean;
-  /** Why — shown after the student decides. Empty for legitimate mail. */
-  signals: string[];
-  /**
-   * A dica pedida quando o veredito desta mensagem está errado. Ela pergunta
-   * pelo que decide — o endereço, o pedido, a pressa —, e nunca diz "é golpe"
-   * ou "é legítima": com dois botões, dizer o lado seria responder.
-   */
-  dica: string;
-  attachment?: Attachment;
-  /** Quando chegou — a hora, se foi hoje. */
-  quando: string;
-}
-
-const INBOX: Message[] = [
-  {
-    id: 'm1', dica: 'Em “Programação do próximo sábado”: o endereço depois do @ é o do clube? A mensagem pede algum dado, dinheiro ou pressa?',
-    from: 'secretaria@clubeolhodetigre.org.br', fromName: 'Secretaria do Clube',
-    quando: '2026-06-23T09:12',
-    subject: 'Programação do próximo sábado',
-    body: 'Oi! Segue a escala das unidades para o sábado que vem. Quem não puder ir avisa o conselheiro até quinta. Um abraço, Secretaria.',
-    phishing: false, signals: [],
-    attachment: { name: 'escala-das-unidades.pdf' },
-  },
-  {
-    id: 'm2', dica: 'Em “URGENTE: sua conta será bloqueada”: leia o endereço inteiro de quem mandou. Ele termina no site do banco, ou em outro?',
-    from: 'seguranca@bancodobrasil-verificacao.com', fromName: 'Banco do Brasil',
-    quando: '2026-06-23T07:48',
-    subject: 'URGENTE: sua conta será bloqueada em 24 horas',
-    body: 'Detectamos um acesso suspeito. Confirme seus dados agora clicando no link abaixo, ou sua conta será bloqueada definitivamente em 24 horas.',
-    phishing: true,
-    signals: [
-      'O domínio de verdade é "bancodobrasil-verificacao.com", não o banco. O nome da marca aparece antes do ponto errado.',
-      'Prazo curto e ameaça de bloqueio: pressa é a ferramenta principal do golpe, porque impede você de conferir.',
-      'Banco não pede confirmação de dados por link em e-mail. Nenhum, nunca.',
-    ],
-  },
-  {
-    id: 'm3', dica: 'Em “Fotos do acampamento!”: a Joana pede algum dado, dinheiro ou pressa? Endereço de Gmail, sozinho, não é sinal de golpe.',
-    from: 'joana.ferreira@gmail.com', fromName: 'Joana (unidade Falcão)',
-    quando: '2026-06-22',
-    subject: 'Fotos do acampamento!',
-    body: 'Gente, ficaram ótimas as fotos! Mandei as minhas em anexo. Alguém tem as da fogueira?',
-    phishing: false, signals: [],
-    attachment: { name: 'acampamento-2026.jpg' },
-  },
-  {
-    id: 'm4', dica: 'Em “Você foi selecionado!”: você se inscreveu em algum sorteio? E o que é preciso pagar para o prêmio chegar?',
-    from: 'premios@sorteio-mundial.info', fromName: 'Central de Prêmios',
-    quando: '2026-06-21',
-    subject: 'Você foi selecionado! Retire seu celular novo',
-    body: 'Parabéns! Seu e-mail foi sorteado entre milhões. Para liberar o envio do aparelho, preencha o formulário e pague apenas a taxa de postagem de R$ 39,90.',
-    phishing: true,
-    signals: [
-      'Você não participou de sorteio nenhum. Prêmio que chega sozinho não existe.',
-      'A "pequena taxa" é o golpe inteiro: o prêmio nunca chega, o pagamento sim.',
-      'O remetente não tem relação com nenhuma empresa conhecida.',
-    ],
-  },
-  {
-    id: 'm5', dica: 'Em “Material da especialidade”: o endereço é do clube, e a mensagem não pede nada. O anexo é outra decisão, logo abaixo, com tarefa própria.',
-    from: 'conselheiro@clubeolhodetigre.org.br', fromName: 'Conselheiro Marcos',
-    quando: '2026-06-19',
-    subject: 'Material da especialidade',
-    body: 'Segue o material que combinamos para a especialidade de Internet. Qualquer dúvida me chama.',
-    phishing: false, signals: [],
-    attachment: { name: 'especialidade-internet.pdf.exe' },
-  },
-];
-
-/** Two of the five carry a dangerous attachment or a phishing payload. */
-const PHISHING_COUNT = INBOX.filter(m => m.phishing).length;
 
 /** O endereço do desbravador nesta caixa. */
 const EU = 'voce@clubeolhodetigre.org.br';
@@ -141,9 +61,13 @@ interface Check {
 
 interface Enviada { to: string; subject: string; body: string }
 
-export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requirementCodes, userId }: Props) {
+export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requirementCodes, userId, outra }: Props & { outra?: CaixaDeExemplo }) {
+  const inbox = outra?.mensagens ?? INBOX;
+  const eu = outra?.endereco ?? EU;
+  const hoje = outra?.hoje ?? HOJE;
+  const phishingCount = inbox.filter(m => m.phishing).length;
   const { profile } = useAuth();
-  const studentName = profile ? getPublicName(profile) : 'Desbravador(a)';
+  const studentName = outra?.nome ?? (profile ? getPublicName(profile) : 'Desbravador(a)');
   const [completed, setCompleted] = useState(false);
   const [saving, setSaving] = useState(false);
   const [rodada, setRodada] = useState(0);
@@ -179,19 +103,19 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
   };
 
   const openedCount = Object.keys(opened).length;
-  const judgedCount = INBOX.filter(m => verdicts[m.id] !== undefined).length;
-  const firstCorrect = INBOX.filter(m => firstVerdicts[m.id] === m.phishing).length;
-  const phishingCaught = INBOX.filter(m => m.phishing && verdicts[m.id] === true).length;
+  const judgedCount = inbox.filter(m => verdicts[m.id] !== undefined).length;
+  const firstCorrect = inbox.filter(m => firstVerdicts[m.id] === m.phishing).length;
+  const phishingCaught = inbox.filter(m => m.phishing && verdicts[m.id] === true).length;
   /* Denunciar a mensagem verdadeira também é errar: sem isto, "é tudo golpe"
      fecharia a tarefa — a regra da caixa do clube da CC-ES005. */
-  const legitimasDenunciadas = INBOX.filter(m => !m.phishing && verdicts[m.id] === true).length;
+  const legitimasDenunciadas = inbox.filter(m => !m.phishing && verdicts[m.id] === true).length;
   const acertoDe = (m: Message) => acerto(verdicts[m.id], verdicts[m.id] === m.phishing);
 
   /** The .exe attachment is the trap: opening it is the wrong move. */
-  const dangerousAttachments = INBOX.filter(
+  const dangerousAttachments = inbox.filter(
     m => m.attachment && assessDownload(m.attachment.name).level === 'perigoso',
   );
-  const safeAttachments = INBOX.filter(
+  const safeAttachments = inbox.filter(
     m => m.attachment && assessDownload(m.attachment.name).level !== 'perigoso',
   );
   const openedSafe = safeAttachments.filter(m => attachmentActions[m.id] === 'abriu').length;
@@ -219,32 +143,32 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
 
   const checks: Check[] = [
     {
-      id: 'ler', label: `Ler as ${INBOX.length} mensagens da caixa de entrada`,
-      passed: openedCount >= INBOX.length,
-      hint: `${openedCount} de ${INBOX.length} abertas. As não lidas aparecem em negrito.`,
+      id: 'ler', label: `Ler as ${inbox.length} mensagens da caixa de entrada`,
+      passed: openedCount >= inbox.length,
+      hint: `${openedCount} de ${inbox.length} abertas. As não lidas aparecem em negrito.`,
       onde: 'Correio › Caixa de entrada',
       passos: ['Clique numa mensagem em negrito para abri-la.', 'Use a seta "Mais antiga", no alto, para ir à próxima sem voltar à lista.'],
     },
     {
-      id: 'classificar', label: `Classificar as ${INBOX.length} mensagens`,
-      passed: judgedCount >= INBOX.length,
-      hint: `${judgedCount} de ${INBOX.length} classificadas. Diga, em cada uma, se é golpe ou é legítima.`,
+      id: 'classificar', label: `Classificar as ${inbox.length} mensagens`,
+      passed: judgedCount >= inbox.length,
+      hint: `${judgedCount} de ${inbox.length} classificadas. Diga, em cada uma, se é golpe ou é legítima.`,
       onde: 'Correio › abra a mensagem › "Esta mensagem é um golpe?"',
       passos: ['Abra a mensagem e leia o remetente inteiro, com o endereço.', 'Embaixo dela, escolha "É golpe" ou "É legítima".', 'O golpe vai para o Spam — procure-o lá se quiser rever.'],
     },
     {
-      id: 'phishing', label: `Identificar os ${PHISHING_COUNT} golpes, e só eles`,
-      passed: phishingCaught === PHISHING_COUNT && legitimasDenunciadas === 0,
+      id: 'phishing', label: `Identificar os ${phishingCount} golpes, e só eles`,
+      passed: phishingCaught === phishingCount && legitimasDenunciadas === 0,
       hint: 'Nem toda mensagem alarmante é golpe, e nem todo golpe é alarmante. Denunciar uma mensagem verdadeira também conta como erro.',
-      andamento: andamentoDaClassificacao(INBOX.map(acertoDe)),
-      dicas: dicasDaClassificacao(INBOX.map(m => [acertoDe(m), m.dica] as const)),
+      andamento: andamentoDaClassificacao(inbox.map(acertoDe)),
+      dicas: dicasDaClassificacao(inbox.map(m => [acertoDe(m), m.dica] as const)),
       onde: 'Correio › abra a mensagem › É golpe',
       passos: ['Compare o nome de quem mandou com o domínio depois do @.', 'Desconfie de pressa, prêmio e pedido de dados.'],
     },
     {
-      id: 'acertos', label: `Acertar ao menos 4 de ${INBOX.length} de primeira`,
+      id: 'acertos', label: `Acertar ao menos 4 de ${inbox.length} de primeira`,
       passed: firstCorrect >= 4,
-      hint: `${firstCorrect} de ${INBOX.length} na primeira resposta. Vale a primeira, antes de ler os sinais.`,
+      hint: `${firstCorrect} de ${inbox.length} na primeira resposta. Vale a primeira, antes de ler os sinais.`,
       onde: 'Correio › abra a mensagem',
       passos: ['Leia a mensagem inteira antes de responder.', 'A primeira resposta de cada mensagem é a que conta.'],
     },
@@ -285,7 +209,7 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
       const reqId = await getRequirementId(reqCode);
       if (reqId) await upsertRequirementProgress(userId, reqId, {
         status: 'completed', mastery_score: 100, checkpoint_passed: true,
-        attempts: 1, correct_count: firstCorrect, total_questions: INBOX.length,
+        attempts: 1, correct_count: firstCorrect, total_questions: inbox.length,
       }, specialtyCode);
     }
     await logActivity(userId, 'mail_lab_completed', { specialtyCode, lessonCode,
@@ -316,13 +240,13 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
 
   const mensagens: MensagemNaCaixa[] = [
     ...sent.map((e, i) => ({
-      id: `enviada-${i}`, deNome: 'Você', de: EU, naLista: `Para: ${e.to}`,
+      id: `enviada-${i}`, deNome: 'Você', de: eu, naLista: `Para: ${e.to}`,
       assunto: e.subject, corpo: e.body, para: [e.to], quando: 'agora',
       pasta: memoria.pastaDe(`enviada-${i}`, 'enviados'),
     })).reverse(),
-    ...INBOX.map(m => ({
+    ...inbox.map(m => ({
       id: m.id, deNome: m.fromName, de: m.from, assunto: m.subject, corpo: m.body,
-      quando: m.quando, anexos: m.attachment ? [m.attachment.name] : undefined,
+      quando: m.quando, anexos: m.attachment ? [m.attachment.name] : undefined, links: m.links,
       pasta: memoria.pastaDe(m.id),
     })),
   ];
@@ -358,8 +282,8 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
         pastas={PASTAS}
         caixa={memoria}
         aviso={aviso}
-        conta={{ nome: studentName, endereco: EU }}
-        hoje={HOJE}
+        conta={{ nome: studentName, endereco: eu }}
+        hoje={hoje}
         aoEscrever={() => { setCompose({ to: '', subject: '', body: '' }); setComposeError(''); }}
         aoResponder={m => {
           setCompose({ to: m.de, subject: `Re: ${m.assunto}`, body: '' });
@@ -371,7 +295,7 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
         }}
         aoAbrir={m => setOpened(p => ({ ...p, [m.id]: true }))}
         aoAbrirAnexo={m => {
-          const msg = INBOX.find(x => x.id === m.id);
+          const msg = inbox.find(x => x.id === m.id);
           if (msg) openAttachment(msg);
         }}
         aoMover={(ids, para) => {
@@ -379,7 +303,7 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
           const pastas = ids.map(id => [id, memoria.pastaDe(id)] as const);
           memoria.mover(ids, para);
           if (para === 'spam') {
-            for (const id of ids) if (INBOX.some(m => m.id === id)) {
+            for (const id of ids) if (inbox.some(m => m.id === id)) {
               setVerdicts(p => ({ ...p, [id]: true }));
               setFirstVerdicts(p => (id in p ? p : { ...p, [id]: true }));
             }
@@ -393,7 +317,7 @@ export default function MailLab({ specialtyCode, lessonCode, lessonTitle, requir
         }}
         vazia={p => (p === 'enviados' ? 'Nada enviado ainda.' : undefined)}
         rodapeDaMensagem={m => {
-          const msg = INBOX.find(x => x.id === m.id);
+          const msg = inbox.find(x => x.id === m.id);
           return msg ? (
             <MessagePanels
               message={msg}

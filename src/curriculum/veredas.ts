@@ -78,19 +78,10 @@ import type { BancoEsperado, RegistroEsperado } from '../lib/pythonValidator';
  * migration nova — `vereda_<id>`. `insignias.test.ts` cobra.
  */
 
-/** Um passo da operação mostrada: a tela e o que ela mostra. */
-export interface TelaDoExemplo {
-  /** O caminho dentro de `public/assets/exemplos/`: `<código da vereda>/<arquivo>.png`. */
-  imagem: string;
-  /** O que este passo mostra, em uma ou duas frases. Aparece embaixo da tela. */
-  legenda: string;
-  /**
-   * O que está na imagem, para quem não a vê — leitor de tela, e quem está com
-   * a imagem bloqueada pela rede do clube. Diz o que a tela mostra, e não o que
-   * a legenda já disse.
-   */
-  descricao: string;
-}
+/* A tela de um passo mora em `types`, porque a lição de trilha também a
+   mostra; o nome continua respondendo daqui para quem já o importava. */
+import type { TelaDoExemplo } from '../types';
+export type { TelaDoExemplo };
 
 export interface TopicoDeVereda {
   id: string;

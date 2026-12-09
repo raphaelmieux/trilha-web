@@ -43,6 +43,7 @@ import { ROTEIROS_DA_COMUNICACAO } from './roteiros/comunicacaoEAgenda';
 import { ROTEIROS_DA_NUVEM } from './roteiros/trabalhoCompartilhado';
 import { ROTEIROS_DOS_DADOS } from './roteiros/dadosEFormularios';
 import { ROTEIROS_DAS_APRESENTACOES } from './roteiros/apresentacoes';
+import { ROTEIROS_DA_INTERNET } from './roteiros/internet';
 
 export type Acao =
   /**
@@ -84,9 +85,9 @@ export type Acao =
   | { foto: true; destaque?: string | (string | string[])[] };
 
 export interface Roteiro {
-  /** O código da vereda, que é também a pasta das imagens. */
+  /** O código da vereda ou da trilha, que é também a pasta das imagens. */
   vereda: string;
-  /** O id do tópico, que é também o começo do nome de cada imagem. */
+  /** O id do tópico, ou do marcador de telas na lição de trilha, que é também o começo do nome de cada imagem. */
   topico: string;
   /** A cena de `cenas.tsx`. */
   cena: string;
@@ -116,6 +117,7 @@ export const ROTEIROS: Roteiro[] = [
   ...ROTEIROS_DA_NUVEM,
   ...ROTEIROS_DOS_DADOS,
   ...ROTEIROS_DAS_APRESENTACOES,
+  ...ROTEIROS_DA_INTERNET,
 ];
 
 /** Os nomes das imagens que um roteiro produz, na ordem. */
