@@ -5,9 +5,11 @@ import { transporFormula, mostrar, valorDaFormula, type Bruto } from '../labs/fo
 import { vazia, alinhamentoDe, valorCalculado, planilhaPorNome, type Caderno } from '../labs/planilha';
 import {
   CATEGORIAS as CATEGORIAS_DO_LAB, CONSELHEIROS, GASTOS as GASTOS_DO_LAB, INSCRITOS, VALOR_DA_DIARIA, cadernoDoClube,
+  UNIDADE_SEM_CONSELHEIRO,
 } from '../labs/cadernoDoClube';
 import {
-  CHAMADA, GASTOS, ONIBUS, PAGO_COMO_TEXTO, PARTICIPANTES, VALOR_DA_REFEICAO, pastaDaExcursao, totalDeRefeicoes,
+  CHAMADA, COLUNA_DE_PROCURA, COLUNA_DE_RETORNO, FRASE_SEM_ONIBUS, GASTOS, ONIBUS, ONIBUS_DA_LISTA,
+  PAGO_COMO_TEXTO, PARTICIPANTES, UNIDADE_SEM_ONIBUS, VALOR_DA_REFEICAO, pastaDaExcursao, totalDeRefeicoes,
 } from '../exemplos/excursaoDeOutubro';
 
 /*
@@ -68,10 +70,10 @@ function comEscrito(cad: Caderno, aba: string, escritos: Record<string, string>)
 describe('as telas da CC-ES003 contam a pasta que fotografam', () => {
   const pasta = pastaDaExcursao({ aba: 'Excursão' });
 
-  it('dezoito tópicos ensinam um gesto, e os dezoito têm tela', () => {
+  it('dezenove tópicos ensinam um gesto, e os dezenove têm tela', () => {
     /* A guarda contra o vazio: sem telas, toda trava abaixo leria texto vazio
        e passaria por não ter o que conferir. */
-    expect(topicos().filter(t => t.telas?.length)).toHaveLength(18);
+    expect(topicos().filter(t => t.telas?.length)).toHaveLength(19);
     expect(topicos().some(t => t.exemplo)).toBe(false);
   });
 
@@ -120,25 +122,49 @@ describe('as telas da CC-ES003 contam a pasta que fotografam', () => {
     expect(textoDoTopico('referencia-absoluta')).toContain(`${tres.join(', ')}.`);
   });
 
-  it('a procura exata põe a Tucano no ônibus da tabela, e a aproximada no errado', () => {
-    const exata = pastaDaExcursao({ aba: 'Ônibus' });
-    const aproximada = pastaDaExcursao({ aba: 'Ônibus', procuraExata: false });
+  it('o PROCX põe a Tucano no ônibus dela, lendo a coluna à esquerda', () => {
+    const cad = pastaDaExcursao({ aba: 'Ônibus' });
     const daTucano = ONIBUS.find(([u]) => u === 'Tucano')![1];
     expect(PARTICIPANTES[0].unidade).toBe('Tucano');
-
-    expect(mostrado(exata, 'Ônibus', 'D2')).toBe(daTucano);
+    expect(mostrado(cad, 'Ônibus', 'D2')).toBe(daTucano);
+    /* O ônibus em G e a unidade em H: a ordem que o PROCV não lê. */
+    expect(mostrado(cad, 'Ônibus', 'G2')).toBe(daTucano);
+    expect(mostrado(cad, 'Ônibus', 'H2')).toBe('Tucano');
     expect(textoDoTopico('funcao-de-procura')).toContain(`a Tucano vai no ${daTucano}`);
+    expect(textoDoTopico('funcao-de-procura')).toContain(`=PROCX(B2;${COLUNA_DE_PROCURA};${COLUNA_DE_RETORNO})`);
+  });
 
-    /* O caso caro: um ônibus de verdade, que não é o dela. */
-    const errado = mostrado(aproximada, 'Ônibus', 'D2');
-    expect(errado).not.toBe(daTucano);
-    expect(errado).toMatch(/^Ônibus \d$/);
-    expect(mostrado(aproximada, 'Ônibus', 'D3')).toBe('#N/D');
-    expect(PARTICIPANTES[1].unidade).toBe('Falcão');
-    const texto = textoDoTopico('quarto-argumento');
-    expect(texto).toContain(`aparece no ${errado}`);
-    expect(texto).toContain(`a tabela, ao lado, diz ${daTucano}`);
-    expect(texto).toMatch(/o Falcão dá #N\/D/);
+  it('a Jaguar não tem ônibus: D8 dá #N/D, e com a frase diz o que falta', () => {
+    const cad = pastaDaExcursao({ aba: 'Ônibus' });
+    expect(PARTICIPANTES[6].unidade).toBe(UNIDADE_SEM_ONIBUS);
+    expect(ONIBUS.some(([u]) => u === UNIDADE_SEM_ONIBUS)).toBe(false);
+    expect(PARTICIPANTES.filter(p => p.unidade === UNIDADE_SEM_ONIBUS)).toHaveLength(1);
+    expect(mostrado(cad, 'Ônibus', 'D8')).toBe('#N/D');
+
+    const formula = `=PROCX(B8;${COLUNA_DE_PROCURA};${COLUNA_DE_RETORNO};"${FRASE_SEM_ONIBUS}")`;
+    const comFrase = comEscrito(cad, 'Ônibus', { D8: formula });
+    expect(mostrado(comFrase, 'Ônibus', 'D8')).toBe(FRASE_SEM_ONIBUS);
+    const texto = textoDoTopico('quando-nao-acha');
+    expect(texto).toMatch(/A Giovana é da Jaguar/);
+    expect(texto).toContain('em D8, o PROCX dá #N/D');
+    expect(texto).toContain(`Com "${FRASE_SEM_ONIBUS}" no quarto argumento, D8 diz o que falta`);
+    expect(texto).toContain(formula);
+  });
+
+  it('o FILTRO do Ônibus 2 traz três nomes até J4, e um x em J3 tranca a lista', () => {
+    const cad = pastaDaExcursao({ aba: 'Ônibus', onibus: 'lista' });
+    const doDois = PARTICIPANTES.filter(p => ONIBUS.find(([u]) => u === p.unidade)?.[1] === ONIBUS_DA_LISTA).map(p => p.nome);
+    expect(['J2', 'J3', 'J4'].map(n => mostrado(cad, 'Ônibus', n))).toEqual(doDois);
+    expect(mostrado(cad, 'Ônibus', 'J5')).toBe('');
+    expect(mostrado(cad, 'Ônibus', 'K1')).toBe(ONIBUS_DA_LISTA);
+    const texto = textoDoTopico('procura-de-varios');
+    expect(texto).toContain(`Os ${['', 'um', 'dois', 'três'][doDois.length]} nomes do ${ONIBUS_DA_LISTA} descem até J4`);
+    expect(texto).toContain(doDois.join(', ').replace(/, ([^,]+)$/, ' e $1'));
+    expect(texto).toContain('=FILTRO(A2:A11;D2:D11=K1)');
+
+    const trancada = comEscrito(cad, 'Ônibus', { J3: 'x' });
+    expect(mostrado(trancada, 'Ônibus', 'J2')).toBe('#DESPEJAR!');
+    expect(texto).toContain('J2 mostra #DESPEJAR!');
   });
 
   it('a regra de menor que 3 acende exatamente duas pessoas', () => {
@@ -218,10 +244,11 @@ describe('a pasta da excursão não é a do laboratório', () => {
     expect(PARTICIPANTES.filter(p => nomesDoLab.has(p.nome))).toEqual([]);
     expect(CHAMADA.filter(c => nomesDoLab.has(c.nome))).toEqual([]);
     expect(VALOR_DA_REFEICAO).not.toBe(VALOR_DA_DIARIA);
-    /* A procura ensina a mesma armadilha com outra tabela: o par
+    /* A procura ensina o mesmo gesto com outra tabela: o par
        unidade-conselheiro é resposta do módulo 4, e aqui o que se traz é o
-       ônibus. */
+       ônibus. E a unidade que falta não é a mesma das duas. */
     expect(ONIBUS.map(([, o]) => o).some(o => CONSELHEIROS.some(([, c]) => c === o))).toBe(false);
+    expect(UNIDADE_SEM_ONIBUS).not.toBe(UNIDADE_SEM_CONSELHEIRO);
     expect(GASTOS.flat().join()).not.toBe(GASTOS_DO_LAB.flat().join());
     expect(cadernoDoClube().planilhas.map(p => p.nome)).not.toContain('Excursão');
     expect(CATEGORIAS_DO_LAB).not.toContain('Entrada do parque');

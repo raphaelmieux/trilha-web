@@ -440,7 +440,7 @@ export const CENAS: Record<string, ComponentType> = {
   'excursao-lanche': planilha({ aba: 'Lanche' }),
   'excursao-lanche-vazio': planilha({ aba: 'Lanche', lanchePreenchido: false }),
   'excursao-onibus': planilha({ aba: 'Ônibus' }),
-  'excursao-onibus-aproximado': planilha({ aba: 'Ônibus', procuraExata: false }),
+  'excursao-onibus-lista': planilha({ aba: 'Ônibus', onibus: 'lista' }),
   'excursao-chamada': planilha({ aba: 'Chamada' }),
   'excursao-orcamento': planilha({ aba: 'Orçamento' }),
   'excursao-conferir': planilha({ aba: 'Conferir' }),

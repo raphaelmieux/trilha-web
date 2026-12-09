@@ -22,9 +22,10 @@ import {
   ULTIMA_LINHA as ULTIMA_DE_CUSTO, COLUNA_A_PAGAR,
 } from './custosPorInscrito';
 import {
-  METAS_DAS_UNIDADES, cadernoDasUnidades, FAIXA_DE_PROCURA, DIARIAS_ATE_DOMINGO,
+  METAS_DAS_UNIDADES, cadernoDasUnidades, COLUNA_DE_PROCURA, COLUNA_DE_RETORNO, DIARIAS_ATE_DOMINGO,
   PRIMEIRA_LINHA as PRIMEIRA_DE_UNIDADE, ULTIMA_LINHA as ULTIMA_DE_UNIDADE,
-  COLUNA_DO_CONSELHEIRO, COLUNA_DO_ALMOCO,
+  COLUNA_DO_CONSELHEIRO, COLUNA_DO_ALMOCO, LINHA_DA_LISTA, COLUNA_DA_LISTA,
+  LINHA_DA_UNIDADE_DA_LISTA, COLUNA_DA_UNIDADE_DA_LISTA, argumentosDe,
 } from './unidadesEConselheiros';
 import {
   METAS_DO_DESTAQUE, cadernoDoDestaque, DIARIAS_COMPLETAS,
@@ -118,7 +119,9 @@ LICOES.push({ nome: 'módulo 3 — relativa e absoluta', metas: METAS_DOS_CUSTOS
 function resolverUnidades(cad: Caderno): Caderno {
   let p = abaDe(cad, 'Unidades');
   const n = PRIMEIRA_DE_UNIDADE + 1;
-  p = escrever(p, PRIMEIRA_DE_UNIDADE, COLUNA_DO_CONSELHEIRO, `=PROCV(B${n};${FAIXA_DE_PROCURA};2;FALSO)`);
+  p = escrever(p, PRIMEIRA_DE_UNIDADE, COLUNA_DO_CONSELHEIRO,
+    `=PROCX(B${n};${COLUNA_DE_PROCURA};${COLUNA_DE_RETORNO};"Sem conselheiro ainda")`);
+  p = escrever(p, LINHA_DA_LISTA, COLUNA_DA_LISTA, '=FILTRO(A2:A13;B2:B13=K1)');
   p = escrever(p, PRIMEIRA_DE_UNIDADE, COLUNA_DO_ALMOCO, `=SE(C${n}>=${DIARIAS_ATE_DOMINGO};"Sim";"Não")`);
   p = preencherAbaixo(p, { l: PRIMEIRA_DE_UNIDADE, c: COLUNA_DO_CONSELHEIRO }, ULTIMA_DE_UNIDADE);
   p = preencherAbaixo(p, { l: PRIMEIRA_DE_UNIDADE, c: COLUNA_DO_ALMOCO }, ULTIMA_DE_UNIDADE);
@@ -364,44 +367,105 @@ describe('a referência que anda e a que fica', () => {
   });
 });
 
-/* ── Módulo 4: a procura aproximada ───────────────────────────────────────── */
+/* ── Módulo 4: o PROCX, o que ele não acha, e a lista ─────────────────────── */
 
-describe('a procura que erra calada', () => {
-  const semFalso = () => {
+describe('a procura do módulo 4', () => {
+  const comConselheiro = (formula: (n: number) => string) => {
     let p = abaDe(cadernoDasUnidades(), 'Unidades');
-    const n = PRIMEIRA_DE_UNIDADE + 1;
-    p = escrever(p, PRIMEIRA_DE_UNIDADE, COLUNA_DO_CONSELHEIRO, `=PROCV(B${n};${FAIXA_DE_PROCURA};2)`);
-    return preencherAbaixo(p, { l: PRIMEIRA_DE_UNIDADE, c: COLUNA_DO_CONSELHEIRO }, ULTIMA_DE_UNIDADE);
+    p = escrever(p, PRIMEIRA_DE_UNIDADE, COLUNA_DO_CONSELHEIRO, formula(PRIMEIRA_DE_UNIDADE + 1));
+    p = preencherAbaixo(p, { l: PRIMEIRA_DE_UNIDADE, c: COLUNA_DO_CONSELHEIRO }, ULTIMA_DE_UNIDADE);
+    return comAba(cadernoDasUnidades(), p);
   };
+  const meta = (id: string) => METAS_DAS_UNIDADES.find(m => m.id === id)!;
+  const daArara = INSCRITOS.map((i, n) => [i, n] as const).filter(([i]) => i.unidade === 'Arara');
 
   /*
-    A tabela de conselheiros está na ordem em que o clube escreve as unidades,
-    e não em ordem alfabética. Com ela ordenada, o FALSO pareceria não fazer
-    diferença, e a lição seria sobre um argumento que ninguém precisa escrever.
+    A tabela vem com o conselheiro à esquerda da unidade. É o que o PROCV não
+    lê sem reorganizar a tabela — e o que faz o PROCX ser o caminho.
   */
-  it('a tabela de procura não está em ordem alfabética, e é de propósito', () => {
-    const nomes = CONSELHEIROS.map(([u]) => u);
-    const ordenados = [...nomes].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    expect(nomes).not.toEqual(ordenados);
-  });
-
-  it('sem o FALSO, alguns saem #N/D e outros saem com o conselheiro errado', () => {
-    const p = semFalso();
-    const saida = INSCRITOS.map((_, n) => mostradoEm(p, PRIMEIRA_DE_UNIDADE + n, COLUNA_DO_CONSELHEIRO));
-    expect(saida).toContain('#N/D');
-
-    const errados = INSCRITOS.filter((i, n) => {
-      const visto = saida[n];
-      const certo = CONSELHEIROS.find(([u]) => u === i.unidade)?.[1];
-      return visto !== '#N/D' && visto !== certo;
+  it('a tabela da secretaria tem a pessoa em G e a unidade em H, e não tem a Arara', () => {
+    const p = abaDe(cadernoDasUnidades(), 'Unidades');
+    const unidades = CONSELHEIROS.filter(([u]) => u !== 'Arara').map(([u]) => u);
+    unidades.forEach((u, i) => {
+      expect(escritoEm(p, 1 + i, 7)).toBe(u);
+      expect(escritoEm(p, 1 + i, 6)).toBe(CONSELHEIROS.find(([x]) => x === u)![1]);
     });
-    expect(errados.length, 'nenhum nome plausível e errado: a armadilha sumiu').toBeGreaterThan(0);
+    expect(escritoEm(p, 1 + unidades.length, 7)).toBe('');
+    expect(daArara.length, 'sem inscrito da Arara, o não encontrado nunca aparece').toBeGreaterThan(0);
   });
 
-  it('e as duas tarefas reprovam', () => {
-    const cad = comAba(cadernoDasUnidades(), semFalso());
-    expect(METAS_DAS_UNIDADES.find(m => m.id === 'procura')!.feita(cad)).toBe(false);
-    expect(METAS_DAS_UNIDADES.find(m => m.id === 'exata')!.feita(cad)).toBe(false);
+  it('o PROCX sem o quarto argumento acerta os outros e dá #N/D na Arara', () => {
+    const cad = comConselheiro(n => `=PROCX(B${n};${COLUNA_DE_PROCURA};${COLUNA_DE_RETORNO})`);
+    const p = abaDe(cad, 'Unidades');
+    for (const [, n] of daArara) expect(mostradoEm(p, PRIMEIRA_DE_UNIDADE + n, COLUNA_DO_CONSELHEIRO)).toBe('#N/D');
+    expect(meta('procura').feita(cad)).toBe(true);
+    expect(meta('naoEncontrada').feita(cad)).toBe(false);
+  });
+
+  it('aspas vazias no quarto argumento escondem o que falta, e não valem', () => {
+    const cad = comConselheiro(n => `=PROCX(B${n};${COLUNA_DE_PROCURA};${COLUNA_DE_RETORNO};"")`);
+    expect(meta('naoEncontrada').feita(cad)).toBe(false);
+  });
+
+  it('qualquer frase vale, até com ponto e vírgula dentro das aspas', () => {
+    const cad = comConselheiro(n => `=PROCX(B${n};${COLUNA_DE_PROCURA};${COLUNA_DE_RETORNO};"Falta; ver secretaria")`);
+    expect(meta('procura').feita(cad)).toBe(true);
+    expect(meta('naoEncontrada').feita(cad)).toBe(true);
+  });
+
+  it('faixas sem cifrão andam ao arrastar, e a procura reprova', () => {
+    const cad = comConselheiro(n => `=PROCX(B${n};H2:H6;G2:G6;"Sem conselheiro")`);
+    expect(meta('procura').feita(cad)).toBe(false);
+  });
+
+  it('o PROCV é recusado, mesmo com a tabela reorganizada ao lado', () => {
+    let p = abaDe(cadernoDasUnidades(), 'Unidades');
+    CONSELHEIROS.filter(([u]) => u !== 'Arara').forEach(([u, c], i) => {
+      p = escrever(p, 1 + i, 12, u);
+      p = escrever(p, 1 + i, 13, c);
+    });
+    p = escrever(p, PRIMEIRA_DE_UNIDADE, COLUNA_DO_CONSELHEIRO, `=PROCV(B${PRIMEIRA_DE_UNIDADE + 1};$M$2:$N$6;2;FALSO)`);
+    p = preencherAbaixo(p, { l: PRIMEIRA_DE_UNIDADE, c: COLUNA_DO_CONSELHEIRO }, ULTIMA_DE_UNIDADE);
+    expect(meta('procura').feita(comAba(cadernoDasUnidades(), p))).toBe(false);
+  });
+
+  it('argumentosDe respeita aspas e funções encaixadas', () => {
+    expect(argumentosDe('=PROCX(B2;H2:H6;G2:G6;"a;b")', 'PROCX')).toEqual(['B2', 'H2:H6', 'G2:G6', '"a;b"']);
+    expect(argumentosDe('=SEERRO(PROCX(B2;H2:H6;G2:G6);"x")', 'PROCX')).toEqual(['B2', 'H2:H6', 'G2:G6']);
+    expect(argumentosDe('=SOMA(A1:A3)', 'PROCX')).toBeUndefined();
+  });
+
+  const comLista = (formula: string, extra?: (p: ReturnType<typeof abaDe>) => ReturnType<typeof abaDe>) => {
+    let p = abaDe(cadernoDasUnidades(), 'Unidades');
+    p = escrever(p, LINHA_DA_LISTA, COLUNA_DA_LISTA, formula);
+    if (extra) p = extra(p);
+    return comAba(cadernoDasUnidades(), p);
+  };
+
+  it('o FILTRO que lê K1 fecha a lista', () => {
+    expect(meta('lista').feita(comLista('=FILTRO(A2:A13;B2:B13=K1)'))).toBe(true);
+  });
+
+  it('o FILTRO com a unidade escrita na fórmula não acompanha K1, e reprova', () => {
+    expect(meta('lista').feita(comLista('=FILTRO(A2:A13;B2:B13="Onça")'))).toBe(false);
+  });
+
+  it('os nomes digitados à mão reprovam', () => {
+    const onca = INSCRITOS.filter(i => i.unidade === 'Onça').map(i => i.nome);
+    const cad = comLista(onca[0], p => onca.slice(1).reduce((q, nome, i) => escrever(q, LINHA_DA_LISTA + 1 + i, COLUNA_DA_LISTA, nome), p));
+    expect(meta('lista').feita(cad)).toBe(false);
+  });
+
+  it('com alguma coisa no caminho a lista tranca, e reprova', () => {
+    const cad = comLista('=FILTRO(A2:A13;B2:B13=K1)', p => escrever(p, LINHA_DA_LISTA + 1, COLUNA_DA_LISTA, 'x'));
+    expect(mostradoEm(abaDe(cad, 'Unidades'), LINHA_DA_LISTA, COLUNA_DA_LISTA)).toBe('#DESPEJAR!');
+    expect(meta('lista').feita(cad)).toBe(false);
+  });
+
+  it('a lista abre com uma unidade escrita em K1', () => {
+    const p = abaDe(cadernoDasUnidades(), 'Unidades');
+    expect(escritoEm(p, LINHA_DA_UNIDADE_DA_LISTA, COLUNA_DA_UNIDADE_DA_LISTA)).toBe('Onça');
+    expect(INSCRITOS.filter(i => i.unidade === 'Onça').length).toBeGreaterThan(1);
   });
 
   it('a condição responde Sim e Não, e os dois aparecem', () => {

@@ -75,18 +75,11 @@ export const INSCRITOS: Inscrito[] = [
 ];
 
 /*
-  A tabela de conselheiros **não** está em ordem alfabética, e é de propósito.
-
-  Ela está na ordem em que o clube escreve as unidades, que é a ordem em que
-  elas foram fundadas — e é assim que toda tabela digitada à mão fica. O
-  requisito 4.5 depende disso: o PROCV sem o quarto argumento procura
-  aproximado, lê a coluna como se estivesse ordenada, e nesta aqui erra de
-  dois jeitos diferentes. Procurando "Águia" ele para na primeira linha e
-  devolve `#N/D`; procurando "Onça" ele devolve **Tia Rute**, que é da Águia —
-  um nome plausível, sem erro nenhum na tela.
-
-  Com a tabela ordenada, o `FALSO` pareceria não fazer diferença, e a lição
-  seria sobre um argumento que ninguém precisa escrever.
+  Os conselheiros de cada unidade. A ordem aqui é a das unidades, e a aba do
+  módulo 4 não a usa como está: ela desenha a tabela como a secretaria a
+  escreve, com a pessoa à esquerda e a unidade à direita, e sem a Arara — o
+  motivo está em `unidadesEConselheiros.ts`. A constante continua inteira
+  porque o correio da CC-ES007 lê os mesmos conselheiros.
 */
 export const CONSELHEIROS: [string, string][] = [
   ['Falcão', 'Tio Samuel'],
@@ -228,17 +221,39 @@ export function abaDeCustos(): Planilha {
   ]);
 }
 
-/** A aba de unidades: a tabela de procura e as duas colunas a preencher. */
+/**
+ * A unidade que ainda não está na tabela de conselheiros.
+ *
+ * A Arara ganhou conselheiro novo e a secretaria ainda não escreveu: é a linha
+ * que a procura não acha, e é por ela que o requisito 4.5 passa a ter um caso
+ * de "não encontrado" — sem ela, o quarto argumento do PROCX seria uma frase
+ * que nunca aparece.
+ */
+export const UNIDADE_SEM_CONSELHEIRO = 'Arara';
+
+/** A unidade que a lista do FILTRO traz quando a aba abre. */
+export const UNIDADE_DA_LISTA = 'Onça';
+
+/**
+ * A aba de unidades: a tabela de procura, as duas colunas a preencher e o
+ * lugar da lista.
+ *
+ * A tabela vem com o conselheiro em G e a unidade em H, que é a ordem em que a
+ * secretaria a escreve — a pessoa primeiro. É essa ordem que o PROCV não lê
+ * sem reorganizar a tabela, porque ele só procura na primeira coluna dela; o
+ * PROCX aponta onde procurar e o que trazer, em qualquer lado.
+ */
 export function abaDeUnidades(): Planilha {
   const conteudo: string[][] = [
-    ['Nome', 'Unidade', 'Diárias', 'Conselheiro', 'Almoça no domingo?', '', 'Unidade', 'Conselheiro'],
+    ['Nome', 'Unidade', 'Diárias', 'Conselheiro', 'Almoça no domingo?', '', 'Conselheiro', 'Unidade', '', 'Quem é da unidade', UNIDADE_DA_LISTA],
     ...INSCRITOS.map(i => [i.nome, i.unidade, String(i.diarias)]),
   ];
-  CONSELHEIROS.forEach(([unidade, conselheiro], i) => {
-    conteudo[1 + i][6] = unidade;
-    conteudo[1 + i][7] = conselheiro;
+  CONSELHEIROS.filter(([u]) => u !== UNIDADE_SEM_CONSELHEIRO).forEach(([unidade, conselheiro], i) => {
+    conteudo[1 + i][6] = conselheiro;
+    conteudo[1 + i][7] = unidade;
   });
-  return planilhaDe('Unidades', conteudo);
+  const p = planilhaDe('Unidades', conteudo);
+  return { ...p, larguras: p.larguras.map((w, c) => (c === 0 || c === 9 ? 132 : w)) };
 }
 
 /** A aba de orçamento: as categorias e os três meses, sem nenhum total. */
