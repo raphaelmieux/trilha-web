@@ -74,6 +74,26 @@ export function falaDaFormula(formula: string): string {
       + `se não for, escrevo ${se[3].replace(/"/g, '')}.${sobreOCifrao(formula)}`;
   }
 
+  /*
+    O PROCX se lê na fórmula como ela foi escrita, e não na forma sem acento
+    e em maiúsculas: a frase do quarto argumento é da pessoa, e o roteiro a
+    repete como ela a escreveu.
+  */
+  const procx = /^=PROCX\(([^;()]+);([^;()]+);([^;()]+)(?:;"([^"]*)")?\)$/i.exec(formula.trim().replace(/\s*;\s*/g, ';'));
+  if (procx) {
+    const naoAchou = procx[4] !== undefined
+      ? ` Quando a procura não acha, escrevo "${procx[4]}" no lugar do aviso de erro.`
+      : ' Quando a procura não acha, a célula mostra #N/D.';
+    return `Aqui eu procuro o valor de ${procx[1].toUpperCase()} na faixa de ${comFaixa(procx[2].toUpperCase())}`
+      + ` e trago, da mesma linha, o que estiver em ${comFaixa(procx[3].toUpperCase())}.${naoAchou}${sobreOCifrao(formula)}`;
+  }
+
+  const filtro = /^=FILTRO\(([^;()]+);([^;()=]+)=([^;()]+)\)$/.exec(f);
+  if (filtro) {
+    return `Aqui eu listo o que está de ${comFaixa(filtro[1])}, só nas linhas em que ${comFaixa(filtro[2])}`
+      + ` é igual a ${filtro[3]}. A lista desce sozinha pelas células de baixo, e muda quando ${filtro[3]} muda.`;
+  }
+
   const procv = /^=PROCV\((.+?);(.+?);(\d+)(;(FALSO|0))?\)$/.exec(f);
   if (procv) {
     const exato = procv[5]

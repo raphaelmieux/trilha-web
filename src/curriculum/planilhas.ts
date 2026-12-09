@@ -282,36 +282,63 @@ const DECIDIR_E_PROCURAR: TopicoDeVereda[] = [
   t(
     'funcao-de-procura',
     'A função de procura',
-    'Trazer, de outra tabela, o que corresponde a este valor.',
+    'Procurar o valor numa coluna e trazer, da mesma linha, o que está em outra.',
     [
-      'A função de procura recebe um valor, uma tabela e o número de uma coluna. Ela acha o valor na primeira coluna da tabela e devolve o que estiver na coluna pedida, naquela linha.',
-      'A contagem da coluna começa na primeira coluna da tabela de procura, e não na coluna A da planilha. É por isso que a coluna do valor procurado precisa ser a primeira dela.',
-      'A tabela de procura se trava com cifrões, senão ela anda quando a fórmula é arrastada — e a partir da terceira linha a procura passa a olhar um pedaço que não existe.',
+      'A função de procura é o PROCX. Ela recebe três coisas: o valor que se procura, a coluna onde procurar e a coluna de onde trazer a resposta. Ela acha o valor na primeira coluna e devolve o que estiver na mesma linha da segunda.',
+      'As duas colunas podem estar em qualquer ordem: a resposta pode morar à esquerda ou à direita de onde se procura. Elas só precisam ter o mesmo tamanho — de H2 a H6 com G2 a G6, e não com G2 a G7.',
+      'O PROCX procura o valor exato sem precisar pedir. E as duas colunas se travam com cifrões, senão elas descem junto quando a fórmula é arrastada.',
     ],
-    'Sem travar a tabela, a fórmula funciona na primeira linha e vai dando #N/D nas seguintes. Com um valor por linha, isso parece problema de dado.',
-    ['PROCV', 'procura', 'tabela de procura'],
+    'Sem travar as colunas, a fórmula acerta a primeira linha e vai errando nas seguintes, porque a faixa desce um pouco a cada linha. Com um valor por linha, isso parece problema de dado.',
+    ['PROCX', 'procura', 'exato'],
     [
       [
-        'Em D2, a procura leva a unidade de B2 até a tabela de G2 a H7, travada com cifrões, e traz a coluna 2 dela. FALSO no fim pede a unidade exata: a Tucano vai no Ônibus 1.',
-        'Aba Ônibus com D2 destacada mostrando Ônibus 1, a tabela de procura de G2 a H7 destacada, e a barra de fórmulas destacada com =PROCV(B2;$G$2:$H$7;2;FALSO).',
+        'Em D2, o PROCX procura a unidade de B2 na coluna das unidades, de H2 a H6, e traz o ônibus da mesma linha, de G2 a G6: a Tucano vai no Ônibus 1. O ônibus está à esquerda da unidade, e o PROCX lê assim mesmo.',
+        'Aba Ônibus com D2 destacada mostrando Ônibus 1, a tabela de G2 a H6 destacada, e a barra de fórmulas destacada com =PROCX(B2;$H$2:$H$6;$G$2:$G$6).',
       ],
     ],
   ),
   t(
-    'quarto-argumento',
-    'O quarto argumento',
-    'O que acontece quando ele não é escrito.',
+    'quando-nao-acha',
+    'Quando a procura não acha',
+    'O aviso de erro, e a frase que diz o que falta.',
     [
-      'O quarto argumento diz se a procura é exata ou aproximada. Não escrever nada é escolher aproximada — o padrão do programa, e não do bom senso.',
-      'A procura aproximada lê a primeira coluna da tabela como se ela estivesse em ordem, e para no maior valor que não passa do procurado. Numa tabela ordenada isso é rápido e certo. Numa tabela digitada à mão, ela para na linha errada.',
-      'E o que ela devolve não é erro: é o valor de outra linha. Numa coluna de ônibus, isso é um ônibus de verdade, ao lado do nome de um desbravador que vai esperar no lugar errado.',
+      'Quando o valor não está na coluna de procura, o PROCX devolve #N/D, que quer dizer "não disponível". É um aviso honesto: ele diz que alguma coisa falta na tabela.',
+      'O quarto argumento do PROCX troca esse aviso por uma frase que você escolhe, entre aspas. A frase aparece só nas linhas que a procura não achou; as outras continuam iguais.',
+      'A frase precisa dizer o que falta. Aspas vazias deixam a célula em branco, e uma célula em branco ao lado de um nome parece só um dado que ninguém preencheu.',
     ],
-    'Ele acerta em algumas linhas e erra em outras, o que é pior do que errar sempre: quem confere duas linhas ao acaso conclui que está tudo certo.',
-    ['exato', 'aproximado', '#N/D'],
+    'É o argumento que quase ninguém escreve. Sem ele, o #N/D assusta quem lê; com aspas vazias, o problema some da tela e continua na planilha.',
+    ['#N/D', 'não encontrado', 'quarto argumento'],
     [
       [
-        'A mesma procura, sem o FALSO. A Alice, da Tucano, aparece no Ônibus 3 — e a tabela, ao lado, diz Ônibus 1. Logo abaixo, o Falcão dá #N/D.',
-        'Aba Ônibus com a barra de fórmulas destacada, mostrando =PROCV(B2;$G$2:$H$7;2) sem o quarto argumento; destacadas D2 com Ônibus 3, D3 com #N/D e a linha da tabela com Tucano e Ônibus 1.',
+        'A Giovana é da Jaguar, e a Jaguar ainda não tem ônibus na tabela: em D8, o PROCX dá #N/D. As outras linhas acharam o seu.',
+        'Aba Ônibus com D8 destacada mostrando #N/D, e a tabela de G2 a H6 destacada, sem nenhuma linha da Jaguar.',
+      ],
+      [
+        'Com "Ônibus a definir" no quarto argumento, D8 diz o que falta, e nenhuma outra linha muda.',
+        'Aba Ônibus com D8 destacada mostrando Ônibus a definir, e a barra de fórmulas destacada com =PROCX(B8;$H$2:$H$6;$G$2:$G$6;"Ônibus a definir").',
+      ],
+    ],
+  ),
+  t(
+    'procura-de-varios',
+    'A procura que traz uma lista',
+    'Quando a resposta são várias linhas, e não uma.',
+    [
+      'O PROCX traz uma resposta para cada valor procurado. Quando a pergunta é "quem vai no Ônibus 2?", a resposta são várias pessoas — e quem responde é o FILTRO.',
+      'Ele recebe o que mostrar e a condição: =FILTRO(A2:A11;D2:D11=K1) lista os nomes das linhas em que o ônibus é igual ao que está escrito em K1. A fórmula fica numa célula só, e a lista desce sozinha pelas de baixo: é o derramamento.',
+      'Se alguma coisa estiver escrita no caminho da lista, ela não derrama, e a célula da fórmula mostra #DESPEJAR!. Apagando o que está no caminho, a lista volta.',
+      'Não confunda com o filtro da guia Dados, do próximo módulo: aquele esconde linhas da tabela. A função FILTRO não esconde nada — ela escreve a lista em outro lugar.',
+    ],
+    'A condição lê K1, e não "Ônibus 2" escrito dentro da fórmula. Assim, para saber quem vai no Ônibus 3, basta trocar o que está em K1.',
+    ['FILTRO', 'derramamento', '#DESPEJAR!'],
+    [
+      [
+        'Em J2, um FILTRO só. Os três nomes do Ônibus 2 descem até J4, e a borda azul mostra até onde a lista chegou.',
+        'Aba Ônibus com K1 destacada mostrando Ônibus 2, J2 a J4 destacadas com Benício Prado, Fábio Teles e Henrique Paiva, e a barra de fórmulas destacada com =FILTRO(A2:A11;D2:D11=K1).',
+      ],
+      [
+        'Com um x escrito em J3, a lista não tem para onde descer: J2 mostra #DESPEJAR!, e a borda tracejada marca o caminho trancado.',
+        'Aba Ônibus com J2 destacada mostrando #DESPEJAR! e J3 destacada com a letra x escrita no caminho da lista.',
       ],
     ],
   ),
@@ -608,19 +635,20 @@ export const MODULOS_DE_PLANILHA: ModuloDeVereda[] = [
         questoes: QUESTOES_DE_PLANILHA['m4-teoria'],
         perguntas: 4,
         titulo: 'A condição e a procura',
-        resumo: 'O teste com dois caminhos, a tabela de procura, e o argumento que quase ninguém escreve.',
+        resumo: 'O teste com dois caminhos, a procura que traz uma resposta, a que traz uma lista, e o argumento que quase ninguém escreve.',
         topicos: DECIDIR_E_PROCURAR,
       },
       {
         /*
-          Os requisitos 4.4 e 4.5. A tabela de conselheiros não está em ordem
-          alfabética — está na ordem em que o clube escreve as unidades —, e é
-          isso que faz o quarto argumento do PROCV significar alguma coisa.
+          Os requisitos 4.4 e 4.5. A função de procura é o PROCX, e a tabela
+          da secretaria vem com o conselheiro à esquerda da unidade e sem a
+          Arara: uma procura que o PROCV não faz, e uma unidade que a procura
+          não acha. O motivo está em `unidadesEConselheiros.ts`.
         */
         id: 'm4-lab', tipo: 'planilha', caderno: 'unidades',
         titulo: 'Conselheiros e almoço de domingo',
-        resumo: 'Trazer o conselheiro de cada unidade, e deixar a planilha responder quem fica até domingo.',
-        verificacoes: ['procura', 'exata', 'condicao'],
+        resumo: 'Trazer o conselheiro de cada unidade, dizer o que falta, listar uma unidade e deixar a planilha responder quem fica até domingo.',
+        verificacoes: ['procura', 'naoEncontrada', 'lista', 'condicao'],
       },
     ],
   },

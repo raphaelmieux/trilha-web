@@ -221,11 +221,17 @@ describe('as lições da CC-ES003 se vencem clicando', () => {
     expect(abertas(), 'a alça de preenchimento não chega às doze linhas').toBe(0);
   });
 
-  it('módulo 4 — unidades: PROCV e SE, arrastados para baixo', () => {
+  it('módulo 4 — unidades: PROCX, a frase do que falta, FILTRO e SE', () => {
     montar('unidades');
-    expect(abertas()).toBe(3);
-    escrever(1, 3, '=PROCV(B2;$G$2:$H$7;2;FALSO)');
+    expect(abertas()).toBe(4);
+    escrever(1, 3, '=PROCX(B2;$H$2:$H$6;$G$2:$G$6)');
     arrastarAlca(1, 3, 12, 3);
+    /* Sem a frase, a Arara fica em #N/D: a procura fecha, a do que falta não. */
+    expect(abertas()).toBe(3);
+    escrever(1, 3, '=PROCX(B2;$H$2:$H$6;$G$2:$G$6;"Sem conselheiro ainda")');
+    arrastarAlca(1, 3, 12, 3);
+    expect(abertas()).toBe(2);
+    escrever(1, 9, '=FILTRO(A2:A13;B2:B13=K1)');
     escrever(1, 4, '=SE(C2>=3;"Sim";"Não")');
     arrastarAlca(1, 4, 12, 4);
     expect(abertas(), 'a lição de decidir e procurar não fecha clicando').toBe(0);

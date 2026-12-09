@@ -1360,11 +1360,10 @@ computadores dividirem um nome.
 
 A CC-ES003 era o caso mais grave: a teoria percorria a própria pasta do
 acampamento que o laboratório arruma. A diária de 45, os doze inscritos, a
-tabela de conselheiros fora de ordem com o "Tia Rute" que o PROCV aproximado
-devolve para a Onça, os gastos de 820, 910 e 1180 — tudo resposta de alguma
-lição. As telas fotografam a excursão de outubro, de
-`src/exemplos/excursaoDeOutubro.ts`: a refeição a 18, dez participantes, uma
-tabela de ônibus em que a Tucano cai no ônibus errado. `LaboratorioDePlanilha`
+tabela de conselheiros sem a Arara e a lista da Onça que o FILTRO traz, os
+gastos de 820, 910 e 1180 — tudo resposta de alguma lição. As telas fotografam
+a excursão de outubro, de `src/exemplos/excursaoDeOutubro.ts`: a refeição a
+18, dez participantes, uma tabela de ônibus em que a Jaguar não tem ônibus. `LaboratorioDePlanilha`
 ganhou `inicial` e `arquivo` por isso, com a pasta do acampamento por padrão.
 
 A primeira captura achou um defeito que valia para todo laboratório de
@@ -2997,15 +2996,39 @@ Arrastando **para baixo**, quem precisa ficar parada é a linha: `B$1` está
 certo. Exigir `$B$1` reprovaria uma fórmula correta e ensinaria a decorar a
 forma em vez de entender o que cada cifrão faz. A lição explica os dois.
 
-**A tabela de procura não está em ordem alfabética, e é o requisito 4.5
-inteiro.** Ela está na ordem em que o clube escreve as unidades, que é a ordem
-em que foram fundadas — e é assim que toda tabela digitada à mão fica. O
-`PROCV` sem o quarto argumento lê a coluna como ordenada e erra de **dois
-jeitos** nela: procurando "Águia" devolve `#N/D`, que pelo menos se vê;
-procurando "Onça" devolve **Tia Rute**, que é da Águia — um nome plausível,
-numa célula sem erro nenhum, ao lado de um desbravador que não é da unidade
-dela. Com a tabela ordenada, o `FALSO` pareceria não fazer diferença e a lição
-seria sobre um argumento que ninguém precisa escrever.
+**A função de procura é o PROCX, e o PROCV ficou para leitura.** O requisito
+4.5 diz "função de procura" e não nomeia nenhuma. O módulo ensinava o PROCV, e
+a lição inteira girava em volta do defeito dele: a tabela fora de ordem e o
+quarto argumento que, esquecido, procura aproximado e devolve o conselheiro de
+outra unidade. O PROCV é legado — só procura na primeira coluna da tabela,
+conta a coluna da resposta por número e procura aproximado por padrão —, e o
+PROCX aponta onde procurar e de onde trazer, procura exato sem pedir e tem um
+argumento próprio para o que não achou. O dono da plataforma decidiu: a lição
+e o laboratório cobram só o PROCX, e o PROCV aparece numa questão de **ler**
+planilha antiga, porque é o que o desbravador vai encontrar nas do clube.
+
+Três decisões do laboratório erram calado se invertidas:
+
+- **a tabela vem com o conselheiro à esquerda da unidade**, que é como a
+  secretaria a escreve. É a procura que o PROCV não faz sem reorganizar a
+  tabela, e a tarefa recusa o PROCV mesmo assim: com a tabela reorganizada ao
+  lado, ele acertaria os doze, e a lição deixaria de ser a do PROCX;
+- **a Arara não está na tabela**, e o caso de "não encontrado" é por isso.
+  Sem ele, o quarto argumento do PROCX seria uma frase que nunca aparece. A
+  tarefa cobra o argumento escrito e **não vazio**: `""` deixa a célula em
+  branco ao lado de dois desbravadores sem conselheiro, que parece dado que
+  ninguém preencheu. A constante `CONSELHEIROS` continua inteira — o correio da
+  CC-ES007 a lê —, e quem tira a Arara é o desenho da aba;
+- **a lista do FILTRO lê K1**, e a conferência troca a unidade de K1 e olha
+  se ela acompanhou. Os nomes digitados e o FILTRO com "Onça" escrito na
+  fórmula acertam a primeira conta e erram a segunda. E a célula derramada se
+  lê por `valorCalculado`, e não por `mostradoEm`: lida sozinha ela está
+  vazia, e a lista teria um nome só.
+
+O FILTRO está aqui, e não ao lado do filtro da guia Dados no módulo 5, porque
+ele é procura — "quem é da Onça?" é a pergunta do PROCX com várias respostas.
+A teoria e uma questão separam os dois: a função escreve a lista em outro
+lugar, o filtro de tela esconde linhas.
 
 **`usaFuncao` procura o nome seguido de parêntese, e não o nome.** `SOMA`
 dentro de `SOMASE` casaria, e a tarefa da soma ficaria verde com uma fórmula
@@ -7671,7 +7694,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/cadernoDoClube.test.ts` | limpeza do bloco de dados que aceita a tabela apagada junto |
 | `src/labs/cadernoDoClube.test.ts` | total digitado valendo por soma, ou intervalo que deixa um inscrito de fora |
 | `src/labs/cadernoDoClube.test.ts` | valor da diária digitado dentro da fórmula, que erra calado no ano seguinte |
-| `src/labs/cadernoDoClube.test.ts` | tabela de procura ordenada, que apaga a armadilha do PROCV aproximado |
+| `src/labs/cadernoDoClube.test.ts` | procura do módulo 4 que aceita PROCV, aspas vazias no quarto argumento do PROCX, tabela que inclui a Arara, ou lista do FILTRO que não acompanha K1 |
 | `src/labs/cadernoDoClube.test.ts` | regra condicional esticada até o fim da coluna, que acende a metade em branco |
 | `src/labs/cadernoDoClube.test.ts` | ordenação que deixa cada nome ao lado da unidade de outro |
 | `src/labs/cadernoDoClube.test.ts` | total escrito como `=820+910+1180` ou `=33`, que começa por igual e não acompanha |

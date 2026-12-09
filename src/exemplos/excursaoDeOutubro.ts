@@ -16,15 +16,15 @@ const comTitulo = (p: Planilha, colunas: number): Planilha =>
  * ── Por que outra planilha ───────────────────────────────────────────────
  * O laboratório abre a pasta do Acampamento de Inverno (`cadernoDoClube`), e
  * quase tudo nela é resposta de alguma lição: a diária de 45, os doze
- * inscritos e o total que eles somam, a tabela de conselheiros fora de ordem
- * e o "Tia Rute" que o PROCV aproximado devolve para a Onça, os três defeitos
- * da aba Conferir. Fotografar o gesto ali seria pôr o gabarito na teoria — a
+ * inscritos e o total que eles somam, a tabela de conselheiros sem a Arara e
+ * a lista da Onça que o FILTRO traz, os três defeitos da aba Conferir. Fotografar o gesto ali seria pôr o gabarito na teoria — a
  * decisão do notebook da unidade Tucano da CC-ES001 e do guia da caminhada da
  * CC-DG005.
  *
  * Aqui é outro evento (a excursão à cachoeira, de um dia), outra conta (a
  * refeição a 18, e não a diária), outra procura (a unidade dá o ônibus, e não
- * o conselheiro) e outra lista. `exemplosDePlanilha.test.ts` confere o que as
+ * o conselheiro, e a lista sai por ônibus, e não por unidade) e outra
+ * unidade sem par na tabela. `exemplosDePlanilha.test.ts` confere o que as
  * legendas afirmam contra esta pasta, pelo mesmo motor que responde ao
  * desbravador, e reprova se as duas pastas passarem a dividir um nome, um
  * valor de referência ou um par da tabela de procura.
@@ -57,10 +57,11 @@ export const PARTICIPANTES: Participante[] = [
 ];
 
 /*
-  A tabela dos ônibus, na ordem em que a secretaria a escreveu: por ônibus, e
-  não por unidade. É assim que toda tabela digitada à mão fica, e é o que faz
-  o PROCV sem o quarto argumento errar — ele lê a primeira coluna como se ela
-  estivesse em ordem alfabética.
+  A unidade e o ônibus dela. A aba desenha a tabela como a secretaria a
+  escreveu — o ônibus à esquerda e a unidade à direita, por ônibus —, que é a
+  ordem que o PROCX lê e o PROCV não. A Jaguar não tem ônibus ainda: é a linha
+  que a procura não acha, e o laboratório deixa de fora outra unidade (a
+  Arara), para a tela não mostrar a resposta dele.
 */
 export const ONIBUS: [string, string][] = [
   ['Tucano', 'Ônibus 1'],
@@ -68,8 +69,16 @@ export const ONIBUS: [string, string][] = [
   ['Falcão', 'Ônibus 2'],
   ['Águia', 'Ônibus 2'],
   ['Onça', 'Ônibus 3'],
-  ['Jaguar', 'Ônibus 3'],
 ];
+
+/** A unidade que ainda não tem ônibus: a procura dela dá #N/D. */
+export const UNIDADE_SEM_ONIBUS = 'Jaguar';
+
+/** A frase do quarto argumento, na tela de "quando a procura não acha". */
+export const FRASE_SEM_ONIBUS = 'Ônibus a definir';
+
+/** O ônibus que a lista do FILTRO traz, escrito em K1. */
+export const ONIBUS_DA_LISTA = 'Ônibus 2';
 
 /* ── A aba da excursão: as três zonas ─────────────────────────────────────── */
 
@@ -123,29 +132,44 @@ export function abaDoLanche(preenchida: boolean): Planilha {
   return { ...p, larguras: p.larguras.map((w, c) => (c === 0 ? 132 : w)) };
 }
 
-/* ── A aba dos ônibus: condicional e procura ──────────────────────────────── */
+/* ── A aba dos ônibus: condicional, procura e lista ──────────────────────── */
 
-/** A coluna G e H guardam a tabela de procura, travada com cifrões. */
-export const TABELA_DOS_ONIBUS = '$G$2:$H$7';
+/** Onde procurar (as unidades, em H) e de onde trazer (os ônibus, em G). */
+export const COLUNA_DE_PROCURA = `$H$2:$H$${1 + ONIBUS.length}`;
+export const COLUNA_DE_RETORNO = `$G$2:$G$${1 + ONIBUS.length}`;
 
-export function abaDosOnibus(exata: boolean): Planilha {
+/**
+ * Em que ponto da teoria a aba está.
+ *
+ * `procura`: o PROCX de três argumentos, com a Jaguar em #N/D — a tela de
+ * "quando não acha" escreve o quarto argumento numa linha, como a pessoa
+ * faria. `lista`: o quarto argumento em todas as linhas, e o FILTRO em J2,
+ * que lê K1.
+ */
+export type EstadoDosOnibus = 'procura' | 'lista';
+
+export function abaDosOnibus(estado: EstadoDosOnibus): Planilha {
+  const cabecalho = ['Nome', 'Unidade', 'Refeições', 'Ônibus', 'Dia inteiro?', '', 'Ônibus', 'Unidade'];
+  if (estado === 'lista') cabecalho.push('', 'Quem vai no', ONIBUS_DA_LISTA);
+  const frase = estado === 'procura' ? '' : `;"${FRASE_SEM_ONIBUS}"`;
   const conteudo: string[][] = [
-    ['Nome', 'Unidade', 'Refeições', 'Ônibus', 'Dia inteiro?', '', 'Unidade', 'Ônibus'],
+    cabecalho,
     ...PARTICIPANTES.map((p, i) => {
       const l = i + 2;
       return [
         p.nome, p.unidade, String(p.refeicoes),
-        exata ? `=PROCV(B${l};${TABELA_DOS_ONIBUS};2;FALSO)` : `=PROCV(B${l};${TABELA_DOS_ONIBUS};2)`,
+        `=PROCX(B${l};${COLUNA_DE_PROCURA};${COLUNA_DE_RETORNO}${frase})`,
         `=SE(C${l}>=4;"Sim";"Não")`,
       ];
     }),
   ];
   ONIBUS.forEach(([unidade, onibus], i) => {
-    conteudo[1 + i][6] = unidade;
-    conteudo[1 + i][7] = onibus;
+    conteudo[1 + i][6] = onibus;
+    conteudo[1 + i][7] = unidade;
   });
+  if (estado === 'lista') conteudo[1][9] = `=FILTRO(A2:A${1 + PARTICIPANTES.length};D2:D${1 + PARTICIPANTES.length}=K1)`;
   const p = planilhaDe('Ônibus', conteudo);
-  return { ...p, larguras: p.larguras.map((w, c) => (c === 0 ? 132 : w)) };
+  return { ...p, larguras: p.larguras.map((w, c) => (c === 0 || c === 9 ? 132 : c === 3 ? 120 : w)) };
 }
 
 /* ── A aba da chamada: longa o bastante para o cabeçalho sumir ao rolar ───── */
@@ -231,14 +255,14 @@ export interface Estado {
   aba: Aba;
   larguraDosNomes?: number;
   lanchePreenchido?: boolean;
-  procuraExata?: boolean;
+  onibus?: EstadoDosOnibus;
 }
 
 /** A pasta inteira, com a aba pedida à frente e cada aba no estado que a tela quer. */
-export function pastaDaExcursao({ aba, larguraDosNomes, lanchePreenchido = true, procuraExata = true }: Estado): Caderno {
+export function pastaDaExcursao({ aba, larguraDosNomes, lanchePreenchido = true, onibus = 'procura' }: Estado): Caderno {
   return {
     planilhas: [
-      abaDaExcursao(larguraDosNomes), abaDoLanche(lanchePreenchido), abaDosOnibus(procuraExata),
+      abaDaExcursao(larguraDosNomes), abaDoLanche(lanchePreenchido), abaDosOnibus(onibus),
       abaDaChamada(), abaDoOrcamento(), abaDeConferir(),
     ],
     ativa: ABAS_DA_EXCURSAO.indexOf(aba),

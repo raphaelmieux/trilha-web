@@ -111,11 +111,21 @@ export const ROTEIROS_DE_PLANILHA: Roteiro[] = [
   ]),
   r('funcao-de-procura', 'excursao-onibus', [
     { clicar: cel('D2') },
-    { foto: true, destaque: [BARRA, faixa('G2', 'H7'), cel('D2')] },
+    { foto: true, destaque: [BARRA, faixa('G2', 'H6'), cel('D2')] },
   ]),
-  r('quarto-argumento', 'excursao-onibus-aproximado', [
-    { clicar: cel('D2') },
-    { foto: true, destaque: [BARRA, cel('D2'), cel('D3'), faixa('G2', 'H2')] },
+  r('quando-nao-acha', 'excursao-onibus', [
+    { clicar: cel('D8') },
+    { foto: true, destaque: [cel('D8'), faixa('G2', 'H6')] },
+    ...escrever('D8', '=PROCX(B8;$H$2:$H$6;$G$2:$G$6;"Ônibus a definir")'),
+    { clicar: cel('D8') },
+    { foto: true, destaque: [BARRA, cel('D8')] },
+  ]),
+  r('procura-de-varios', 'excursao-onibus-lista', [
+    { clicar: cel('J2') },
+    { foto: true, destaque: [BARRA, cel('K1'), faixa('J2', 'J4')] },
+    ...escrever('J3', 'x'),
+    { clicar: cel('J2') },
+    { foto: true, destaque: [cel('J2'), cel('J3')] },
   ]),
   r('formatacao-condicional', 'excursao', [
     { clicar: cel('C3') },
