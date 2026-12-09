@@ -1069,6 +1069,24 @@ describe('taxa e número absoluto', () => {
     expect(meta('adesao-por-unidade').feita({ ...c, caderno: comAba(c.caderno, p) })).toBe(false);
   });
 
+  it('os membros trazidos pelo PROCX passam, que é o que o passo a passo ensina', () => {
+    /*
+      O nome da unidade é procurado na coluna Unidade da aba Unidades, e o
+      número vem da coluna Membros da mesma linha. A conta é a mesma da
+      referência direta à célula; o que muda é que a ordem das unidades nas
+      duas abas deixa de importar.
+    */
+    const c = pronto();
+    const bloco = c.blocos[0];
+    let p = abaDe(c.caderno, ABA_CALCULOS);
+    for (const unidade of bloco.rotulos) {
+      const l = linhaDoRotulo(c.blocos, unidade);
+      p = escrever(p, l, colunaDoBloco(bloco, COL_MEMBROS),
+        `=PROCX(A${l + 1};${ABA_UNIDADES}!$A$2:$A$7;${ABA_UNIDADES}!$B$2:$B$7)`);
+    }
+    expect(meta('adesao-por-unidade').feita({ ...c, caderno: comAba(c.caderno, p) })).toBe(true);
+  });
+
   it('a taxa de cabeça para baixo não passa', () => {
     /* Membros dividido por inscritos devolve um número perfeitamente
        plausível — maior que 1, e ninguém repara quando a coluna está

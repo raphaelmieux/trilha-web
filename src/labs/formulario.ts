@@ -199,7 +199,7 @@ export const campoPorId = (f: Formulario, id: string): Campo | undefined =>
  *
  * Aparar aqui apagaria em silêncio uma das inconsistências que o requisito 5.2
  * manda consertar: `'Falcao '` com espaço atrás é uma quarta grafia da mesma
- * unidade, e é a que ninguém vê — na planilha ela faz o `PROCV` não achar a
+ * unidade, e é a que ninguém vê — na planilha ela faz o `PROCX` não achar a
  * linha e a tabela dinâmica abrir um grupo a mais, com o nome escrito igual ao
  * do grupo ao lado. Quem apara é quem responde por "preenchido".
  */

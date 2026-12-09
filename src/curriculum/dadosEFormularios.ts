@@ -362,7 +362,7 @@ const CONSERTO: TopicoDeVereda[] = [
     'Acento, caixa e o espaço atrás.',
     [
       'Onça e Onca diferem por um acento — aqui, a cedilha. Tucano e TUCANO diferem por caixa. Jaguar e "Jaguar " diferem por um espaço no fim, que não aparece na tela de jeito nenhum.',
-      'Para a planilha, as três diferenças valem o mesmo: são valores diferentes. A conta por unidade, a classificação e o PROCV tratam cada um como um item à parte.',
+      'Para a planilha, as três diferenças valem o mesmo: são valores diferentes. A conta por unidade, a classificação e o PROCX tratam cada um como um item à parte.',
       'O espaço atrás é o mais cruel dos três, porque é invisível — nem a barra de fórmulas o mostra. Duas células podem parecer idênticas, lado a lado, e não casar em conta nenhuma. Quando uma linha aparece duas vezes num agrupamento sem explicação, é ele.',
     ],
     'O jeito de achar o espaço atrás não é olhar: é agrupar. A tabela dinâmica mostra dois grupos com o mesmo nome escrito.',
