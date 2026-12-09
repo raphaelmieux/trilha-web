@@ -1034,6 +1034,22 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O .NET da CC-BE002: o editor com a pasta do projeto e o terminal do
+      \`dotnet\`. A mesma lição pode ser um programa de console (com a
+      entrada do teclado), um servidor de pé (com o cliente de testes) ou
+      dois projetos com o \`dotnet test\` — e quem diz qual é \`licao\`, que
+      também diz de onde se parte e o que se cobra.
+    */
+    id: string;
+    tipo: 'dotnet';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcBe002').LicaoDaCcBe002;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       A redação guiada, e por que ela é um terceiro tipo.
 
       O requisito 1 da CC001 pede um relatório escrito. Isso não é teoria — não

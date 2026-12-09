@@ -7412,6 +7412,28 @@ escritas do jeito óbvio:
 - **a pilha do `Assert.Throws` é a da exceção de dentro**, com a lambda nela e
   sem o método de teste, escrita duas vezes em volta do "Inner Stack Trace".
 
+**Os oito laboratórios da CC-BE002 são uma janela só, e o terminal diz qual
+dos três comandos.** `LaboratorioDeDotnet` é o editor com a pasta, o terminal
+do `dotnet` embaixo e, nas três lições de API, o cliente de testes da CC-BE001
+ao lado — o mesmo componente, `ClienteDeTestes`, porque dois clientes
+divergiriam no primeiro ajuste. A lição diz o modo (`console`, `servidor` ou
+`testes`), e o modo diz quais botões existem: o programa de console tem a
+entrada do `Console.ReadLine()` em cima, o servidor tem o Parar, e a lição de
+testes não tem `dotnet run`, porque o que se roda ali são os dois projetos.
+Os três comandos são botões que **digitam** no terminal, pelo motivo do
+Executar da CC-FE005: o `dotnet build` existe ao lado do `run` porque compilar
+vem antes de rodar, e um programa que não compila não roda linha nenhuma.
+
+O C# roda na mesma thread da tela, sem worker: o simulador conta passos e
+para sozinho no laço sem fim, e o EF Core lê o banco pelo sql.js, que só baixa
+na lição que tem servidor. As tarefas leem o código de agora — compilando,
+rodando com a entrada da lição e uma variante, e subindo o servidor escondido
+com o roteiro de cada uma —, e o registro do terminal e do cliente para o que
+só acontece fazendo: ver o compilador recusar, ver a palavra derrubar o
+`int.Parse`, ver o dado voltar depois de subir de novo. Cada caminho errado
+tem trava em `metasDaCcBe002.test.ts`, e cada referência é conferida contra o
+.NET de verdade em `referenciasDaCcBe002.test.ts`.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8049,6 +8071,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |
 | `src/labs/xunitSimulado.test.ts` | `dotnet test` simulado escrevendo outro erro, outra mensagem do `Assert` ou outro resumo que o .NET 8 com xUnit 2.4.2 de verdade, ou classe sem `public` visível do projeto de testes |
 | `src/labs/csharpValores.test.ts` | número escrito diferente do .NET em pt-BR: o expoente da notação científica, o empate do `F2`, a escala do decimal, o `Parse` com ponto |
+| `src/labs/metasDaCcBe002.test.ts` | meta da CC-BE002 que abre verde, que a referência não fecha, ou caminho errado da lição — a idade escrita à mão, o Sacar que não lança, o repositório Scoped, o banco sem SaveChanges, os testes que não conferem nada — passando |
+| `src/labs/referenciasDaCcBe002.test.ts` | referência da CC-BE002 que o .NET de verdade compila, roda ou testa diferente do simulador |
+| `src/components/LaboratorioDeDotnet.test.tsx` | lição da CC-BE002 impossível de vencer pelos botões, programa que roda com erro de compilação, ou banco que não sobrevive a subir de novo |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

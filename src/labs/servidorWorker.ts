@@ -15,7 +15,8 @@
  */
 
 import { iniciarNode, type ProcessoNode, type Pasta } from './nodeSimulado';
-import type { Bancos, MotorSqlJs } from './sqliteNoNode';
+import type { Bancos } from './sqliteNoNode';
+import { carregarSqlite } from './sqliteNoNavegador';
 import type { PedidoHttp } from './servidorSimulado';
 
 export type MensagemAoServidor =
@@ -24,18 +25,6 @@ export type MensagemAoServidor =
   | { tipo: 'parar' };
 
 let processo: ProcessoNode | null = null;
-let motor: Promise<MotorSqlJs> | null = null;
-
-/* O SQLite só é baixado quando o programa o pede: a primeira lição não tem
-   banco nenhum, e não precisa esperar um megabyte de WebAssembly. */
-function carregarSqlite(): Promise<MotorSqlJs> {
-  motor ??= Promise.all([
-    import('sql.js'),
-    import('../../node_modules/sql.js/dist/sql-wasm.wasm?url'),
-  ]).then(([m, w]) => m.default({ locateFile: () => w.default }));
-  return motor;
-}
-
 const estado = () => {
   const r = processo!.resultado();
   return { saida: r.saida, erro: r.erro, semFim: r.semFim, pasta: r.pasta, bancos: r.bancos, portas: r.portas, rotas: r.rotas, vivo: processo!.vivo() };

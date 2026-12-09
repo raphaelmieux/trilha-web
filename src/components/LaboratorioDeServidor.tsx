@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Eraser, FilePlus2, Play, RotateCcw, Send, Square, Trash2 } from 'lucide-react';
+import { CheckCircle2, Eraser, FilePlus2, Play, RotateCcw, Square } from 'lucide-react';
+import ClienteDeTestes from './ClienteDeTestes';
+import { tamanho } from '../labs/clienteHttp';
+import { CSS_DO_SERVIDOR } from '../labs/cssDoServidor';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { CSS_IDE, CabecalhoDaIde, LateralDaIde, EditorDeCodigo, StatusDaIde } from '../labs/ide';
 import { contarLinhas } from '../labs/realce';
@@ -9,7 +12,7 @@ import type { PedidoHttp, RespostaHttp } from '../labs/servidorSimulado';
 import type { Bancos } from '../labs/sqliteNoNode';
 import { interpretar } from '../labs/terminalDoServidor';
 import {
-  LICOES_DA_CC_BE001, ehResposta, fontesDe, rodarCenario,
+  LICOES_DA_CC_BE001, fontesDe, rodarCenario,
   type ContextoDoServidor, type ItemDaColecao, type PedidoDoCliente, type ResultadoDoCenario, type Subir,
 } from '../labs/metasDaCcBe001';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
@@ -36,50 +39,7 @@ import type { Vereda, LicaoDeVereda } from '../curriculum/veredas';
  * requisito 7, e é onde a pessoa vê cada código de status chegar.
  */
 
-const CORES_DO_STATUS = (s: number) => (s >= 500 ? '#F2A099' : s >= 400 ? '#E8C468' : s >= 300 ? '#8EC5FF' : '#7FD08A');
-
-type Metodo = 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE' | 'HEAD';
-const METODOS: Metodo[] = ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'HEAD'];
-
-interface LinhaDoCabecalho { chave: string; valor: string }
-
 interface Guardado { arquivos: Pasta; modulos: Record<string, string>; colecao: ItemDaColecao[] }
-
-/** O pedido que o cliente monta, a partir do formulário. */
-function montarPedido(metodo: string, url: string, corpo: string, modo: 'nenhum' | 'json' | 'texto', linhas: LinhaDoCabecalho[]): PedidoHttp | FalhaDoPedido {
-  let u: URL;
-  try { u = new URL(/^https?:\/\//.test(url) ? url : `http://${url}`); } catch {
-    return { falha: 'recusado', mensagem: `Endereço inválido: ${url}` };
-  }
-  if (u.protocol !== 'http:') {
-    return { falha: 'recusado', mensagem: '[simulador] O servidor deste computador fala http, e não https: use http://localhost:3000.' };
-  }
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)) {
-    return { falha: 'recusado', mensagem: `[simulador] Este cliente só alcança o servidor deste computador — localhost —, e não ${u.hostname}.` };
-  }
-  const porta = Number(u.port || 80);
-  const proprios = linhas.filter(l => l.chave.trim());
-  const temTipo = proprios.some(l => l.chave.trim().toLowerCase() === 'content-type');
-  const vaiCorpo = modo !== 'nenhum' && metodo !== 'GET' && metodo !== 'HEAD';
-  const texto = vaiCorpo ? corpo : '';
-  const cab: [string, string][] = [['host', u.host], ['user-agent', 'cliente-de-testes/1.0'], ['accept', '*/*']];
-  if (vaiCorpo) {
-    if (!temTipo) cab.push(['content-type', modo === 'json' ? 'application/json' : 'text/plain']);
-    cab.push(['content-length', String(new TextEncoder().encode(texto).length)]);
-  }
-  for (const l of proprios) cab.push([l.chave.trim(), l.valor]);
-  return { metodo, caminho: u.pathname + u.search, porta, cabecalhos: cab, corpo: texto };
-}
-
-const bonito = (r: RespostaHttp) => {
-  const tipo = r.cabecalhos.find(([k]) => k.toLowerCase() === 'content-type')?.[1] ?? '';
-  if (/json/.test(tipo)) {
-    try { return JSON.stringify(JSON.parse(r.corpo), null, 2); } catch { return r.corpo; }
-  }
-  return r.corpo;
-};
-
-const tamanho = (b: number) => (b < 1024 ? `${b} B` : `${(b / 1024).toFixed(1).replace('.', ',')} KB`);
 
 export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer, aoSair, criarServidor }: {
   vereda: Vereda;
@@ -222,23 +182,10 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
 
   /* ── O cliente ───────────────────────────────────────────────────────── */
 
-  const [metodo, setMetodo] = useState<Metodo>('GET');
-  const [url, setUrl] = useState('http://localhost:3000/');
-  const [modo, setModo] = useState<'nenhum' | 'json' | 'texto'>('json');
-  const [corpo, setCorpo] = useState('');
-  const [linhasDoCabecalho, setLinhasDoCabecalho] = useState<LinhaDoCabecalho[]>([{ chave: '', valor: '' }]);
-  const [abaDoPedido, setAbaDoPedido] = useState<'corpo' | 'cabecalhos' | 'colecao'>('corpo');
-  const [abaDaResposta, setAbaDaResposta] = useState<'corpo' | 'cabecalhos'>('corpo');
-  const [resposta, setResposta] = useState<{ r: RespostaHttp | FalhaDoPedido; ms: number } | null>(null);
   const [cliente, setCliente] = useState<PedidoDoCliente[]>([]);
-  const [enviando, setEnviando] = useState(false);
-  const [nomeNovo, setNomeNovo] = useState('');
-  const [resultadosDaRodada, setResultadosDaRodada] = useState<{ nome: string; r: RespostaHttp | FalhaDoPedido }[] | null>(null);
-  const rodadas = useRef(0);
 
   /** Manda um pedido ao servidor de pé, e o registra com as fontes dele. */
-  const enviarPedido = useCallback(async (p: PedidoHttp | FalhaDoPedido, rodada?: number) => {
-    if ('falha' in p) return p;
+  const enviarPedido = useCallback(async (p: PedidoHttp, rodada?: number) => {
     const x = execucao.current;
     let r: RespostaHttp | FalhaDoPedido;
     if (!servidor.current || !x || situacao !== 'ouvindo') {
@@ -252,52 +199,6 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     setCliente(c => [...c, { pedido: p, resposta: r, execucao: x?.id ?? null, fontes: x?.fontes ?? null, ...(rodada ? { rodada } : {}) }].slice(-200));
     return r;
   }, [situacao, acompanhar, terminar]);
-
-  const enviar = async () => {
-    setEnviando(true);
-    const inicio = performance.now();
-    const p = montarPedido(metodo, url, corpo, modo, linhasDoCabecalho);
-    const r = 'falha' in p ? p : await enviarPedido(p);
-    if (!montado.current) return;
-    setResposta({ r, ms: Math.max(1, Math.round(performance.now() - inicio)) });
-    setEnviando(false);
-  };
-
-  const salvarNaColecao = () => {
-    const nome = nomeNovo.trim() || `${metodo} ${url.replace(/^https?:\/\/[^/]+/, '') || '/'}`;
-    setColecao(c => [...c, {
-      nome, metodo, url, corpo: metodo === 'GET' || metodo === 'HEAD' || modo === 'nenhum' ? '' : corpo,
-      cabecalhos: linhasDoCabecalho.filter(l => l.chave.trim()).map(l => [l.chave.trim(), l.valor] as [string, string]),
-    }]);
-    setNomeNovo('');
-    setAviso(`"${nome}" foi para a coleção.`);
-  };
-
-  const abrirItem = (i: ItemDaColecao) => {
-    setMetodo(i.metodo as Metodo);
-    setUrl(i.url);
-    setCorpo(i.corpo);
-    setModo(i.corpo ? 'json' : 'nenhum');
-    setLinhasDoCabecalho([...i.cabecalhos.map(([chave, valor]) => ({ chave, valor })), { chave: '', valor: '' }]);
-    setAbaDoPedido('corpo');
-  };
-
-  const rodarColecao = async () => {
-    rodadas.current += 1;
-    const id = rodadas.current;
-    setEnviando(true);
-    const resultados: { nome: string; r: RespostaHttp | FalhaDoPedido }[] = [];
-    for (const i of colecao) {
-      const tipo = i.cabecalhos.find(([k]) => k.toLowerCase() === 'content-type');
-      const p = montarPedido(i.metodo, i.url, i.corpo, i.corpo ? (tipo && !/json/.test(tipo[1]) ? 'texto' : 'json') : 'nenhum',
-        i.cabecalhos.map(([chave, valor]) => ({ chave, valor })));
-      const r = 'falha' in p ? p : await enviarPedido(p, id);
-      if (!montado.current) return;
-      resultados.push({ nome: i.nome, r });
-    }
-    setResultadosDaRodada(resultados);
-    setEnviando(false);
-  };
 
   /* ── A conferência ───────────────────────────────────────────────────── */
 
@@ -359,8 +260,6 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     setCliente([]);
     setComandos([]);
     setTela([]);
-    setResposta(null);
-    setResultadosDaRodada(null);
     setCenarios(null);
     setAberto(definicao.abre);
     setAviso('');
@@ -477,129 +376,7 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
               </label>
             </div>
           </div>
-          <section className="sv-cliente" aria-label="Cliente de testes">
-            <form className="sv-pedido" onSubmit={e => { e.preventDefault(); void enviar(); }}>
-              <select value={metodo} onChange={e => setMetodo(e.target.value as Metodo)} aria-label="Método"
-                className={`sv-m-${metodo.toLowerCase()}`}>
-                {METODOS.map(m => <option key={m}>{m}</option>)}
-              </select>
-              <input value={url} onChange={e => setUrl(e.target.value)} aria-label="Endereço" spellCheck={false} />
-              <button type="submit" disabled={enviando} className="sv-enviar"><Send className="w-3.5 h-3.5" /> Enviar</button>
-            </form>
-            <div className="sv-guias" role="tablist" aria-label="Partes do pedido">
-              <button role="tab" aria-selected={abaDoPedido === 'corpo'} onClick={() => setAbaDoPedido('corpo')}>Corpo</button>
-              <button role="tab" aria-selected={abaDoPedido === 'cabecalhos'} onClick={() => setAbaDoPedido('cabecalhos')}>
-                Cabeçalhos{linhasDoCabecalho.filter(l => l.chave.trim()).length > 0 ? ` (${linhasDoCabecalho.filter(l => l.chave.trim()).length})` : ''}
-              </button>
-              <button role="tab" aria-selected={abaDoPedido === 'colecao'} onClick={() => setAbaDoPedido('colecao')}>
-                Coleção{colecao.length > 0 ? ` (${colecao.length})` : ''}
-              </button>
-            </div>
-            {abaDoPedido === 'corpo' && (
-              <div className="sv-corpo">
-                <div className="sv-modos" role="radiogroup" aria-label="Tipo do corpo">
-                  {(['nenhum', 'json', 'texto'] as const).map(m => (
-                    <label key={m}>
-                      <input type="radio" name="modo" checked={modo === m} onChange={() => setModo(m)} />
-                      {m === 'nenhum' ? 'Nenhum' : m === 'json' ? 'JSON' : 'Texto'}
-                    </label>
-                  ))}
-                </div>
-                {modo !== 'nenhum' && (metodo === 'GET' || metodo === 'HEAD') && (
-                  <p className="sv-nota">Um {metodo} não leva corpo: o que estiver aqui não vai junto.</p>
-                )}
-                <textarea value={corpo} onChange={e => setCorpo(e.target.value)} disabled={modo === 'nenhum'}
-                  aria-label="Corpo do pedido" spellCheck={false} placeholder={modo === 'json' ? '{ "nome": "..." }' : ''} />
-              </div>
-            )}
-            {abaDoPedido === 'cabecalhos' && (
-              <div className="sv-cabecalhos">
-                {linhasDoCabecalho.map((l, i) => (
-                  <div key={i} className="sv-cab">
-                    <input value={l.chave} placeholder="Nome" aria-label={`Nome do cabeçalho ${i + 1}`}
-                      onChange={e => setLinhasDoCabecalho(ls => {
-                        const n = ls.map((x, k) => (k === i ? { ...x, chave: e.target.value } : x));
-                        return i === ls.length - 1 && e.target.value ? [...n, { chave: '', valor: '' }] : n;
-                      })} />
-                    <input value={l.valor} placeholder="Valor" aria-label={`Valor do cabeçalho ${i + 1}`}
-                      onChange={e => setLinhasDoCabecalho(ls => ls.map((x, k) => (k === i ? { ...x, valor: e.target.value } : x)))} />
-                    {i < linhasDoCabecalho.length - 1 && (
-                      <button onClick={() => setLinhasDoCabecalho(ls => ls.filter((_, k) => k !== i))} aria-label={`Tirar o cabeçalho ${l.chave}`}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-            {abaDoPedido === 'colecao' && (
-              <div className="sv-colecao">
-                <div className="sv-salvar">
-                  <input value={nomeNovo} onChange={e => setNomeNovo(e.target.value)} placeholder="Nome do pedido" aria-label="Nome do pedido" />
-                  <button onClick={salvarNaColecao}>Salvar na coleção</button>
-                </div>
-                {colecao.length === 0 && <p className="sv-nota">Monte um pedido e salve: a coleção roda inteira de uma vez.</p>}
-                <ol>
-                  {colecao.map((i, k) => (
-                    <li key={k}>
-                      <button className="sv-item" onClick={() => abrirItem(i)}>
-                        <span className={`sv-m sv-m-${i.metodo.toLowerCase()}`}>{i.metodo}</span> {i.nome}
-                      </button>
-                      <button onClick={() => setColecao(c => c.filter((_, x) => x !== k))} aria-label={`Tirar ${i.nome} da coleção`}>
-                        <Trash2 className="w-3.5 h-3.5" />
-                      </button>
-                    </li>
-                  ))}
-                </ol>
-                {colecao.length > 0 && (
-                  <button className="sv-rodar" onClick={() => { void rodarColecao(); }} disabled={enviando}>
-                    <Play className="w-3.5 h-3.5" /> Rodar a coleção
-                  </button>
-                )}
-                {resultadosDaRodada && (
-                  <ul className="sv-rodada" aria-label="Resultado da rodada">
-                    {resultadosDaRodada.map((x, k) => (
-                      <li key={k}>
-                        <span style={{ color: ehResposta(x.r) ? CORES_DO_STATUS(x.r.status) : '#F2A099' }}>
-                          {ehResposta(x.r) ? x.r.status : 'erro'}
-                        </span> {x.nome}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-              </div>
-            )}
-            <div className="sv-resposta" aria-live="polite" aria-label="Resposta">
-              {!resposta && <p className="sv-nota">A resposta aparece aqui.</p>}
-              {resposta && !ehResposta(resposta.r) && (
-                <p className="sv-falha">Erro: {resposta.r.mensagem}</p>
-              )}
-              {resposta && ehResposta(resposta.r) && (
-                <>
-                  <div className="sv-status">
-                    <strong style={{ color: CORES_DO_STATUS(resposta.r.status) }}>{resposta.r.status} {resposta.r.mensagem}</strong>
-                    <span>{resposta.ms} ms</span>
-                    <span>{tamanho(resposta.r.bytes)}</span>
-                  </div>
-                  <div className="sv-guias" role="tablist" aria-label="Partes da resposta">
-                    <button role="tab" aria-selected={abaDaResposta === 'corpo'} onClick={() => setAbaDaResposta('corpo')}>Corpo</button>
-                    <button role="tab" aria-selected={abaDaResposta === 'cabecalhos'} onClick={() => setAbaDaResposta('cabecalhos')}>
-                      Cabeçalhos ({resposta.r.cabecalhos.length})
-                    </button>
-                  </div>
-                  {abaDaResposta === 'corpo'
-                    ? <pre className="sv-corpo-resp">{bonito(resposta.r) || <span className="sv-nota">(sem corpo)</span>}</pre>
-                    : (
-                      <table className="sv-tab-cab">
-                        <tbody>
-                          {resposta.r.cabecalhos.map(([k, v], i) => <tr key={i}><th>{k}</th><td>{v}</td></tr>)}
-                        </tbody>
-                      </table>
-                    )}
-                </>
-              )}
-            </div>
-          </section>
+          <ClienteDeTestes porta={3000} colecao={colecao} aoMudarColecao={setColecao} enviar={enviarPedido} aoAvisar={setAviso} />
         </div>
         <StatusDaIde problemas={0} linhas={contarLinhas(conteudo)} aoAvisar={setAviso}
           linguagem={nomeDaLinguagem} somenteLeitura={!podeEscrever} />
@@ -607,98 +384,3 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     </LaboratorioEmTelaCheia>
   );
 }
-
-const CSS_DO_SERVIDOR = `
-.sv-abas { display: none; }
-.sv-pasta { display: flex; flex-direction: column; flex: none; min-height: 0; }
-.sv-pasta > .ide-lateral, .sv-pasta > :last-child { min-height: 0; }
-.sv-criar { display: flex; flex-direction: column; gap: 4px; padding: 6px; border-top: 1px solid #2A2F3A; background: #1B1E24; }
-.sv-criar button { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 4px; padding: 5px 8px;
-  font-size: 12px; background: #2A2F3A; color: #D7DCE6; cursor: pointer; text-align: left; }
-.sv-centro { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.sv-codigo { flex: 1; min-height: 0; display: flex; }
-.sv-codigo > .ide-codigo { flex: 1; min-width: 0; }
-.sv-terminal { height: 230px; flex: none; display: flex; flex-direction: column; border-top: 1px solid #2A2F3A; background: #0C0F14; }
-.sv-barra { display: flex; align-items: center; gap: 6px; padding: 5px 8px; border-bottom: 1px solid #1F242D; }
-.sv-rotulo { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: #8B93A7; }
-.sv-estado { font-size: 11px; color: #8B93A7; margin-right: auto; }
-.sv-ouvindo { color: #7FD08A; }
-.sv-barra button { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 4px; padding: 4px 9px;
-  font-size: 12px; font-weight: 700; background: #2E7D32; color: #FFFFFF; cursor: pointer; }
-.sv-barra button:disabled { opacity: .45; cursor: default; }
-.sv-barra .sv-parar { background: #8E2B24; }
-.sv-barra .sv-limpar { background: #2A2F3A; color: #D7DCE6; }
-.sv-saida { flex: 1; min-height: 0; overflow: auto; margin: 0; padding: 6px 10px; color: #D7DCE6;
-  font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-.sv-nada { color: #8B93A7; }
-.sv-prompt { color: #7FB685; }
-.sv-erro { color: #F2A099; }
-.sv-linha { display: flex; gap: 6px; align-items: center; padding: 5px 10px; border-top: 1px solid #1F242D;
-  font-family: ui-monospace, monospace; font-size: 12px; }
-.sv-linha input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #D7DCE6; font: inherit; }
-.sv-linha input::placeholder { color: #8B93A7; }
-.sv-cliente { width: 400px; flex: none; display: flex; flex-direction: column; gap: 6px; padding: 8px;
-  border-left: 1px solid #2A2F3A; background: #1B1E24; min-height: 0; overflow: auto; color: #D7DCE6; font-size: 12px; }
-.sv-pedido { display: flex; gap: 4px; }
-.sv-pedido select, .sv-pedido input, .sv-salvar input, .sv-cab input {
-  background: #0F1217; color: #D7DCE6; border: 1px solid #343A46; border-radius: 4px; padding: 6px 7px; font: inherit;
-  font-family: ui-monospace, monospace; }
-.sv-pedido select { font-weight: 700; }
-.sv-pedido input { flex: 1; min-width: 0; }
-.sv-enviar { display: inline-flex; align-items: center; gap: 5px; border: 0; border-radius: 4px; padding: 6px 12px;
-  font-weight: 700; background: #2563EB; color: #FFFFFF; cursor: pointer; }
-.sv-enviar:disabled { opacity: .5; }
-.sv-m-get { color: #7FD08A; } .sv-m-post { color: #E8C468; } .sv-m-put { color: #8EC5FF; }
-.sv-m-patch { color: #C9A5FF; } .sv-m-delete { color: #F2A099; } .sv-m-head { color: #9AD8D2; }
-.sv-guias { display: flex; gap: 2px; border-bottom: 1px solid #343A46; }
-.sv-guias button { border: 0; background: none; color: #A8B0C2; padding: 5px 9px; font-size: 12px; cursor: pointer;
-  border-bottom: 2px solid transparent; }
-.sv-guias button[aria-selected="true"] { color: #FFFFFF; border-bottom-color: #2563EB; }
-.sv-corpo { display: flex; flex-direction: column; gap: 5px; }
-.sv-modos { display: flex; gap: 12px; }
-.sv-modos label { display: inline-flex; align-items: center; gap: 4px; cursor: pointer; }
-.sv-corpo textarea { min-height: 96px; resize: vertical; background: #0F1217; color: #D7DCE6; border: 1px solid #343A46;
-  border-radius: 4px; padding: 6px; font-family: ui-monospace, monospace; font-size: 12px; }
-.sv-corpo textarea:disabled { opacity: .5; }
-.sv-nota { margin: 0; color: #A8B0C2; font-size: 12px; }
-.sv-cabecalhos { display: flex; flex-direction: column; gap: 4px; }
-.sv-cab { display: flex; gap: 4px; align-items: center; }
-.sv-cab input { flex: 1; min-width: 0; }
-.sv-cab button, .sv-colecao li > button:last-child { border: 0; background: none; color: #A8B0C2; cursor: pointer; padding: 4px; }
-.sv-colecao { display: flex; flex-direction: column; gap: 6px; }
-.sv-salvar { display: flex; gap: 4px; }
-.sv-salvar input { flex: 1; min-width: 0; }
-.sv-salvar button, .sv-rodar { border: 0; border-radius: 4px; padding: 6px 10px; background: #2A2F3A; color: #FFFFFF;
-  font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
-.sv-rodar { background: #2E7D32; align-self: flex-start; }
-.sv-colecao ol { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
-.sv-colecao li { display: flex; align-items: center; }
-.sv-item { flex: 1; text-align: left; border: 0; background: #0F1217; color: #D7DCE6; padding: 5px 7px; border-radius: 4px; cursor: pointer; }
-.sv-m { font-weight: 700; font-family: ui-monospace, monospace; }
-.sv-rodada { list-style: none; margin: 0; padding: 6px; background: #0F1217; border-radius: 4px; font-family: ui-monospace, monospace; }
-.sv-resposta { flex: 1; min-height: 160px; display: flex; flex-direction: column; gap: 5px; border-top: 1px solid #343A46; padding-top: 6px; }
-.sv-status { display: flex; gap: 12px; align-items: baseline; }
-.sv-status span { color: #A8B0C2; }
-.sv-falha { margin: 0; color: #F2A099; font-family: ui-monospace, monospace; }
-.sv-corpo-resp { margin: 0; flex: 1; min-height: 80px; overflow: auto; padding: 6px; background: #0F1217; border-radius: 4px;
-  font-family: ui-monospace, monospace; font-size: 12px; white-space: pre-wrap; word-break: break-word; }
-.sv-tab-cab { border-collapse: collapse; font-family: ui-monospace, monospace; font-size: 11px; }
-.sv-tab-cab th { text-align: left; padding: 2px 8px 2px 0; color: #A8B0C2; font-weight: 400; white-space: nowrap; vertical-align: top; }
-.sv-tab-cab td { padding: 2px 0; word-break: break-all; }
-
-@media (max-width: 900px) {
-  .sv-abas { display: flex; border-bottom: 1px solid #2A2F3A; background: #1B1E24; }
-  .sv-abas button { flex: 1; border: 0; background: none; color: #A8B0C2; padding: 8px; font-size: 13px; cursor: pointer;
-    border-bottom: 2px solid transparent; }
-  .sv-abas button[aria-selected="true"] { color: #FFFFFF; border-bottom-color: #2563EB; }
-  .ide-corpo { flex-direction: column; overflow: auto; }
-  .sv-pasta { display: none; }
-  .ide[data-aba="codigo"] .sv-pasta { display: flex; }
-  .ide[data-aba="codigo"] .sv-terminal, .ide[data-aba="codigo"] .sv-cliente { display: none; }
-  .ide[data-aba="terminal"] .sv-codigo, .ide[data-aba="terminal"] .sv-cliente { display: none; }
-  .ide[data-aba="cliente"] .sv-centro { display: none; }
-  .sv-codigo { min-height: 300px; }
-  .ide[data-aba="terminal"] .sv-terminal { height: auto; flex: 1; min-height: 360px; }
-  .sv-cliente { width: 100%; border-left: 0; flex: 1; }
-}
-`;

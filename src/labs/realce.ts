@@ -413,6 +413,29 @@ export function realcarLinhasSwift(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_SWIFT, EMBUTIDAS_SWIFT);
 }
 
+/*
+ * O C#: as palavras reservadas e os tipos que a CC-BE002 usa. Ele também tem
+ * a forma do JavaScript na tela — chaves, ponto e vírgula, texto entre aspas —,
+ * e a crase, que só o JavaScript tem, não aparece num programa de C#.
+ */
+const CHAVES_CSHARP = new Set([
+  'abstract', 'as', 'async', 'await', 'base', 'bool', 'break', 'case', 'catch', 'char', 'class', 'const',
+  'continue', 'decimal', 'default', 'do', 'double', 'else', 'enum', 'false', 'finally', 'float', 'for',
+  'foreach', 'get', 'if', 'in', 'init', 'int', 'interface', 'internal', 'is', 'long', 'namespace', 'new',
+  'null', 'object', 'out', 'override', 'private', 'protected', 'public', 'readonly', 'record', 'required',
+  'return', 'sealed', 'set', 'static', 'string', 'struct', 'switch', 'this', 'throw', 'true', 'try',
+  'using', 'var', 'virtual', 'void', 'when', 'where', 'while',
+]);
+const EMBUTIDAS_CSHARP = new Set([
+  'Console', 'Math', 'List', 'Dictionary', 'Task', 'Exception', 'ArgumentException', 'FormatException',
+  'InvalidOperationException', 'DateTime', 'WebApplication', 'Results', 'DbContext', 'DbSet', 'Assert',
+  'Fact', 'Theory', 'InlineData', 'IEnumerable', 'Guid',
+]);
+
+export function realcarLinhasCsharp(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_CSHARP, EMBUTIDAS_CSHARP);
+}
+
 export function realcarLinhasJavascript(codigo: string, chaves = CHAVES_JS, embutidas = EMBUTIDAS_JS): string[] {
   let saida = '';
   let i = 0;
