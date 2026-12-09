@@ -1,13 +1,16 @@
 import { parse } from 'acorn';
 import { visitar } from './esm';
-import type { FalhaDoPedido, Pasta } from './nodeSimulado';
-import type { PedidoHttp, RespostaHttp, RotaRegistrada } from './servidorSimulado';
+import type { Pasta } from './nodeSimulado';
+import type { PedidoHttp, RotaRegistrada } from './servidorSimulado';
 import type { Bancos } from './sqliteNoNode';
 import {
   AMBIENTE_8, API_PARTIDA, DADOS_DO_CLUBE, IGNORADOS_DO_GIT, PACOTE_COM_EXPRESS, PACOTE_SEM_EXPRESS,
   SERVIDOR_1, SERVIDOR_2, SERVIDOR_3, SERVIDOR_4, SERVIDOR_5, SERVIDOR_6, SERVIDOR_8, SERVIDOR_8_PARTIDA,
   AMBIENTE_DE_EXEMPLO_8, IGNORADOS_8, PACOTE_COM_AMBIENTE,
 } from './referenciasDaCcBe001';
+import { ehResposta, type Resposta, type PedidoDoCliente, type ItemDaColecao } from './clienteHttp';
+
+export { ehResposta, type Resposta, type PedidoDoCliente, type ItemDaColecao };
 
 /**
  * Os nove laboratórios da CC-BE001.
@@ -38,7 +41,7 @@ export type LicaoDaCcBe001 =
   | 'primeiro' | 'rotas' | 'middleware' | 'status' | 'validar'
   | 'crud' | 'banco' | 'ambiente' | 'documentar';
 
-export type Resposta = RespostaHttp | FalhaDoPedido;
+
 
 export interface Cenario {
   id: string;
@@ -57,25 +60,6 @@ export interface ResultadoDoCenario {
   saida: string;
   erro: string | null;
   rotas: RotaRegistrada[];
-}
-
-export interface PedidoDoCliente {
-  pedido: PedidoHttp;
-  resposta: Resposta;
-  /** De qual subida do servidor veio a resposta. `null` quando não havia servidor. */
-  execucao: number | null;
-  /** As fontes do servidor que respondeu, como estavam quando ele subiu. */
-  fontes: string | null;
-  /** O pedido saiu de uma rodada da coleção, e não de um envio solto. */
-  rodada?: number;
-}
-
-export interface ItemDaColecao {
-  nome: string;
-  metodo: string;
-  url: string;
-  cabecalhos: [string, string][];
-  corpo: string;
 }
 
 export interface ContextoDoServidor {
@@ -214,7 +198,6 @@ export const pedir = (metodo: string, caminho: string, corpo?: unknown, extra: [
   return { metodo, caminho, porta, cabecalhos: [...cab, ...extra], corpo: texto };
 };
 
-export const ehResposta = (r: Resposta | undefined): r is RespostaHttp => !!r && !('falha' in r);
 const status = (r: Resposta | undefined) => (ehResposta(r) ? r.status : null);
 export function jsonDe(r: Resposta | undefined): unknown {
   if (!ehResposta(r)) return undefined;

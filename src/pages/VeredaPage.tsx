@@ -30,6 +30,7 @@ import LaboratorioDeXcode from '../components/LaboratorioDeXcode';
 import LaboratorioDoProjetoMobile from '../components/LaboratorioDoProjetoMobile';
 import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
+import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
 import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
@@ -605,6 +606,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'servidor' && profile?.id) {
     return (
       <LaboratorioDeServidor vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-BE002: o editor, o terminal do dotnet e, no servidor, o cliente de testes. */
+  if (licaoAberta?.tipo === 'dotnet' && profile?.id) {
+    return (
+      <LaboratorioDeDotnet vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync, readdirSync, unlinkSync, mkdirSync 
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { CONFIGURACAO_DO_MODELO } from './aspnetSimulado';
+import { USINGS_DO_MODELO_DE_TESTES } from './modeloDeTestes';
 
 /**
  * Os mesmos testes no `dotnet test` de verdade, para as travas compararem.
@@ -80,8 +81,7 @@ export const PROJETO_DE_TESTES = `<Project Sdk="Microsoft.NET.Sdk">
 </Project>
 `;
 
-/** O que o `dotnet new xunit` escreve ao lado do teste. */
-export const USINGS_DO_MODELO_DE_TESTES = { 'Clube.Testes/GlobalUsings.cs': 'global using Xunit;' };
+export { USINGS_DO_MODELO_DE_TESTES };
 
 export interface ResultadoDoTeste {
   /** As linhas `error` do compilador: `Clube.Testes/ContaTestes.cs(8,21): error CS0122: ...`. */

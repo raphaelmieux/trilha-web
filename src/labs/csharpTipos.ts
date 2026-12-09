@@ -93,6 +93,16 @@ export function descrever(t: Tipo): string {
   }
 }
 
+/**
+ * O tipo como o compilador o escreve num erro de conversão: o `?` de um tipo
+ * de referência anulável não aparece — `string?` sai `"string"` no CS0029 —,
+ * e o de um tipo de valor aparece, porque `int?` é outro tipo.
+ */
+export function descreverNoErro(t: Tipo, h?: Hierarquia): string {
+  if (t.k === 'anul' && !ehDeValor(t.t, h)) return descrever(t.t);
+  return descrever(t);
+}
+
 export function iguais(a: Tipo, b: Tipo): boolean {
   if (a.k !== b.k) return false;
   switch (a.k) {

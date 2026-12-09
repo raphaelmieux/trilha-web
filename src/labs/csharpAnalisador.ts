@@ -4,7 +4,7 @@ import type {
 } from './csharpSintaxe';
 import {
   type Tipo, type Hierarquia, nom, anul, DYN, NULO, INT, LONG, DOUBLE, FLOAT, DECIMAL, BOOL, CHAR, STRING, OBJECT, VOID,
-  EXCEPTION, descrever, iguais, conversao, cabe, unificar, substituir, semAnul, ehDeValor, ehNumerico, ehVoid,
+  EXCEPTION, descrever, descreverNoErro, iguais, conversao, cabe, unificar, substituir, semAnul, ehDeValor, ehNumerico, ehVoid,
   elementoDe, comoBase, comum, variaveisLivres, ancestrais, NUMERICOS, tarefa, lista,
 } from './csharpTipos';
 import { PREDEFINIDO_NA_BIBLIOTECA, USINGS_IMPLICITOS_DE_CONSOLE } from './bibliotecasCsharp';
@@ -755,7 +755,7 @@ class Analisador implements Hierarquia {
         for (const [nome, ms] of ii.metodos) {
           for (const m of ms) {
             if (!m.abstrato) continue;
-            const impl = this.metodoNaCadeia(info, nome, m);
+            const impl = this.metodoNaCadeia(info, nome, m, true);
             const sig = `${ii.nome}.${this.sigCurta(m)}`;
             if (!impl) this.erro(b.ini, b.fim, 'CS0535', MSG.CS0535(d.nome, sig));
             else if (impl.acesso !== 'public') this.erro(b.ini, b.fim, 'CS0737', MSG.CS0737(d.nome, sig, `${impl.dono!.nome}.${this.sigCurta(impl)}`));
@@ -763,7 +763,7 @@ class Analisador implements Hierarquia {
         }
         for (const [nome, p] of ii.membros) {
           if (!p.abstrato) continue;
-          const impl = this.membroNaCadeia(info, nome);
+          const impl = this.membroNaCadeia(info, nome, true);
           const sig = `${ii.nome}.${nome}`;
           if (!impl) this.erro(b.ini, b.fim, 'CS0535', MSG.CS0535(d.nome, sig));
           else if (impl.acesso !== 'public') this.erro(b.ini, b.fim, 'CS0737', MSG.CS0737(d.nome, sig, `${impl.dono.nome}.${nome}`));
@@ -820,10 +820,15 @@ class Analisador implements Hierarquia {
     return m === t ? undefined : m;
   }
 
-  metodoNaCadeia(info: InfoDeTipo, nome: string, m: MetodoInfo): MetodoInfo | undefined {
+  /**
+   * Quem implementa o método na cadeia. Para a interface, o método abstrato
+   * de uma classe abstrata conta: `public abstract int Pontos();` cumpre o
+   * contrato e passa a obrigação adiante, para quem herdar.
+   */
+  metodoNaCadeia(info: InfoDeTipo, nome: string, m: MetodoInfo, abstratoConta = false): MetodoInfo | undefined {
     let atual: InfoDeTipo | undefined = info;
     while (atual) {
-      const achado = (atual.metodos.get(nome) ?? []).find(x => !x.abstrato && this.mesmosParametros(x, m));
+      const achado = (atual.metodos.get(nome) ?? []).find(x => (abstratoConta || !x.abstrato) && this.mesmosParametros(x, m));
       if (achado) return achado;
       atual = this.maeDe(atual);
     }
@@ -839,11 +844,11 @@ class Analisador implements Hierarquia {
     return false;
   }
 
-  membroNaCadeia(info: InfoDeTipo, nome: string): MembroInfo | undefined {
+  membroNaCadeia(info: InfoDeTipo, nome: string, abstratoConta = false): MembroInfo | undefined {
     let atual: InfoDeTipo | undefined = info;
     while (atual) {
       const p = atual.membros.get(nome);
-      if (p && !p.abstrato) return p;
+      if (p && (abstratoConta || !p.abstrato)) return p;
       atual = this.maeDe(atual);
     }
     return undefined;
@@ -1696,7 +1701,7 @@ class Analisador implements Hierarquia {
     if (argumento) return false;
     if (c === 'explicita') this.erro(e.ini, e.fim, 'CS0266', MSG.CS0266(descrever(t), descrever(para)));
     else if (onde === 'excecao') this.erro(e.ini, e.fim, 'CS0029', MSG.CS0029_EXC(descrever(t)));
-    else this.erro(e.ini, e.fim, 'CS0029', MSG.CS0029(descrever(t), descrever(para)));
+    else this.erro(e.ini, e.fim, 'CS0029', MSG.CS0029(descreverNoErro(t, this), descrever(para)));
     return false;
   }
 
