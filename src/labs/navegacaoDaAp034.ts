@@ -1,4 +1,8 @@
-import { analyzeQuery, assessAddress, assessDownload, parseAddress, type Address } from '../lib/webSkills';
+import { analyzeQuery, assessAddress, assessDownload, parseAddress } from '../lib/webSkills';
+import {
+  BUSCADOR, HISTORICO, NOVA_GUIA, buscarNoIndice, enderecoDaBusca, normalizar, oQueADigitacaoAbre, raiz,
+  type Origem, type Resultado, type Visita,
+} from './redeDoNavegador';
 import { parseReference } from '../lib/bibleStudy';
 import { acerto, andamentoDaClassificacao } from './andamentoDoConjunto';
 import { dicasDaClassificacao } from './dicasDaTarefa';
@@ -32,9 +36,12 @@ import { dicasDaClassificacao } from './dicasDaTarefa';
  * Este arquivo é o modelo: a rede, a busca e as metas. Não sabe de tela.
  */
 
+/* O que é do navegador e não desta rede mora em `redeDoNavegador.ts`. */
+export { BUSCADOR, HISTORICO, NOVA_GUIA, enderecoDaBusca, normalizar, oQueADigitacaoAbre };
+export type { Origem, Resultado, Visita };
+
 /* ── Os sites ──────────────────────────────────────────────────────────── */
 
-export const BUSCADOR = 'www.buscador.com.br';
 export const BIBLIA = 'www.bibliaemversoes.org.br';
 export const CLUBE = 'www.clubepioneiros.org.br';
 export const FORUM = 'www.forumdesbravador.com.br';
@@ -201,12 +208,8 @@ export type Pagina =
   | { tipo: 'inexistente'; host: string }
   | { tipo: 'sem-site'; host: string };
 
-export const NOVA_GUIA = '';
-export const HISTORICO = 'navegador://historico';
 export const DOWNLOADS = 'navegador://downloads';
 export const PASTA_DE_DOWNLOADS = 'file:///C:/Users/desbravador/Downloads/';
-
-const raiz = (a: Address) => a.path === '/' || a.path === '';
 
 /** O que mora num endereço. Endereço que a rede não conhece responde como a internet responde: não acha o site. */
 export function paginaDo(url: string, certificadoAceito = false): Pagina {
@@ -294,13 +297,8 @@ export function tituloDa(p: Pagina): string {
   }
 }
 
-/* ── A busca ──────────────────────────────────────────────────────────────
-   Um buscador pequeno e honesto: os operadores mudam o resultado de verdade.
-   As aspas exigem a expressão inteira, nessa ordem; `site:` só deixa o que é
-   daquele site; o sinal de menos tira o que traz a palavra. Sem isso, a
-   pesquisa precisa seria um campo que se preenche, e não uma busca que muda. */
-
-export interface Resultado { url: string; titulo: string; site: string; resumo: string; texto: string }
+/* ── O que o buscador acha nesta rede ─────────────────────────────────────
+   O buscador é o de `redeDoNavegador.ts`; o índice é desta rede. */
 
 const versaoNoIndice = (v: Versiculo, versao: VersaoId): Resultado => ({
   url: enderecoDoVersiculo(v.id, versao),
@@ -354,52 +352,9 @@ export const INDICE: Resultado[] = [
   },
 ];
 
-/** Minúsculas, sem acento, pontuação virando espaço: "É verdadeiro," acha "e verdadeiro". */
-export const normalizar = (s: string) => ` ${s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
-  .replace(/[^a-z0-9]+/g, ' ').trim()} `;
-
-export function buscar(consulta: string): Resultado[] {
-  const q = analyzeQuery(consulta);
-  if (!q.terms.length && !q.phrases.length && !q.sites.length) return [];
-  return INDICE.filter(r => {
-    const texto = normalizar(`${r.titulo} ${r.resumo} ${r.texto} ${r.url}`);
-    const host = parseAddress(r.url).hostname;
-    return q.terms.every(t => texto.includes(normalizar(t).trim()))
-      && q.phrases.every(f => texto.includes(normalizar(f)))
-      && q.sites.every(s => host === s || host.endsWith(`.${s}`))
-      && q.exclusions.every(e => !texto.includes(normalizar(e)));
-  });
-}
-
-export const enderecoDaBusca = (consulta: string) =>
-  `https://${BUSCADOR}/busca?q=${encodeURIComponent(consulta.trim())}`;
-
-/**
- * O que se digita na barra: endereço vira endereço, o resto vira busca — como
- * em todo navegador. Sem o protocolo, ele põe o https:// sozinho. Diz também
- * qual dos dois foi, porque a tarefa de digitar o endereço inteiro não pode
- * fechar com uma pesquisa: o endereço dos resultados também tem caminho e
- * consulta, e quem nunca digitou endereço nenhum passaria por ela.
- */
-export function oQueADigitacaoAbre(texto: string): { url: string; pesquisa: boolean } {
-  const t = texto.trim();
-  if (!t) return { url: NOVA_GUIA, pesquisa: false };
-  if (/^[a-z][a-z0-9+.-]*:\/\//i.test(t)) return { url: t, pesquisa: false };
-  if (!/\s/.test(t) && /^[^/?#]+\.[a-z]{2,}([/?#:].*)?$/i.test(t)) return { url: `https://${t}`, pesquisa: false };
-  if (/^\d{1,3}(\.\d{1,3}){3}([/?#].*)?$/.test(t)) return { url: `https://${t}`, pesquisa: false };
-  return { url: enderecoDaBusca(t), pesquisa: true };
-}
+export const buscar = (consulta: string): Resultado[] => buscarNoIndice(INDICE, consulta);
 
 /* ── O que a pessoa fez ────────────────────────────────────────────────── */
-
-/**
- * Por onde se chegou. `busca` é clicar num resultado do buscador; `pesquisa` é
- * pedir uma pesquisa (pela barra ou pela caixa); `digitado` é digitar um
- * endereço.
- */
-export type Origem = 'digitado' | 'pesquisa' | 'link' | 'busca' | 'favorito' | 'historico' | 'inicio';
-
-export interface Visita { url: string; origem: Origem }
 
 export type Decisao = 'salvou' | 'recusou';
 

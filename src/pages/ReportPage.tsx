@@ -13,7 +13,7 @@ import { licaoVencida } from '../lib/veredas';
 import { comMarca } from '../components/ui/comMarca';
 import { montarRelatorioDeVeredas } from '../lib/relatorioDeVeredas';
 import { montarSecaoDoMe006, notaDeAnexo } from '../lib/relatorioDoMestrado';
-import { buildSpecialtyNarrative, buildClosingParagraph, buildBadgeParagraph, type LabEvidence } from '../lib/reportNarrative';
+import { buildSpecialtyNarrative, buildClosingParagraph, buildBadgeParagraph, evidenciaPorTrilha, type LabEvidence } from '../lib/reportNarrative';
 import { EsqueletoDePagina } from '../components/ui/Esqueleto';
 import CertificateCanvas from '../components/CertificateCanvas';
 import BadgeIcon from '../components/ui/BadgeIcon';
@@ -38,7 +38,7 @@ export default function ReportPage() {
   const { badges, loading: badgesLoading } = useBadges(profile?.id);
   const { andamento, percursoDe, carregando: veredasLoading } = useVeredas(profile?.id);
   const [lessonAttempts, setLessonAttempts] = useState<Pick<Tabela<'lesson_attempts'>, 'score' | 'total'>[]>([]);
-  const [evidence, setEvidence] = useState<LabEvidence>({});
+  const [evidencias, setEvidencias] = useState<Record<string, LabEvidence>>({});
   /* Os relatórios escritos nos laboratórios de redação, por código de trilha.
      São a prova do cumprimento do requisito, e por isso vão impressos.
 
@@ -68,19 +68,20 @@ export default function ReportPage() {
       if (!vivo) return;
       setLessonAttempts(attempts || []);
 
-      /* The most recent WebLab completion carries what the student registered
-         for requirements 6.1 and 6.2. Read here rather than stored on the
-         requirement row because activity_events is already the audit trail. */
+      /* A conclusão mais recente de cada navegador traz o que a pessoa
+         registrou — os sites e os textos da AP034, os sites da AP044. Lida
+         aqui, e não guardada na linha do requisito, porque activity_events já
+         é o registro do que aconteceu. Uma por trilha: as duas gravam o mesmo
+         evento. */
       const { data: events } = await supabase
         .from('activity_events')
         .select('metadata')
         .eq('user_id', profile.id)
         .eq('event_type', 'web_lab_completed')
         .order('created_at', { ascending: false })
-        .limit(1);
+        .limit(50);
       if (!vivo) return;
-      const latest = events?.[0]?.metadata as LabEvidence | undefined;
-      if (latest) setEvidence(latest);
+      setEvidencias(evidenciaPorTrilha((events ?? []).map(e => e.metadata)));
 
       /*
         Os textos entregues, de qualquer laboratório de escrita.
@@ -132,9 +133,9 @@ export default function ReportPage() {
        iniciável não tem o que relatar, e apareceria como caixa cinza
        inexplicável no seletor. */
     return getOpenSpecialties().map(s =>
-      buildSpecialtyNarrative(s, progress, certifications, studentName, evidence)
+      buildSpecialtyNarrative(s, progress, certifications, studentName, evidencias[s.code])
     );
-  }, [profile, progress, certifications, loading, studentName, evidence]);
+  }, [profile, progress, certifications, loading, studentName, evidencias]);
 
   const iniciadas = useMemo(() => todas.filter(n => n.started).map(n => n.code), [todas]);
 

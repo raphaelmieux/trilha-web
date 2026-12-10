@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { CheckCircle2, Download, History, RotateCcw, FileText, Image as ImageIcon, Archive, AppWindow, Search, TriangleAlert } from 'lucide-react';
+import { CheckCircle2, Download, History, RotateCcw, FileText, Image as ImageIcon, Archive, AppWindow, TriangleAlert } from 'lucide-react';
 import LaboratorioEmTelaCheia from '../components/LaboratorioEmTelaCheia';
 import {
   AbasDoNavegador, BarraDoNavegador, BarraDeFavoritos, CSS_DA_JANELA_DO_NAVEGADOR, type Conexao,
@@ -20,7 +20,10 @@ import {
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
 import { descartarRascunho, lerRascunho } from '../lib/rascunho';
 import type { PropsDeLaboratorio as Props } from './tipos';
-import { CAMADA_DO_MENU, CAMADA_DO_VEU_DO_MENU } from './camadas';
+import { useAbasDoNavegador, useAtalhosDoNavegador } from './abasDoNavegador';
+import {
+  CSS_DAS_PAGINAS, HistoricoDoNavegador, InicioDoBuscador, LinkDaPagina as A, PaginaInexistente, ResultadosDoBuscador, SemSite,
+} from './paginasDoNavegador';
 
 /*
  * AP034 requisito 6 — o laboratório de navegação, num navegador.
@@ -35,14 +38,9 @@ import { CAMADA_DO_MENU, CAMADA_DO_VEU_DO_MENU } from './camadas';
  * são trabalho de ninguém, e o navegador de verdade também não as promete.
  */
 
-interface Aba { id: string; pilha: string[]; pos: number }
-
 type Dialogo =
   | { tipo: 'salvar'; arquivo: Arquivo }
   | { tipo: 'sistema'; titulo: string; texto: string };
-
-let proximaAba = 1;
-const novaAba = (url = NOVA_GUIA): Aba => ({ id: `aba-${proximaAba++}`, pilha: [url], pos: 0 });
 
 const conexaoDe = (url: string, p: Pagina): Conexao => {
   if (url === NOVA_GUIA || url.startsWith('navegador://') || url.startsWith('file://')) return 'interna';
@@ -53,8 +51,8 @@ const conexaoDe = (url: string, p: Pagina): Conexao => {
 export default function NavegadorLab({ specialtyCode, lessonCode, lessonTitle, requirementCodes, userId }: Props) {
   const [n, setN] = useState<Navegacao>(NAVEGACAO_VAZIA);
   const [recuperado, setRecuperado] = useState(false);
-  const [abas, setAbas] = useState<Aba[]>(() => [novaAba()]);
-  const [ativa, setAtiva] = useState(() => abas[0].id);
+  const abasDoNavegador = useAbasDoNavegador();
+  const { abas, aba, url } = abasDoNavegador;
   const [certificadoAceito, setCertificadoAceito] = useState(false);
   const [dialogo, setDialogo] = useState<Dialogo | null>(null);
   const [painel, setPainel] = useState(false);
@@ -74,8 +72,6 @@ export default function NavegadorLab({ specialtyCode, lessonCode, lessonTitle, r
   }, [userId, lessonCode]);
   useRascunhoLocal(userId, lessonCode, n, !pronto);
 
-  const aba = abas.find(a => a.id === ativa) ?? abas[0];
-  const url = aba.pilha[aba.pos];
   const pagina = useMemo(() => paginaDo(url, certificadoAceito), [url, certificadoAceito]);
 
   const tarefas = METAS_DA_NAVEGACAO.map(m => ({
@@ -87,7 +83,7 @@ export default function NavegadorLab({ specialtyCode, lessonCode, lessonTitle, r
   /* ── Navegação ─────────────────────────────────────────────────────── */
 
   const ir = (destino: string, origem: Origem) => {
-    setAbas(as => as.map(a => (a.id !== aba.id ? a : { ...a, pilha: [...a.pilha.slice(0, a.pos + 1), destino], pos: a.pos + 1 })));
+    abasDoNavegador.empilhar(destino);
     setPainel(false);
     const p = paginaDo(destino);
     setN(x => ({
@@ -97,8 +93,7 @@ export default function NavegadorLab({ specialtyCode, lessonCode, lessonTitle, r
     }));
   };
 
-  const andar = (passo: -1 | 1) =>
-    setAbas(as => as.map(a => (a.id !== aba.id ? a : { ...a, pos: Math.min(Math.max(a.pos + passo, 0), a.pilha.length - 1) })));
+  const andar = abasDoNavegador.andar;
 
   const digitar = (texto: string) => {
     const r = oQueADigitacaoAbre(texto);
@@ -107,22 +102,11 @@ export default function NavegadorLab({ specialtyCode, lessonCode, lessonTitle, r
   const pesquisar = (consulta: string) => { if (consulta.trim()) ir(enderecoDaBusca(consulta), 'pesquisa'); };
 
   const abrirAba = (destino = NOVA_GUIA) => {
-    const nova = novaAba(destino);
-    setAbas(as => [...as, nova]);
-    setAtiva(nova.id);
+    abasDoNavegador.abrir(destino);
     setPainel(false);
     if (destino === NOVA_GUIA) setTimeout(() => campoRef.current?.focus(), 0);
   };
-  const fecharAba = (id: string) => {
-    if (abas.length === 1) { setAbas([novaAba()]); setAtiva(prev => prev); return; }
-    const i = abas.findIndex(a => a.id === id);
-    const resto = abas.filter(a => a.id !== id);
-    setAbas(resto);
-    if (id === ativa) setAtiva(resto[Math.max(0, i - 1)].id);
-  };
-  /* Fechar a única aba abre uma nova guia no lugar, em vez de fechar o
-     navegador — o laboratório não tem para onde ir sem janela. */
-  useEffect(() => { if (!abas.some(a => a.id === ativa)) setAtiva(abas[0].id); }, [abas, ativa]);
+  const fecharAba = abasDoNavegador.fechar;
 
   const favoritado = n.favoritos.some(f => f.url === url);
   const podeFavoritar = url !== NOVA_GUIA && !url.startsWith('navegador://');
@@ -162,39 +146,25 @@ export default function NavegadorLab({ specialtyCode, lessonCode, lessonTitle, r
   const baixados = ARQUIVOS.filter(a => n.downloads[a.nome] === 'salvou');
 
   /* ── Teclado: os atalhos do navegador ──────────────────────────────── */
-  const atalhos = useRef<(e: KeyboardEvent) => void>(() => {});
-  atalhos.current = (e: KeyboardEvent) => {
-    const tecla = e.key.toLowerCase();
-    if (e.ctrlKey && !e.altKey) {
-      const acao: Record<string, () => void> = {
-        t: () => abrirAba(),
-        w: () => fecharAba(aba.id),
-        l: () => campoRef.current?.focus(),
-        d: alternarFavorito,
-        h: () => ir(HISTORICO, 'link'),
-        j: () => setPainel(p => !p),
-      };
-      if (acao[tecla]) { e.preventDefault(); acao[tecla](); }
-      return;
-    }
-    const alvo = e.target as HTMLElement | null;
-    if (alvo?.closest('input, textarea, select')) return;
-    if (e.altKey && e.key === 'ArrowLeft') { e.preventDefault(); andar(-1); }
-    if (e.altKey && e.key === 'ArrowRight') { e.preventDefault(); andar(1); }
-    if (e.key === 'F5') { e.preventDefault(); setAviso('Página recarregada.'); }
-  };
-  useEffect(() => {
-    const ouvir = (e: KeyboardEvent) => atalhos.current(e);
-    window.addEventListener('keydown', ouvir);
-    return () => window.removeEventListener('keydown', ouvir);
-  }, []);
+  useAtalhosDoNavegador({
+    ctrl: {
+      t: () => abrirAba(),
+      w: () => fecharAba(aba.id),
+      l: () => campoRef.current?.focus(),
+      d: alternarFavorito,
+      h: () => ir(HISTORICO, 'link'),
+      j: () => setPainel(p => !p),
+    },
+    voltar: () => andar(-1),
+    avancar: () => andar(1),
+    recarregar: () => setAviso('Página recarregada.'),
+  });
 
   /* ── Entrega ───────────────────────────────────────────────────────── */
 
   const recomecar = () => {
     setN(NAVEGACAO_VAZIA);
-    const nova = novaAba();
-    setAbas([nova]); setAtiva(nova.id);
+    abasDoNavegador.reiniciar();
     setCertificadoAceito(false); setDialogo(null); setPainel(false); setRecuperado(false); setAviso('');
     descartarRascunho(userId, lessonCode);
   };
@@ -287,14 +257,14 @@ export default function NavegadorLab({ specialtyCode, lessonCode, lessonTitle, r
       aviso={aviso}
       acoes={acoes}
     >
-      <style>{CSS_DA_JANELA_DO_NAVEGADOR}{CSS_DAS_PAGINAS}</style>
+      <style>{CSS_DA_JANELA_DO_NAVEGADOR}{CSS_DAS_PAGINAS}{CSS_DOS_SITES_DA_AP034}</style>
       <div className="nav-janela">
         <AbasDoNavegador
           abas={abas.map(a => ({ id: a.id, titulo: tituloDa(paginaDo(a.pilha[a.pos], certificadoAceito)) }))}
-          ativa={aba.id} aoEscolher={id => { setAtiva(id); setPainel(false); }} aoFechar={fecharAba} aoNovaAba={() => abrirAba()} />
+          ativa={aba.id} aoEscolher={id => { abasDoNavegador.escolher(id); setPainel(false); }} aoFechar={fecharAba} aoNovaAba={() => abrirAba()} />
         <BarraDoNavegador
           endereco={url} conexao={conexaoDe(url, pagina)} site={site} campoRef={campoRef}
-          podeVoltar={aba.pos > 0} podeAvancar={aba.pos < aba.pilha.length - 1}
+          podeVoltar={abasDoNavegador.podeVoltar} podeAvancar={abasDoNavegador.podeAvancar}
           aoVoltar={() => andar(-1)} aoAvancar={() => andar(1)} aoRecarregar={() => setAviso('Página recarregada.')}
           aoInicio={() => ir(`https://${BUSCADOR}/`, 'inicio')}
           aoDigitar={digitar}
@@ -406,62 +376,15 @@ interface PropsDaPagina {
   voltar: () => void;
 }
 
-function CaixaDeBusca({ inicial = '', pesquisar, grande }: { inicial?: string; pesquisar: (q: string) => void; grande?: boolean }) {
-  const [q, setQ] = useState(inicial);
-  useEffect(() => setQ(inicial), [inicial]);
-  return (
-    <form className={`rd-busca${grande ? ' grande' : ''}`} role="search" onSubmit={e => { e.preventDefault(); pesquisar(q); }}>
-      <Search className="w-4 h-4 flex-shrink-0" aria-hidden />
-      <input value={q} onChange={e => setQ(e.target.value)} aria-label="Pesquisar no Buscador" placeholder="Pesquisar no Buscador" spellCheck={false} />
-      <button type="submit" className="rd-botao">Pesquisar</button>
-    </form>
-  );
-}
-
-/** Um link de página: abre o endereço nesta aba, como o clique comum. */
-function A({ para, ir, origem = 'link', children, className }: {
-  para: string; ir: PropsDaPagina['ir']; origem?: Origem; children: React.ReactNode; className?: string;
-}) {
-  return (
-    <a href={para} className={className ?? 'rd-a'} onClick={e => { e.preventDefault(); ir(para, origem); }}>{children}</a>
-  );
-}
-
 function PaginaDaRede(p: PropsDaPagina) {
   const { pagina, ir } = p;
   switch (pagina.tipo) {
     case 'nova-guia':
     case 'buscador':
-      return (
-        <div className="rd-inicio">
-          <p className="rd-logo">Buscador</p>
-          <CaixaDeBusca pesquisar={p.pesquisar} grande />
-          <p className="rd-cinza">Dica: aspas prendem uma expressão, <code>site:</code> limita a um site e o sinal de menos tira uma palavra.</p>
-        </div>
-      );
-    case 'resultados': {
-      const resultados = buscar(pagina.consulta);
-      return (
-        <div className="rd-resultados">
-          <div className="rd-topo-busca">
-            <A para={`https://${BUSCADOR}/`} ir={ir} className="rd-logo pequeno">Buscador</A>
-            <CaixaDeBusca inicial={pagina.consulta} pesquisar={p.pesquisar} />
-          </div>
-          {resultados.length === 0
-            ? <p className="rd-cinza">Nenhum resultado para <strong>{pagina.consulta}</strong>. Confira se as aspas e os operadores estão certos, ou use menos palavras.</p>
-            : <p className="rd-cinza">Cerca de {resultados.length} {resultados.length === 1 ? 'resultado' : 'resultados'}</p>}
-          <ol className="rd-lista">
-            {resultados.map(r => (
-              <li key={r.url}>
-                <p className="rd-site">{r.site} <span>· {r.url}</span></p>
-                <A para={r.url} ir={ir} origem="busca" className="rd-titulo-resultado">{r.titulo}</A>
-                <p className="rd-resumo">{r.resumo}</p>
-              </li>
-            ))}
-          </ol>
-        </div>
-      );
-    }
+      return <InicioDoBuscador pesquisar={p.pesquisar}
+        dica={<>Dica: aspas prendem uma expressão, <code>site:</code> limita a um site e o sinal de menos tira uma palavra.</>} />;
+    case 'resultados':
+      return <ResultadosDoBuscador consulta={pagina.consulta} resultados={buscar(pagina.consulta)} ir={ir} pesquisar={p.pesquisar} />;
     case 'clube':
       return (
         <div>
@@ -600,17 +523,7 @@ function PaginaDaRede(p: PropsDaPagina) {
         </div>
       );
     case 'historico':
-      return (
-        <div className="rd-corpo">
-          <h1>Histórico</h1>
-          {p.n.visitas.length === 0 && <p className="rd-cinza">As páginas que você visitar aparecem aqui.</p>}
-          <ul className="rd-historico">
-            {[...p.n.visitas].reverse().map((v, i) => (
-              <li key={`${v.url}-${i}`}><A para={v.url} ir={ir} origem="historico">{tituloDa(paginaDo(v.url, true))}</A> <span className="rd-cinza">{v.url}</span></li>
-            ))}
-          </ul>
-        </div>
-      );
+      return <HistoricoDoNavegador visitas={p.n.visitas} titulo={u => tituloDa(paginaDo(u, true))} ir={ir} />;
     case 'downloads':
       return (
         <div className="rd-corpo">
@@ -620,21 +533,9 @@ function PaginaDaRede(p: PropsDaPagina) {
         </div>
       );
     case 'inexistente':
-      return (
-        <div className="rd-erro">
-          <h1>404</h1>
-          <p>Esta página não existe em <strong>{pagina.host}</strong>.</p>
-          {pagina.host.includes('.') && <A para={`https://${pagina.host}/`} ir={ir}>Ir para a primeira página do site</A>}
-        </div>
-      );
+      return <PaginaInexistente host={pagina.host} ir={ir} />;
     case 'sem-site':
-      return (
-        <div className="rd-erro">
-          <h1>Não é possível acessar esse site</h1>
-          <p>Não foi possível encontrar o endereço do servidor de <strong>{pagina.host}</strong>.</p>
-          <ul className="rd-noticias"><li>Confira se o endereço foi digitado certo.</li><li>Ou pesquise o nome do site no Buscador.</li></ul>
-        </div>
-      );
+      return <SemSite host={pagina.host} />;
   }
 }
 
@@ -772,52 +673,15 @@ function AvisoDeCertificado({ host, aceitar, voltar }: { host: string; aceitar: 
   );
 }
 
-/* O painel de downloads e as janelas ficam acima da bolha de tarefas, que no
-   celular ocupa a metade de baixo da tela — ver `camadas.ts`. */
-export const CSS_DAS_PAGINAS = `
-.rd-area { flex: 1; min-height: 0; display: flex; position: relative; background: #FFFFFF; }
-.rd-pagina { flex: 1; min-width: 0; overflow-y: auto; background: #FFFFFF; color: #202124; padding-bottom: 96px; line-height: 1.5; }
-/* A plataforma pinta h1..h4 de quase branco, e a página é branca: cada site diz a própria cor. */
-.rd-pagina :is(h1, h2, h3) { color: #202124; }
-.rd-recuperado { margin: 10px 16px 0; background: #E6F4EA; color: #0D652D; padding: 6px 8px; border-radius: 6px; font-size: 12.5px; }
-.rd-cinza { color: #5F6368; font-size: 12.5px; }
-.rd-vermelho { color: #B3261E; font-size: 13px; }
-.rd-mono { font-family: ui-monospace, Consolas, monospace; font-size: 13px; word-break: break-all; }
-.rd-a { color: #1A0DAB; background: none; border: none; padding: 0; cursor: pointer; text-decoration: underline; font: inherit; text-align: left; }
-.rd-link-azul { color: #1A73E8; background: none; border: none; padding: 4px 0; cursor: pointer; font-size: 13px; }
-.rd-botao { padding: 7px 14px; background: #1A73E8; color: #FFFFFF; border: none; border-radius: 999px; cursor: pointer; font-weight: 500; font-size: 13px; }
-.rd-botao:hover { background: #1765CC; }
-.rd-botao-sec { padding: 5px 12px; background: #FFFFFF; color: #202124; border: 1px solid #DADCE0; border-radius: 999px; cursor: pointer; font-size: 12.5px; }
-.rd-botao-sec[aria-pressed="true"] { background: #E8F0FE; border-color: #1A73E8; color: #174EA6; font-weight: 600; }
-.rd-inicio { display: flex; flex-direction: column; align-items: center; gap: 16px; padding: 12vh 16px 0; text-align: center; }
-.rd-logo { font-size: 34px; font-weight: 700; color: #1A73E8; letter-spacing: -.02em; text-decoration: none; }
-.rd-logo.pequeno { font-size: 20px; }
-.rd-busca { display: flex; align-items: center; gap: 8px; width: min(560px, 100%); padding: 5px 5px 5px 14px; border: 1px solid #DADCE0; border-radius: 999px; background: #FFFFFF; color: #5F6368; }
-.rd-busca.grande { box-shadow: 0 1px 6px rgba(32,33,36,.18); }
-.rd-busca input { flex: 1; min-width: 0; border: none; outline: none; background: none; color: #202124; font-size: 15px; }
-.rd-resultados { padding: 12px 20px; }
-.rd-topo-busca { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; }
-.rd-lista { display: flex; flex-direction: column; gap: 18px; max-width: 640px; margin-top: 10px; }
-.rd-site { color: #202124; font-size: 12.5px; word-break: break-all; }
-.rd-site span { color: #4D5156; }
-.rd-titulo-resultado { color: #1A0DAB; font-size: 18px; line-height: 1.3; text-decoration: none; }
-.rd-titulo-resultado:hover { text-decoration: underline; }
-.rd-resumo { color: #4D5156; font-size: 13.5px; }
-.rd-cabecalho { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding: 12px 20px; }
+/* Os sites desta rede. O que é do navegador — o buscador, o painel, as
+   janelas — mora em `paginasDoNavegador.tsx`. */
+export const CSS_DOS_SITES_DA_AP034 = `
 .rd-cabecalho.clube { background: #1B4D3E; color: #FFFFFF; }
 .rd-cabecalho.biblia { background: #4A2C17; color: #FFFFFF; }
 .rd-cabecalho.forum { background: #2D3A8C; color: #FFFFFF; }
 .rd-cabecalho.enciclopedia { background: #F8F9FA; color: #202124; border-bottom: 1px solid #A2A9B1; }
 .rd-cabecalho.loja { background: #7A1F3D; color: #FFFFFF; }
-.rd-marca { font-size: 20px; font-weight: 700; color: inherit; text-decoration: none; }
-.rd-menu { display: flex; gap: 14px; }
-.rd-menu .rd-a, .rd-cabecalho .rd-a { color: inherit; }
-.rd-corpo { padding: 16px 20px; max-width: 760px; }
-.rd-corpo h1 { font-size: 24px; font-weight: 700; color: #202124; margin-bottom: 8px; line-height: 1.25; }
-.rd-corpo h2 { font-size: 17px; font-weight: 700; color: #202124; margin: 16px 0 6px; }
-.rd-corpo p { margin-bottom: 8px; }
-.rd-noticias, .rd-topicos, .rd-historico, .rd-destaques, .rd-arquivos { list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
-.rd-historico { list-style: none; padding-left: 0; }
+.rd-noticias, .rd-topicos, .rd-destaques, .rd-arquivos { list-style: disc; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .rd-busca-biblia { display: flex; gap: 6px; }
 .rd-busca-biblia input { padding: 6px 10px; border-radius: 999px; border: none; min-width: 0; width: 160px; color: #202124; background: #FFFFFF; }
 .rd-versiculo blockquote { font-size: 19px; line-height: 1.55; font-family: Georgia, serif; border-left: 4px solid #C8A27A; padding: 4px 0 4px 14px; margin: 10px 0; color: #202124; }
@@ -840,32 +704,15 @@ export const CSS_DAS_PAGINAS = `
 .rd-cartao-login h1 { font-size: 19px; font-weight: 700; color: #202124; }
 .rd-cartao-login label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: #3C4043; }
 .rd-cartao-login input { padding: 7px 10px; border: 1px solid #DADCE0; border-radius: 6px; color: #202124; background: #FFFFFF; }
-.rd-erro { padding: 10vh 24px 0; max-width: 620px; margin: 0 auto; color: #202124; display: flex; flex-direction: column; gap: 10px; }
-.rd-erro h1 { font-size: 24px; font-weight: 600; }
 .rd-pdf { background: #525659; min-height: 100%; padding: 20px; display: flex; justify-content: center; }
 .rd-folha { background: #FFFFFF; color: #202124; width: min(560px, 100%); padding: 32px; box-shadow: 0 2px 8px rgba(0,0,0,.4); }
 .rd-folha h1 { font-size: 22px; font-weight: 700; margin-bottom: 12px; }
 .rd-folha p { margin-bottom: 10px; }
 .rd-foto { min-height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 20px;
   background: linear-gradient(180deg, #F4A259 0%, #F6C177 35%, #5B8E55 36%, #2F5D34 100%); color: #FFFFFF; }
-.rd-painel { position: absolute; top: 6px; right: 8px; z-index: ${CAMADA_DO_MENU}; width: min(380px, calc(100% - 16px)); background: #FFFFFF; color: #202124;
-  border-radius: 8px; padding: 12px; box-shadow: 0 2px 6px rgba(60,64,67,.3), 0 4px 16px rgba(60,64,67,.15); display: flex; flex-direction: column; gap: 8px; }
 .rd-painel-titulo { font-weight: 600; }
 .rd-downloads { display: flex; flex-direction: column; gap: 8px; }
 .rd-download { display: flex; align-items: center; gap: 8px; color: #3C4043; }
 .rd-download-nome { flex: 1; min-width: 0; display: flex; flex-direction: column; font-size: 13px; word-break: break-all; }
 .rd-download-nome strong { color: #202124; }
-.rd-veu { position: absolute; inset: 0; z-index: ${CAMADA_DO_VEU_DO_MENU}; background: rgba(32,33,36,.35); display: flex; align-items: center; justify-content: center; padding: 16px; }
-.rd-dialogo { width: min(440px, 100%); background: #FFFFFF; color: #202124; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px;
-  box-shadow: 0 8px 28px rgba(0,0,0,.3); font-size: 13.5px; }
-.rd-dialogo-titulo { display: flex; align-items: center; gap: 6px; font-weight: 700; font-size: 15px; }
-.rd-campo-dialogo { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 8px; }
-.rd-campo-dialogo input { padding: 6px 8px; border: 1px solid #8A8886; border-radius: 3px; color: #202124; background: #FFFFFF; font: inherit; }
-.rd-dialogo-botoes { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
-.rd-sistema { border-top: 4px solid #B3261E; }
-@media (max-width: 767px) {
-  .rd-veu { align-items: flex-start; padding-top: 24px; }
-  .rd-campo-dialogo { grid-template-columns: minmax(0, 1fr); gap: 2px; }
-  .rd-corpo, .rd-resultados { padding: 12px; }
-}
 `;

@@ -100,7 +100,8 @@ export type LabType =
   | 'pact_builder'
   | 'threat_lab'
   | 'web_lab'
-  /* O WebLab da AP044, pelo mesmo motivo. */
+  /* Os sites educativos da AP044: o mesmo navegador e o mesmo evento da
+     navegação da AP034, e o tipo é próprio pelo mesmo motivo. */
   | 'sites_educativos'
   | 'mail_lab'
   | 'filipenses'

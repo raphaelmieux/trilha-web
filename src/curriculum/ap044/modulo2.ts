@@ -135,13 +135,20 @@ const conteudo_L3 = `
 <p class="mb-3">O requisito pede acessar cinco sites com conteúdo educativo e
 descrever o que cada um tem. Parece a tarefa mais simples da trilha, e é a que
 mais gente faz mal — porque descrever não é copiar o nome do site.</p>
+<p class="mb-3">Educativo é o site que <strong>ensina</strong>. Falar de escola
+não basta: uma loja de material escolar fala de escola e vende; um site de
+trabalho pronto fala de escola e faz o trabalho no seu lugar — e quem copia não
+aprende nada. Um site de jogos diverte; um site em que você aprende a
+<em>fazer</em> um jogo ensina.</p>
 <p class="mb-3">Descrever é responder três coisas: <strong>de que assunto ele
 trata</strong>, <strong>para quem ele serve</strong> e <strong>o que dá para
 fazer nele</strong> que não dá em outro. Um site de vídeos de matemática e uma
 enciclopédia tratam de assuntos parecidos e servem para coisas diferentes.</p>
-<p class="mb-3">No laboratório você vai abrir os cinco, olhar a primeira página
-de cada um e escrever a descrição. Os endereços são seus — escolha sites que
-você usaria de verdade, e não os cinco primeiros que aparecerem.</p>
+<p class="mb-3">No laboratório você abre um navegador, procura sites pelo
+Buscador, abre a primeira página de cinco que ensinam e descreve cada um no
+caderno, com as suas palavras. Escolha pelo que o site tem, e não pelos cinco
+primeiros que aparecerem: os primeiros resultados muitas vezes são anúncio,
+marcados como Patrocinado.</p>
 `;
 
 export const modulo2: Module = {

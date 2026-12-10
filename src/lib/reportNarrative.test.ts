@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { buildSpecialtyNarrative, buildClosingParagraph, buildBadgeParagraph } from './reportNarrative';
+import { buildSpecialtyNarrative, buildClosingParagraph, buildBadgeParagraph, evidenciaPorTrilha } from './reportNarrative';
 import type { Specialty, Certification, Badge } from '../types';
 import type { ProgressMap } from './progress';
 
@@ -298,5 +298,47 @@ describe('per-requirement sentences', () => {
     const n = buildSpecialtyNarrative(navSpecialty, partial, [], 'Ana');
     expect(n.modules[0].requirements).toHaveLength(1);
     expect(n.modules[0].requirements[0]).toMatch(/^Requisito 6\.1/);
+  });
+});
+
+describe('a evidência de cada navegador', () => {
+  /* A AP034 e a AP044 gravam o mesmo evento, e o relatório lia só o último:
+     a evidência de uma trilha ia parar no requisito de mesmo número da outra. */
+  const ap044: Specialty = {
+    code: 'AP044', name: 'Computação 4', level: 'intermediario', familia: 'Teste', description: '',
+    requirements: [
+      { code: 'AP044-5.1', title: 'Cinco sites educativos', description: 'Acessar e descrever o conteúdo de cinco sites da internet com conteúdo educativo.', type: 'practice' },
+      { code: 'AP044-6.1', title: 'Banco de dados', description: 'Criar um banco de dados simples.', type: 'practice' },
+    ],
+    modules: [{
+      code: 'AP044.2', title: 'Sites', description: '',
+      lessons: [{ code: 'L', title: 'Sites', type: 'lab', content: '', requirementCodes: ['AP044-5.1', 'AP044-6.1'] }],
+    }],
+  };
+  const feitos: ProgressMap = {
+    'AP044-5.1': { status: 'completed' } as ProgressMap[string],
+    'AP044-6.1': { status: 'completed' } as ProgressMap[string],
+  };
+
+  it('fica com a conclusão mais nova de cada trilha', () => {
+    const eventos = [
+      { specialtyCode: 'AP044', visits: [{ url: 'https://novo.org/', note: 'novo' }] },
+      { specialtyCode: 'AP034', visits: [{ url: 'https://clube.org/', note: 'clube' }] },
+      { specialtyCode: 'AP044', visits: [{ url: 'https://velho.org/', note: 'velho' }] },
+      null, 'lixo', { visits: [] },
+    ];
+    const por = evidenciaPorTrilha(eventos);
+    expect(Object.keys(por).sort()).toEqual(['AP034', 'AP044']);
+    expect(por.AP044.visits?.[0].url).toBe('https://novo.org/');
+    expect(por.AP034.visits?.[0].url).toBe('https://clube.org/');
+  });
+
+  it('os sites educativos vão no 5.1 da AP044, e o 6.1 dela não herda visita nenhuma', () => {
+    const n = buildSpecialtyNarrative(ap044, feitos, [], 'Ana', {
+      visits: [{ url: 'https://www.atlasvivo.org.br/', note: 'Atlas Vivo — assunto: mapas' }],
+    });
+    const [cinco, seis] = n.modules[0].requirements;
+    expect(cinco).toMatch(/^Requisito 5\.1 — .*foram visitados e descritos https:\/\/www\.atlasvivo\.org\.br\/ \(Atlas Vivo — assunto: mapas\)/);
+    expect(seis).toMatch(/^Requisito 6\.1 — .*concluído e registrado pela plataforma\.$/);
   });
 });
