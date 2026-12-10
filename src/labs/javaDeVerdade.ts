@@ -49,7 +49,38 @@ const semAviso = (t: string) => t.split('\n').filter(l => !l.startsWith('Picked 
  * programa, que são os que ajudam a achar o erro.
  */
 export function semQuadrosDoJdk(t: string): string {
-  return t.split('\n').filter(l => !/^\tat (java\.base|jdk\.|java\.)/.test(l) && !/^\t\.\.\. \d+ more$/.test(l)).join('\n');
+  return t.split('\n').filter(l => !/^\tat (java\.base|java\.sql|jdk\.|java\.|org\.sqlite\.)/.test(l) && !/^\t\.\.\. \d+ more$/.test(l)).join('\n');
+}
+
+export const JAVA_21 = JAVA;
+export const BIN_DO_JDK_21 = BIN;
+
+/**
+ * Um programa rodado várias vezes na mesma pasta, com jars no classpath: é
+ * assim que se confere que o banco do SQLite sobrevive de uma execução para
+ * a seguinte.
+ */
+export function rodarSequenciaNoJdk(arquivos: Record<string, string>, principal: string, jars: string[], execucoes: { entrada?: string[] }[]): ResultadoDoJdk[] {
+  const d = mkdtempSync(join(tmpdir(), 'jdk-'));
+  try {
+    const nomes = Object.keys(arquivos).filter(n => n.endsWith('.java'));
+    for (const [nome, fonte] of Object.entries(arquivos)) {
+      mkdirSync(join(d, dirname(nome)), { recursive: true });
+      writeFileSync(join(d, nome), fonte);
+    }
+    const cp = ['out', ...jars].join(':');
+    const c = spawnSync(JAVAC, ['-g', '-cp', cp, '-d', 'out', ...nomes], { cwd: d, encoding: 'utf8', timeout: 120000 });
+    const compilacao = semAviso(`${c.stdout ?? ''}${c.stderr ?? ''}`);
+    if (c.status !== 0) return [{ compilacao, saida: '', erro: '', codigo: 1 }];
+    return execucoes.map(e => {
+      const r = spawnSync(JAVA, ['-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR', '-cp', cp, principal], {
+        cwd: d, encoding: 'utf8', timeout: 120000, input: (e.entrada ?? []).map(l => `${l}\n`).join(''),
+      });
+      return { compilacao, saida: r.stdout ?? '', erro: semAviso(r.stderr ?? ''), codigo: r.status ?? 1 };
+    });
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
 }
 
 export function rodarNoJdk(programas: { arquivos: Record<string, string>; entrada?: string[]; principal?: string }[]): ResultadoDoJdk[] {

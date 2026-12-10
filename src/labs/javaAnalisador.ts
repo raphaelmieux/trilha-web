@@ -192,6 +192,13 @@ class Analisador {
     if (errosDaBiblioteca.length) {
       throw new Error(`A biblioteca do simulador de Java tem erro: ${errosDaBiblioteca.map(e => `${e.arquivo}@${e.pos}: ${e.mensagem}`).join(' | ')}`);
     }
+    /* Os `import` são conferidos antes de qualquer classe, de todos os arquivos: é a ordem do `javac`. */
+    const comImportRuim = new Set<ArquivoJava>();
+    for (const f of this.arquivos) {
+      const antes = this.a.problemas.length;
+      this.conferirImports(f);
+      if (this.a.problemas.length > antes) comImportRuim.add(f);
+    }
     for (const f of this.arquivos) {
       for (const d of f.tipos) {
         const c = this.a.classeDe.get(d)!;
@@ -200,10 +207,35 @@ class Analisador {
         this.corpos(c);
         const attr = this.erros;
         this.a.problemas.push(...attr);
-        if (!attr.length) this.a.problemas.push(...analisarFluxo(this, c));
+        if (!attr.length && !comImportRuim.has(f)) this.a.problemas.push(...analisarFluxo(this, c));
       }
     }
     return this.a;
+  }
+
+  /**
+   * O `import` de um pacote que não existe é o erro que a CC-BE003 mostra
+   * quando a dependência sai do `pom.xml`: `package org.sqlite does not
+   * exist`, apontado no último ponto do nome, como o `javac` aponta.
+   */
+  conferirImports(f: ArquivoJava) {
+    for (const imp of f.imports) {
+      if (imp.estatico) continue;
+      const ponto = imp.pos + f.fonte.slice(imp.pos, imp.fim).lastIndexOf('.');
+      if (imp.todos) {
+        if (!this.pacotes.has(imp.nome) && !this.porQualificado(imp.nome)) {
+          this.a.problemas.push({ arquivo: f.nome, pos: ponto, mensagem: `package ${imp.nome} does not exist` });
+        }
+        continue;
+      }
+      if (this.porQualificado(imp.nome)) continue;
+      const pac = imp.nome.slice(0, imp.nome.lastIndexOf('.'));
+      const simples = imp.nome.slice(imp.nome.lastIndexOf('.') + 1);
+      const mensagem = this.pacotes.has(pac) || this.porQualificado(pac)
+        ? `cannot find symbol\n  symbol:   class ${simples}\n  location: ${this.porQualificado(pac) ? 'class' : 'package'} ${pac}`
+        : `package ${pac} does not exist`;
+      this.a.problemas.push({ arquivo: f.nome, pos: ponto, mensagem });
+    }
   }
 
   erro(c: Classe | null, pos: number, mensagem: string, arquivo?: string) {

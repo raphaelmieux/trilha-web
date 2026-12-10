@@ -31,6 +31,8 @@ export interface DeclaracaoSqlJs {
   bind(valores: unknown): boolean;
   step(): boolean;
   getAsObject(): Record<string, unknown>;
+  get(params?: unknown, config?: { useBigInt?: boolean }): unknown[];
+  getColumnNames(): string[];
   free(): boolean;
 }
 export interface BancoSqlJs {
