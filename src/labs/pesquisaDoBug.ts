@@ -27,6 +27,10 @@
 
 import { acerto, andamentoDaClassificacao, andamentoDoConjunto } from './andamentoDoConjunto';
 import { dicasDaClassificacao, dicasDoConjunto } from './dicasDaTarefa';
+import { analyzeQuery, parseAddress } from '../lib/webSkills';
+import {
+  BUSCADOR, NOVA_GUIA, consultaDoBuscador, normalizar as normalizarFrase, raiz, type Resultado,
+} from './redeDoNavegador';
 
 /* ── As perguntas do recorte ───────────────────────────────────────────── */
 
@@ -313,20 +317,90 @@ const palavras = (s: string) => normalizar(s).split(/[^a-z0-9]+/).filter(Boolean
  * especializado viesse sempre em primeiro, a lição viraria "clique no
  * primeiro", que é o hábito que ela existe para desfazer.
  *
+ * Os operadores são os do Buscador da AP034 e da AP044, e mudam o resultado
+ * do mesmo jeito: as aspas exigem a expressão nessa ordem, `site:` só deixa
+ * aquele site, o menos tira o que traz a palavra. É o mesmo Buscador nas três
+ * trilhas, e a página dele diz "confira as aspas e os operadores" quando não
+ * acha nada — aqui ela não pode estar mentindo. O que muda é a ordem: lá cada
+ * rede só filtra, e aqui a ordem é a lição.
+ *
  * Busca que não fala do assunto não devolve nada — e não devolve as oito de
  * qualquer jeito, senão digitar "futebol" levaria ao bug do milênio.
  */
 export function buscar(consulta: string): Pagina[] {
-  const pedidas = new Set(palavras(consulta));
-  if (pedidas.size === 0) return [];
-  const pontos = (p: Pagina) => p.termos.filter(t => pedidas.has(t)).length;
+  const q = analyzeQuery(consulta);
+  const pedidas = new Set([...q.terms, ...q.phrases].flatMap(palavras));
   const assunto = ['bug', 'milenio', 'y2k', '2000'].some(t => pedidas.has(t));
   if (!assunto) return [];
+  const pontos = (p: Pagina) => p.termos.filter(t => pedidas.has(t)).length;
+  const texto = (p: Pagina) =>
+    normalizarFrase(`${p.titulo} ${p.site} ${p.resumo} ${p.paragrafos.map(x => x.texto).join(' ')} ${p.endereco}`);
   return PAGINAS
+    .filter(p => {
+      const t = texto(p);
+      const host = parseAddress(urlDa(p)).hostname;
+      return q.phrases.every(f => t.includes(normalizarFrase(f)))
+        && q.sites.every(s => host === s || host.endsWith(`.${s}`))
+        && q.exclusions.every(e => !t.includes(normalizarFrase(e)));
+    })
     .map(p => ({ p, n: pontos(p) }))
     .filter(x => x.n > 0)
     .sort((a, b) => b.n - a.n || Number(a.p.confiavel) - Number(b.p.confiavel))
     .map(x => x.p);
+}
+
+/* ── O endereço de cada coisa ──────────────────────────────────────────── */
+
+/** O endereço de uma página, como a barra o mostra e o resultado o aponta. */
+export const urlDa = (p: Pagina) => `https://${p.endereco}`;
+
+/**
+ * Os resultados no formato do Buscador compartilhado. A data vai na frente
+ * do resumo, como o buscador de verdade a põe: é uma das pistas de quando a
+ * página foi escrita, e ela está onde está na vida. Nenhum é patrocinado: o
+ * primeiro desta busca sobe pelo título, e não por pagar — é outra lição, a
+ * da AP044.
+ */
+export const resultadosDa = (consulta: string): Resultado[] =>
+  buscar(consulta).map(p => ({
+    url: urlDa(p), titulo: p.titulo, site: p.site,
+    resumo: p.data ? `${p.data} — ${p.resumo}` : p.resumo,
+    texto: p.paragrafos.map(x => x.texto).join(' '),
+  }));
+
+/** O que mora num endereço desta rede. */
+export type TelaDaPesquisa =
+  | { tipo: 'buscador' }
+  | { tipo: 'resultados'; consulta: string }
+  | { tipo: 'pagina'; pagina: Pagina }
+  | { tipo: 'inexistente'; host: string }
+  | { tipo: 'sem-site'; host: string };
+
+const caminhoSemBarra = (path: string) => decodeURIComponent(path.replace(/\/+$/, ''));
+
+export function telaDo(url: string): TelaDaPesquisa {
+  if (url === NOVA_GUIA) return { tipo: 'buscador' };
+  const a = parseAddress(url);
+  if (!a.valid) return { tipo: 'sem-site', host: url };
+  if (a.hostname === BUSCADOR) {
+    const consulta = consultaDoBuscador(url);
+    if (consulta) return { tipo: 'resultados', consulta };
+    return raiz(a) || caminhoSemBarra(a.path) === '/busca' ? { tipo: 'buscador' } : { tipo: 'inexistente', host: a.hostname };
+  }
+  const doHost = PAGINAS.filter(p => parseAddress(urlDa(p)).hostname === a.hostname);
+  if (!doHost.length) return { tipo: 'sem-site', host: a.hostname };
+  const pagina = doHost.find(p => caminhoSemBarra(parseAddress(urlDa(p)).path) === caminhoSemBarra(a.path));
+  return pagina ? { tipo: 'pagina', pagina } : { tipo: 'inexistente', host: a.hostname };
+}
+
+export function tituloDaTela(t: TelaDaPesquisa): string {
+  switch (t.tipo) {
+    case 'buscador': return 'Buscador';
+    case 'resultados': return `${t.consulta} - Buscador`;
+    case 'pagina': return t.pagina.titulo;
+    case 'inexistente': return 'Página não encontrada';
+    case 'sem-site': return t.host;
+  }
 }
 
 /* ── As fichas ─────────────────────────────────────────────────────────── */

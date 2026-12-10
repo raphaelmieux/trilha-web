@@ -1,14 +1,20 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  Search, NotebookPen, BookmarkPlus, Trash2, RotateCcw, FileCheck2, X,
+  NotebookPen, BookmarkPlus, Trash2, RotateCcw, FileCheck2, X,
 } from 'lucide-react';
 import LaboratorioEmTelaCheia from '../components/LaboratorioEmTelaCheia';
-import { AbasDoNavegador, BarraDoNavegador, CSS_DA_JANELA_DO_NAVEGADOR } from './navegador';
+import { AbasDoNavegador, BarraDoNavegador, CSS_DA_JANELA_DO_NAVEGADOR, type Conexao } from './navegador';
+import {
+  CSS_DAS_PAGINAS, InicioDoBuscador, PaginaInexistente, ResultadosDoBuscador, SemSite,
+} from './paginasDoNavegador';
+import { BUSCADOR, NOVA_GUIA, enderecoDaBusca, oQueADigitacaoAbre, type Origem } from './redeDoNavegador';
+import { useAbasDoNavegador, useAtalhosDoNavegador } from './abasDoNavegador';
+import { parseAddress } from '../lib/webSkills';
 import {
   CADERNO_VAZIO, METAS_DA_PESQUISA, PAGINAS, PERGUNTAS,
-  acharParagrafo, buscar, fichasParaEntregar, problemaDaAnotacao, umaPagina, umaPergunta,
-  type Avaliacao, type Caderno, type Ficha, type PerguntaId,
+  acharParagrafo, fichasParaEntregar, problemaDaAnotacao, resultadosDa, telaDo, tituloDaTela, umaPergunta,
+  type Avaliacao, type Caderno, type Ficha, type PerguntaId, type TelaDaPesquisa,
 } from './pesquisaDoBug';
 import {
   upsertRequirementProgress, getRequirementId, getSpecialtyId,
@@ -37,17 +43,30 @@ import type { PropsDeLaboratorio as Props } from './tipos';
  * laboratórios de HTML: pesquisa é trabalho de uma tarde, e recarregar sem
  * querer não pode apagá-la.
  *
- * O modelo, as páginas e as metas moram em `pesquisaDoBug.ts`.
+ * O Buscador é o da AP034 e da AP044 (`paginasDoNavegador.tsx`): a mesma
+ * página inicial, a mesma página de resultados, os mesmos operadores. Eram
+ * duas caras para o mesmo programa na mesma plataforma, e quem aprendeu a
+ * usar as aspas numa trilha não as reconhecia na outra. O que é desta rede —
+ * as oito páginas, a ordem dos resultados — mora em `pesquisaDoBug.ts`, com o
+ * modelo e as metas.
  */
 
-type Tela = { tipo: 'inicio' } | { tipo: 'resultados'; consulta: string } | { tipo: 'pagina'; id: string; consulta: string };
+const INICIO = `https://${BUSCADOR}/`;
+
+const conexaoDe = (url: string): Conexao => {
+  if (url === NOVA_GUIA) return 'interna';
+  if (telaDo(url).tipo === 'sem-site') return 'erro';
+  return parseAddress(url).secure ? 'segura' : 'nao-segura';
+};
+
 type Vista = 'navegador' | 'caderno';
 
 export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle, requirementCodes, userId }: Props) {
   const [c, setC] = useState<Caderno>(CADERNO_VAZIO);
   const [recuperado, setRecuperado] = useState(false);
-  const [tela, setTela] = useState<Tela>({ tipo: 'inicio' });
-  const [texto, setTexto] = useState('');
+  const abas = useAbasDoNavegador(INICIO);
+  const { url } = abas;
+  const campoRef = useRef<HTMLInputElement>(null);
   const [vista, setVista] = useState<Vista>('caderno');
   const [rascunho, setRascunho] = useState<{ paragrafoId: string; pergunta: PerguntaId | ''; anotacao: string; desmente: boolean } | null>(null);
   const [aviso, setAviso] = useState('');
@@ -72,38 +91,39 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
   }));
   const tudoFeito = tarefas.every(t => t.feita);
 
-  const resultados = useMemo(() => (tela.tipo === 'inicio' ? [] : buscar(tela.consulta)), [tela]);
-  const pagina = tela.tipo === 'pagina' ? umaPagina(tela.id) : undefined;
+  const tela = useMemo(() => telaDo(url), [url]);
+  const pagina = tela.tipo === 'pagina' ? tela.pagina : undefined;
 
   /* ── Navegação ─────────────────────────────────────────────────────── */
 
-  const pesquisar = (consulta: string) => {
-    const q = consulta.trim();
-    if (!q) return;
-    setC(x => ({ ...x, buscas: [...x.buscas, q] }));
-    setTela({ tipo: 'resultados', consulta: q });
-    setTexto(q);
+  /*
+    Toda ida passa por aqui, venha do resultado, da barra ou de um link: é
+    aqui que o caderno anota a busca feita e a página aberta. Voltar e avançar
+    não passam — a busca refeita pelo voltar não é uma busca nova.
+  */
+  const ir: (destino: string, origem: Origem) => void = destino => {
+    abas.empilhar(destino);
     setVista('navegador');
     setAviso('');
+    const t = telaDo(destino);
+    if (t.tipo === 'resultados') setC(x => ({ ...x, buscas: [...x.buscas, t.consulta] }));
+    if (t.tipo === 'pagina') {
+      setC(x => (x.abertas.includes(t.pagina.id) ? x : { ...x, abertas: [...x.abertas, t.pagina.id] }));
+      setRascunho(null);
+    }
+  };
+  const pesquisar = (consulta: string) => { if (consulta.trim()) ir(enderecoDaBusca(consulta), 'pesquisa'); };
+  const digitar = (texto: string) => {
+    const r = oQueADigitacaoAbre(texto);
+    ir(r.url, r.pesquisa ? 'pesquisa' : 'digitado');
   };
 
-  const abrir = (id: string) => {
-    if (tela.tipo === 'inicio') return;
-    setC(x => (x.abertas.includes(id) ? x : { ...x, abertas: [...x.abertas, id] }));
-    setTela({ tipo: 'pagina', id, consulta: tela.consulta });
-    setRascunho(null);
-  };
-
-  const voltar = () => {
-    if (tela.tipo === 'pagina') setTela({ tipo: 'resultados', consulta: tela.consulta });
-    else if (tela.tipo === 'resultados') setTela({ tipo: 'inicio' });
-  };
-
-  const endereco = tela.tipo === 'inicio'
-    ? 'buscador.exemplo'
-    : tela.tipo === 'resultados'
-      ? `buscador.exemplo/busca?q=${encodeURIComponent(tela.consulta)}`
-      : pagina?.endereco ?? '';
+  useAtalhosDoNavegador({
+    ctrl: { l: () => campoRef.current?.focus() },
+    voltar: () => abas.andar(-1),
+    avancar: () => abas.andar(1),
+    recarregar: () => setAviso('Página recarregada.'),
+  });
 
   /* ── Caderno ───────────────────────────────────────────────────────── */
 
@@ -160,8 +180,8 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
 
   const recomecar = () => {
     setC(CADERNO_VAZIO);
-    setTela({ tipo: 'inicio' });
-    setTexto(''); setRascunho(null); setAviso(''); setRecuperado(false);
+    abas.reiniciar();
+    setRascunho(null); setAviso(''); setRecuperado(false);
     descartarRascunho(userId, lessonCode);
   };
 
@@ -258,80 +278,29 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
       aviso={aviso}
       acoes={acoes}
     >
-      <style>{CSS_DA_JANELA_DO_NAVEGADOR}{CSS_DO_NAVEGADOR}</style>
-      <div className="pw-janela">
+      <style>{CSS_DA_JANELA_DO_NAVEGADOR}{CSS_DAS_PAGINAS}{CSS_DO_NAVEGADOR}</style>
+      <div className="nav-janela">
         {/* A janela é a do navegador da trilha (`navegador.tsx`); o que é
-            desta pesquisa — o botão do caderno — entra como extra. */}
-        <AbasDoNavegador
-          abas={[{ id: 'pesquisa', titulo: pagina ? pagina.titulo : tela.tipo === 'resultados' ? `${tela.consulta} — Buscador` : 'Buscador' }]}
-          ativa="pesquisa" />
+            desta pesquisa — o botão do caderno — entra como extra. Uma aba
+            só: a pesquisa acontece numa, e o caderno ao lado é o que guarda. */}
+        <AbasDoNavegador abas={[{ id: abas.aba.id, titulo: tituloDaTela(tela) }]} ativa={abas.aba.id} />
         <BarraDoNavegador
-          endereco={endereco} conexao="segura" site={endereco.split('/')[0]}
-          aoVoltar={voltar} podeVoltar={tela.tipo !== 'inicio'}
-          aoInicio={() => setTela({ tipo: 'inicio' })}
+          endereco={url} conexao={conexaoDe(url)} site={parseAddress(url).hostname || url} campoRef={campoRef}
+          podeVoltar={abas.podeVoltar} podeAvancar={abas.podeAvancar}
+          aoVoltar={() => abas.andar(-1)} aoAvancar={() => abas.andar(1)} aoRecarregar={() => setAviso('Página recarregada.')}
+          aoInicio={() => ir(INICIO, 'inicio')}
+          aoDigitar={digitar}
           extras={(
             <button type="button" className="pw-caderno-botao" aria-pressed={vista === 'caderno'}
+              aria-label={`Caderno (${c.fichas.length})`} title="Caderno de pesquisa"
               onClick={() => setVista(v => (v === 'caderno' ? 'navegador' : 'caderno'))}>
-              <NotebookPen className="w-4 h-4" aria-hidden /> Caderno ({c.fichas.length})
+              <NotebookPen className="w-4 h-4" aria-hidden /> <span className="pw-rotulo">Caderno </span>({c.fichas.length})
             </button>
           )} />
 
         <div className="pw-corpo" data-vista={vista}>
-          <main className="pw-navegador">
-            {tela.tipo === 'inicio' && (
-              <div className="pw-inicio">
-                <p className="pw-logo">Buscador</p>
-                <form className="pw-busca" role="search" onSubmit={e => { e.preventDefault(); pesquisar(texto); }}>
-                  <Search className="w-4 h-4" aria-hidden />
-                  <input aria-label="Pesquisar" value={texto} onChange={e => setTexto(e.target.value)} placeholder="Pesquise na web" />
-                  <button type="submit" className="pw-botao">Pesquisar</button>
-                </form>
-              </div>
-            )}
-
-            {tela.tipo === 'resultados' && (
-              <div>
-                <form className="pw-busca pw-busca-topo" role="search" onSubmit={e => { e.preventDefault(); pesquisar(texto); }}>
-                  <Search className="w-4 h-4" aria-hidden />
-                  <input aria-label="Pesquisar" value={texto} onChange={e => setTexto(e.target.value)} />
-                  <button type="submit" className="pw-botao">Pesquisar</button>
-                </form>
-                {resultados.length === 0
-                  ? <p className="pw-nada">Nenhum resultado para "{tela.consulta}". Tente palavras do assunto, como "bug do milênio" ou "problema do ano 2000".</p>
-                  : <p className="pw-cont">Cerca de {resultados.length} resultados</p>}
-                <ol className="pw-lista">
-                  {resultados.map(p => (
-                    <li key={p.id}>
-                      <p className="pw-site">{p.site} · <span>{p.endereco}</span></p>
-                      <button type="button" className="pw-link" onClick={() => abrir(p.id)}>{p.titulo}</button>
-                      <p className="pw-resumo">{p.data ? `${p.data} — ` : ''}{p.resumo}</p>
-                    </li>
-                  ))}
-                </ol>
-              </div>
-            )}
-
-            {pagina && (
-              <article className="pw-pagina">
-                <p className="pw-site">{pagina.site}</p>
-                <h1 className="pw-h1">{pagina.titulo}</h1>
-                <p className="pw-meta">
-                  {pagina.autor ?? 'Autor não informado'} · {pagina.data ? `Publicado em ${pagina.data}` : 'Sem data'}
-                </p>
-                {pagina.paragrafos.map(par => (
-                  <div key={par.id} className="pw-par">
-                    <p>{par.texto}</p>
-                    <button type="button" className="pw-fichar" onClick={() => comecarFicha(par.id)}>
-                      <BookmarkPlus className="w-3.5 h-3.5" aria-hidden /> Fazer ficha
-                    </button>
-                  </div>
-                ))}
-                <h2 className="pw-h2">Fontes</h2>
-                {pagina.fontes.length
-                  ? <ul className="pw-fontes">{pagina.fontes.map(f => <li key={f}>{f}</li>)}</ul>
-                  : <p className="pw-meta">Esta página não cita fontes.</p>}
-              </article>
-            )}
+          <main className="rd-pagina pw-navegador" aria-label="Página">
+            <TelaDoNavegador tela={tela} ir={ir} pesquisar={pesquisar} comecarFicha={comecarFicha} />
           </main>
 
           <aside className="pw-caderno" aria-label="Caderno de pesquisa">
@@ -445,12 +414,49 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
   );
 }
 
-const CSS_DO_NAVEGADOR = `
-.pw-janela {
-  background: #F1F3F4; color: #202124; flex: 1; min-height: 0;
-  display: flex; flex-direction: column;
-  font-family: system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 14px;
+/* ── O que a aba mostra ──────────────────────────────────────────────── */
+
+function TelaDoNavegador({ tela, ir, pesquisar, comecarFicha }: {
+  tela: TelaDaPesquisa; ir: (url: string, origem: Origem) => void; pesquisar: (q: string) => void;
+  comecarFicha: (paragrafoId: string) => void;
+}) {
+  switch (tela.tipo) {
+    case 'buscador':
+      return <InicioDoBuscador pesquisar={pesquisar} dica="Pesquise o assunto do seu trabalho: o bug do milênio, o problema do ano 2000…" />;
+    case 'resultados':
+      return <ResultadosDoBuscador consulta={tela.consulta} resultados={resultadosDa(tela.consulta)} ir={ir} pesquisar={pesquisar} />;
+    case 'inexistente':
+      return <PaginaInexistente host={tela.host} ir={ir} />;
+    case 'sem-site':
+      return <SemSite host={tela.host} />;
+    case 'pagina': {
+      const pagina = tela.pagina;
+      return (
+        <article className="pw-pagina">
+          <p className="pw-site">{pagina.site}</p>
+          <h1 className="pw-h1">{pagina.titulo}</h1>
+          <p className="pw-meta">
+            {pagina.autor ?? 'Autor não informado'} · {pagina.data ? `Publicado em ${pagina.data}` : 'Sem data'}
+          </p>
+          {pagina.paragrafos.map(par => (
+            <div key={par.id} className="pw-par">
+              <p>{par.texto}</p>
+              <button type="button" className="pw-fichar" onClick={() => comecarFicha(par.id)}>
+                <BookmarkPlus className="w-3.5 h-3.5" aria-hidden /> Fazer ficha
+              </button>
+            </div>
+          ))}
+          <h2 className="pw-h2">Fontes</h2>
+          {pagina.fontes.length
+            ? <ul className="pw-fontes">{pagina.fontes.map(f => <li key={f}>{f}</li>)}</ul>
+            : <p className="pw-meta">Esta página não cita fontes.</p>}
+        </article>
+      );
+    }
+  }
 }
+
+const CSS_DO_NAVEGADOR = `
 .pw-icone {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
   background: none; border: none; border-radius: 50%; color: #3C4043; cursor: pointer;
@@ -463,21 +469,14 @@ const CSS_DO_NAVEGADOR = `
 }
 .pw-caderno-botao[aria-pressed="true"] { background: #E8F0FE; border-color: #1A73E8; color: #174EA6; }
 .pw-corpo { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) 320px; }
-.pw-navegador { overflow-y: auto; background: #FFFFFF; color: #202124; padding: 16px 20px 96px; }
+/* A rolagem e o fundo da aba são do .rd-pagina compartilhado. */
+.pw-navegador { min-height: 0; }
 .pw-caderno {
   overflow-y: auto; background: #F8F9FA; color: #202124; border-left: 1px solid #DADCE0;
   padding: 12px 12px 96px; display: flex; flex-direction: column; gap: 14px;
 }
 .pw-caderno-topo { display: flex; justify-content: space-between; align-items: center; }
 .pw-so-celular { display: none; }
-.pw-inicio { display: flex; flex-direction: column; align-items: center; gap: 18px; padding-top: 12vh; }
-.pw-logo { font-size: 34px; font-weight: 700; color: #1A73E8; letter-spacing: -.02em; }
-.pw-busca {
-  display: flex; align-items: center; gap: 8px; width: min(560px, 100%); padding: 6px 6px 6px 14px;
-  border: 1px solid #DADCE0; border-radius: 999px; background: #FFFFFF; color: #5F6368;
-}
-.pw-busca input { flex: 1; min-width: 0; border: none; outline: none; background: none; color: #202124; font-size: 15px; }
-.pw-busca-topo { margin-bottom: 12px; }
 .pw-botao {
   padding: 7px 14px; background: #1A73E8; color: #FFFFFF; border: none; border-radius: 999px; cursor: pointer; font-weight: 500;
 }
@@ -486,17 +485,8 @@ const CSS_DO_NAVEGADOR = `
   padding: 6px 12px; background: #FFFFFF; color: #202124; border: 1px solid #DADCE0; border-radius: 999px; cursor: pointer;
 }
 .pw-botao-sec[aria-pressed="true"] { background: #E8F0FE; border-color: #1A73E8; color: #174EA6; font-weight: 600; }
-.pw-cont, .pw-nada { color: #5F6368; font-size: 13px; margin-bottom: 10px; }
-.pw-lista { display: flex; flex-direction: column; gap: 18px; max-width: 640px; }
 .pw-site { color: #202124; font-size: 12.5px; }
-.pw-site span { color: #4D5156; }
-.pw-link {
-  background: none; border: none; padding: 0; text-align: left; cursor: pointer;
-  color: #1A0DAB; font-size: 18px; line-height: 1.3;
-}
-.pw-link:hover { text-decoration: underline; }
-.pw-resumo { color: #4D5156; font-size: 13.5px; }
-.pw-pagina { max-width: 680px; color: #202124; line-height: 1.6; }
+.pw-pagina { max-width: 680px; color: #202124; line-height: 1.6; padding: 16px 20px; }
 .pw-h1 { font-size: 24px; font-weight: 700; color: #202124; line-height: 1.25; margin: 4px 0; }
 .pw-h2 { font-size: 16px; font-weight: 700; color: #202124; margin-top: 18px; }
 .pw-h3 { font-size: 13px; font-weight: 700; color: #202124; margin-bottom: 4px; }
@@ -531,5 +521,8 @@ const CSS_DO_NAVEGADOR = `
   .pw-corpo[data-vista="navegador"] .pw-caderno { display: none; }
   .pw-caderno { border-left: none; }
   .pw-so-celular { display: inline-flex; }
+  /* No celular a barra de endereço é estreita, e o rótulo a espremia até
+     não se ler o endereço: fica o ícone e o número, como na AP044. */
+  .pw-rotulo { display: none; }
 }
 `;

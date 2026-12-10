@@ -1742,8 +1742,31 @@ O que é do programa saiu antes de a segunda rede existir, pela decisão de
 `word.tsx`: a busca e o que a barra entende do que se digita em
 `redeDoNavegador.ts`, as abas e os atalhos em `abasDoNavegador.ts`, e o
 Buscador, o histórico e as páginas de erro em `paginasDoNavegador.tsx`. Os
-sites de cada rede ficam no laboratório dela. A pesquisa da AP045 veste a mesma
-janela e ainda desenha os resultados à sua maneira.
+sites de cada rede ficam no laboratório dela.
+
+**A pesquisa da AP045 abre o mesmo Buscador.** Ela vestia a janela e desenhava
+uma busca própria: outra caixa, outra página de resultados, um endereço de
+mentira na barra (`buscador.exemplo`) e um voltar que só sabia três telas. Na
+mesma plataforma eram dois Buscadores, e as aspas que a AP034 ensina não
+faziam nada na AP045. Hoje ela anda por endereços com `useAbasDoNavegador`,
+numa aba só, e desenha `InicioDoBuscador` e `ResultadosDoBuscador`; a barra
+aceita o que se digita, e página que a rede não tem responde como nas outras
+duas. Três decisões erram calado se invertidas:
+
+- **a ordem continua sendo da AP045.** `buscar` não virou `buscarNoIndice`:
+  lá cada rede só filtra, e aqui a ordem é a lição — no empate a não confiável
+  sobe, e o primeiro resultado não é o especializado. Os operadores, esses,
+  são os mesmos (`analyzeQuery`), porque a página de resultados diz "confira
+  as aspas e os operadores" quando não acha nada, e não podia estar mentindo;
+- **nenhum resultado é Patrocinado.** O primeiro sobe pelo título escrito para
+  ser clicado, e não por pagar: marcá-lo como anúncio seria dizer que ele não
+  é confiável, que é o que a tela nunca diz;
+- **a busca anotada é a que se pede, e não a que se revê.** O caderno conta
+  a busca em `ir`; voltar e avançar não passam por ali, e a mesma busca
+  revista pelo voltar não conta como nova.
+
+A data vai na frente do resumo do resultado, como o buscador de verdade a
+põe — é uma das pistas de quando a página foi escrita.
 
 As duas telas gravam o mesmo evento, `web_lab_completed`, com a lição — e por
 isso `motorDoLaboratorio.ts` continua dizendo que os sites da AP044 são do
@@ -8117,6 +8140,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/pesquisaDoBug.test.ts` | página que responde às quatro perguntas sozinha, primeiro resultado confiável, ou ficha de fonte ruim valendo no caderno |
 | `src/labs/relatorioDePesquisa.test.ts` | etapa de fato sem ficha citada, cópia sem aspas passando, ou referências contando palavras |
 | `src/labs/laboratoriosDaAp045.test.tsx` | laboratório da AP045 impossível de vencer clicando, ou pesquisa que diz se a página é confiável |
+| `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |
 | `src/labs/projetoDocumental.test.ts` | peça sem identidade nenhuma dada por coerente, que abre o 3.6 verde |
