@@ -1087,6 +1087,31 @@ describe('taxa e número absoluto', () => {
     expect(meta('adesao-por-unidade').feita({ ...c, caderno: comAba(c.caderno, p) })).toBe(true);
   });
 
+  it('os membros trazidos pelo PROCV não passam, mesmo com o número certo', () => {
+    /*
+      A conta bate: a unidade está na primeira coluna da tabela e o FALSO
+      manda procurar exato. É justamente por isso que a trava existe — o
+      número certo nesta base não diz nada sobre a tabela fora de ordem, e a
+      procura desta vereda é o PROCX.
+    */
+    const c = pronto();
+    const bloco = c.blocos[0];
+    let p = abaDe(c.caderno, ABA_CALCULOS);
+    for (const unidade of bloco.rotulos) {
+      const l = linhaDoRotulo(c.blocos, unidade);
+      p = escrever(p, l, colunaDoBloco(bloco, COL_MEMBROS),
+        `=PROCV(A${l + 1};${ABA_UNIDADES}!$A$2:$B$7;2;FALSO)`);
+    }
+    const caderno = comAba(c.caderno, p);
+    for (const unidade of bloco.rotulos) {
+      const l = linhaDoRotulo(c.blocos, unidade);
+      const v = valorCalculado(p, l, colunaDoBloco(bloco, COL_MEMBROS), caderno);
+      expect(v, `${unidade}: o PROCV devia trazer o número certo`)
+        .toEqual({ tipo: 'numero', n: bloco.esperado(c.base, unidade, COL_MEMBROS) });
+    }
+    expect(meta('adesao-por-unidade').feita({ ...c, caderno })).toBe(false);
+  });
+
   it('a taxa de cabeça para baixo não passa', () => {
     /* Membros dividido por inscritos devolve um número perfeitamente
        plausível — maior que 1, e ninguém repara quando a coluna está

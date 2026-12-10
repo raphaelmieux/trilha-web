@@ -4730,6 +4730,14 @@ do clube ainda a têm e quem as abre precisa ler o que está escrito.
 `gradeDoExcel.test.tsx` cobra o Tab escrevendo PROCX em cada laboratório de
 planilha da mesa.
 
+**E a tarefa que pede procura recusa o PROCV, mesmo com o número certo.** A
+CC-ES003 já recusava; a CC-ES009 aceitava, porque confere o resultado, e a
+coluna Membros da adesão saía igual com `=PROCV(...;2;FALSO)`. Ali o número
+bate por acaso — a unidade está na primeira coluna da tabela —, e aceitar
+ensinaria que dá no mesmo, que numa tabela fora de ordem não dá. A recusa mora
+em `contaConfere`, então vale para toda conta da vereda. O dono da plataforma
+decidiu: o PROCX é o padrão, e o PROCV só aparece para ser lido.
+
 **O botão direito na grade abre Recortar, Copiar, Colar e Limpar** em toda
 planilha, pelo gancho. A AP043 entrega o seu `aoContexto`, com inserir e excluir
 linha, e aí desenha o seu; os outros recebem o básico. O menu e o véu ficam
@@ -7898,6 +7906,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeDados.test.tsx` | lição da CC-ES008 impossível de vencer clicando |
 | `src/components/LaboratorioDeDados.test.tsx` | relatório de tabela dinâmica que engole a digitação em vez de recusá-la |
 | `src/labs/metasDaCcEs009.test.ts` | base classificada valendo por base mexida, que reprova quem seguiu o passo a passo |
+| `src/labs/metasDaCcEs009.test.ts` | membros trazidos pelo PROCV fechando a adesão, porque o número bateu |
 | `src/components/LaboratorioDaAnalise.test.tsx` | lição da CC-ES009 impossível de vencer clicando |
 | `src/components/LaboratorioDaAnalise.test.tsx` | dado mudado pela barra de fórmulas que não conta, ou Ctrl+Z que leva a descoberta junto |
 | `src/components/LaboratorioDaAnalise.test.tsx` | classificar a base acendendo a descoberta do dado que muda |
