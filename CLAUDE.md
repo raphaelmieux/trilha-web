@@ -1650,9 +1650,62 @@ exercício: lá as cinco mensagens são a resposta de quais são golpe e qual an
 é programa. O `MailLab` ganhou `outra` por isso, e a caixa do exercício saiu do
 componente para `caixaDaAp034.ts`, onde `exemplosDoCorreio.test.ts` a compara
 com a do exemplo e confere o que as legendas afirmam — o .scr, o link que diz
-um domínio e leva a outro. O navegador e a busca ficaram sem tela: o
-laboratório de navegação da AP034 é de cartões da plataforma, e não imita
-programa nenhum, então não há janela que a pessoa vá reencontrar.
+um domínio e leva a outro. O navegador e a busca ainda não têm tela na
+teoria: o laboratório de navegação virou navegador depois (logo abaixo), e
+fotografá-lo pede uma rede de exemplo que não seja a do exercício.
+
+**O laboratório de navegação da AP034 é um navegador.** Era uma pilha de
+cartões da plataforma: um campo para colar endereço, botões de "Digitaria a
+senha", uma consulta que abria uma aba de verdade e cinco nomes de arquivo com
+três botões cada. Ensinava a ler endereço sem nunca mostrar a barra de
+endereço, e a decidir download sem nunca mostrar a janela de salvar — os dois
+lugares onde a decisão acontece. Hoje `NavegadorLab` tem abas, voltar e
+avançar, a barra com o cadeado e o "Não seguro", a estrela e a barra de
+favoritos, o histórico (Ctrl+H) e o painel de Downloads (Ctrl+J), sobre uma
+pequena internet em `navegacaoDaAp034.ts`: o buscador, o site do clube, uma
+Bíblia em quatro versões, o fórum, a enciclopédia, uma livraria e um site de
+"Bíblia grátis". Endereço que a rede não conhece responde como a internet
+responde — não acha o site —, e o número no lugar do nome para no aviso de
+certificado, como para de verdade.
+
+Os três itens do requisito 6 acontecem pelos gestos do programa. O 6.1 é a
+primeira página de três sites — a do caminho "/", e não uma de dentro; o
+buscador não conta, porque é a página inicial. O 6.2 é chegar à Bíblia
+**clicando num resultado** (digitar o endereço de cor não conta) e guardar nos
+favoritos três textos em três versões. O 6.3 é salvar o estudo pela janela de
+salvar e abri-lo pelo painel. As duas habilidades que os cartões ensinavam
+continuam: digitar um endereço com caminho e consulta — e a pesquisa digitada
+na barra não vale, porque o endereço dos resultados também tem caminho e
+consulta —, e a enquete do fórum, onde cada link abre no navegador e se lê na
+barra antes de votar.
+
+Quatro decisões erram calado se invertidas:
+
+- **os operadores mudam o resultado de verdade.** As aspas exigem a expressão
+  nessa ordem (a NVI escreve "tudo o que *for* verdadeiro", e não aparece),
+  `site:` só deixa aquele site, o menos tira a livraria. Sem isso, pesquisar
+  com precisão seria preencher um campo;
+- **a janela de salvar diz o Tipo, e o link mente.** O link do site de
+  downloads diz "Bíblia completa em PDF"; a janela mostra o nome sem a última
+  extensão, como o Windows, e "Aplicativo (\*.exe)" em Tipo. É o lugar onde o
+  disfarce se desfaz na vida, e é por isso que a decisão mora ali;
+- **o voto e o download não se corrigem na hora.** A tarefa diz quanto confere
+  e dá a dica a pedido, como toda escolha exata; a resposta do moderador, com o
+  porquê de cada link, aparece quando os seis conferem;
+- **o painel, a janela do cadeado e a de salvar ficam acima da bolha de
+  tarefas**, pela regra de `camadas.ts`.
+
+Os versículos são citação breve, com o crédito de cada editora no pé do site,
+e conferidos contra as edições: um versículo com uma palavra trocada, com o
+nome da versão ao lado, ensinaria a confiar no que não confere. A evidência vai
+no evento `web_lab_completed`, no formato que o relatório já lia.
+
+O WebLab de cartões ficou com os sites educativos da AP044, que gravam o mesmo
+evento — por isso o motor dos dois continua um só em `motorDoLaboratorio.ts`, e
+a `LessonPage` escolhe a tela pelo tipo. A janela do navegador mora em
+`navegador.tsx`, sem estado e com cada gesto entrando pela presença do setter,
+e a pesquisa da AP045 passou a vesti-la: eram duas barras de navegador
+diferentes na mesma trilha.
 
 **No CSS, o quadro do resultado precisa de uma página, e ela é escrita à mão.**
 Folha de estilo posta dentro do `<body>` é só texto: o quadro mostrava a regra
@@ -7852,6 +7905,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata sem dica pedida, ou dica que diz a classe certa do item |
 | `src/labs/andamentoDasEscolhas.test.ts` | tarefa de escolha exata de trilha sem conta ou sem dica, página da AP045 cuja dica diz o veredito, ou dica do diagrama antes de alguém mexer nas setas |
 | `src/labs/MailLab.test.tsx` | correio da AP034 em que denunciar tudo fecha a tarefa dos golpes, ou sem a dica da mensagem julgada errado |
+| `src/labs/navegacaoDaAp034.test.ts` | pesquisa na barra valendo por endereço digitado, página de dentro valendo por primeira página, operador que não muda o resultado, ou dica que diz a resposta |
+| `src/labs/NavegadorLab.test.tsx` | navegador da AP034 impossível de vencer pelos gestos, janela de salvar que não diz o Tipo, ou programa salvo que abre |
 | `src/components/LaboratorioEmTelaCheia.test.tsx` | dica que abre sozinha, que vem mais de uma por pedido, ou a do item seguinte aparecendo quando o anterior é consertado |
 | `src/labs/gerenciadorDeSenhas.test.tsx` | medidor que diz a força só pela cor, ou senha que abre à mostra no cofre |
 | `src/labs/paginaDaConta.test.tsx` | método de duas etapas sem o lado que ele não cobre, ou escopo cru na tela |
