@@ -19,8 +19,13 @@ export interface Aba { id: string; pilha: string[]; pos: number }
 let proximaAba = 1;
 const novaAba = (url = NOVA_GUIA): Aba => ({ id: `aba-${proximaAba++}`, pilha: [url], pos: 0 });
 
-export function useAbasDoNavegador() {
-  const [abas, setAbas] = useState<Aba[]>(() => [novaAba()]);
+/**
+ * `inicial` é onde a primeira aba abre, e onde Recomeçar a devolve. A AP034 e
+ * a AP044 abrem na nova guia; a pesquisa da AP045 abre no Buscador, porque o
+ * laboratório dela é uma busca e a primeira coisa a fazer é buscar.
+ */
+export function useAbasDoNavegador(inicial = NOVA_GUIA) {
+  const [abas, setAbas] = useState<Aba[]>(() => [novaAba(inicial)]);
   const [ativa, setAtiva] = useState(() => abas[0].id);
 
   /* Fechar a única aba abre uma nova guia no lugar, em vez de fechar o
@@ -51,7 +56,7 @@ export function useAbasDoNavegador() {
   };
 
   const reiniciar = () => {
-    const nova = novaAba();
+    const nova = novaAba(inicial);
     setAbas([nova]);
     setAtiva(nova.id);
   };

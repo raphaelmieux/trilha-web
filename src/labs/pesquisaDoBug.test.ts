@@ -1,9 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   CADERNO_VAZIO, METAS_DA_PESQUISA, PAGINAS, PERGUNTAS, PERGUNTAS_DO_RECORTE,
-  buscar, copiaDaFonte, fichasParaEntregar, problemaDaFicha,
+  buscar, copiaDaFonte, fichasParaEntregar, problemaDaFicha, resultadosDa, telaDo, urlDa,
   type Caderno, type Ficha,
 } from './pesquisaDoBug';
+import { enderecoDaBusca } from './redeDoNavegador';
 import { ROTEIROS as ROTEIROS_SERVIDOR } from '../../supabase/functions/ai-gateway/redacao';
 
 /*
@@ -108,6 +109,30 @@ describe('a busca', () => {
      existe para desfazer. */
   it('o primeiro resultado da busca óbvia não é confiável', () => {
     expect(buscar('bug do milênio')[0].confiavel).toBe(false);
+  });
+
+  /* O Buscador diz "confira as aspas e os operadores" quando não acha nada,
+     e é o mesmo da AP034 e da AP044: aqui eles também precisam valer. */
+  it('os operadores do Buscador mudam o resultado', () => {
+    const tudo = buscar('bug do milênio').length;
+    expect(buscar('bug do milênio site:enciclotec.org').map(p => p.id)).toEqual(['enciclopedia']);
+    expect(buscar('bug do milênio -fórum').length).toBeLessThan(tudo);
+    expect(buscar('"problema do ano 2000"').length).toBeGreaterThan(0);
+    expect(buscar('"ano 2000 do problema"')).toEqual([]);
+  });
+
+  it('cada página mora no seu endereço, e o resto é página ou site que não existe', () => {
+    for (const p of PAGINAS) expect(telaDo(urlDa(p))).toEqual({ tipo: 'pagina', pagina: p });
+    expect(telaDo('https://enciclotec.org/outra').tipo).toBe('inexistente');
+    expect(telaDo('https://nao-existe-exemplo.com/').tipo).toBe('sem-site');
+    expect(telaDo(enderecoDaBusca('bug do milênio'))).toEqual({ tipo: 'resultados', consulta: 'bug do milênio' });
+  });
+
+  it('o resultado leva a data na frente do resumo, e nenhum é anúncio', () => {
+    const r = resultadosDa('bug do milênio');
+    expect(r.every(x => !x.patrocinado)).toBe(true);
+    const comData = PAGINAS.find(p => p.data)!;
+    expect(r.find(x => x.url === urlDa(comData))!.resumo.startsWith(`${comData.data} — `)).toBe(true);
   });
 
   it('busca fora do assunto não devolve nada', () => {

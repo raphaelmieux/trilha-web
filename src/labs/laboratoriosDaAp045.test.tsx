@@ -134,9 +134,9 @@ describe('a pesquisa', () => {
 
   it('busca, abre uma página e guarda uma ficha com a fonte', () => {
     clicar(achar('input[type="checkbox"]'));
-    escrever(achar('input[aria-label="Pesquisar"]'), 'bug do milênio');
-    act(() => { achar('form[role="search"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    clicar(porTexto('.pw-link', 'O bug do milênio: o problema do ano 2000'));
+    escrever(achar('input[aria-label="Pesquisar no Buscador"]'), 'bug do milênio');
+    act(() => { achar('form.rd-busca').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    clicar(porTexto('.rd-titulo-resultado', 'O bug do milênio: o problema do ano 2000'));
     expect(container.textContent).toContain('Profa. Helena Martins');
 
     clicar(container.querySelectorAll('.pw-fichar')[0]);
@@ -162,9 +162,9 @@ describe('a pesquisa', () => {
     "Escolha…" e mais nada, e a ficha não se guardava de jeito nenhum.
   */
   it('a ficha escolhe a pergunta mesmo antes de marcar o recorte', () => {
-    escrever(achar('input[aria-label="Pesquisar"]'), 'bug do milênio');
-    act(() => { achar('form[role="search"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    clicar(porTexto('.pw-link', 'O bug do milênio: o problema do ano 2000'));
+    escrever(achar('input[aria-label="Pesquisar no Buscador"]'), 'bug do milênio');
+    act(() => { achar('form.rd-busca').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    clicar(porTexto('.rd-titulo-resultado', 'O bug do milênio: o problema do ano 2000'));
     clicar(container.querySelectorAll('.pw-fichar')[0]);
     const select = achar('.pw-ficha-nova select') as HTMLSelectElement;
     const valores = [...select.options].map(o => o.value).filter(Boolean);
@@ -175,9 +175,9 @@ describe('a pesquisa', () => {
   it('as perguntas marcadas vêm primeiro na escolha da ficha', () => {
     const marcar = (texto: string) => clicar(porTexto('.pw-check', texto).querySelector('input')!);
     marcar('O que aconteceu de fato na virada do ano?');
-    escrever(achar('input[aria-label="Pesquisar"]'), 'bug do milênio');
-    act(() => { achar('form[role="search"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    clicar(porTexto('.pw-link', 'O bug do milênio: o problema do ano 2000'));
+    escrever(achar('input[aria-label="Pesquisar no Buscador"]'), 'bug do milênio');
+    act(() => { achar('form.rd-busca').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    clicar(porTexto('.rd-titulo-resultado', 'O bug do milênio: o problema do ano 2000'));
     clicar(container.querySelectorAll('.pw-fichar')[0]);
     const grupos = [...achar('.pw-ficha-nova select').querySelectorAll('optgroup')];
     expect(grupos.map(g => g.label)).toEqual(['Perguntas que você marcou', 'As outras perguntas']);
@@ -185,11 +185,27 @@ describe('a pesquisa', () => {
     expect(grupos[1].querySelectorAll('option')).toHaveLength(6);
   });
 
+  /*
+    O Buscador é o da AP034 e da AP044, e não uma cópia: a mesma página, a
+    mesma caixa, e o endereço de verdade na barra — por onde se volta.
+  */
+  it('abre no Buscador compartilhado, e o voltar anda pelos endereços', () => {
+    expect(achar('.rd-inicio').textContent).toContain('Buscador');
+    escrever(achar('input[aria-label="Pesquisar no Buscador"]'), 'bug do milênio');
+    act(() => { achar('form.rd-busca').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    expect(container.querySelectorAll('.rd-lista li')).toHaveLength(8);
+    expect(container.querySelector('.rd-patrocinado')).toBeNull();
+    clicar(porTexto('.rd-titulo-resultado', 'O bug do milênio: o problema do ano 2000'));
+    expect(container.textContent).toContain('Profa. Helena Martins');
+    clicar(achar('button[aria-label="Voltar"]'));
+    expect(container.querySelectorAll('.rd-lista li')).toHaveLength(8);
+  });
+
   /* Dito na hora de avaliar, a avaliação vira duas tentativas. */
   it('não diz se a página é confiável', () => {
-    escrever(achar('input[aria-label="Pesquisar"]'), 'bug do milênio');
-    act(() => { achar('form[role="search"]').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
-    clicar(achar('.pw-link'));
+    escrever(achar('input[aria-label="Pesquisar no Buscador"]'), 'bug do milênio');
+    act(() => { achar('form.rd-busca').dispatchEvent(new Event('submit', { bubbles: true, cancelable: true })); });
+    clicar(achar('.rd-titulo-resultado'));
     clicar(porTexto('button', 'Confiável'));
     expect(container.textContent).not.toMatch(/errad|acertou|correto/i);
   });
