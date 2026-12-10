@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
-  ArrowLeft, Search, Globe, Home, NotebookPen, BookmarkPlus, Trash2, RotateCcw, FileCheck2, X, Lock,
+  Search, NotebookPen, BookmarkPlus, Trash2, RotateCcw, FileCheck2, X,
 } from 'lucide-react';
 import LaboratorioEmTelaCheia from '../components/LaboratorioEmTelaCheia';
+import { AbasDoNavegador, BarraDoNavegador, CSS_DA_JANELA_DO_NAVEGADOR } from './navegador';
 import {
   CADERNO_VAZIO, METAS_DA_PESQUISA, PAGINAS, PERGUNTAS,
   acharParagrafo, buscar, fichasParaEntregar, problemaDaAnotacao, umaPagina, umaPergunta,
@@ -257,28 +258,23 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
       aviso={aviso}
       acoes={acoes}
     >
-      <style>{CSS_DO_NAVEGADOR}</style>
+      <style>{CSS_DA_JANELA_DO_NAVEGADOR}{CSS_DO_NAVEGADOR}</style>
       <div className="pw-janela">
-        <div className="pw-abas">
-          <div className="pw-aba"><Globe className="w-3.5 h-3.5" aria-hidden />
-            <span>{pagina ? pagina.titulo : tela.tipo === 'resultados' ? `${tela.consulta} — Buscador` : 'Buscador'}</span>
-          </div>
-        </div>
-        <div className="pw-barra">
-          <button type="button" className="pw-icone" aria-label="Voltar" title="Voltar" onClick={voltar} disabled={tela.tipo === 'inicio'}>
-            <ArrowLeft className="w-4 h-4" aria-hidden />
-          </button>
-          <button type="button" className="pw-icone" aria-label="Página inicial" title="Página inicial" onClick={() => setTela({ tipo: 'inicio' })}>
-            <Home className="w-4 h-4" aria-hidden />
-          </button>
-          <div className="pw-endereco" aria-label="Endereço">
-            <Lock className="w-3.5 h-3.5" aria-hidden /> <span>{endereco}</span>
-          </div>
-          <button type="button" className="pw-caderno-botao" aria-pressed={vista === 'caderno'}
-            onClick={() => setVista(v => (v === 'caderno' ? 'navegador' : 'caderno'))}>
-            <NotebookPen className="w-4 h-4" aria-hidden /> Caderno ({c.fichas.length})
-          </button>
-        </div>
+        {/* A janela é a do navegador da trilha (`navegador.tsx`); o que é
+            desta pesquisa — o botão do caderno — entra como extra. */}
+        <AbasDoNavegador
+          abas={[{ id: 'pesquisa', titulo: pagina ? pagina.titulo : tela.tipo === 'resultados' ? `${tela.consulta} — Buscador` : 'Buscador' }]}
+          ativa="pesquisa" />
+        <BarraDoNavegador
+          endereco={endereco} conexao="segura" site={endereco.split('/')[0]}
+          aoVoltar={voltar} podeVoltar={tela.tipo !== 'inicio'}
+          aoInicio={() => setTela({ tipo: 'inicio' })}
+          extras={(
+            <button type="button" className="pw-caderno-botao" aria-pressed={vista === 'caderno'}
+              onClick={() => setVista(v => (v === 'caderno' ? 'navegador' : 'caderno'))}>
+              <NotebookPen className="w-4 h-4" aria-hidden /> Caderno ({c.fichas.length})
+            </button>
+          )} />
 
         <div className="pw-corpo" data-vista={vista}>
           <main className="pw-navegador">
@@ -455,26 +451,12 @@ const CSS_DO_NAVEGADOR = `
   display: flex; flex-direction: column;
   font-family: system-ui, 'Segoe UI', Roboto, sans-serif; font-size: 14px;
 }
-.pw-abas { display: flex; padding: 6px 8px 0; background: #DEE1E6; }
-.pw-aba {
-  display: flex; align-items: center; gap: 6px; max-width: 280px; padding: 6px 12px;
-  background: #FFFFFF; color: #202124; border-radius: 8px 8px 0 0; font-size: 12.5px;
-  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
-}
-.pw-aba span { overflow: hidden; text-overflow: ellipsis; }
-.pw-barra { display: flex; align-items: center; gap: 6px; padding: 6px 8px; background: #FFFFFF; border-bottom: 1px solid #DADCE0; }
 .pw-icone {
   display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px;
   background: none; border: none; border-radius: 50%; color: #3C4043; cursor: pointer;
 }
 .pw-icone:hover { background: #F1F3F4; }
 .pw-icone:disabled { color: #9AA0A6; cursor: default; background: none; }
-.pw-endereco {
-  flex: 1; min-width: 0; display: flex; align-items: center; gap: 6px; padding: 6px 12px;
-  background: #F1F3F4; border-radius: 999px; color: #202124; font-size: 13px;
-  white-space: nowrap; overflow: hidden;
-}
-.pw-endereco span { overflow: hidden; text-overflow: ellipsis; }
 .pw-caderno-botao {
   display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; white-space: nowrap;
   background: #FFFFFF; color: #202124; border: 1px solid #DADCE0; border-radius: 999px; cursor: pointer;
@@ -549,6 +531,5 @@ const CSS_DO_NAVEGADOR = `
   .pw-corpo[data-vista="navegador"] .pw-caderno { display: none; }
   .pw-caderno { border-left: none; }
   .pw-so-celular { display: inline-flex; }
-  .pw-aba { max-width: 100%; }
 }
 `;

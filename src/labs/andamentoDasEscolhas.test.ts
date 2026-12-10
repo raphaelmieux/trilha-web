@@ -13,6 +13,7 @@ import * as mb003 from './metasDaCcMb003';
 import * as ap044 from './metasDaAp044';
 import * as pesquisa from './pesquisaDoBug';
 import * as diagrama from './diagramaDoComputador';
+import * as navegacao from './navegacaoDaAp034';
 import { CLASSIFICACAO } from './baseDoAcampamento';
 
 /*
@@ -65,6 +66,7 @@ const ESCOLHAS: Record<string, [Record<string, unknown>, string[]]> = {
   'AP044 banco de dados': [ap044, ['campos']],
   'AP045 pesquisa': [pesquisa, ['recorte', 'fontes']],
   'AP045 diagrama': [diagrama, ['setas']],
+  'AP034 navegação': [navegacao, ['enquete', 'cinco-arquivos']],
 };
 
 describe('as tarefas de escolha exata dizem quanto já confere', () => {

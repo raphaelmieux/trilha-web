@@ -5,6 +5,8 @@ import { CSS_WINDOWS } from './windows';
 import { CSS_DA_NUVEM } from './nuvem';
 import { CSS_DO_CORREIO } from './correio';
 import { CAMADA_DA_PLATAFORMA } from './camadas';
+import { CSS_DA_JANELA_DO_NAVEGADOR } from './navegador';
+import { CSS_DAS_PAGINAS } from './NavegadorLab';
 
 /*
   O menu de contexto fica acima da plataforma.
@@ -28,6 +30,9 @@ const CASOS: [string, string, string][] = [
   ['nuvem', CSS_DA_NUVEM, '.nv-menu'],
   ['correio', CSS_DO_CORREIO, '.co-menu'],
   ['correio', CSS_DO_CORREIO, '.co-veu'],
+  ['navegador', CSS_DA_JANELA_DO_NAVEGADOR, '.nav-info'],
+  ['navegador', CSS_DAS_PAGINAS, '.rd-painel'],
+  ['navegador', CSS_DAS_PAGINAS, '.rd-veu'],
 ];
 
 function camadaDe(css: string, seletor: string): number | null {
