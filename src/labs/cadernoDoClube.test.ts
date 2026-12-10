@@ -44,7 +44,7 @@ import {
 import {
   LINHA_DO_TEXTO_DISFARCADO, LINHA_DO_TOTAL_CONFERIR, GASTOS, valorEm,
 } from './cadernoDoClube';
-import { roteiroDaPlanilha } from './roteiroDaPlanilha';
+import { falaDaFormula, roteiroDaPlanilha } from './roteiroDaPlanilha';
 
 const GASTOS_DA_PRIMEIRA = GASTOS[0];
 import { mostrarNumero } from './formulas';
@@ -742,6 +742,18 @@ describe('o roteiro da apresentação', () => {
     PRONTAS.forEach(p => roteiroDaPlanilha(p).forEach(passo => {
       expect(passo.fala, `${passo.formula} julga`).not.toMatch(julgamento);
     }));
+  });
+
+  /*
+    A exceção decidida pelo dono da plataforma: o PROCV escrito na planilha
+    sai descrito, e a frase diz qual função escrever numa planilha nova — sem
+    julgar a planilha de quem apresenta.
+  */
+  it('o PROCV sai descrito, e a frase sugere o PROCX sem julgar a planilha', () => {
+    const fala = falaDaFormula('=PROCV(B2;$G$2:$H$7;2;FALSO)');
+    expect(fala).toContain('PROCX');
+    expect(fala).toMatch(/\beu\b/);
+    expect(fala).not.toMatch(/\b(melhor|pior|errad|certo|deveria|poderia|ruim|bom|ideal|correto)/i);
   });
 
   it('fala em primeira pessoa, porque é para falar em voz alta', () => {

@@ -858,6 +858,17 @@ export function contaConfere(
   if (!funcoes.every(f => usaFuncao(escrito, f))) return false;
 
   /*
+    O PROCV é recusado em toda conta, mesmo trazendo o número certo.
+
+    A procura desta vereda é o PROCX, que o passo a passo ensina e a lista de
+    funções oferece primeiro. O PROCV é a função antiga: procura só na
+    primeira coluna e, sem o último argumento, procura aproximado. Aceitá-lo
+    porque o número bateu nesta base ensinaria que dá no mesmo — e numa tabela
+    fora de ordem não dá. É a decisão da CC-ES003, que já o recusa.
+  */
+  if (usaFuncao(escrito, 'PROCV')) return false;
+
+  /*
     Fórmula que não aponta para lugar nenhum é um número digitado com um sinal
     de igual na frente.
 
@@ -1374,7 +1385,7 @@ export const METAS_DA_ADESAO: Meta[] = [
     detalhe: 'O formulário só sabe de quem se inscreveu. Quantos são ao todo vem da secretaria do clube — e sem esse número não há taxa, porque taxa é uma divisão.',
     onde: 'Na aba Cálculos, no bloco "Adesão por unidade", com a aba Unidades ao lado.',
     passos: [
-      'Em Membros, traga o número da aba Unidades — não digite, que ele muda quando alguém entra no clube. O =PROCX( procura o nome da unidade na coluna Unidade de lá e traz o que está na coluna Membros da mesma linha.',
+      'Em Membros, traga o número da aba Unidades — não digite, que ele muda quando alguém entra no clube. O =PROCX( procura o nome da unidade na coluna Unidade de lá e traz o que está na coluna Membros da mesma linha. O PROCV, função antiga, não vale aqui.',
       'Em Inscritos, =CONT.SE( sobre a coluna de unidade da aba Respostas.',
       'Ficaram de fora é membros menos inscritos.',
       'A taxa é inscritos dividido por membros. Deixe como número entre zero e um; quem transforma em porcentagem é o formato.',

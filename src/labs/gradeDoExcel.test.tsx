@@ -403,6 +403,20 @@ const GESTOS: Record<string, Gesto> = {
     teclar(campoDaCelula()!, 'Tab');
     expect(campoDaCelula()!.value, 'o Tab não escreveu o PROCX').toBe('=PROCX(');
     teclar(campoDaCelula()!, 'Escape');
+
+    /* Quem escreve o nome inteiro de memória nunca abre a lista: a dica de
+       sintaxe é o lugar em que ele fica sabendo. */
+    apontar(celula(L, 3));
+    teclar(grade(), '=');
+    digitar('procv(');
+    expect(document.querySelector('.pl-ajuda-dica')?.textContent, 'a dica do PROCV não sugere o PROCX')
+      .toMatch(/antiga.*prefira o PROCX/);
+    teclar(campoDaCelula()!, 'Escape');
+    apontar(celula(L, 3));
+    teclar(grade(), '=');
+    digitar('procx(');
+    expect(document.querySelector('.pl-ajuda-dica')?.textContent, 'o PROCX se disse antigo').not.toMatch(/antiga/);
+    teclar(campoDaCelula()!, 'Escape');
   },
 
   'Ctrl+Z desfaz o que acabou de ser escrito, e Ctrl+Y traz de volta': () => {

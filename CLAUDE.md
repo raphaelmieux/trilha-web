@@ -4858,6 +4858,22 @@ do clube ainda a têm e quem as abre precisa ler o que está escrito.
 `gradeDoExcel.test.tsx` cobra o Tab escrevendo PROCX em cada laboratório de
 planilha da mesa.
 
+**E a tarefa que pede procura recusa o PROCV, mesmo com o número certo.** A
+CC-ES003 já recusava; a CC-ES009 aceitava, porque confere o resultado, e a
+coluna Membros da adesão saía igual com `=PROCV(...;2;FALSO)`. Ali o número
+bate por acaso — a unidade está na primeira coluna da tabela —, e aceitar
+ensinaria que dá no mesmo, que numa tabela fora de ordem não dá. A recusa mora
+em `contaConfere`, então vale para toda conta da vereda. O dono da plataforma
+decidiu: o PROCX é o padrão, e o PROCV só aparece para ser lido.
+
+**E toda menção ao PROCV diz qual usar.** A lista de funções avisa a quem a
+abre, mas quem escreve `=PROCV(` de memória nunca a vê: a dica de sintaxe que
+aparece enquanto se digita diz "Função antiga: prefira o PROCX", e sai de
+`substituidaPor`, no catálogo. E o roteiro da apresentação, que descreve sem
+julgar, tem uma exceção só, decidida pelo dono da plataforma: a frase do PROCV
+diz que numa planilha nova se escreveria o PROCX. Ela fala da função, e não da
+planilha de quem apresenta, e passa pela mesma trava de julgamento.
+
 **O botão direito na grade abre Recortar, Copiar, Colar e Limpar** em toda
 planilha, pelo gancho. A AP043 entrega o seu `aoContexto`, com inserir e excluir
 linha, e aí desenha o seu; os outros recebem o básico. O menu e o véu ficam
@@ -8069,6 +8085,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeDados.test.tsx` | lição da CC-ES008 impossível de vencer clicando |
 | `src/components/LaboratorioDeDados.test.tsx` | relatório de tabela dinâmica que engole a digitação em vez de recusá-la |
 | `src/labs/metasDaCcEs009.test.ts` | base classificada valendo por base mexida, que reprova quem seguiu o passo a passo |
+| `src/labs/metasDaCcEs009.test.ts` | membros trazidos pelo PROCV fechando a adesão, porque o número bateu |
 | `src/components/LaboratorioDaAnalise.test.tsx` | lição da CC-ES009 impossível de vencer clicando |
 | `src/components/LaboratorioDaAnalise.test.tsx` | dado mudado pela barra de fórmulas que não conta, ou Ctrl+Z que leva a descoberta junto |
 | `src/components/LaboratorioDaAnalise.test.tsx` | classificar a base acendendo a descoberta do dado que muda |
@@ -8323,7 +8340,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/gradeDoExcel.test.tsx` | planilha sem o menu do botão direito, ou sem a lista de funções que o Tab completa |
 | `src/labs/planilha.test.ts` | colar uma cópia sem transpor a referência relativa, ou mover transpondo |
 | `src/labs/ajudaDeFormulas.test.ts` | função sugerida na lista que o motor responde com `#NOME?`, ou referência abrindo a lista |
-| `src/labs/gradeDoExcel.test.tsx` | lista de funções que oferece o PROCV antes do PROCX, ou função antiga sem dizer qual a substitui |
+| `src/labs/gradeDoExcel.test.tsx` | lista de funções que oferece o PROCV antes do PROCX, ou função antiga sem dizer qual a substitui, na lista ou na dica de sintaxe |
 | `src/labs/powerpoint.test.tsx` | tira de miniaturas que só se clica, ou Tab no corpo do slide que não rebaixa o tópico |
 | `src/components/ui/ListaOrdenavel.test.tsx` | lista de ordenar que volta ao arrastar nativo do HTML, que o Firefox e o celular não começam, ou dedo no texto que arrasta em vez de rolar |
 | `src/labs/toqueLongo.test.ts` | toque longo que não vira botão direito, que abre menu no texto editável, ou cujo clique de soltar cai no menu |

@@ -17,6 +17,11 @@
  * outra. Julgar a planilha de quem vai apresentá-la é a forma mais rápida de
  * a pessoa decorar a nossa opinião em vez de explicar o trabalho dela.
  *
+ * A exceção é uma só, e foi o dono da plataforma quem a decidiu: o PROCV. Ele
+ * não é uma opinião sobre a planilha, é a função que o próprio Excel trocou
+ * pelo PROCX, e toda menção a ele na plataforma diz qual usar. A frase dele
+ * fala do PROCV, e não da planilha de quem apresenta.
+ *
  * ── A coluna arrastada vira uma frase, e não doze ────────────────────────
  * Uma coluna preenchida com a alça tem a mesma fórmula em todas as linhas,
  * mudando só a referência que anda. Doze frases idênticas não são um roteiro:
@@ -100,7 +105,8 @@ export function falaDaFormula(formula: string): string {
       ? ' O último argumento é o que manda procurar exato: sem ele, a procura seria aproximada e leria a tabela como se ela estivesse em ordem.'
       : ' Não escrevi o último argumento, então esta procura é aproximada.';
     return `Aqui eu procuro o que está em ${procv[1]} na primeira coluna de ${comFaixa(procv[2])}`
-      + ` e trago o que estiver na coluna ${procv[3]} daquela linha.${exato}${sobreOCifrao(formula)}`;
+      + ` e trago o que estiver na coluna ${procv[3]} daquela linha.${exato}${sobreOCifrao(formula)}`
+      + ' O PROCV é a função de procura antiga: numa planilha nova, eu escreveria o PROCX, que aponta a coluna da resposta em vez de contá-la.';
   }
 
   /*
