@@ -7708,6 +7708,47 @@ as cinco linhas de registro do ASP.NET ao subir, a página de erro do
 Development depois da primeira linha, e a versão e a duração do `dotnet test`.
 O exemplo é a cantina, e não o clube dos laboratórios.
 
+**A CC-BE003 roda num simulador de Java, e o CI o confere contra o JDK 21.**
+É o caminho das veredas de Dart, de Kotlin, de Swift e de C#, pela escolha
+do dono da plataforma: um interpretador do pedaço da linguagem que a vereda
+ensina, em TypeScript (`javaLexico.ts`, `javaSintaxe.ts`, `javaTipos.ts`,
+`javaAnalisador.ts`, `javaFluxo.ts`, `javaExecucao.ts`, `javaValores.ts`,
+juntados em `javaSimulado.ts`), e a biblioteca escrita em Java por cima
+(`bibliotecasJava.ts`), com os corpos `native` em `javaNativos.ts`. O
+`ci.yml` instala o Temurin 21 ao lado do 17 que o Android pede, e
+`javaSimulado.test.ts` roda cada caso nos dois (`EXIGE_JAVA`; fora do CI,
+`JAVA_LOCAL` para quem tem o JDK). As expectativas foram tiradas do JDK, e
+não escritas de memória.
+
+O `javac` não tem tradução, então as mensagens saem em inglês, no formato
+dele: o arquivo e a linha, a linha do código e o acento embaixo do lugar. O
+computador é o do clube, em pt-BR: o `printf` escreve `3,50` e o `println`
+escreve `3.5`, e o `Scanner` lê `3,5` e recusa `3.5` com
+`InputMismatchException` — a mesma armadilha da CC-BE002, do outro lado.
+Quatro coisas erram calado se escritas do jeito óbvio:
+
+- **a análise de fluxo só roda na classe sem erro de tipo, e em quatro
+  passadas sobre a classe inteira** — o alcançável, o atribuído, as
+  exceções verificadas e as capturas, nesta ordem. A exceção não tratada só
+  sai quando o método termina, então um "never thrown" da linha 21 vem antes
+  de um "unreported exception" da linha 13, como no `javac`;
+- **o texto do programa e o texto feito em tempo de execução são objetos
+  diferentes**: o literal é a string do JavaScript, o lido do teclado é um
+  `String` embrulhado, e é isso que faz `nome == "Ana"` dar `false` — a lição
+  de `equals` existe para mostrar. O `Integer` guarda o cache de -128 a 127,
+  pelo mesmo motivo;
+- **o `HashMap` é o do Java, balde por balde**, para o `println(mapa)` sair
+  na ordem que sai lá. O `merge` e o `computeIfAbsent` põem a chave nova na
+  frente do balde e o `put` no fim — duas chaves no mesmo balde trocam de
+  ordem conforme o método que as pôs;
+- **o rastro da exceção mostra só os quadros do programa.** O `java` mostra
+  também os de dentro do JDK (`java.base/...`), e a trava os tira do lado de
+  lá antes de comparar.
+
+A `NullPointerException` diz de onde veio o nulo, como o Java 21 diz — e o
+nome da variável só aparece com `-g`, que é o padrão do Maven; sem ele,
+`<local1>`. A conferência compila com `-g` por isso.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8352,6 +8393,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcBe001.test.ts` | meta da CC-BE001 que abre verde, que a referência não fecha, referência que o Express de verdade responde diferente, ou caminho errado da lição — lista na rota, id como texto, `splice(-1)`, chave no código — passando |
 | `src/components/LaboratorioDeServidor.test.tsx` | lição da CC-BE001 impossível de vencer pela tela, ou resposta que muda sem o servidor subir de novo |
 | `src/curriculum/exemplosDeServidor.test.ts` | exemplo de servidor da teoria cuja troca não é a que a lição mostra, ou que o Express de verdade responde diferente |
+| `src/labs/javaSimulado.test.ts` | simulador de Java escrevendo erro do `javac`, saída, exceção ou código de saída diferente do JDK 21 em pt-BR |
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
 | `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
 | `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |
