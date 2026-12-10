@@ -7695,6 +7695,19 @@ só acontece fazendo: ver o compilador recusar, ver a palavra derrubar o
 tem trava em `metasDaCcBe002.test.ts`, e cada referência é conferida contra o
 .NET de verdade em `referenciasDaCcBe002.test.ts`.
 
+**O exemplo da teoria da CC-BE002 tem três quadros, e os três se conferem no
+.NET de verdade.** `exemploComo: 'csharp'` mostra o terminal do `dotnet run`
+— os avisos e os erros do compilador antes de qualquer saída, e, com erro,
+nada mais, que é a lição da vereda —; `'aspnet'` mostra a troca com o cliente
+de testes, pela decisão do exemplo de servidor da CC-BE001; e `'xunit'` mostra
+o resumo do `dotnet test`. As três transcrições moram em `exemploDeCsharp.ts`,
+e `exemplosDeCsharp.test.ts` as monta do simulador e do SDK, do ASP.NET e do
+xUnit de verdade no CI. O quadro fica com o que a lição lê e tira o que muda
+de máquina para máquina: a pilha da exceção (que traz a pasta de quem rodou),
+as cinco linhas de registro do ASP.NET ao subir, a página de erro do
+Development depois da primeira linha, e a versão e a duração do `dotnet test`.
+O exemplo é a cantina, e não o clube dos laboratórios.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8347,6 +8360,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcBe002.test.ts` | meta da CC-BE002 que abre verde, que a referência não fecha, ou caminho errado da lição — a idade escrita à mão, o Sacar que não lança, o repositório Scoped, o banco sem SaveChanges, os testes que não conferem nada — passando |
 | `src/labs/referenciasDaCcBe002.test.ts` | referência da CC-BE002 que o .NET de verdade compila, roda ou testa diferente do simulador |
 | `src/components/LaboratorioDeDotnet.test.tsx` | lição da CC-BE002 impossível de vencer pelos botões, programa que roda com erro de compilação, ou banco que não sobrevive a subir de novo |
+| `src/curriculum/exemplosDeCsharp.test.ts` | exemplo de C# da teoria cujo terminal, troca ou `dotnet test` não é o que a lição mostra, ou que o .NET de verdade escreve diferente |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |
