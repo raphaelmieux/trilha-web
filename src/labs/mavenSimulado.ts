@@ -281,6 +281,13 @@ function lerModelo(raiz: No): Modelo {
   };
 }
 
+/** As dependências que o `pom.xml` declara, como o Maven as leria; vazio se o XML não fecha. */
+export function dependenciasDoPom(pom: string): { grupo: string | null; artefato: string | null; versao: string | null; escopo: string }[] {
+  const { raiz, erro } = lerXml(pom);
+  if (erro || !raiz) return [];
+  return lerModelo(raiz).dependencias.map(({ grupo, artefato, versao, escopo }) => ({ grupo, artefato, versao, escopo }));
+}
+
 /* ── A saída ─────────────────────────────────────────────────────────── */
 
 class Saida {

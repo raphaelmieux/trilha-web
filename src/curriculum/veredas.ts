@@ -1042,6 +1042,20 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O JDK da CC-BE003: o editor com a pasta e o terminal do \`javac\` e do
+      \`java\` — ou, nas lições de Maven, do \`mvn\`. Quem diz qual é
+      \`licao\`, que também diz de onde se parte e o que se cobra.
+    */
+    id: string;
+    tipo: 'java';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcBe003').LicaoDaCcBe003;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       A redação guiada, e por que ela é um terceiro tipo.
 
       O requisito 1 da CC001 pede um relatório escrito. Isso não é teoria — não
