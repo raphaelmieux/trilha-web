@@ -363,6 +363,10 @@ export const CSS_EXCEL = `
   display: inline-block; background: #FFFFFF; border: 1px solid #A19F9D;
   box-shadow: 0 2px 6px rgba(0,0,0,.15); font-size: 11.5px; color: #323130; padding: 3px 7px;
 }
+.pl-ajuda-antiga {
+  display: block; margin-top: 3px; padding-top: 3px; border-top: 1px solid #E1DFDD;
+  color: #A4262C; font-size: 11px;
+}
 
 /* A setinha do filtro e a da ordenação moram no cabeçalho, como no Excel. */
 .pl-cab-marca {
@@ -1239,6 +1243,15 @@ function AjudaDaFormulaNaTela({ ajuda }: { ajuda: AjudaDaFormula }) {
             </span>
           ))}
           )
+          {/*
+            A função antiga continua calculando, porque as planilhas do clube
+            ainda a têm, mas quem a digita fica sabendo, enquanto digita, qual
+            usar: a lista só avisa a quem a abre, e quem escreve o nome inteiro
+            de memória nunca a vê.
+          */}
+          {dica.funcao.substituidaPor && (
+            <span className="pl-ajuda-antiga">Função antiga: prefira o {dica.funcao.substituidaPor}.</span>
+          )}
         </div>
       )}
     </div>,
