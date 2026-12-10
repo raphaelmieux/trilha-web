@@ -82,6 +82,14 @@ jobs:
       # reference solution with it too. Pinned, and downloaded rather than taken
       # from the runner image, whose kotlinc moves with the image: a compiler
       # message changing should be a deliberate update.
+      # The JDK 21 the CC-BE003 Java simulator is compared against. It comes
+      # first so the 17 below stays the default JAVA_HOME; javaDeVerdade.ts
+      # finds this one through JAVA_HOME_21_X64, which setup-java exports.
+      - name: Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
       # kotlinc 2.0.21 predates the runner's default JDK; 17 is the one Android
       # Studio ships, and the one the Android build further down needs.
       - uses: actions/setup-java@v4
@@ -140,8 +148,8 @@ jobs:
       # on a commit that already passed here.
       # EXIGE_FLUTTER does the same for the real `flutter analyze`,
       # EXIGE_KOTLIN for the real kotlinc, EXIGE_ANDROID for the real
-      # Gradle build, EXIGE_SWIFT for the real swiftc, and EXIGE_DOTNET for
-      # the real .NET SDK.
+      # Gradle build, EXIGE_SWIFT for the real swiftc, EXIGE_DOTNET for
+      # the real .NET SDK, and EXIGE_JAVA for the real JDK 21.
       - run: npm test
         env:
           EXIGE_DART: '1'
@@ -150,6 +158,7 @@ jobs:
           EXIGE_ANDROID: '1'
           EXIGE_SWIFT: '1'
           EXIGE_DOTNET: '1'
+          EXIGE_JAVA: '1'
       - run: npm run build
 
   # The SwiftUI labs of CC-MB004 run on a SwiftUI written by hand for the

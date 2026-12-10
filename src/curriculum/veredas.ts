@@ -2,6 +2,7 @@ import { MODULOS_DE_HTML } from './sintaxeHtml';
 import { MODULOS_DE_CSS } from './folhaDeEstilo';
 import { MODULOS_DE_JAVASCRIPT } from './javascript';
 import { MODULOS_DE_NODE } from './node';
+import { MODULOS_DE_CSHARP } from './csharp';
 import { MODULOS_DE_DART } from './dart';
 import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_KOTLIN } from './kotlin';
@@ -129,7 +130,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -170,14 +171,14 @@ export interface TopicoDeVereda {
    */
   exemploSaida?: string;
   /**
-   * Só para `'servidor'`: os pedidos que o cliente de testes manda ao exemplo,
+   * Só para `'servidor'` e `'aspnet'`: os pedidos que o cliente de testes manda ao exemplo,
    * um por linha — o método, o caminho e o corpo em JSON quando houver
    * (`POST /lanches {"nome":"Pipoca"}`). A transcrição do que volta mora em
    * `exemploSaida`, e `exemplosDeServidor.test.ts` a confere no simulado e no
    * Express de verdade.
    */
   exemploPedidos?: string[];
-  /** Só para `'python'`, `'dart'` e `'kotlin'`: as linhas que o `input()`, o `readLineSync()` ou o `readlnOrNull()` do exemplo vão ler. */
+  /** Só para `'python'`, `'dart'`, `'kotlin'` e `'csharp'`: as linhas que o `input()`, o `readLineSync()`, o `readlnOrNull()` ou o `Console.ReadLine()` do exemplo vão ler. */
   exemploEntrada?: string[];
   /** O engano que este tópico costuma produzir. Aparece em destaque. */
   atencao?: string;
@@ -2017,8 +2018,24 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_NODE,
   },
-  anunciada('CC-BE002', 'C#', 'Back-end',
-    'A linguagem da plataforma .NET, e o que se constrói com ela do lado do servidor.'),
+  {
+    id: 'cc-be002',
+    code: 'CC-BE002',
+    name: 'C#',
+    familia: 'Back-end',
+    description: 'A linguagem da plataforma .NET, e o que se constrói com ela do lado do servidor.',
+    /*
+      O requisito 1 pede duas: a CC004, porque o C# é comparado o tempo todo
+      com o Python que a pessoa já escreve — é dali que vem a diferença entre
+      tipagem estática e dinâmica —, e a CC005, porque o servidor do fim
+      guarda os dados num banco. A origem é a de Python, de onde a vereda
+      continua. O id é o que o cartão anunciado já tinha.
+    */
+    origem: 'CC004',
+    preRequisitos: ['cc004', 'cc005'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_CSHARP,
+  },
   anunciada('CC-BE003', 'Java', 'Back-end',
     'A linguagem que sustenta boa parte dos sistemas grandes que existem hoje.'),
   anunciada('CC-BE004', 'Pandas', 'Back-end',
