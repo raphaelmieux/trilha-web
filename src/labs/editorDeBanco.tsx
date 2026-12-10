@@ -319,7 +319,7 @@ export const CSS_DO_EDITOR_DE_BANCO = `
 .bd-velha { margin: 0 0 6px; font-size: 11.5px; color: #E0A458; }
 .bd-nota { margin: 4px 0; font-size: 12.5px; color: #B0B0B0; }
 .bd-grade-rolo { overflow-x: auto; }
-.bd-grade { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
+.bd-grade { border-collapse: collapse; font-size: 12px; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; }
 .bd-grade th { position: sticky; top: 0; background: #2D2D2D; color: #E0E0E0; text-align: left; font-weight: 600;
   padding: 4px 10px; border: 1px solid #3A3A3A; white-space: nowrap; }
 .bd-grade td { padding: 3px 10px; border: 1px solid #2E2E2E; color: #D4D4D4; white-space: nowrap; }
@@ -330,7 +330,7 @@ export const CSS_DO_EDITOR_DE_BANCO = `
 .bd-msg { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; padding: 4px 6px; border-left: 3px solid #4C9A5A; }
 .bd-msg-erro { border-left-color: #F48771; color: #F6B0A4; }
 .bd-msg-linha { color: #A8A8A8; }
-.bd-msg-sql { color: #D4D4D4; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
+.bd-msg-sql { color: #D4D4D4; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; }
 .bd-msg-texto { color: inherit; }
 .bd-status { flex: none; height: 24px; display: flex; align-items: center; gap: 16px; padding: 0 10px;
   background: #007ACC; color: #FFFFFF; font-size: 11.5px; overflow: hidden; white-space: nowrap; }

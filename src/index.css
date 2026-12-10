@@ -27,6 +27,41 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
+   CASCADIA CODE — a letra do código
+   ═══════════════════════════════════════════════════════════
+   Embutida para que todo mundo veja o mesmo código. Antes ela só existia em
+   quem tinha o Windows 11: lá `>=` virava ≥ e `!=` virava ≠, e no celular e no
+   Mac a pilha caía em outra letra, sem ligadura nenhuma. A lição da CC002 que
+   ensina a ler a ligadura seria mentira para metade da turma.
+
+   Os arquivos são os da versão oficial da Microsoft, sem nenhuma alteração. A
+   fonte tem "Cascadia Code" como nome reservado, e a OFL proíbe esse nome numa
+   versão modificada — recortar um subconjunto é modificar. Por isso o arquivo
+   inteiro, e não o recorte latino de 29 KB.
+
+   `swap`, e não o `block` do logotipo: código que aparece numa letra e troca
+   para outra um instante depois continua legível; código invisível por três
+   segundos é uma lição que não abre. Só regular e negrito, e o navegador só
+   baixa cada um quando alguma tela de código pede.
+
+   SIL Open Font License 1.1 — veja public/assets/fonts/OFL-CascadiaCode.txt.
+   ═══════════════════════════════════════════════════════════ */
+@font-face {
+  font-family: 'Cascadia Code';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/cascadia-code-400.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Cascadia Code';
+  font-style: normal;
+  font-weight: 700;
+  font-display: swap;
+  src: url('/assets/fonts/cascadia-code-700.woff2') format('woff2');
+}
+
+/* ═══════════════════════════════════════════════════════════
    COLOR SYSTEM — Single source of truth
    All colors are defined here as CSS custom properties.
    Use var(--color-*) everywhere — never hardcode hex values.
