@@ -6,9 +6,13 @@ import type { LabType } from '../types';
   O tipo de laboratório é a identidade dele — é por ele que a insígnia se
   chama `lab_<tipo>`, e é por ser de uma trilha só que o pin dele orbita um
   patch só na Faixa. O motor é outra coisa: a redação guiada monta o relatório
-  da AP034, o da AP041 e o da AP045, e o WebLab serve à AP034 e à AP044. Era o
-  mesmo tipo nas cinco lições, e por isso duas trilhas venciam o laboratório e
-  só uma insígnia existia para as duas.
+  da AP034, o da AP041 e o da AP045. Era o mesmo tipo nas três lições, e por
+  isso três trilhas venciam o laboratório e só uma insígnia existia para elas.
+
+  Os sites da AP044 ficam no motor do navegador da AP034 por outra razão: as
+  duas telas são diferentes — redes diferentes no mesmo navegador —, mas
+  gravam o mesmo evento, `web_lab_completed`. É o motor que deixa o evento
+  gravado sem a lição achar o tipo pela trilha, em `atividade.ts`.
 
   Separar as duas ideias deixa cada trilha com o seu tipo sem copiar tela
   nenhuma. Tipo sem entrada aqui é motor de si mesmo, que é o caso de quase

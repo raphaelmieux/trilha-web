@@ -908,7 +908,7 @@ mudam no papel tinham a conta e não estavam nela.
 
 **E as trilhas também.** Os laboratórios das trilhas em cartão — as ameaças e
 o pacto da AP034, o Filipenses, os cuidados com o computador, os sites da
-AP035 e da AP044 — já respondiam item por item na hora. Os que abrem na moldura, não:
+AP035 — já respondiam item por item na hora. Os que abrem na moldura, não:
 o correio da AP034 dizia "1 de 2 encontrados" sem dizer onde reler, os campos
 do banco da AP044 não diziam qual tinha o tipo errado, e a pesquisa e o
 diagrama da AP045 ficavam vermelhos sem conta nenhuma. Os quatro ganharam a
@@ -1700,12 +1700,63 @@ e conferidos contra as edições: um versículo com uma palavra trocada, com o
 nome da versão ao lado, ensinaria a confiar no que não confere. A evidência vai
 no evento `web_lab_completed`, no formato que o relatório já lia.
 
-O WebLab de cartões ficou com os sites educativos da AP044, que gravam o mesmo
-evento — por isso o motor dos dois continua um só em `motorDoLaboratorio.ts`, e
-a `LessonPage` escolhe a tela pelo tipo. A janela do navegador mora em
-`navegador.tsx`, sem estado e com cada gesto entrando pela presença do setter,
-e a pesquisa da AP045 passou a vesti-la: eram duas barras de navegador
-diferentes na mesma trilha.
+A janela do navegador mora em `navegador.tsx`, sem estado e com cada gesto
+entrando pela presença do setter, e a pesquisa da AP045 passou a vesti-la: eram
+duas barras de navegador diferentes na mesma trilha.
+
+**Os sites educativos da AP044 também são um navegador, e o WebLab saiu.** O
+laboratório do requisito 5.1 — acessar e descrever cinco sites educativos —
+abria o WebLab de cartões, e o WebLab era o da AP034: a Bíblia, a enquete de
+senha e os downloads, que são o requisito 6 de outra trilha. A lição dizia
+"você vai abrir os cinco e escrever a descrição", e a tela pedia outra coisa.
+Nada estourava; a pessoa só fazia o laboratório errado.
+
+Hoje `SitesEducativosLab` abre o mesmo navegador sobre outra rede
+(`navegacaoDaAp044.ts`): o Buscador e dez sites. Sete ensinam; três falam de
+escola, de estudo ou de jogo e não ensinam — um faz o trabalho no lugar de quem
+estuda, um vende material escolar, um é só para jogar —, e dois deles vêm como
+**Patrocinado**, em cima de tudo, nas mesmas pesquisas. "Não os cinco primeiros
+que aparecerem" só se aprende onde os primeiros que aparecem não servem. A
+teoria ganhou a frase que decide: educativo é o site que **ensina**, e falar de
+escola não basta.
+
+A descrição mora num caderno ao lado do navegador, pela decisão da pesquisa da
+AP045: o navegador não tem onde guardar o que a pessoa pensou. Cada ficha
+responde às três perguntas da teoria — assunto, para quem, o que dá para fazer
+— em `CampoComOrtografia`, e vale quando dá para conferir sem ler pensamento:
+
+- **a primeira página foi aberta**, a do caminho "/", como na AP034;
+- **cada pergunta tem resposta**, com um mínimo de palavras por pergunta — o
+  assunto pode ser uma palavra; "para quem" e "o que dá para fazer" não cabem
+  numa;
+- **não copia o site**: oito palavras seguidas do texto dele são frase, e não
+  termo;
+- **o assunto não é o nome do site**, e **dois sites não têm a mesma ficha**.
+
+Anotar o site que não ensina **é possível**, e a tarefa fica vermelha com ele
+no caderno: impedir o Anotar ali diria qual é qual. A tarefa diz quanto
+confere — "4 de 5 descritos — 1 anotado não ensina" — e a dica, a pedido,
+pergunta pelo que decide ("o site ensina ou vende?").
+
+O que é do programa saiu antes de a segunda rede existir, pela decisão de
+`word.tsx`: a busca e o que a barra entende do que se digita em
+`redeDoNavegador.ts`, as abas e os atalhos em `abasDoNavegador.ts`, e o
+Buscador, o histórico e as páginas de erro em `paginasDoNavegador.tsx`. Os
+sites de cada rede ficam no laboratório dela. A pesquisa da AP045 veste a mesma
+janela e ainda desenha os resultados à sua maneira.
+
+As duas telas gravam o mesmo evento, `web_lab_completed`, com a lição — e por
+isso `motorDoLaboratorio.ts` continua dizendo que os sites da AP044 são do
+motor do navegador: é por ele que um evento gravado sem a lição acha o tipo
+pela trilha.
+
+**E a evidência do relatório passou a ser por trilha.** O relatório lia só o
+último `web_lab_completed` e o aplicava pelo **número** do item: os três sites
+da AP034 apareciam escritos no requisito 6.1 da AP044, que é o banco de dados,
+e quem fechasse a AP044 depois da AP034 perdia a Bíblia do relatório. Hoje
+`evidenciaPorTrilha` guarda a conclusão mais nova de cada trilha, e cada
+requisito se casa pelo código inteiro (`AP034-6.1`, `AP044-5.1`). O PDF da
+ficha de pesquisa saiu junto com o WebLab: só ele o gerava.
 
 **No CSS, o quadro do resultado precisa de uma página, e ela é escrita à mão.**
 Folha de estilo posta dentro do `<body>` é só texto: o quadro mostrava a regra
@@ -7907,6 +7958,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/MailLab.test.tsx` | correio da AP034 em que denunciar tudo fecha a tarefa dos golpes, ou sem a dica da mensagem julgada errado |
 | `src/labs/navegacaoDaAp034.test.ts` | pesquisa na barra valendo por endereço digitado, página de dentro valendo por primeira página, operador que não muda o resultado, ou dica que diz a resposta |
 | `src/labs/NavegadorLab.test.tsx` | navegador da AP034 impossível de vencer pelos gestos, janela de salvar que não diz o Tipo, ou programa salvo que abre |
+| `src/labs/navegacaoDaAp044.test.ts` | site que não ensina valendo no caderno, ficha que copia o site ou repete o nome dele, ficha sem a primeira página aberta, ou anúncio que não vem em cima |
+| `src/labs/SitesEducativosLab.test.tsx` | sites educativos da AP044 impossíveis de vencer pelo Buscador e pelo caderno, ou caderno que não volta depois de recarregar |
+| `src/lib/reportNarrative.test.ts` | evidência de um navegador escrita no requisito de mesmo número de outra trilha |
 | `src/components/LaboratorioEmTelaCheia.test.tsx` | dica que abre sozinha, que vem mais de uma por pedido, ou a do item seguinte aparecendo quando o anterior é consertado |
 | `src/labs/gerenciadorDeSenhas.test.tsx` | medidor que diz a força só pela cor, ou senha que abre à mostra no cofre |
 | `src/labs/paginaDaConta.test.tsx` | método de duas etapas sem o lado que ele não cobre, ou escopo cru na tela |

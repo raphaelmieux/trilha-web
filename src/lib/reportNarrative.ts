@@ -38,6 +38,26 @@ export interface LabEvidence {
   bibleSite?: string;
 }
 
+/**
+ * A evidência mais recente de cada trilha, dos eventos `web_lab_completed`
+ * em ordem do mais novo para o mais antigo.
+ *
+ * O navegador da AP034 e os sites da AP044 gravam o mesmo evento, e o
+ * relatório lia só o último: quem fechasse a AP044 depois da AP034 via os
+ * sites educativos escritos no requisito dos três sites da AP034, e a Bíblia
+ * sumia. A trilha vem gravada no próprio evento.
+ */
+export function evidenciaPorTrilha(eventos: unknown[]): Record<string, LabEvidence> {
+  const porTrilha: Record<string, LabEvidence> = {};
+  for (const e of eventos) {
+    if (!e || typeof e !== 'object') continue;
+    const trilha = (e as { specialtyCode?: unknown }).specialtyCode;
+    if (typeof trilha !== 'string' || porTrilha[trilha]) continue;
+    porTrilha[trilha] = e as LabEvidence;
+  }
+  return porTrilha;
+}
+
 export interface SpecialtyNarrative {
   code: string;
   name: string;
@@ -99,11 +119,20 @@ function plural(n: number, one: string, many: string): string {
  * claiming evidence that was never captured would be worse than citing the
  * curriculum.
  */
+/*
+  Os requisitos que a evidência de um laboratório comprova, pelo código
+  inteiro. Era pelo número do item, e o número se repete entre trilhas: a
+  visita aos três sites da AP034 aparecia escrita no requisito 6.1 da AP044,
+  que é o banco de dados.
+*/
+const REQUISITOS_DAS_VISITAS = ['AP034-6.1', 'AP044-5.1'];
+const REQUISITOS_DOS_TEXTOS = ['AP034-6.2'];
+
 function describeRequirement(code: string, description: string, evidence: LabEvidence): string {
   const item = code.split('-')[1] ?? code;
   const lead = `Requisito ${item} — ${toClause(description)}`;
 
-  if (item === '6.1' && evidence.visits?.length) {
+  if (REQUISITOS_DAS_VISITAS.includes(code) && evidence.visits?.length) {
     const listed = evidence.visits
       .filter(v => v.url.trim())
       .map(v => `${v.url} (${v.note})`);
@@ -112,7 +141,7 @@ function describeRequirement(code: string, description: string, evidence: LabEvi
     }
   }
 
-  if (item === '6.2' && evidence.passages?.length) {
+  if (REQUISITOS_DOS_TEXTOS.includes(code) && evidence.passages?.length) {
     const listed = evidence.passages
       .filter(p => p.reference.trim() && p.version.trim())
       .map(p => `${p.reference} na versão ${p.version}`);

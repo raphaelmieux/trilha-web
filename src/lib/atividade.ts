@@ -185,7 +185,7 @@ export function laboratorioDoEvento(e: EventoDeAtividade): LabType | undefined {
   /*
     Sem a lição, a trilha desempata — porque um mesmo motor serve a mais de uma
     trilha, cada uma com o seu tipo. O evento diz o motor (`web_lab_completed`
-    é o WebLab); a lição da trilha com aquele motor diz o tipo. Sem isso, a
+    é o do navegador); a lição da trilha com aquele motor diz o tipo. Sem isso, a
     visita aos sites da AP044 gravada sem a lição contaria como o laboratório
     de navegação da AP034.
   */

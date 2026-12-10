@@ -6,7 +6,7 @@ import { CSS_DA_NUVEM } from './nuvem';
 import { CSS_DO_CORREIO } from './correio';
 import { CAMADA_DA_PLATAFORMA } from './camadas';
 import { CSS_DA_JANELA_DO_NAVEGADOR } from './navegador';
-import { CSS_DAS_PAGINAS } from './NavegadorLab';
+import { CSS_DAS_PAGINAS } from './paginasDoNavegador';
 
 /*
   O menu de contexto fica acima da plataforma.

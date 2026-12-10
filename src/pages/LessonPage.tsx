@@ -22,7 +22,7 @@ import QuestionRenderer from '../components/questions/QuestionRenderer';
 import RedacaoGuiadaLab from '../labs/RedacaoGuiadaLab';
 import PactBuilderLab from '../labs/PactBuilderLab';
 import ThreatLab from '../labs/ThreatLab';
-import WebLab from '../labs/WebLab';
+import SitesEducativosLab from '../labs/SitesEducativosLab';
 import NavegadorLab from '../labs/NavegadorLab';
 import MailLab from '../labs/MailLab';
 import FilipensesLab from '../labs/FilipensesLab';
@@ -136,14 +136,14 @@ export default function LessonPage() {
           <span className="font-medium" style={{ color: 'var(--color-text)' }}>{lesson.title}</span>
         </div>
         {/* O motor, e não o tipo, escolhe a tela: três tipos de laboratório
-            usam a redação guiada. O de navegação da AP034 virou um navegador,
-            e o WebLab ficou com os sites educativos da AP044, que gravam o
-            mesmo evento — por isso o motor dos dois continua um só. */}
+            usam a redação guiada. A navegação da AP034 e os sites educativos
+            da AP044 abrem o mesmo navegador sobre redes diferentes, e cada uma
+            tem a sua tela. */}
         {motorDoLaboratorio(lesson.labType) === 'redacao_guiada' && <RedacaoGuiadaLab {...labProps} />}
         {lesson.labType === 'pact_builder' && <PactBuilderLab {...labProps} />}
         {lesson.labType === 'threat_lab' && <ThreatLab {...labProps} />}
         {lesson.labType === 'web_lab' && <NavegadorLab {...labProps} />}
-        {lesson.labType === 'sites_educativos' && <WebLab {...labProps} />}
+        {lesson.labType === 'sites_educativos' && <SitesEducativosLab {...labProps} />}
         {lesson.labType === 'mail_lab' && <MailLab {...labProps} />}
         {lesson.labType === 'filipenses' && <FilipensesLab {...labProps} />}
         {lesson.labType === 'code_lab' && <CodeLab {...labProps} variant="elementos" />}
