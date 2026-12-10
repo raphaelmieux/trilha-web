@@ -7749,6 +7749,86 @@ A `NullPointerException` diz de onde veio o nulo, como o Java 21 diz — e o
 nome da variável só aparece com `-g`, que é o padrão do Maven; sem ele,
 `<local1>`. A conferência compila com `-g` por isso.
 
+**O Maven da CC-BE003 é o 3.9.11, e o que se confere é a saída inteira.** O
+requisito 5 pede demonstrar um gerenciador de dependências e uma ferramenta
+de build, e o que se demonstra é o terminal: o cabeçalho do projeto, cada
+plugin na ordem do ciclo de vida, o `BUILD SUCCESS` e, quando falha, o bloco
+de `[ERROR]` com o `-> [Help 1]`. `mavenSimulado.ts` faz isso por cima do
+compilador e do `java` do simulador, e `mavenSimulado.test.ts` roda as
+mesmas sequências de comandos no Maven de verdade (`EXIGE_MAVEN`; fora do
+CI, `MAVEN_LOCAL`) e compara linha por linha, sem as linhas de download e
+de tempo dos dois lados. O `ci.yml` baixa exatamente o 3.9.11: cada
+`--- compiler:3.13.0:compile` nomeia a versão de plugin que ele liga, e o
+Maven da imagem do runner muda sem aviso. O `exec-maven-plugin` não vem com
+o Maven — sem versão no `pom.xml` o prefixo busca a última publicada —, e
+por isso as lições e os casos a fixam.
+
+Cinco coisas erram calado se escritas do jeito óbvio:
+
+- **as mensagens do `javac` dentro do Maven têm os nomes inteiros.** O
+  plugin chama o compilador pela API `javax.tools`, que devolve a mensagem
+  sem o acabamento da linha de comando: `java.lang.String cannot be converted
+  to int`, `location: class clube.App`. `comNomesQualificados`, em
+  `javaTipos.ts`, liga isso só durante a compilação que o Maven faz — o
+  `javac` do terminal continua encurtando;
+- **o `target` guarda o que foi compilado, e não o que está escrito.** Mudar
+  o código e rodar `exec:java` sem compilar roda a versão de antes, e é por
+  esse retrato que o plugin diz "Nothing to compile" ou "Recompiling the
+  module because of changed source code". Depois de uma compilação que
+  falha, o `target/classes` fica vazio, e o `exec:java` não acha a classe;
+- **o computador já usou o Maven uma vez.** Os plugins estão no repositório
+  local, e o que se baixa na frente de quem estuda é só a dependência do
+  projeto, na primeira vez que o `pom.xml` a pede. As dezenas de downloads de
+  plugin de um computador zerado ensinariam que o Maven é uma cachoeira de
+  linhas, e não que ele busca o que o projeto declara;
+- **o lançador do `java` fala português num computador em pt-BR**, e a
+  exceção que escapa do `main`, não: "Erro: Não foi possível localizar nem
+  carregar a classe principal", "nenhum atributo de manifesto principal em
+  target/clube-1.0.jar", mas `Exception in thread "main"`. "Unable to access
+  jarfile" vem do código em C do lançador e continua em inglês;
+- **o erro de XML do `pom.xml` é o do MXParser**, com a descrição de posição
+  dele — o trecho volta até o `<` mais de dez caracteres antes do começo do
+  texto, e nunca mais de 65. A etiqueta fechada com outro nome é
+  "Non-parseable", e o arquivo que termina com etiqueta aberta é
+  "Non-readable", sem linha nem coluna.
+
+O que o simulador não faz — site, deploy, testes em Java, plugin que não
+seja `exec:java` ou `dependency:tree`, `pom.xml` sem
+`<maven.compiler.release>21</maven.compiler.release>` — sai como limite dele,
+`[simulador]`, em português. Sem a versão, o Maven compila como Java 8, e o
+simulador só conhece o 21.
+
+**O driver existe por causa do `pom.xml`.** `java.sql` está sempre na
+biblioteca; `org.sqlite` só quando a dependência está no classpath — pelo
+`pom.xml`, ou pelo jar do repositório local no `-cp` do `java`. Sem ela,
+`import org.sqlite...` é `package org.sqlite does not exist` e o
+`DriverManager` responde "No suitable driver found for jdbc:sqlite:clube.db".
+É a lição do gerenciador de dependências inteira, e ela acontece de verdade.
+O analisador passou a conferir os `import` por isso: antes, o pacote que não
+existe só falhava no uso, e quem importava sem usar compilava.
+
+**O JDBC é o sqlite-jdbc 3.47.1.0 por cima do sql.js, e as esquisitices
+ficam.** `javaJdbc.ts` guarda e consulta no mesmo SQLite das CC-BE001 e
+CC-BE002, e as conversões do `ResultSet` passam por ele: `getString` de um
+real é o `CAST` que o SQLite faz (`7.0`, `1.0e+20`), e não uma conta em
+TypeScript. As mensagens são as do driver, com o nome e a frase do
+`SQLiteErrorCode` em volta da do SQLite —
+`[SQLITE_CONSTRAINT_UNIQUE] A UNIQUE constraint failed (UNIQUE constraint
+failed: membro.nome)` —, e o `UNIQUE` sobre a chave primária é
+`SQLITE_CONSTRAINT_PRIMARYKEY`, decidido pela `PRAGMA table_info`. E o que o
+driver faz de estranho, o simulador faz: ler antes do `next()` devolve a
+primeira linha, ler depois do fim devolve nulo, executar de novo o mesmo
+comando reaproveita o mesmo `ResultSet`, o `Statement` fechado continua
+executando, `executeQuery` de um `INSERT` insere e só depois reclama, e a
+chave estrangeira só vale com `PRAGMA foreign_keys = ON`. `javaJdbc.test.ts`
+confere tudo isso contra o driver de verdade.
+
+Duas conexões para o mesmo arquivo dividem o mesmo banco, porque é assim o
+primeiro DAO de todo mundo, com uma conexão por método. O banco volta para
+os bytes do projeto quando a última conexão fecha e no fim do programa, e o
+que estava numa transação sem `commit` volta atrás, como volta quando o
+processo termina.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8394,6 +8474,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeServidor.test.tsx` | lição da CC-BE001 impossível de vencer pela tela, ou resposta que muda sem o servidor subir de novo |
 | `src/curriculum/exemplosDeServidor.test.ts` | exemplo de servidor da teoria cuja troca não é a que a lição mostra, ou que o Express de verdade responde diferente |
 | `src/labs/javaSimulado.test.ts` | simulador de Java escrevendo erro do `javac`, saída, exceção ou código de saída diferente do JDK 21 em pt-BR |
+| `src/labs/mavenSimulado.test.ts` | Maven simulado escrevendo outro cabeçalho, outra frase de compilação incremental, outro bloco de erro ou outra saída do `exec:java` que o Maven 3.9.11 de verdade |
+| `src/labs/mavenSimulado.test.ts` | código mudado sem compilar rodando a versão nova, ou o driver aparecendo sem a dependência no `pom.xml` |
+| `src/labs/javaJdbc.test.ts` | JDBC simulado com outra mensagem, outra conversão do `ResultSet` ou outra esquisitice que o sqlite-jdbc 3.47.1.0 de verdade, ou banco que não sobrevive à execução seguinte |
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
 | `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
 | `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |

@@ -1,0 +1,791 @@
+import { compilarJava, rodarCompilado, acharPrincipal, classeNaoEncontrada, type Classpath, type Compilacao } from './javaSimulado';
+import { linhaEColuna } from './javaLexico';
+import { comNomesQualificados } from './javaTipos';
+import type { MotorSqlJs } from './sqliteNoNode';
+import type { Executor } from './javaExecucao';
+import type { Obj } from './javaValores';
+
+/**
+ * O Maven 3.9.11 da CC-BE003, com o compilador e o `java` do simulador por
+ * baixo.
+ *
+ * ── O que se confere é a saída inteira ───────────────────────────────────
+ * O requisito 5 pede demonstrar um gerenciador de dependências e uma
+ * ferramenta de build, e o que se demonstra é o que o terminal mostra: o
+ * cabeçalho do projeto, cada plugin que roda na ordem do ciclo de vida, o
+ * `BUILD SUCCESS` e, quando falha, o bloco de `[ERROR]` com o `-> [Help 1]`.
+ * `mavenSimulado.test.ts` roda os mesmos comandos no Maven de verdade e
+ * compara linha por linha — tirando as de download, que dependem do que o
+ * computador já baixou, e as de tempo.
+ *
+ * ── O computador já usou o Maven uma vez ─────────────────────────────────
+ * Os plugins do Maven estão no repositório local, e o que se baixa na frente
+ * de quem estuda é só a dependência do projeto: o sqlite-jdbc, na primeira
+ * vez que o `pom.xml` o pede. Os dezenas de downloads de plugin de um
+ * computador zerado ensinariam que o Maven é uma cachoeira de linhas, e não
+ * que ele busca o que o projeto declara.
+ *
+ * ── O `target` guarda o que foi compilado, e não o que está escrito ──────
+ * É a diferença que o terminal mostra: mudar o código e rodar `exec:java`
+ * sem compilar roda a versão de antes. O estado do `target` é o retrato dos
+ * fontes do último `compile` que deu certo, e é por ele que o plugin diz
+ * "Nothing to compile" ou "Recompiling the module because of changed source
+ * code" — as mesmas três frases do maven-compiler-plugin 3.13.0. Depois de
+ * uma compilação que falha o `target/classes` fica vazio, como fica de
+ * verdade, e o `exec:java` não acha a classe.
+ *
+ * ── O driver existe por causa do `pom.xml` ───────────────────────────────
+ * Sem a dependência, `import org.sqlite...` é pacote que não existe e o
+ * `DriverManager` não acha driver para `jdbc:sqlite:`. O mesmo programa
+ * rodado com `java -cp target/classes` também não acha — e com o jar do
+ * repositório local no `-cp`, acha. É a lição do gerenciador de dependências
+ * inteira, e ela acontece de verdade aqui.
+ */
+
+export const RAIZ_DO_PROJETO_JAVA = '/home/desbravador/clube';
+export const REPOSITORIO_LOCAL = '/home/desbravador/.m2/repository';
+const CENTRAL = 'https://repo.maven.apache.org/maven2';
+const LINHA = '------------------------------------------------------------------------';
+const LINHA_CURTA = '-------------------------------------------------------------';
+
+/** O que o sqlite-jdbc publicou na Central, para o erro da versão que não existe ser o de verdade. */
+const VERSOES_DO_SQLITE_JDBC = '3.5.7 3.5.8 3.5.9 3.5.9-universal 3.6.0 3.6.2 3.6.3 3.6.4 3.6.6.2 3.6.6 3.6.7 3.6.10 3.6.11 3.6.13 3.6.14.1 3.6.14.2 3.6.15 3.6.16 3.6.17.1 3.6.17 3.6.20 3.7.2 3.7.15-M1 3.8.5-pre1 3.8.6 3.8.7 3.8.9.1 3.8.9 3.8.10.1 3.8.10.2 3.8.11.1 3.8.11.2 3.8.11 3.14.2.1 3.14.2 3.15.0 3.15.1 3.16.1 3.18.0 3.19.3 3.20.0 3.20.1 3.21.0.1 3.21.0 3.23.1 3.25.2 3.27.2.1 3.27.2 3.28.0 3.30.1 3.31.1 3.32.3.1 3.32.3.2 3.32.3.3 3.32.3 3.34.0 3.35.0.1 3.35.0 3.36.0.1 3.36.0.2 3.36.0.3 3.36.0 3.39.2.0 3.39.2.1 3.39.3.0 3.39.4.0 3.39.4.1 3.40.0.0 3.40.1.0 3.41.0.0 3.41.0.1 3.41.2.0 3.41.2.1 3.41.2.2 3.42.0.0 3.42.0.1 3.43.0.0 3.43.2.0 3.43.2.1 3.43.2.2 3.44.0.0 3.44.1.0 3.45.0.0 3.45.1.0 3.45.2.0 3.45.3.0 3.46.0.0 3.46.0.1 3.46.1.0 3.46.1.1 3.46.1.2 3.46.1.3 3.47.0.0 3.47.1.0 3.47.2.0 3.48.0.0 3.49.0.0 3.49.1.0 3.50.1.0 3.50.2.0 3.50.3.0 3.51.0.0 3.51.1.0 3.51.1.1 3.51.2.0 3.51.3.0 3.53.0.0 3.53.1.0 3.53.2.0 3.53.2.1 3.53.4.0 3.54.1.0 3.55.0.0'.split(' ');
+export const VERSAO_DO_SQLITE_JDBC = '3.47.1.0';
+
+/* Os plugins que o Maven 3.9.11 liga ao ciclo de vida de um jar, com as versões dele. */
+const PLUGINS: Record<string, { grupo: string; artefato: string; versao: string }> = {
+  clean: { grupo: 'org.apache.maven.plugins', artefato: 'maven-clean-plugin', versao: '3.2.0' },
+  resources: { grupo: 'org.apache.maven.plugins', artefato: 'maven-resources-plugin', versao: '3.3.1' },
+  compiler: { grupo: 'org.apache.maven.plugins', artefato: 'maven-compiler-plugin', versao: '3.13.0' },
+  surefire: { grupo: 'org.apache.maven.plugins', artefato: 'maven-surefire-plugin', versao: '3.2.5' },
+  jar: { grupo: 'org.apache.maven.plugins', artefato: 'maven-jar-plugin', versao: '3.4.1' },
+  install: { grupo: 'org.apache.maven.plugins', artefato: 'maven-install-plugin', versao: '3.1.2' },
+  dependency: { grupo: 'org.apache.maven.plugins', artefato: 'maven-dependency-plugin', versao: '3.7.0' },
+  /* Sem versão no `pom.xml`, o prefixo leva à última publicada; as lições a fixam, e o teste também. */
+  exec: { grupo: 'org.codehaus.mojo', artefato: 'exec-maven-plugin', versao: '3.8.0' },
+};
+
+const FASES_PADRAO = ['validate', 'initialize', 'generate-sources', 'process-sources', 'generate-resources', 'process-resources', 'compile', 'process-classes', 'generate-test-sources', 'process-test-sources', 'generate-test-resources', 'process-test-resources', 'test-compile', 'process-test-classes', 'test', 'prepare-package', 'package', 'pre-integration-test', 'integration-test', 'post-integration-test', 'verify', 'install', 'deploy'];
+const FASES_LIMPEZA = ['pre-clean', 'clean', 'post-clean'];
+const FASES_SITE = ['pre-site', 'site', 'post-site', 'site-deploy'];
+const TODAS_AS_FASES = [...FASES_LIMPEZA, ...FASES_PADRAO, ...FASES_SITE];
+
+type Execucao = { plugin: string; objetivo: string; id: string };
+const LIGACOES: Record<string, Execucao> = {
+  clean: { plugin: 'clean', objetivo: 'clean', id: 'default-clean' },
+  'process-resources': { plugin: 'resources', objetivo: 'resources', id: 'default-resources' },
+  compile: { plugin: 'compiler', objetivo: 'compile', id: 'default-compile' },
+  'process-test-resources': { plugin: 'resources', objetivo: 'testResources', id: 'default-testResources' },
+  'test-compile': { plugin: 'compiler', objetivo: 'testCompile', id: 'default-testCompile' },
+  test: { plugin: 'surefire', objetivo: 'test', id: 'default-test' },
+  package: { plugin: 'jar', objetivo: 'jar', id: 'default-jar' },
+  install: { plugin: 'install', objetivo: 'install', id: 'default-install' },
+};
+
+/* ── O projeto ───────────────────────────────────────────────────────── */
+
+export interface Alvo {
+  /** Os fontes do último `compile` que deu certo, pelo caminho; nulo quando o `target/classes` está vazio. */
+  classes: Record<string, string> | null;
+  /** O classpath daquela compilação: o que o `exec:java` e o `java -cp` vão encontrar junto. */
+  jar: { classes: Record<string, string>; principal: string | null } | null;
+}
+
+export interface ProjetoMaven {
+  /** Os arquivos do projeto, pelo caminho a partir da raiz: `pom.xml`, `src/main/java/clube/App.java`. */
+  arquivos: Record<string, string>;
+  bancos: Record<string, Uint8Array>;
+  alvo: Alvo | null;
+  /** O que já está no repositório local, `grupo:artefato:versão`. */
+  baixados: string[];
+}
+
+export function projetoNovo(arquivos: Record<string, string>): ProjetoMaven {
+  return { arquivos, bancos: {}, alvo: null, baixados: [] };
+}
+
+export interface LinhaDoTerminal { k: 'out' | 'err'; t: string }
+
+export interface ResultadoDoTerminal {
+  terminal: LinhaDoTerminal[];
+  codigo: number;
+  projeto: ProjetoMaven;
+  /** O comando pediu o que o simulador não faz: a frase, em português. */
+  limite: string | null;
+  /** O programa passou do limite de passos. */
+  limiteDePassos?: boolean;
+}
+
+export interface OpcoesDoTerminal {
+  sqlite?: MotorSqlJs;
+  entrada?: string[];
+  limiteDePassos?: number;
+}
+
+/* ── O pom.xml ───────────────────────────────────────────────────────── */
+
+interface No {
+  nome: string;
+  filhos: No[];
+  texto: string;
+  /** A linha e a coluna logo depois da etiqueta de abertura, que é onde o XmlPull está quando o Maven a lê. */
+  linha: number;
+  coluna: number;
+}
+
+interface ErroDeXml { mensagem: string; linha: number; coluna: number; fimDoArquivo?: boolean }
+
+/**
+ * Lê o XML como o MXParser do Maven lê, com as duas mensagens de erro que se
+ * cometem editando um `pom.xml` à mão: a etiqueta fechada com outro nome e o
+ * arquivo que termina com etiqueta aberta. A descrição da posição — o
+ * "TEXT seen ...</dependency>\n  </dependencie>... @17:17" — é a conta do
+ * próprio MXParser: o trecho volta até o `<` mais de dez caracteres antes do
+ * começo do texto, e nunca mais de 65.
+ */
+function lerXml(fonte: string): { raiz: No | null; erro: ErroDeXml | null } {
+  let i = 0;
+  let linha = 1;
+  let coluna = 1;
+  const avancar = (n: number) => {
+    for (let k = 0; k < n; k++) {
+      if (fonte[i] === '\n') { linha++; coluna = 1; } else coluna++;
+      i++;
+    }
+  };
+  const pilha: No[] = [];
+  let raiz: No | null = null;
+  let inicioDoTexto = 0;
+  let tipo = 'START_DOCUMENT';
+  const trecho = (fim: number): string => {
+    let inicio = inicioDoTexto;
+    if (fim - inicio > 65) inicio = fim - 10;
+    let k = inicio + 1;
+    while (--k > 0) {
+      if (fim - k > 65) break;
+      if (fonte[k] === '<' && inicio - k > 10) break;
+    }
+    const frag = fonte.slice(k, fim);
+    return `${k > 0 ? '...' : ''}${frag.replace(/\n/g, '\\n').replace(/\r/g, '\\r').replace(/\t/g, '\\t')}`;
+  };
+  const posicao = (fim: number) => `(position: ${tipo} seen ${trecho(fim)}... @${linha}:${coluna})`;
+
+  while (i < fonte.length) {
+    if (fonte.startsWith('<!--', i)) {
+      const fim = fonte.indexOf('-->', i);
+      avancar((fim < 0 ? fonte.length : fim + 3) - i);
+      tipo = 'COMMENT';
+      continue;
+    }
+    if (fonte.startsWith('<?', i)) {
+      const fim = fonte.indexOf('?>', i);
+      avancar((fim < 0 ? fonte.length : fim + 2) - i);
+      continue;
+    }
+    if (fonte[i] === '<' && fonte[i + 1] === '/') {
+      const m = /^<\/([A-Za-z_][\w.:-]*)\s*>/.exec(fonte.slice(i));
+      const nome = m ? m[1] : '';
+      avancar(m ? m[0].length : 2);
+      const aberta = pilha[pilha.length - 1];
+      if (!aberta || aberta.nome !== nome) {
+        const de = aberta ? ` from line ${aberta.linha}` : '';
+        return { raiz, erro: { mensagem: `end tag name </${nome}> must match start tag name <${aberta?.nome ?? ''}>${de} ${posicao(i)}`, linha, coluna } };
+      }
+      pilha.pop();
+      tipo = 'END_TAG';
+      inicioDoTexto = i;
+      continue;
+    }
+    if (fonte[i] === '<') {
+      const m = /^<([A-Za-z_][\w.:-]*)((?:\s+[\w.:-]+\s*=\s*(?:"[^"]*"|'[^']*'))*)\s*(\/?)>/.exec(fonte.slice(i));
+      if (!m) {
+        avancar(1);
+        return { raiz, erro: { mensagem: `start tag not closed ${posicao(i)}`, linha, coluna } };
+      }
+      avancar(m[0].length);
+      const no: No = { nome: m[1], filhos: [], texto: '', linha, coluna };
+      if (pilha.length) pilha[pilha.length - 1].filhos.push(no);
+      else raiz ??= no;
+      if (!m[3]) pilha.push(no);
+      tipo = m[3] ? 'END_TAG' : 'START_TAG';
+      inicioDoTexto = i;
+      continue;
+    }
+    const prox = fonte.indexOf('<', i);
+    const fim = prox < 0 ? fonte.length : prox;
+    const t = fonte.slice(i, fim);
+    if (pilha.length) pilha[pilha.length - 1].texto += t;
+    /* O texto que o fim do arquivo interrompe não chega a ser evento: o MXParser para no meio dele. */
+    if (prox >= 0) {
+      inicioDoTexto = i;
+      tipo = 'TEXT';
+    }
+    avancar(fim - i);
+  }
+  if (pilha.length) {
+    const aberta = pilha[pilha.length - 1];
+    return { raiz, erro: { mensagem: `no more data available - expected end tag </${aberta.nome}> to close start tag <${aberta.nome}> from line ${aberta.linha}, parser stopped on ${tipo} seen ${trecho(fonte.length)}... @${linha}:${coluna}`, linha, coluna, fimDoArquivo: true } };
+  }
+  return { raiz, erro: null };
+}
+
+const filho = (n: No | undefined, nome: string) => n?.filhos.find(f => f.nome === nome);
+const valor = (n: No | undefined, nome: string) => {
+  const f = filho(n, nome);
+  return f ? f.texto.trim() : null;
+};
+
+interface Dependencia {
+  grupo: string | null;
+  artefato: string | null;
+  versao: string | null;
+  escopo: string;
+  no: No;
+}
+
+interface Modelo {
+  grupo: string;
+  artefato: string;
+  versao: string;
+  nome: string;
+  empacotamento: string;
+  propriedades: Record<string, string>;
+  dependencias: Dependencia[];
+  plugins: { grupo: string; artefato: string; versao: string | null; configuracao: No | undefined }[];
+}
+
+function lerModelo(raiz: No): Modelo {
+  const props: Record<string, string> = {};
+  for (const p of filho(raiz, 'properties')?.filhos ?? []) props[p.nome] = p.texto.trim();
+  const interpolar = (s: string | null) => s?.replace(/\$\{([^}]+)\}/g, (m, k: string) => props[k] ?? (k === 'project.version' ? valor(raiz, 'version') ?? m : m)) ?? null;
+  return {
+    grupo: valor(raiz, 'groupId') ?? '',
+    artefato: valor(raiz, 'artifactId') ?? '',
+    versao: valor(raiz, 'version') ?? '',
+    nome: valor(raiz, 'name') ?? valor(raiz, 'artifactId') ?? '',
+    empacotamento: valor(raiz, 'packaging') ?? 'jar',
+    propriedades: props,
+    dependencias: (filho(raiz, 'dependencies')?.filhos ?? []).filter(d => d.nome === 'dependency').map(d => ({
+      grupo: valor(d, 'groupId'),
+      artefato: valor(d, 'artifactId'),
+      versao: interpolar(valor(d, 'version')),
+      escopo: valor(d, 'scope') ?? 'compile',
+      no: d,
+    })),
+    plugins: (filho(filho(raiz, 'build'), 'plugins')?.filhos ?? []).filter(p => p.nome === 'plugin').map(p => ({
+      grupo: valor(p, 'groupId') ?? 'org.apache.maven.plugins',
+      artefato: valor(p, 'artifactId') ?? '',
+      versao: valor(p, 'version'),
+      configuracao: filho(p, 'configuration'),
+    })),
+  };
+}
+
+/* ── A saída ─────────────────────────────────────────────────────────── */
+
+class Saida {
+  terminal: LinhaDoTerminal[] = [];
+  constructor(public quieto: boolean) {}
+  escrever(k: 'out' | 'err', t: string) {
+    if (!t) return;
+    const ult = this.terminal[this.terminal.length - 1];
+    if (ult && ult.k === k) ult.t += t;
+    else this.terminal.push({ k, t });
+  }
+  info(t = '') { if (!this.quieto) this.escrever('out', `[INFO] ${t}\n`); }
+  aviso(t = '') { if (!this.quieto) this.escrever('out', `[WARNING] ${t}\n`); }
+  erro(t = '') { this.escrever('out', `[ERROR] ${t}\n`); }
+  cru(t: string) { if (!this.quieto) this.escrever('out', t.endsWith('\n') ? t : `${t}\n`); }
+}
+
+const centrar = (texto: string) => {
+  const esq = Math.floor((72 - texto.length) / 2);
+  return `${'-'.repeat(esq)}${texto}${'-'.repeat(72 - texto.length - esq)}`;
+};
+
+function rodape(s: Saida, ajudas: string[]) {
+  s.erro();
+  s.erro('To see the full stack trace of the errors, re-run Maven with the -e switch.');
+  s.erro('Re-run Maven using the -X switch to enable full debug logging.');
+  s.erro();
+  s.erro('For more information about the errors and possible solutions, please read the following articles:');
+  ajudas.forEach((a, i) => s.erro(`[Help ${i + 1}] http://cwiki.apache.org/confluence/display/MAVEN/${a}`));
+}
+
+function falhou(s: Saida) {
+  s.info(LINHA);
+  s.info('BUILD FAILURE');
+  s.info(LINHA);
+  s.info(LINHA);
+}
+
+function deuCerto(s: Saida) {
+  s.info(LINHA);
+  s.info('BUILD SUCCESS');
+  s.info(LINHA);
+  s.info(LINHA);
+}
+
+const FRASE_DAS_FASES = `Available lifecycle phases are: ${TODAS_AS_FASES.join(', ')}.`;
+const FORMATO_DO_OBJETIVO = 'You must specify a valid lifecycle phase or a goal in the format <plugin-prefix>:<goal> or <plugin-group-id>:<plugin-artifact-id>[:<plugin-version>]:<goal>.';
+
+/* ── O comando ───────────────────────────────────────────────────────── */
+
+interface Argumentos {
+  objetivos: string[];
+  quieto: boolean;
+  versao: boolean;
+  propriedades: Record<string, string>;
+  desconhecido: string | null;
+}
+
+function lerArgumentos(args: string[]): Argumentos {
+  const a: Argumentos = { objetivos: [], quieto: false, versao: false, propriedades: {}, desconhecido: null };
+  for (let i = 0; i < args.length; i++) {
+    const x = args[i];
+    if (x === '-q' || x === '--quiet') a.quieto = true;
+    else if (x === '-B' || x === '--batch-mode' || x === '--no-transfer-progress' || x === '-ntp') { /* sem efeito aqui */ }
+    else if (x === '-v' || x === '--version') a.versao = true;
+    else if (x.startsWith('-D')) {
+      const par = x.length > 2 ? x.slice(2) : args[++i] ?? '';
+      const igual = par.indexOf('=');
+      if (igual < 0) a.propriedades[par] = 'true';
+      else a.propriedades[par.slice(0, igual)] = par.slice(igual + 1);
+    } else if (x.startsWith('-')) a.desconhecido ??= x;
+    else a.objetivos.push(x);
+  }
+  return a;
+}
+
+const limite = (projeto: ProjetoMaven, s: Saida, frase: string): ResultadoDoTerminal => {
+  s.escrever('err', `[simulador] ${frase}\n`);
+  return { terminal: s.terminal, codigo: 1, projeto, limite: frase };
+};
+
+/** `mvn` com os argumentos que vieram depois dele. */
+export function rodarMaven(projetoDeAntes: ProjetoMaven, args: string[], opcoes: OpcoesDoTerminal = {}): ResultadoDoTerminal {
+  const projeto: ProjetoMaven = { ...projetoDeAntes, arquivos: { ...projetoDeAntes.arquivos }, bancos: { ...projetoDeAntes.bancos }, baixados: [...projetoDeAntes.baixados] };
+  const a = lerArgumentos(args);
+  const s = new Saida(a.quieto);
+  if (a.desconhecido) return limite(projeto, s, `O simulador não conhece a opção ${a.desconhecido} do Maven. As que ele entende são -q, -B, -v e -D.`);
+  if (a.versao) {
+    s.escrever('out', 'Apache Maven 3.9.11 (3e54c93a704957b63ee3494413a2b544fd3d825b)\nMaven home: /opt/maven\nJava version: 21.0.9, vendor: Eclipse Adoptium, runtime: /usr/lib/jvm/temurin-21-jdk-amd64\nDefault locale: pt_BR, platform encoding: UTF-8\nOS name: "linux", version: "6.8.0", arch: "amd64", family: "unix"\n');
+    return { terminal: s.terminal, codigo: 0, projeto, limite: null };
+  }
+
+  s.info('Scanning for projects...');
+  if (!('pom.xml' in projeto.arquivos)) {
+    falhou(s);
+    s.erro(`The goal you specified requires a project to execute but there is no POM in this directory (${RAIZ_DO_PROJETO_JAVA}). Please verify you invoked Maven from the correct directory. -> [Help 1]`);
+    rodape(s, ['MissingProjectException']);
+    return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+  }
+  const pom = projeto.arquivos['pom.xml'];
+  const { raiz, erro } = lerXml(pom);
+  if (erro || !raiz) {
+    /* O XML que termina no meio é "Non-readable", sem linha nem coluna; o que fecha a etiqueta errada é "Non-parseable". */
+    const fimDoArquivo = !!erro?.fimDoArquivo;
+    const base = erro ? `${fimDoArquivo ? 'Non-readable' : 'Non-parseable'} POM ${RAIZ_DO_PROJETO_JAVA}/pom.xml: ${erro.mensagem}` : `Non-readable POM ${RAIZ_DO_PROJETO_JAVA}/pom.xml: input contained no data`;
+    const msg = fimDoArquivo || !erro ? base : `${base}  @ line ${erro.linha}, column ${erro.coluna}`;
+    s.erro('[ERROR] Some problems were encountered while processing the POMs:');
+    s.escrever('out', `[FATAL] ${msg}${fimDoArquivo || !erro ? ' @ ' : ''}\n @ \n`);
+    s.erro('The build could not read 1 project -> [Help 1]');
+    s.erro('  ');
+    s.erro(`  The project  (${RAIZ_DO_PROJETO_JAVA}/pom.xml) has 1 error`);
+    s.erro(fimDoArquivo || !erro ? `    ${msg}` : `    ${msg} -> [Help 2]`);
+    rodape(s, fimDoArquivo || !erro ? ['ProjectBuildingException'] : ['ProjectBuildingException', 'ModelParseException']);
+    return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+  }
+  const m = lerModelo(raiz);
+  if (m.empacotamento !== 'jar') return limite(projeto, s, `O simulador só empacota projetos jar, e este pede ${m.empacotamento}.`);
+
+  /* Os problemas do modelo, na ordem em que o Maven os acha. */
+  const erros: string[] = [];
+  for (const d of m.dependencias) {
+    const id = `${d.grupo}:${d.artefato}:jar`;
+    if (!d.versao) erros.push(`'dependencies.dependency.version' for ${id} is missing. @ line ${d.no.linha}, column ${d.no.coluna}`);
+  }
+  if (erros.length) {
+    s.erro('[ERROR] Some problems were encountered while processing the POMs:');
+    for (const e of erros) s.erro(e);
+    s.escrever('out', ' @ \n');
+    s.erro('The build could not read 1 project -> [Help 1]');
+    s.erro('  ');
+    s.erro(`  The project ${m.grupo}:${m.artefato}:${m.versao} (${RAIZ_DO_PROJETO_JAVA}/pom.xml) has ${erros.length} error${erros.length === 1 ? '' : 's'}`);
+    for (const e of erros) s.erro(`    ${e}`);
+    rodape(s, ['ProjectBuildingException']);
+    return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+  }
+  const avisos: string[] = [];
+  const vistas = new Map<string, Dependencia>();
+  const deps: Dependencia[] = [];
+  for (const d of m.dependencias) {
+    const id = `${d.grupo}:${d.artefato}:jar`;
+    const antes = vistas.get(id);
+    if (antes) {
+      const versoes = antes.versao === d.versao ? `duplicate declaration of version ${d.versao}` : `version ${antes.versao} vs ${d.versao}`;
+      avisos.push(`'dependencies.dependency.(groupId:artifactId:type:classifier)' must be unique: ${id} -> ${versoes} @ line ${d.no.linha}, column ${d.no.coluna}`);
+      continue;
+    }
+    vistas.set(id, d);
+    deps.push(d);
+  }
+  if (avisos.length) {
+    s.aviso();
+    s.aviso(`Some problems were encountered while building the effective model for ${m.grupo}:${m.artefato}:jar:${m.versao}`);
+    for (const x of avisos) s.aviso(x);
+    s.aviso();
+    s.aviso('It is highly recommended to fix these problems because they threaten the stability of your build.');
+    s.aviso();
+    s.aviso('For this reason, future Maven versions might no longer support building such malformed projects.');
+    s.aviso();
+  }
+
+  if (a.objetivos.length === 0) {
+    falhou(s);
+    s.erro(`No goals have been specified for this build. ${FORMATO_DO_OBJETIVO} ${FRASE_DAS_FASES} -> [Help 1]`);
+    rodape(s, ['NoGoalSpecifiedException']);
+    return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+  }
+
+  s.info();
+  s.info(centrar(`< ${m.grupo}:${m.artefato} >`));
+  s.info(`Building ${m.nome} ${m.versao}`);
+  s.info('  from pom.xml');
+  s.info(centrar(`[ ${m.empacotamento} ]`));
+
+  /* O plano: cada objetivo vira as execuções que ele dispara. */
+  const plano: Execucao[] = [];
+  for (const o of a.objetivos) {
+    if (o.includes(':')) {
+      const [prefixo, objetivo] = o.split(':');
+      if (prefixo === 'exec' && objetivo === 'java') plano.push({ plugin: 'exec', objetivo: 'java', id: 'default-cli' });
+      else if (prefixo === 'dependency' && objetivo === 'tree') plano.push({ plugin: 'dependency', objetivo: 'tree', id: 'default-cli' });
+      else return limite(projeto, s, `O simulador não roda ${o}. Os objetivos de plugin que ele conhece são exec:java e dependency:tree.`);
+      continue;
+    }
+    if (FASES_SITE.includes(o)) return limite(projeto, s, 'O simulador não gera o site do projeto.');
+    const ciclo = FASES_LIMPEZA.includes(o) ? FASES_LIMPEZA : FASES_PADRAO.includes(o) ? FASES_PADRAO : null;
+    if (!ciclo) {
+      falhou(s);
+      s.erro(`Unknown lifecycle phase "${o}". ${FORMATO_DO_OBJETIVO} ${FRASE_DAS_FASES} -> [Help 1]`);
+      rodape(s, ['LifecyclePhaseNotFoundException']);
+      return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+    }
+    if (o === 'deploy') return limite(projeto, s, 'O simulador não publica em repositório remoto: o deploy precisa de um servidor que o clube não tem.');
+    for (const f of ciclo.slice(0, ciclo.indexOf(o) + 1)) if (LIGACOES[f]) plano.push(LIGACOES[f]);
+  }
+
+  const versaoDoPlugin = (p: string) => m.plugins.find(x => x.artefato === PLUGINS[p].artefato)?.versao ?? PLUGINS[p].versao;
+  const java = m.propriedades['maven.compiler.release'] ?? (m.propriedades['maven.compiler.source'] === m.propriedades['maven.compiler.target'] ? m.propriedades['maven.compiler.source'] : undefined);
+  const semCodificacao = !m.propriedades['project.build.sourceEncoding'];
+  let resolvidas = false;
+
+  for (const ex of plano) {
+    const precisaDeDependencias = ex.plugin !== 'clean';
+    if (precisaDeDependencias && !resolvidas) {
+      const r = resolver(projeto, s, m, deps);
+      if (r) return r;
+      resolvidas = true;
+    }
+    if (ex.plugin === 'compiler' && ex.objetivo === 'compile' && java !== '21') {
+      return limite(projeto, s, 'As lições desta vereda compilam Java 21: ponha <maven.compiler.release>21</maven.compiler.release> nas <properties> do pom.xml. Sem ela, o Maven compila como Java 8, e o simulador só conhece o 21.');
+    }
+    s.info();
+    s.info(`--- ${ex.plugin}:${versaoDoPlugin(ex.plugin)}:${ex.objetivo} (${ex.id}) @ ${m.artefato} ---`);
+    const r = executar(ex, projeto, s, m, deps, a, opcoes, semCodificacao, versaoDoPlugin);
+    if (r) return r;
+  }
+  deuCerto(s);
+  return { terminal: s.terminal, codigo: 0, projeto, limite: null };
+}
+
+/** Baixa o que o `pom.xml` pede e ainda não está no repositório local. */
+function resolver(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[]): ResultadoDoTerminal | null {
+  for (const d of deps) {
+    const coord = `${d.grupo}:${d.artefato}:${d.versao}`;
+    const caminho = `${CENTRAL}/${d.grupo!.replace(/\./g, '/')}/${d.artefato}/${d.versao}/${d.artefato}-${d.versao}`;
+    const conhecido = d.grupo === 'org.xerial' && d.artefato === 'sqlite-jdbc';
+    const parecido = d.grupo === 'org.xerial' || /sqlite/i.test(d.artefato ?? '');
+    if (conhecido && d.versao === VERSAO_DO_SQLITE_JDBC) {
+      if (!projeto.baixados.includes(coord)) {
+        s.info(`Downloading from central: ${caminho}.pom`);
+        s.info(`Downloaded from central: ${caminho}.pom (19 kB at 512 kB/s)`);
+        s.info(`Downloading from central: ${caminho}.jar`);
+        s.info(`Downloaded from central: ${caminho}.jar (14 MB at 38 MB/s)`);
+        projeto.baixados.push(coord);
+      }
+      continue;
+    }
+    if (conhecido && VERSOES_DO_SQLITE_JDBC.includes(d.versao!)) {
+      return limite(projeto, s, `O repositório deste computador só tem o sqlite-jdbc ${VERSAO_DO_SQLITE_JDBC}, que é o das lições. A versão ${d.versao} existe na Central, mas o simulador não a imita.`);
+    }
+    if (!conhecido && !parecido) {
+      return limite(projeto, s, `O repositório deste computador só tem a dependência que a vereda usa, org.xerial:sqlite-jdbc:${VERSAO_DO_SQLITE_JDBC}. ${d.grupo}:${d.artefato} não se baixa aqui.`);
+    }
+    s.info(`Downloading from central: ${caminho}.pom`);
+    s.aviso(`The POM for ${d.grupo}:${d.artefato}:jar:${d.versao} is missing, no dependency information available`);
+    s.info(`Downloading from central: ${caminho}.jar`);
+    falhou(s);
+    s.erro(`Failed to execute goal on project ${m.artefato}: Could not resolve dependencies for project ${m.grupo}:${m.artefato}:jar:${m.versao}`);
+    s.erro(`dependency: ${d.grupo}:${d.artefato}:jar:${d.versao} (${d.escopo})`);
+    s.erro(`\tCould not find artifact ${d.grupo}:${d.artefato}:jar:${d.versao} in central (${CENTRAL})`);
+    s.erro('-> [Help 1]');
+    rodape(s, ['DependencyResolutionException']);
+    return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+  }
+  return null;
+}
+
+const temSqlite = (deps: Dependencia[], escopos: string[]) =>
+  deps.some(d => d.grupo === 'org.xerial' && d.artefato === 'sqlite-jdbc' && escopos.includes(d.escopo));
+
+function fontesDe(projeto: ProjetoMaven, pasta: string): Record<string, string> {
+  const r: Record<string, string> = {};
+  for (const [n, f] of Object.entries(projeto.arquivos)) if (n.startsWith(`${pasta}/`) && n.endsWith('.java')) r[n] = f;
+  return r;
+}
+
+const absoluto = (fontes: Record<string, string>) =>
+  Object.fromEntries(Object.entries(fontes).map(([n, f]) => [`${RAIZ_DO_PROJETO_JAVA}/${n}`, f]));
+
+function executar(
+  ex: Execucao, projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[], a: Argumentos,
+  opcoes: OpcoesDoTerminal, semCodificacao: boolean, versaoDoPlugin: (p: string) => string,
+): ResultadoDoTerminal | null {
+  switch (`${ex.plugin}:${ex.objetivo}`) {
+    case 'clean:clean':
+      if (projeto.alvo) s.info(`Deleting ${RAIZ_DO_PROJETO_JAVA}/target`);
+      projeto.alvo = null;
+      return null;
+    case 'resources:resources':
+    case 'resources:testResources': {
+      if (semCodificacao) s.aviso('Using platform encoding (UTF-8 actually) to copy filtered resources, i.e. build is platform dependent!');
+      const pasta = ex.objetivo === 'resources' ? 'src/main/resources' : 'src/test/resources';
+      const n = Object.keys(projeto.arquivos).filter(x => x.startsWith(`${pasta}/`)).length;
+      if (n) s.info(`Copying ${n} resource${n === 1 ? '' : 's'} from ${pasta} to target/${ex.objetivo === 'resources' ? 'classes' : 'test-classes'}`);
+      else s.info(`skip non existing resourceDirectory ${RAIZ_DO_PROJETO_JAVA}/${pasta}`);
+      projeto.alvo ??= { classes: null, jar: null };
+      return null;
+    }
+    case 'compiler:compile':
+      return compilar(projeto, s, m, deps, semCodificacao);
+    case 'compiler:testCompile':
+      if (Object.keys(fontesDe(projeto, 'src/test/java')).length) return limite(projeto, s, 'O simulador não roda testes automatizados em Java: as lições desta vereda não os usam.');
+      s.info('No sources to compile');
+      return null;
+    case 'surefire:test':
+      s.info('No tests to run.');
+      return null;
+    case 'jar:jar': {
+      const classes = projeto.alvo?.classes ?? {};
+      const principal = mainClassDoJar(m);
+      const jar = projeto.alvo?.jar;
+      const igual = jar && jar.principal === principal && JSON.stringify(jar.classes) === JSON.stringify(classes);
+      if (!igual) {
+        if (!Object.keys(classes).length) s.aviso('JAR will be empty - no content was marked for inclusion!');
+        s.info(`Building jar: ${RAIZ_DO_PROJETO_JAVA}/target/${m.artefato}-${m.versao}.jar`);
+        projeto.alvo = { classes: projeto.alvo?.classes ?? null, jar: { classes, principal } };
+      }
+      return null;
+    }
+    case 'install:install': {
+      const destino = `${REPOSITORIO_LOCAL}/${m.grupo.replace(/\./g, '/')}/${m.artefato}/${m.versao}/${m.artefato}-${m.versao}`;
+      s.info(`Installing ${RAIZ_DO_PROJETO_JAVA}/pom.xml to ${destino}.pom`);
+      s.info(`Installing ${RAIZ_DO_PROJETO_JAVA}/target/${m.artefato}-${m.versao}.jar to ${destino}.jar`);
+      return null;
+    }
+    case 'dependency:tree': {
+      s.info(`${m.grupo}:${m.artefato}:jar:${m.versao}`);
+      deps.forEach((d, i) => s.info(`${i === deps.length - 1 ? '\\-' : '+-'} ${d.grupo}:${d.artefato}:jar:${d.versao}:${d.escopo}`));
+      return null;
+    }
+    case 'exec:java':
+      return execJava(projeto, s, m, deps, a, opcoes, versaoDoPlugin('exec'));
+  }
+  return null;
+}
+
+function mainClassDoJar(m: Modelo): string | null {
+  const p = m.plugins.find(x => x.artefato === 'maven-jar-plugin');
+  const c = filho(filho(filho(p?.configuracao, 'archive'), 'manifest'), 'mainClass');
+  return c ? c.texto.trim() : null;
+}
+
+function compilar(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[], semCodificacao: boolean): ResultadoDoTerminal | null {
+  const fontes = fontesDe(projeto, 'src/main/java');
+  const nomes = Object.keys(fontes);
+  projeto.alvo ??= { classes: null, jar: null };
+  if (!nomes.length) {
+    s.info('No sources to compile');
+    return null;
+  }
+  const antes = projeto.alvo.classes;
+  if (antes) {
+    const mudou = nomes.some(n => antes[n] !== fontes[n]);
+    const sumiu = Object.keys(antes).some(n => !(n in fontes));
+    if (!mudou && !sumiu) {
+      s.info('Nothing to compile - all classes are up to date.');
+      return null;
+    }
+    s.info(mudou ? 'Recompiling the module because of changed source code.' : 'Recompiling the module because of added or removed source files.');
+  } else s.info('Recompiling the module because of changed source code.');
+  if (semCodificacao) s.aviso('File encoding has not been set, using platform encoding UTF-8, i.e. build is platform dependent!');
+  s.info(`Compiling ${nomes.length} source file${nomes.length === 1 ? '' : 's'} with javac [debug release 21] to target/classes`);
+  const c = comNomesQualificados(() => compilarJava(absoluto(fontes), { sqliteJdbc: temSqlite(deps, ['compile', 'provided']) }));
+  if (c.limite) return limite(projeto, s, c.limite);
+  if (c.ok) {
+    projeto.alvo.classes = fontes;
+    return null;
+  }
+  projeto.alvo.classes = null;
+  const linhas = c.problemas.map(p => {
+    const { linha, coluna } = linhaEColuna(absoluto(fontes)[p.arquivo] ?? '', p.pos);
+    const [cabeca, ...resto] = p.mensagem.split('\n');
+    return [`${p.arquivo}:[${linha},${coluna}] ${cabeca}`, ...resto];
+  });
+  if (c.analise?.simplificada) s.info('Some messages have been simplified; recompile with -Xdiags:verbose to get full output');
+  s.info(LINHA_CURTA);
+  s.erro('COMPILATION ERROR : ');
+  s.info(LINHA_CURTA);
+  for (const [cabeca, ...resto] of linhas) {
+    s.erro(cabeca);
+    for (const r of resto) s.cru(r);
+  }
+  s.info(linhas.length === 1 ? '1 error' : `${linhas.length} errors `);
+  s.info(LINHA_CURTA);
+  falhou(s);
+  s.erro(`Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project ${m.artefato}: Compilation failure${linhas.length > 1 ? ': Compilation failure: ' : ''}`);
+  for (const l of linhas) for (const x of l) s.erro(x);
+  s.erro('-> [Help 1]');
+  rodape(s, ['MojoFailureException']);
+  return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+}
+
+/** Separa os argumentos do `-Dexec.args` como o plugin separa: por espaço, com aspas juntando. */
+function argumentosDoPrograma(t: string | undefined): string[] {
+  if (!t) return [];
+  return [...t.matchAll(/"([^"]*)"|'([^']*)'|(\S+)/g)].map(x => x[1] ?? x[2] ?? x[3]);
+}
+
+function execJava(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[], a: Argumentos, opcoes: OpcoesDoTerminal, versao: string): ResultadoDoTerminal | null {
+  const plugin = m.plugins.find(x => x.artefato === 'exec-maven-plugin');
+  const principal = a.propriedades['exec.mainClass'] ?? valor(plugin?.configuracao, 'mainClass') ?? m.propriedades['exec.mainClass'];
+  const falha = (msg: string, ajuda = 'MojoExecutionException') => {
+    falhou(s);
+    s.erro(`Failed to execute goal org.codehaus.mojo:exec-maven-plugin:${versao}:java (default-cli) on project ${m.artefato}: ${msg} -> [Help 1]`);
+    rodape(s, [ajuda]);
+    return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+  };
+  /* A frase mudou no 3.6.0 do plugin; antes dele ela nomeava o objetivo inteiro. */
+  const [maior, menor] = versao.split('.').map(Number);
+  const novo = maior > 3 || (maior === 3 && menor >= 6);
+  if (!principal) return novo ? falha("The parameter 'mainClass' is missing or invalid") : falha(`The parameters 'mainClass' for goal org.codehaus.mojo:exec-maven-plugin:${versao}:java are missing or invalid`, 'PluginParameterException');
+  const classes = projeto.alvo?.classes;
+  const cp: Classpath = { sqliteJdbc: temSqlite(deps, ['compile', 'runtime', 'provided']) };
+  const compilacao = classes ? compilarJava(absoluto(classes), cp) : null;
+  if (!compilacao?.analise || !acharPrincipal(compilacao.analise, principal)) {
+    s.aviso();
+    s.cru(`java.lang.ClassNotFoundException: ${principal}`);
+    return falha(`An exception occurred while executing the Java class. ${principal}`);
+  }
+  const args = argumentosDoPrograma(a.propriedades['exec.args']);
+  let escapou: { obj: Obj; ex: Executor } | null = null;
+  let exitPedido = false;
+  const r = rodarCompilado(compilacao, {
+    principal, entrada: opcoes.entrada, sqlite: opcoes.sqlite, bancos: projeto.bancos, raiz: RAIZ_DO_PROJETO_JAVA,
+    pastas: pastasDo(projeto), limiteDePassos: opcoes.limiteDePassos, argumentos: args,
+  }, ex => {
+    ex.naoTratada = obj => { escapou = { obj, ex }; };
+    ex.aoSair = () => { exitPedido = true; };
+  });
+  projeto.bancos = r.bancos;
+  for (const t of r.terminal) s.escrever(t.k, t.t);
+  if (r.limiteDePassos) return { terminal: s.terminal, codigo: 130, projeto, limite: null, limiteDePassos: true };
+  if (exitPedido) return { terminal: s.terminal, codigo: r.codigo, projeto, limite: null };
+  if (escapou) {
+    const { obj, ex } = escapou as { obj: Obj; ex: Executor };
+    s.aviso();
+    s.cru(ex.textoDoRastro(obj, null, true));
+    const msg = ex.campo(obj, 'java.lang.Throwable', 'detailMessage');
+    return falha(`An exception occurred while executing the Java class. ${msg === null ? 'null' : String(msg)}`);
+  }
+  return null;
+}
+
+function pastasDo(projeto: ProjetoMaven): string[] {
+  const p = new Set<string>(['target']);
+  for (const n of Object.keys(projeto.arquivos)) {
+    const partes = n.split('/');
+    for (let i = 1; i < partes.length; i++) p.add(partes.slice(0, i).join('/'));
+  }
+  return [...p];
+}
+
+/* ── O `java` do terminal ────────────────────────────────────────────── */
+
+const JAR_DO_SQLITE = `org/xerial/sqlite-jdbc/${VERSAO_DO_SQLITE_JDBC}/sqlite-jdbc-${VERSAO_DO_SQLITE_JDBC}.jar`;
+
+/**
+ * `java -cp ... Classe` e `java -jar arquivo.jar`, a partir da pasta do
+ * projeto. O que roda é o que está no `target` — o retrato da última
+ * compilação —, e o driver só está lá se o `-cp` apontar o jar dele no
+ * repositório local.
+ */
+export function rodarJavaNoProjeto(projetoDeAntes: ProjetoMaven, args: string[], opcoes: OpcoesDoTerminal = {}): ResultadoDoTerminal {
+  const projeto: ProjetoMaven = { ...projetoDeAntes, bancos: { ...projetoDeAntes.bancos } };
+  const s = new Saida(false);
+  let cp = '.';
+  let jar: string | null = null;
+  let i = 0;
+  for (; i < args.length; i++) {
+    const x = args[i];
+    if (x === '-cp' || x === '-classpath' || x === '--class-path') cp = args[++i] ?? '';
+    else if (x === '-jar') { jar = args[++i] ?? ''; i++; break; }
+    else if (x.startsWith('-D')) continue;
+    else if (x.startsWith('-')) return limite(projeto, s, `O simulador não conhece a opção ${x} do java.`);
+    else break;
+  }
+  let principal: string | null = jar ? null : args[i++] ?? null;
+  const argumentos = args.slice(i);
+  let classes: Record<string, string> | null = null;
+  let sqlite = false;
+  if (jar !== null) {
+    const pom = lerXml(projeto.arquivos['pom.xml'] ?? '').raiz;
+    const modelo = pom ? lerModelo(pom) : null;
+    const nomeDoJar = modelo ? `target/${modelo.artefato}-${modelo.versao}.jar` : null;
+    const j = projeto.alvo?.jar;
+    if (!j || jar.replace(/^\.\//, '') !== nomeDoJar) {
+      s.escrever('err', `Error: Unable to access jarfile ${jar}\n`);
+      return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+    }
+    if (!j.principal) {
+      s.escrever('err', `nenhum atributo de manifesto principal em ${jar}\n`);
+      return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+    }
+    principal = j.principal;
+    classes = j.classes;
+  } else {
+    if (!principal) return limite(projeto, s, 'Diga qual classe rodar: java -cp target/classes clube.App');
+    for (const e of cp.split(':')) {
+      const x = e.replace(/^\.\//, '').replace(/\/$/, '');
+      if (x === 'target/classes' || x === `${RAIZ_DO_PROJETO_JAVA}/target/classes`) classes = projeto.alvo?.classes ?? null;
+      else if ((x.endsWith(JAR_DO_SQLITE)) && projeto.baixados.includes(`org.xerial:sqlite-jdbc:${VERSAO_DO_SQLITE_JDBC}`)) sqlite = true;
+    }
+  }
+  const compilacao: Compilacao | null = classes ? compilarJava(absoluto(classes), { sqliteJdbc: sqlite }) : null;
+  if (!compilacao?.analise || !acharPrincipal(compilacao.analise, principal!)) {
+    s.escrever('err', classeNaoEncontrada(principal!));
+    return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+  }
+  const r = rodarCompilado(compilacao, {
+    principal: principal!, entrada: opcoes.entrada, sqlite: opcoes.sqlite, bancos: projeto.bancos, raiz: RAIZ_DO_PROJETO_JAVA,
+    pastas: pastasDo(projeto), limiteDePassos: opcoes.limiteDePassos, argumentos,
+  });
+  projeto.bancos = r.bancos;
+  for (const t of r.terminal) s.escrever(t.k, t.t);
+  return { terminal: s.terminal, codigo: r.codigo, projeto, limite: null, limiteDePassos: r.limiteDePassos };
+}
+
+/** O texto inteiro do terminal, saída e erro na ordem em que saíram. */
+export const textoDoTerminal = (t: LinhaDoTerminal[]) => t.map(x => x.t).join('');

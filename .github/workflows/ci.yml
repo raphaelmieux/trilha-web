@@ -105,6 +105,21 @@ jobs:
       # files; the check is on what it printed.
       - run: kotlinc -version 2>&1 | tee /dev/stderr | grep -q 'kotlinc-jvm 2.0.21'
 
+      # CC-BE003 builds with Maven, and the simulator is compared line by line
+      # against Maven 3.9.11: every `--- compiler:3.13.0:compile` header names
+      # the plugin version that this exact Maven binds, so a newer one on the
+      # runner would turn the comparison red for reasons that have nothing to
+      # do with the code. mavenDeVerdade.ts runs it on the JDK 21 above.
+      - name: Maven
+        run: |
+          curl -sSfL https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz | tar xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
+      - run: mvn -v | tee /dev/stderr | grep -q 'Apache Maven 3.9.11 '
+      # The JDBC comparison runs the real sqlite-jdbc jar; fetched here, so
+      # it never downloads into ~/.m2 while the Maven comparison, in another
+      # test worker, is downloading there too.
+      - run: mvn -q -B dependency:get -Dartifact=org.xerial:sqlite-jdbc:3.47.1.0
+
       # The Android labs of CC-MB003 run on an Android and a Compose written by
       # hand for the platform, in Kotlin, on top of that simulator. Gradle is
       # installed so every reference solution, every lab template and every
@@ -149,7 +164,8 @@ jobs:
       # EXIGE_FLUTTER does the same for the real `flutter analyze`,
       # EXIGE_KOTLIN for the real kotlinc, EXIGE_ANDROID for the real
       # Gradle build, EXIGE_SWIFT for the real swiftc, EXIGE_DOTNET for
-      # the real .NET SDK, and EXIGE_JAVA for the real JDK 21.
+      # the real .NET SDK, EXIGE_JAVA for the real JDK 21, and EXIGE_MAVEN for
+      # the real Maven 3.9.11 and sqlite-jdbc.
       - run: npm test
         env:
           EXIGE_DART: '1'
@@ -159,6 +175,7 @@ jobs:
           EXIGE_SWIFT: '1'
           EXIGE_DOTNET: '1'
           EXIGE_JAVA: '1'
+          EXIGE_MAVEN: '1'
       - run: npm run build
 
   # The SwiftUI labs of CC-MB004 run on a SwiftUI written by hand for the

@@ -9,6 +9,7 @@ import {
   hashDoTexto, hashDoDouble, hashDoLong, ErroDeFormato,
 } from './javaValores';
 import { NATIVOS, INICIOS_NATIVOS } from './javaNativos';
+import type { MotorSqlJs, Bancos } from './sqliteNoNode';
 
 /**
  * O `java` da plataforma: roda o que o analisador aprovou.
@@ -60,6 +61,16 @@ export interface OpcoesDoJava {
   limiteDePassos?: number;
   /** Os arquivos que o programa lê e escreve, pelo caminho. */
   arquivos?: Map<string, string>;
+  /** O SQLite do navegador, para o JDBC: quem roda um programa com `java.sql` o carrega antes. */
+  sqlite?: MotorSqlJs;
+  /** Os bancos do projeto, em bytes, pelo caminho: o `clube.db` sobrevive à execução. */
+  bancos?: Bancos;
+  /** A pasta de onde o programa roda, como o `java` a veria: entra nas mensagens de caminho. */
+  raiz?: string;
+  /** As pastas do projeto, para o banco que se abre dentro de uma pasta que não existe. */
+  pastas?: string[];
+  /** O que chega no `args` do `main`. */
+  argumentos?: string[];
 }
 
 /* O limite do Java é bem mais fundo; o daqui é o que a pilha do navegador aguenta com folga. */
@@ -89,8 +100,12 @@ export class Executor {
   private campoPorNome = new Map<Classe, Map<string, Campo>>();
   /** O que roda depois dos inicializadores estáticos: o `System.out` da biblioteca nasce aqui. */
   aoIniciar: (c: Classe) => void = () => {};
+  /** Quem recebe a exceção que escapou do `main`, no lugar do "Exception in thread": o `exec:java` do Maven a escreve do jeito dele. */
+  naoTratada: ((obj: Obj) => void) | null = null;
+  /** O programa chamou `System.exit`: dentro do `exec:java` isso derruba o próprio Maven, sem o "BUILD" no fim. */
+  aoSair: () => void = () => {};
 
-  constructor(public a: Analise, opcoes: OpcoesDoJava = {}) {
+  constructor(public a: Analise, public opcoes: OpcoesDoJava = {}) {
     this.limite = opcoes.limiteDePassos ?? 3_000_000;
     this.entrada = (opcoes.entrada ?? []).map(l => l + '\n').join('');
     this.arquivos = opcoes.arquivos ?? new Map();
@@ -154,24 +169,33 @@ export class Executor {
   rodarMain(principal: Classe) {
     const main = principal.metodos.find(m => m.nome === 'main' && m.mods.has('static') && m.params.length === 1 && m.params[0].k === 'vetor');
     if (!main) {
-      this.escrever('err', `Error: Main method not found in class ${principal.nome}, please define the main method as:\n   public static void main(String[] args)\nor a JavaFX application class must extend javafx.application.Application\n`);
+      /* O lançador do `java` fala português num computador em pt-BR; a exceção que escapa do `main`, não. */
+      this.escrever('err', `Erro: o método main não foi encontrado na classe ${principal.binario}; defina o método main como:\n   public static void main(String[] args)\nou uma classe de aplicativo JavaFX deve expandir javafx.application.Application\n`);
       return 1;
     }
     try {
       this.iniciar(principal);
-      this.invocar(main, null, [new Vetor(this.tipoString(), [])]);
+      this.invocar(main, null, [new Vetor(this.tipoString(), (this.opcoes.argumentos ?? []).map(x => novoTexto(x)))]);
       return 0;
     } catch (e) {
-      if (e instanceof Saida) return e.codigo;
+      if (e instanceof Saida) {
+        this.aoSair();
+        return e.codigo;
+      }
       if (e instanceof ExcecaoJava) {
-        this.escrever('err', `Exception in thread "main" ${this.textoDoRastro(e.obj)}`);
+        if (this.naoTratada) this.naoTratada(e.obj);
+        else this.escrever('err', `Exception in thread "main" ${this.textoDoRastro(e.obj)}`);
         return 1;
       }
       throw e;
     }
   }
 
-  textoDoRastro(obj: Obj, causaDe: LinhaDoRastro[] | null = null): string {
+  /**
+   * O rastro como o `java` o escreve, ou como o Maven escreve o que o
+   * `exec:java` pegou: quatro espaços e um espaço antes do parêntese.
+   */
+  textoDoRastro(obj: Obj, causaDe: LinhaDoRastro[] | null = null, maven = false): string {
     let s = causaDe ? `Caused by: ${this.paraTexto(obj)}\n` : `${this.paraTexto(obj)}\n`;
     const linhas: LinhaDoRastro[] = obj.nativo?.rastro ?? [];
     let comuns = 0;
@@ -183,10 +207,11 @@ export class Executor {
         comuns++;
       }
     }
-    for (const l of linhas.slice(0, linhas.length - comuns)) s += `\tat ${l.classe}.${l.metodo}(${l.arquivo}:${l.linha})\n`;
-    if (comuns) s += `\t... ${comuns} more\n`;
+    const recuo = maven ? '    ' : '\t';
+    for (const l of linhas.slice(0, linhas.length - comuns)) s += maven ? `${recuo}at ${l.classe}.${l.metodo} (${l.arquivo}:${l.linha})\n` : `${recuo}at ${l.classe}.${l.metodo}(${l.arquivo}:${l.linha})\n`;
+    if (comuns) s += `${recuo}... ${comuns} more\n`;
     const causa = this.campo(obj, 'java.lang.Throwable', 'cause');
-    if (causa instanceof Obj && causa !== obj) s += this.textoDoRastro(causa, linhas);
+    if (causa instanceof Obj && causa !== obj) s += this.textoDoRastro(causa, linhas, maven);
     return s;
   }
 
@@ -647,15 +672,25 @@ export class Executor {
 
   /** Lança uma exceção da biblioteca, como o `java` a lançaria. */
   lancar(q: string, mensagem: string | null): never {
+    this.lancarCom(q, mensagem === null ? [] : [novoTexto(mensagem)]);
+  }
+
+  /**
+   * Lança uma exceção da biblioteca pelo construtor que recebe estes
+   * argumentos: a `SQLException` do driver nasce com o estado e o código, e
+   * é por eles que `getSQLState()` e `getErrorCode()` respondem.
+   */
+  lancarCom(q: string, args: Valor[]): never {
     const c = this.classe(q);
     const str = this.classe('java.lang.String');
-    const ctor = mensagem === null ? c.construtores.find(k => k.params.length === 0) : c.construtores.find(k => k.params.length === 1 && k.params[0].k === 'classe' && k.params[0].c === str);
+    const serve = (t: Tipo, v: Valor) => (t.k === 'prim' ? typeof v === 'number' || typeof v === 'bigint' : t.k === 'classe' && t.c === str ? v === null || ehTexto(v) : v === null || !ehTexto(v));
+    const ctor = c.construtores.find(k => k.params.length === args.length && k.params.every((t, i) => serve(t, args[i])));
     const o = new Obj(c);
     for (let k: Classe | null = c; k; k = k.mae?.k === 'classe' ? k.mae.c : null) {
       for (const f of k.campos.values()) if (!f.mods.has('static')) o.campos.set(f, padrao(f.t));
     }
     o.nativo = { rastro: this.rastro() };
-    if (ctor) this.rodarConstrutor(o, c, ctor, mensagem === null ? [] : [novoTexto(mensagem)]);
+    if (ctor) this.rodarConstrutor(o, c, ctor, args);
     throw new ExcecaoJava(o);
   }
 

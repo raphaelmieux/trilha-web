@@ -119,9 +119,29 @@ export function nomeDoTipo(t: Tipo): string {
  * O nome simples, mesmo da classe interna: `Pessoa`, e não `Main.Pessoa`. É o
  * que o formatador do `javac` faz quando o nome não é ambíguo.
  */
+let qualificados = false;
+
+/**
+ * As mensagens com o nome inteiro da classe — `java.lang.String`, `class
+ * clube.App` —, que é como elas saem quando quem chama o `javac` é o Maven.
+ * O `javac` da linha de comando encurta os nomes que não são ambíguos; o
+ * maven-compiler-plugin o chama pela API `javax.tools` e recebe a mensagem
+ * sem esse acabamento. São duas telas do mesmo compilador, e a vereda mostra
+ * as duas.
+ */
+export function comNomesQualificados<T>(f: () => T): T {
+  const antes = qualificados;
+  qualificados = true;
+  try {
+    return f();
+  } finally {
+    qualificados = antes;
+  }
+}
+
 export function nomeDaClasse(c: Classe): string {
   if (c.anonima) return `<anonymous ${c.mae ? nomeDoTipo(c.mae) : 'Object'}>`;
-  return c.nome;
+  return qualificados ? c.qualificado : c.nome;
 }
 
 export function tipoDaClasse(c: Classe, args?: Tipo[]): Tipo {
