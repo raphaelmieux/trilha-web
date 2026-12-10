@@ -339,7 +339,7 @@ export const CSS_DAS_FERRAMENTAS = `
 
 .fn-elementos, .fn-fontes, .fn-rede-corpo { display: flex; min-height: 0; height: 100%; }
 .fn-arvore { flex: 1; min-width: 0; overflow: auto; padding: 4px 0;
-  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
+  font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; }
 .fn-linha { white-space: nowrap; cursor: default; line-height: 18px; padding-right: 8px; display: flex; align-items: center; }
 .fn-linha:hover { background: #303134; }
 .fn-linha.escolhida { background: #394457; }
@@ -357,7 +357,7 @@ export const CSS_DAS_FERRAMENTAS = `
 .fn-estilos td, .fn-escopo td { color: #E8EAED; padding: 1px 0; word-break: break-word; }
 
 .fn-console { display: flex; flex-direction: column; min-height: 0; height: 100%; }
-.fn-linhas { flex: 1; min-height: 0; overflow: auto; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; }
+.fn-linhas { flex: 1; min-height: 0; overflow: auto; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; }
 .fn-entrada { display: flex; gap: 8px; padding: 2px 8px; border-bottom: 1px solid #2E3134; white-space: pre-wrap; word-break: break-word; }
 .fn-mensagem { flex: 1; min-width: 0; }
 .fn-onde { flex: none; color: #9AA0A6; text-decoration: underline; }
@@ -380,7 +380,7 @@ export const CSS_DAS_FERRAMENTAS = `
 .fn-detalhe pre { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; color: #C3D4EA;
   font-family: ui-monospace, monospace; font-size: 11.5px; }
 
-.fn-codigo { flex: 1; min-width: 0; overflow: auto; padding: 4px 0; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+.fn-codigo { flex: 1; min-width: 0; overflow: auto; padding: 4px 0; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none;
   background: #1E1E1E; }
 .fn-cod-linha { display: flex; line-height: 18px; white-space: pre; }
 .fn-cod-linha.parou { background: #3B3A1E; }

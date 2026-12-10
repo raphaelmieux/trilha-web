@@ -5002,6 +5002,41 @@ Vale para laboratório que imita um programa. Os que não imitam nada — ordena
 classificar, escrever — continuam sendo tela da plataforma, e moldura de
 aplicativo neles seria fantasia sem ganho.
 
+**A letra do código é a Cascadia Code, embutida, e as ligaduras dela são
+matéria.** As pilhas de letra já pediam a Cascadia Code, mas ela só existia em
+quem tinha o Windows 11: lá `>=` virava ≥ e `!=` virava ≠, e no celular, no Mac
+e no Linux a pilha caía em outra letra, sem ligadura nenhuma. Metade da turma
+via um editor e a outra metade via outro, e uma lição sobre o desenho seria
+mentira para uma das metades. O dono da plataforma escolheu embutir a fonte, e
+não desligar as ligaduras.
+
+Os arquivos são os da Microsoft, inteiros (152 KB o regular, baixado só quando
+uma tela de código aparece). A fonte tem "Cascadia Code" como nome reservado, e
+a OFL não deixa uma versão modificada usar o nome — recortar o subconjunto
+latino, de 29 KB, é modificar. `fonteDeCodigo.test.ts` confere a impressão de
+cada arquivo.
+
+A regra das pilhas é uma só: **código junta, saída não junta.** O editor, o
+exemplo de código da teoria e o código no meio da frase põem a Cascadia Code em
+primeiro lugar — com `ui-monospace` na frente, o Safari escolhe a letra do
+sistema e o iPhone volta a ver outro editor. Terminal, console, grade de
+resultado e o painel de saída do exemplo desligam as ligaduras
+(`font-variant-ligatures: none`), como o Windows Terminal, que usa a Cascadia
+Mono, a irmã sem ligaduras. A trava reprova a pilha que não fizer nem uma coisa
+nem outra.
+
+Quem apresenta a ligadura é a CC002, no tópico "O que a tela desenha" do módulo
+4, logo depois das comparações: é ali que `>=` e `!=` aparecem pela primeira vez
+no caminho de quem programa, e toda vereda de programação depois dela passa por
+ela. O sinal da aula de matemática é a ponte, e cada um vem lido em palavras —
+≥, ≤ e ≠ costumam chegar só no 6º ou 7º ano. Três coisas a lição mostra, e
+nenhuma é opinião: a ligadura ocupa duas casas porque são dois caracteres; a
+saída do mesmo texto mostra as duas teclas; e o ≥ copiado de um texto é um
+caractere só, que o Python recusa (`invalid character '≥' (U+2265)`). A
+Cascadia Code não junta `==`, e o tópico seguinte se aproveita disso. Ao
+escrever o tópico, as teclas vão em crases separadas (`` `>` e `=` ``): juntas,
+a própria lição as desenharia como ligadura.
+
 **São duas marcas, e a regra é a mesma.** `Trilha.Web()` é a plataforma;
 `Token.Web()` é o certificado que ela emite, de trilha e de vereda. As duas em
 Space Mono Bold, e nas duas os parênteses em `#C13516` — que é o
@@ -7842,6 +7877,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | `setTimeout` que escreve estado fora de um efeito, sem `useAgendar` para cancelá-lo quando a tela sai |
 | `src/lib/ofensiva.test.ts` | evento de laboratório que ninguém classificou, e que por isso não faria a ofensiva andar |
 | `src/lib/ofensiva.test.ts` | a lista de eventos do banco divergindo da do navegador, que daria duas ofensivas à mesma pessoa |
+| `src/lib/fonteDeCodigo.test.ts` | letra do código trocada por um recorte, tela de código com outra letra na frente, ou saída juntando sinais |
 | `src/components/ui/marca.test.tsx` | `Trilha.Web()` ou `Token.Web()` escrito à mão no JSX, parênteses sem o vermelho da plataforma, ou o vermelho do PDF divergindo do token |
 | `src/components/TokenDaVereda.test.tsx` | Token.Web() de vereda que espera clique, que pede duas vezes, ou que reemite um revogado |
 | `src/labs/falhasDePython.test.ts` | painel de falhas que abre respondido, ou recado de erro que entrega a resposta |

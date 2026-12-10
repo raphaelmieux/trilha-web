@@ -318,6 +318,37 @@ export const QUESTOES_DE_PYTHON: Record<string, Question[]> = {
       ]},
       explanation: 'É a mesma sensibilidade a maiúsculas do nome das variáveis. Quem compara nome digitado precisa acertar isso antes, ou aceitar as duas formas de propósito.',
     },
+    {
+      id: 'PY-M4-Q8', type: 'multiple_choice',
+      prompt: 'No editor, a linha aparece como nota ≥ 6, com um sinal só. O que se digita para escrevê-la?',
+      data: { options: [
+        { id: 'a', text: 'A tecla > e depois a tecla =.', correct: true },
+        { id: 'b', text: 'A tecla = e depois a tecla >.', porque: 'Na ordem trocada fica =>, que o Python não entende como comparação. O sinal de igual vem sempre por último.' },
+        { id: 'c', text: 'O sinal ≥ pronto, copiado de um texto.', porque: 'O sinal pronto é um caractere só, que o Python recusa. O editor só desenha assim o que foi digitado com duas teclas.' },
+        { id: 'd', text: 'Só a tecla >, e o editor completa o resto.', porque: 'O editor não acrescenta nada ao arquivo. Com uma tecla só fica "maior que", e o 6 passa a não entrar.' },
+      ]},
+      explanation: 'O sinal único é um desenho da letra do editor, a ligadura. No arquivo continuam os dois caracteres, > e =.',
+    },
+    {
+      id: 'PY-M4-Q9', type: 'scenario',
+      prompt: 'Alguém copiou de um site a linha if idade ≥ 10: e o Python respondeu SyntaxError: invalid character. Qual é o conserto?',
+      data: { scenarios: [
+        { id: 'a', text: 'Apagar o sinal e digitar > e =.', correct: true },
+        { id: 'b', text: 'Trocar a letra do editor por outra.', porque: 'A letra muda o desenho e não o arquivo. O caractere copiado continua lá, e o erro também.' },
+        { id: 'c', text: 'Pôr o sinal entre aspas.', porque: 'Entre aspas ele vira texto, e a comparação some. O if passaria a perguntar outra coisa, ou nada.' },
+        { id: 'd', text: 'Executar de novo, porque o erro foi do site.', porque: 'O arquivo é o mesmo a cada execução. O Python recusa o mesmo caractere todas as vezes.' },
+      ]},
+      explanation: 'Na tela o sinal copiado e a ligadura parecem iguais. O copiado ocupa uma casa e é um caractere que o Python não conhece; a ligadura ocupa duas e são as duas teclas.',
+    },
+    {
+      id: 'PY-M4-Q10', type: 'true_false',
+      prompt: 'Quando o editor desenha != como um sinal só, o arquivo passa a ter um caractere a menos.',
+      data: { options: [
+        { id: 'v', text: 'Verdadeiro', porque: 'Muda o desenho, e não o arquivo. Continuam dois caracteres, e é por isso que o sinal ocupa duas casas na tela.' },
+        { id: 'f', text: 'Falso', correct: true },
+      ]},
+      explanation: 'A ligadura é só a letra do editor juntando dois sinais. Imprimir o mesmo texto mostra as duas teclas separadas.',
+    },
   ],
 
   'm5-teoria': [

@@ -348,6 +348,10 @@ const CSS_TERMINAL = `
   flex: 1; display: flex; flex-direction: column; min-height: 0;
   background: #1B1B1B; color: #D6D6D6;
   font-family: ui-monospace, 'Cascadia Code', 'DejaVu Sans Mono', Consolas, monospace;
+  /* Terminal não junta sinais: o Windows Terminal usa a Cascadia Mono, que é
+     a mesma letra sem ligaduras, e o que um comando imprime se lê tecla por
+     tecla. */
+  font-variant-ligatures: none;
 }
 .tm-titulo {
   display: flex; align-items: center; gap: 8px; padding: 6px 10px; flex: none;

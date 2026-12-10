@@ -114,6 +114,7 @@ Pontos: 42`,
           '`===` só dá `true` quando os dois lados são do mesmo tipo **e** têm o mesmo valor. `"5" === 5` é `false`, porque um é texto e o outro é número.',
           '`==` tenta converter um lado para o tipo do outro antes de comparar, e as regras da conversão surpreendem até quem programa há anos: `"" == 0` é `true`, `"0" == 0` também, e `"" == "0"` é `false`.',
           'A regra que poupa a dor de cabeça é simples: use sempre `===` e `!==`. Quando os tipos forem diferentes de propósito, converta antes, com `Number()` ou `String()`, e deixe escrito o que se quis.',
+          'No editor, `===` aparece como três barras emendadas e `!==` como as mesmas barras cortadas: é a ligadura que a CC002 apresentou com `>=`. Por baixo estão três teclas, e por isso o desenho ocupa três casas. A seta das funções, que vem adiante, também vira um desenho só, e são as teclas `=` e `>`.',
         ],
         exemplo: `console.log('5' == 5);
 console.log('5' === 5);

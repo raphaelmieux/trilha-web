@@ -86,11 +86,16 @@ const CSS_EXEMPLO = `
     color: #5A5A5A; padding: 2px 0;
   }
   /* O painel de saída, com as cores do painel de saída do laboratório: o que a
-     pessoa vê aqui é o que ela vai ver lá. */
+     pessoa vê aqui é o que ela vai ver lá.
+
+     Sem ligadura, como todo terminal: o código ao lado desenha os dois sinais
+     de maior ou igual como um só, e aqui o mesmo texto impresso aparece com as
+     duas teclas. A lição de ligaduras da CC002 mostra justamente essa
+     diferença entre as duas caixas. */
   .ex-saida {
     margin: 0; padding: 10px 12px; min-height: 60px; overflow: auto;
     background: #10141C; color: #D7DCE6;
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none;
     font-size: 12.5px; line-height: 19px; white-space: pre-wrap;
   }
   /* A página que o componente de React desenha: papel branco, como a prévia
@@ -100,7 +105,7 @@ const CSS_EXEMPLO = `
   .ex-pagina-react p { margin: 0 0 4px; }
   /* A tabela do resultado de SQL, com as cores da grade do editor de banco. */
   .ex-grade-rolo { overflow-x: auto; background: #181818; padding: 6px; }
-  .ex-grade { border-collapse: collapse; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 12px; }
+  .ex-grade { border-collapse: collapse; font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; font-size: 12px; }
   .ex-grade th { background: #2D2D2D; color: #E0E0E0; text-align: left; font-weight: 600; padding: 3px 9px;
     border: 1px solid #3A3A3A; white-space: nowrap; }
   .ex-grade td { padding: 3px 9px; border: 1px solid #2E2E2E; color: #D4D4D4; white-space: nowrap; }

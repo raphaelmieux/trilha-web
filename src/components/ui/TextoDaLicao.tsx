@@ -59,7 +59,7 @@ export function TextoDaLicao({ texto }: { texto: string }) {
  */
 export const CSS_TEXTO_DA_LICAO = `
   .licao-codigo {
-    font-family: ui-monospace, 'Cascadia Code', Consolas, monospace;
+    font-family: 'Cascadia Code', Consolas, monospace;
     font-size: 0.9em;
     padding: 1px 5px;
     border-radius: 4px;

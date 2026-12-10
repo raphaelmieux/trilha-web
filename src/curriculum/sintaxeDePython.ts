@@ -324,6 +324,48 @@ False`,
         atencao: 'Comparar decimais com `==` engana: `0.1 + 0.2 == 0.3` é `False`, porque o computador guarda decimais por aproximação. Para decimal, prefira `>=` e `<=`.',
         marcas: ['==', '!=', '>=', 'True', 'False'],
       },
+      /*
+        A ligadura.
+
+        A letra de código da plataforma, a Cascadia Code, junta `>=`, `<=` e
+        `!=` num sinal só, e o exemplo do tópico anterior é o primeiro lugar da
+        trilha de programação em que isso aparece. Sem explicar, quem tem dez
+        anos lê ≥ no editor e procura a tecla — ou copia o sinal pronto de um
+        texto e recebe um erro que não entende.
+
+        O sinal da aula de matemática é a ponte, e é por isso que cada um vem
+        lido em palavras: ≥, ≤ e ≠ costumam chegar só no 6º ou no 7º ano, e para
+        muita gente aqui o desenho é tão novo quanto o código. As teclas se
+        escrevem em crases separadas, e não juntas, para a própria lição não
+        desenhá-las como ligadura.
+
+        Fica na teoria e não ganha laboratório: não há gesto novo a cobrar.
+        Digitar `>=` é o que os laboratórios deste módulo e do seguinte já
+        pedem.
+      */
+      {
+        id: 'o-que-a-tela-desenha',
+        titulo: 'O que a tela desenha',
+        resumo: 'Por que `>=` aparece como um sinal só, e quais teclas se apertam.',
+        explicacao: [
+          'Olhe o exemplo de cima: `nota >= 6` aparece com um sinal só, o "maior ou igual" da aula de matemática. Quem desenha assim não é o Python. É a **letra** do editor, que junta dois sinais num desenho quando eles aparecem lado a lado. Isso se chama **ligadura**.',
+          'Por baixo do desenho continuam as duas teclas. Para "maior ou igual", aperte `>` e depois `=`. Para "menor ou igual", `<` e depois `=`, que aparece como `<=`. Para "diferente", `!` e depois `=`, que aparece como `!=`. O sinal de igual vem sempre por último.',
+          'Dá para conferir na tela. No editor, cada letra ocupa uma casa do mesmo tamanho, e o sinal desenhado ocupa **duas**, porque são dois caracteres. E quando o programa imprime o mesmo texto, a saída mostra as duas teclas separadas: a janela de saída não junta sinal nenhum.',
+          'O `==` continua aparecendo como dois sinais de igual, lado a lado. É de propósito, e ajuda: é o que o separa do `=` sozinho, que é o assunto do próximo tópico.',
+          'Ligadura é escolha de quem desenhou a letra. Em outro editor a mesma linha pode aparecer com os dois sinais separados. O programa é o mesmo, só muda o desenho.',
+        ],
+        exemplo: `nota = 7
+sinal = ">="
+print(nota >= 6)
+print(sinal)
+print(len(sinal))`,
+        exemploComo: 'python',
+        exemploSaida: `True
+>=
+2`,
+        atencao: 'Não digite o sinal pronto, copiado de um texto ou achado no teclado do celular. Ele é um caractere só, que o Python não conhece, e a linha inteira é recusada: `SyntaxError: invalid character \'≥\' (U+2265)`. Na tela ele parece igual à ligadura. A diferença é que ocupa uma casa, e não duas.',
+        marcas: ['>=', '<=', '!=', 'ligadura'],
+      },
       {
         id: 'igual-e-igual-igual',
         titulo: 'Um igual, ou dois',
@@ -400,6 +442,7 @@ else:
           '`and` só é verdadeiro quando os dois lados são verdadeiros. `or` é verdadeiro quando pelo menos um é. `not` inverte a resposta.',
           'Escrevem-se com essas palavras, e não com símbolos: em Python é `if idade >= 10 and idade <= 15`, e não `&&`.',
           'Comparação em cadeia também funciona, e lê melhor: `if 10 <= idade <= 15` diz a mesma coisa, do jeito que se escreveria à mão.',
+          'No editor, `<=` aparece como um sinal só: é a ligadura do módulo anterior, e por baixo estão as teclas `<` e `=`. Já `and`, `or` e `not` nunca viram desenho, porque são palavras.',
         ],
         exemplo: `idade = 12
 tem_ficha = True
