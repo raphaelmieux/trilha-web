@@ -7867,6 +7867,32 @@ cobrar. E a tarefa de persistência conta só as linhas que o programa
 escreveu: a primeira execução do Maven tem as quatro linhas de download a
 mais, e contar tudo dizia que a segunda execução tinha encolhido.
 
+**O exemplo da teoria da CC-BE003 é o terminal dos dois comandos.**
+`exemploComo: 'java'` mostra o `javac Main.java` e o `java Main` um depois do
+outro, e com erro de compilação o segundo nem aparece — é a lição da vereda,
+dita pelo quadro: sem `.class`, a JVM não tem o que rodar. `'maven'` mostra um
+dos dois arquivos de um projeto, o `pom.xml` ou o `App.java`
+(`exemploArquivo`), e os comandos do terminal em `exemploPedidos`; o outro
+arquivo é o da cantina, em `exemploDeJava.ts`. As linhas de download e de
+tempo do Maven saem dos dois lados, e com elas o traço repetido que sobra.
+`exemplosDeJava.test.ts` monta cada quadro do simulador e cobra o texto da
+lição caractere por caractere, e no CI cobra o mesmo do JDK 21 e do Maven
+3.9.11. O exemplo é a cantina, e não o clube dos laboratórios.
+
+O exemplo do jar achou um defeito do simulador: `java -cp
+target/cantina-1.0.jar cantina.App` respondia que não achava a classe. O jar
+do projeto no caminho de classes não era lido — só a pasta `target/classes` —,
+e é justamente o jeito de rodar o jar que não diz onde está o `main`, que a
+lição do Maven ensina depois do "nenhum atributo de manifesto principal".
+
+**Quem roda o Maven de verdade nas travas não pode segurar o worker.** A
+comparação chamava cada `mvn` por `spawnSync`, e um caso de três passos leva
+mais de um minuto no runner. O worker do vitest parado esse tempo todo não
+responde ao processo principal, e a execução saiu vermelha por "Timeout
+calling onTaskUpdate" com todos os testes passando: o arquivo simplesmente
+nunca relatou. `rodarNoMaven` é assíncrono por isso. Ferramenta de verdade
+que leva minutos se chama sem bloquear.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8518,6 +8544,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcBe003.test.ts` | tarefa da CC-BE003 que abre feita, que a referência com os gestos não fecha, ou caminho errado — resumo escrito à mão, saldo que fica negativo, descrição copiada em vez do `super`, recusa não verificada, SQL colado com `+` — passando |
 | `src/labs/referenciasDaCcBe003.test.ts` | referência, variante ou teste escondido da CC-BE003 que o JDK ou o Maven de verdade escrevem diferente do simulador |
 | `src/components/LaboratorioDeJava.test.tsx` | lição da CC-BE003 impossível de vencer pelos botões, `.class` que não aparece depois do `javac`, JVM rodando o código do editor em vez do compilado, ou banco que não sobrevive à execução seguinte |
+| `src/curriculum/exemplosDeJava.test.ts` | exemplo de Java da teoria cujo terminal do `javac` e do `java`, ou do Maven, não é o que a lição mostra, ou que o JDK e o Maven de verdade escrevem diferente |
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
 | `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
 | `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |

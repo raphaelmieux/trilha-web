@@ -774,9 +774,14 @@ export function rodarJavaNoProjeto(projetoDeAntes: ProjetoMaven, args: string[],
     classes = j.classes;
   } else {
     if (!principal) return limite(projeto, s, 'Diga qual classe rodar: java -cp target/classes clube.App');
+    const pom = lerXml(projeto.arquivos['pom.xml'] ?? '').raiz;
+    const modelo = pom ? lerModelo(pom) : null;
+    /* O jar no caminho de classes vale como a pasta: é como se roda o jar que não diz onde está o main. */
+    const nomeDoJar = modelo ? `target/${modelo.artefato}-${modelo.versao}.jar` : null;
     for (const e of cp.split(':')) {
       const x = e.replace(/^\.\//, '').replace(/\/$/, '');
       if (x === 'target/classes' || x === `${RAIZ_DO_PROJETO_JAVA}/target/classes`) classes = projeto.alvo?.classes ?? null;
+      else if (nomeDoJar && (x === nomeDoJar || x === `${RAIZ_DO_PROJETO_JAVA}/${nomeDoJar}`) && projeto.alvo?.jar) classes = projeto.alvo.jar.classes;
       else if ((x.endsWith(JAR_DO_SQLITE)) && projeto.baixados.includes(`org.xerial:sqlite-jdbc:${VERSAO_DO_SQLITE_JDBC}`)) sqlite = true;
     }
   }
