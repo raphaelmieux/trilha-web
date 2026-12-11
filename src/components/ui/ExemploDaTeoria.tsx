@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
+import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
 import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch';
@@ -422,6 +422,35 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
           {comSaida && (
             <div className="ex-caixa">
               <p className="ex-caixa-topo">{como === 'csharp' ? 'E o terminal mostra' : como === 'xunit' ? 'E o dotnet test mostra' : 'E o cliente de testes recebe'}</p>
+              <pre className="ex-saida">{topico.exemploSaida}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'java' || como === 'maven') {
+    /*
+      O Java da CC-BE003. O de um arquivo só mostra os dois comandos, o javac
+      e o java — com erro de compilação, o segundo nem aparece, que é a lição
+      da vereda —; o de projeto mostra o arquivo dele, o pom.xml ou o App.java,
+      e os comandos do Maven. Os dois são conferidos no simulador e no JDK e no
+      Maven de verdade por exemplosDeJava.test.ts.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    const arquivo = como === 'java' ? 'Main.java' : topico.exemploArquivo ?? 'App.java';
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, no {arquivo}</p>
+            <Codigo linhas={arquivo === 'pom.xml' ? realcarLinhas(exemplo) : realcarLinhasJava(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o terminal mostra</p>
               <pre className="ex-saida">{topico.exemploSaida}</pre>
             </div>
           )}

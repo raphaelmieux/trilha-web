@@ -1,4 +1,4 @@
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
@@ -76,7 +76,26 @@ export function normalizar(texto: string, pasta?: string): string {
   ).join('\n');
 }
 
-export function rodarNoMaven(passos: PassoNoTerminal[]): ResultadoNoTerminal[] {
+/*
+  Assíncrono, e não spawnSync: um caso de três passos leva mais de um minuto
+  no runner, e o worker do vitest parado esse tempo todo não responde ao
+  processo principal — a execução sai vermelha por "Timeout calling
+  onTaskUpdate", com todos os testes passando.
+*/
+function executar(args: string[], cwd: string, entrada: string): Promise<{ stdout: string; status: number | null }> {
+  return new Promise((resolver, rejeitar) => {
+    const filho = spawn('sh', args, { cwd, env: ambiente() });
+    let saida = '';
+    filho.stdout.setEncoding('utf8');
+    filho.stdout.on('data', (pedaco: string) => { saida += pedaco; });
+    const prazo = setTimeout(() => filho.kill('SIGKILL'), 300000);
+    filho.on('error', erro => { clearTimeout(prazo); rejeitar(erro); });
+    filho.on('close', status => { clearTimeout(prazo); resolver({ stdout: saida, status }); });
+    filho.stdin.end(entrada);
+  });
+}
+
+export async function rodarNoMaven(passos: PassoNoTerminal[]): Promise<ResultadoNoTerminal[]> {
   /*
     A versão que não existe deixa marca no repositório local, e a segunda
     tentativa diz "was not found ... during a previous attempt" em vez de
@@ -85,7 +104,8 @@ export function rodarNoMaven(passos: PassoNoTerminal[]): ResultadoNoTerminal[] {
   for (const v of ['3.47.1']) rmSync(join(REPO_REAL, 'org/xerial/sqlite-jdbc', v), { recursive: true, force: true });
   const d = mkdtempSync(join(tmpdir(), 'mvn-'));
   try {
-    return passos.map(p => {
+    const resultados: ResultadoNoTerminal[] = [];
+    for (const p of passos) {
       for (const [nome, fonte] of Object.entries(p.arquivos ?? {})) {
         if (fonte === null) rmSync(join(d, nome), { force: true });
         else {
@@ -96,11 +116,13 @@ export function rodarNoMaven(passos: PassoNoTerminal[]): ResultadoNoTerminal[] {
       const [prog, ...args] = p.comando;
       const comando = prog === 'java' && BIN_DO_JDK_21 ? join(BIN_DO_JDK_21, 'java') : prog;
       const extra = prog === 'mvn' ? ['-B'] : ['-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR'];
-      const r = spawnSync('sh', ['-c', `exec "$0" "$@" 2>&1`, comando, ...extra, ...args.map(a => a.replace('~/.m2/repository', REPO_REAL))], {
-        cwd: d, encoding: 'utf8', timeout: 300000, env: ambiente(), input: (p.entrada ?? []).map(l => `${l}\n`).join(''),
-      });
-      return { texto: normalizar(r.stdout ?? '', d), codigo: r.status ?? 1 };
-    });
+      const r = await executar(
+        ['-c', `exec "$0" "$@" 2>&1`, comando, ...extra, ...args.map(a => a.replace('~/.m2/repository', REPO_REAL))],
+        d, (p.entrada ?? []).map(l => `${l}\n`).join(''),
+      );
+      resultados.push({ texto: normalizar(r.stdout, d), codigo: r.status ?? 1 });
+    }
+    return resultados;
   } finally {
     rmSync(d, { recursive: true, force: true });
   }

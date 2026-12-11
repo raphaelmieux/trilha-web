@@ -7829,6 +7829,70 @@ os bytes do projeto quando a última conexão fecha e no fim do programa, e o
 que estava numa transação sem `commit` volta atrás, como volta quando o
 processo termina.
 
+**Os oito laboratórios da CC-BE003 são uma tela só, com dois terminais.**
+`LaboratorioDeJava` é o editor com a pasta e o terminal: nas seis primeiras
+lições, o `javac` e o `java` de um JDK; nas duas últimas, o `mvn` e o `java
+-cp` de um projeto Maven, com o banco. A lição diz o modo, e o terminal
+(`terminalDoJava.ts`) não guarda nada: recebe a pasta e o estado — o que o
+`javac` deixou, o projeto do Maven — e devolve o que escreveria e o estado
+novo.
+
+**A JVM roda o que foi compilado, e a tela mostra isso.** `javac Main.java`
+deixa os `.class` na lateral, e `java Main` roda esses, e não o `.java`
+aberto no editor. Mudar o código e rodar sem compilar roda a versão de antes
+— a primeira lição cobra esse gesto (`classe-antiga`), porque é a JVM se
+explicando sozinha: ninguém precisa acreditar que existe um bytecode quando
+viu ele ficar velho. Por isso os dois comandos são dois botões, e não um
+"Executar". O `java Main.java`, o lançador de um arquivo só, compila na
+memória aquele arquivo e não acha a classe do arquivo ao lado, como no JDK
+21.
+
+As tarefas leem o código de agora e o registro do terminal. O código se
+confere compilando e rodando por baixo, com o `Main` da variante — quem
+escreveu "Clube Pioneiros: 2 unidades" direto no `resumo()` acerta a lição e
+erra a variante — e com programas de teste escondidos (o do caixa, o da
+inscrição, o do DAO) que chamam as classes da pessoa com outros valores. O
+registro é o que só acontece fazendo: ver o `javac` recusar, ver o campo
+privado protegido pelo compilador, ver o `unreported exception` cobrar o
+tratamento, ver o driver faltar sem a dependência e o banco guardar de uma
+execução para a outra. `metasDaCcBe003.test.ts` leva cada lição pelo
+terminal, como a pessoa levaria, e `referenciasDaCcBe003.test.ts` roda as
+referências, as variantes e os testes escondidos no JDK e no Maven de
+verdade: o texto que a tarefa espera é o que o Java escreve.
+
+Dois detalhes que a primeira versão errou. O nome com apóstrofo, Zé
+d'Ávila, está no teste do DAO de propósito: ele quebra o SQL colado com `+`
+e passa pelo `PreparedStatement`, e é a diferença que a tarefa existe para
+cobrar. E a tarefa de persistência conta só as linhas que o programa
+escreveu: a primeira execução do Maven tem as quatro linhas de download a
+mais, e contar tudo dizia que a segunda execução tinha encolhido.
+
+**O exemplo da teoria da CC-BE003 é o terminal dos dois comandos.**
+`exemploComo: 'java'` mostra o `javac Main.java` e o `java Main` um depois do
+outro, e com erro de compilação o segundo nem aparece — é a lição da vereda,
+dita pelo quadro: sem `.class`, a JVM não tem o que rodar. `'maven'` mostra um
+dos dois arquivos de um projeto, o `pom.xml` ou o `App.java`
+(`exemploArquivo`), e os comandos do terminal em `exemploPedidos`; o outro
+arquivo é o da cantina, em `exemploDeJava.ts`. As linhas de download e de
+tempo do Maven saem dos dois lados, e com elas o traço repetido que sobra.
+`exemplosDeJava.test.ts` monta cada quadro do simulador e cobra o texto da
+lição caractere por caractere, e no CI cobra o mesmo do JDK 21 e do Maven
+3.9.11. O exemplo é a cantina, e não o clube dos laboratórios.
+
+O exemplo do jar achou um defeito do simulador: `java -cp
+target/cantina-1.0.jar cantina.App` respondia que não achava a classe. O jar
+do projeto no caminho de classes não era lido — só a pasta `target/classes` —,
+e é justamente o jeito de rodar o jar que não diz onde está o `main`, que a
+lição do Maven ensina depois do "nenhum atributo de manifesto principal".
+
+**Quem roda o Maven de verdade nas travas não pode segurar o worker.** A
+comparação chamava cada `mvn` por `spawnSync`, e um caso de três passos leva
+mais de um minuto no runner. O worker do vitest parado esse tempo todo não
+responde ao processo principal, e a execução saiu vermelha por "Timeout
+calling onTaskUpdate" com todos os testes passando: o arquivo simplesmente
+nunca relatou. `rodarNoMaven` é assíncrono por isso. Ferramenta de verdade
+que leva minutos se chama sem bloquear.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8477,6 +8541,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/mavenSimulado.test.ts` | Maven simulado escrevendo outro cabeçalho, outra frase de compilação incremental, outro bloco de erro ou outra saída do `exec:java` que o Maven 3.9.11 de verdade |
 | `src/labs/mavenSimulado.test.ts` | código mudado sem compilar rodando a versão nova, ou o driver aparecendo sem a dependência no `pom.xml` |
 | `src/labs/javaJdbc.test.ts` | JDBC simulado com outra mensagem, outra conversão do `ResultSet` ou outra esquisitice que o sqlite-jdbc 3.47.1.0 de verdade, ou banco que não sobrevive à execução seguinte |
+| `src/labs/metasDaCcBe003.test.ts` | tarefa da CC-BE003 que abre feita, que a referência com os gestos não fecha, ou caminho errado — resumo escrito à mão, saldo que fica negativo, descrição copiada em vez do `super`, recusa não verificada, SQL colado com `+` — passando |
+| `src/labs/referenciasDaCcBe003.test.ts` | referência, variante ou teste escondido da CC-BE003 que o JDK ou o Maven de verdade escrevem diferente do simulador |
+| `src/components/LaboratorioDeJava.test.tsx` | lição da CC-BE003 impossível de vencer pelos botões, `.class` que não aparece depois do `javac`, JVM rodando o código do editor em vez do compilado, ou banco que não sobrevive à execução seguinte |
+| `src/curriculum/exemplosDeJava.test.ts` | exemplo de Java da teoria cujo terminal do `javac` e do `java`, ou do Maven, não é o que a lição mostra, ou que o JDK e o Maven de verdade escrevem diferente |
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
 | `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
 | `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |

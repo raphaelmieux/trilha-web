@@ -7,6 +7,7 @@ import { metasDoCadernoDaCcMb005 } from '../labs/projetoDeAplicativo';
 import { LICOES_DA_CC_MB004 } from '../labs/metasDaCcMb004';
 import { LICOES_DA_CC_BE001 } from '../labs/metasDaCcBe001';
 import { LICOES_DA_CC_BE002 } from '../labs/metasDaCcBe002';
+import { LICOES_DA_CC_BE003 } from '../labs/metasDaCcBe003';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -628,6 +629,8 @@ describe('os modelos dos laboratórios da vereda', () => {
           LICOES_DA_CC_BE001[l.licao].metas.map(m => [m.id, m.passos]));
         case 'dotnet': return Object.fromEntries(
           LICOES_DA_CC_BE002[l.licao].metas.map(m => [m.id, m.passos]));
+        case 'java': return Object.fromEntries(
+          LICOES_DA_CC_BE003[l.licao].metas.map(m => [m.id, m.passos]));
         case 'laboratorio': return passosDe(l.linguagem);
         /* Teoria e redação não têm verificação com passo a passo. */
         case 'teoria': case 'redacao': return null;

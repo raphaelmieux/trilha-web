@@ -432,6 +432,23 @@ const EMBUTIDAS_CSHARP = new Set([
   'Fact', 'Theory', 'InlineData', 'IEnumerable', 'Guid',
 ]);
 
+/* O Java: as palavras reservadas, e os tipos e chamadas que a CC-BE003 usa. */
+const CHAVES_JAVA = new Set([
+  'abstract', 'boolean', 'break', 'byte', 'case', 'catch', 'char', 'class', 'continue', 'default', 'do', 'double',
+  'else', 'enum', 'extends', 'false', 'final', 'finally', 'float', 'for', 'if', 'implements', 'import', 'instanceof',
+  'int', 'interface', 'long', 'new', 'null', 'package', 'private', 'protected', 'public', 'record', 'return', 'short',
+  'static', 'super', 'switch', 'this', 'throw', 'throws', 'true', 'try', 'var', 'void', 'while', 'yield',
+]);
+const EMBUTIDAS_JAVA = new Set([
+  'String', 'Integer', 'Long', 'Double', 'Boolean', 'Object', 'System', 'Math', 'List', 'ArrayList', 'Map', 'HashMap',
+  'Set', 'HashSet', 'Optional', 'Scanner', 'Exception', 'RuntimeException', 'IllegalArgumentException',
+  'Connection', 'DriverManager', 'Statement', 'PreparedStatement', 'ResultSet', 'SQLException',
+]);
+
+export function realcarLinhasJava(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_JAVA, EMBUTIDAS_JAVA);
+}
+
 export function realcarLinhasCsharp(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_CSHARP, EMBUTIDAS_CSHARP);
 }
@@ -449,7 +466,7 @@ export function realcarLinhasJavascript(codigo: string, chaves = CHAVES_JS, embu
       i = ate;
       continue;
     }
-    if (c === '@' && (chaves === CHAVES_KOTLIN || chaves === CHAVES_SWIFT)) {
+    if (c === '@' && (chaves === CHAVES_KOTLIN || chaves === CHAVES_SWIFT || chaves === CHAVES_JAVA)) {
       const anot = /^@[A-Za-z_]\w*/.exec(resto);
       if (anot) { saida += pinta('attr', anot[0]); i += anot[0].length; continue; }
     }

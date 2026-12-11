@@ -31,6 +31,7 @@ import LaboratorioDoProjetoMobile from '../components/LaboratorioDoProjetoMobile
 import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
 import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
+import LaboratorioDeJava from '../components/LaboratorioDeJava';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
 import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
@@ -614,6 +615,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'dotnet' && profile?.id) {
     return (
       <LaboratorioDeDotnet vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-BE003: o editor e o terminal do JDK, ou do Maven. */
+  if (licaoAberta?.tipo === 'java' && profile?.id) {
+    return (
+      <LaboratorioDeJava vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

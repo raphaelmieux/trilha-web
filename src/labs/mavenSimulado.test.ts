@@ -111,8 +111,8 @@ describe('o simulador escreve o que o Maven escreve', () => {
 });
 
 describe.runIf(javaDisponivel() && mavenDisponivel())('o Maven de verdade escreve o que os casos dizem', () => {
-  it.each(CASOS_MAVEN.map(c => [c.nome, c] as const))('%s', (_n, c) => {
-    const r = rodarNoMaven(c.passos);
+  it.each(CASOS_MAVEN.map(c => [c.nome, c] as const))('%s', async (_n, c) => {
+    const r = await rodarNoMaven(c.passos);
     c.passos.forEach((p, i) => {
       expect(r[i].texto, `passo ${i}: ${p.comando.join(' ')}`).toBe(p.esperado.texto);
       expect(r[i].codigo, `passo ${i}: ${p.comando.join(' ')}`).toBe(p.esperado.codigo);
