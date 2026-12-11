@@ -64,8 +64,8 @@ describe.runIf(javaDisponivel())('as referências da CC-BE003 no JDK de verdade'
 });
 
 describe.runIf(javaDisponivel() && mavenDisponivel())('os projetos Maven da CC-BE003 no Maven de verdade', () => {
-  it.each(PROJETOS.map(p => [p.nome, p] as const))('%s', (_n, p) => {
-    const real = rodarNoMaven(p.entradas.map((e, i) => ({ ...(i === 0 ? { arquivos: p.arquivos } : {}), comando: ['mvn', '-q', 'compile', 'exec:java'], entrada: e })));
+  it.each(PROJETOS.map(p => [p.nome, p] as const))('%s', async (_n, p) => {
+    const real = await rodarNoMaven(p.entradas.map((e, i) => ({ ...(i === 0 ? { arquivos: p.arquivos } : {}), comando: ['mvn', '-q', 'compile', 'exec:java'], entrada: e })));
     const sim = rodarProjeto(p.arquivos, p.entradas, SQL);
     sim.forEach((s, i) => {
       expect(normalizar(s.texto), `execução ${i}`).toBe(real[i].texto);
