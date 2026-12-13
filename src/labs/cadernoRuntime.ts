@@ -45,6 +45,8 @@ export interface Nucleo {
   gravar(arquivos: Record<string, ArquivoDoCaderno>): Promise<void>;
   /** O que está na pasta agora. */
   pasta(): Promise<{ nome: string; bytes: number }[]>;
+  /** As perguntas das tarefas, respondidas no espaço de nomes de agora. */
+  perguntar(perguntas: Record<string, string>): Promise<Record<string, unknown>>;
   /** Encerra o núcleo de vez, quando a tela sai. */
   encerrar(): void;
 }
@@ -156,5 +158,10 @@ export class NucleoNoWorker implements Nucleo {
   async pasta() {
     const r = await this.pedir({ tipo: 'pasta' });
     return r.tipo === 'pasta' ? r.itens : [];
+  }
+
+  async perguntar(perguntas: Record<string, string>) {
+    const r = await this.pedir({ tipo: 'perguntar', perguntas });
+    return r.tipo === 'respostas' ? r.respostas : {};
   }
 }

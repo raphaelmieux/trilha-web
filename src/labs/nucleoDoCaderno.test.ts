@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { carregarPyodideDaAnalise, type PyodideDaAnalise } from './pyodideDeTeste';
 import {
-  gravarArquivos, LISTAR_PASTA, NUCLEO_DO_CADERNO, pacotesDaCelula, REINICIAR_NUCLEO,
+  gravarArquivos, LISTAR_PASTA, NUCLEO_DO_CADERNO, pacotesDaCelula, perguntarAoNucleo, REINICIAR_NUCLEO,
   rodarCelula, type ResultadoDaCelula, type SaidaDaCelula,
 } from './nucleoDoCaderno';
 
@@ -212,5 +212,24 @@ describe('a pasta do caderno', () => {
     expect(doTipo(r, 'fluxo')[0].texto).toBe('1 8\n');
     const pasta = JSON.parse(py.runPython(LISTAR_PASTA) as string) as { nome: string }[];
     expect(pasta.map(p => p.nome)).toEqual(expect.arrayContaining(['clube.db', 'dados/membros.csv', 'limpo.csv']));
+  });
+});
+
+describe('as perguntas das tarefas', () => {
+  it('respondem no espaço de nomes do caderno, com os DataFrames à mão', () => {
+    rodar('import pandas as pd\ngo = pd.DataFrame({"nome": ["A", "B"], "populacao": [9, 3]})\ns = go["nome"]');
+    const r = JSON.parse(py.runPython(perguntarAoNucleo({
+      ordenado: '[n for n, v in quadros() if v["populacao"].is_monotonic_decreasing]',
+      linhas: 'len(go)',
+      serie: '[n for n, v in series()]',
+      estoura: 'naoexiste + 1',
+    })) as string);
+    expect(r).toEqual({ ordenado: ['go'], linhas: 2, serie: ['s'], estoura: null });
+  });
+
+  it('a pergunta não muda o caderno', () => {
+    rodar('x = 1');
+    py.runPython(perguntarAoNucleo({ muda: 'globals().__setitem__("x", 2)' }));
+    expect(rodar('x').saidas).toEqual([{ tipo: 'texto', texto: '1', resultado: true }]);
   });
 });

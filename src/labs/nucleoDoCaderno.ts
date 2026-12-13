@@ -342,6 +342,71 @@ def _trilha_gravar(arquivos_json):
             with open(caminho, 'w', encoding='utf-8') as f:
                 f.write(conteudo)
 
+def _quadros():
+    # Os DataFrames do caderno, pelo nome: o que as tarefas perguntam.
+    pd = _sys.modules.get('pandas')
+    if pd is None or _trilha['ns'] is None:
+        return []
+    return [(n, v) for n, v in _trilha['ns'].items()
+            if not n.startswith('_') and isinstance(v, pd.DataFrame)]
+
+def _series():
+    pd = _sys.modules.get('pandas')
+    if pd is None or _trilha['ns'] is None:
+        return []
+    return [(n, v) for n, v in _trilha['ns'].items()
+            if not n.startswith('_') and isinstance(v, pd.Series)]
+
+def _linha(v, rotulo):
+    # Os números de uma linha, pelo rótulo do índice: o valor, numa Série;
+    # as colunas numéricas, num DataFrame. Rótulo que não existe dá vazio.
+    try:
+        x = v.loc[rotulo]
+    except Exception:
+        return []
+    valores = list(x.values) if hasattr(x, 'values') else [x]
+    numeros = []
+    for y in valores:
+        try:
+            f = float(y)
+        except (TypeError, ValueError):
+            continue
+        if f == f:
+            numeros.append(f)
+    return numeros
+
+def _ao_json(v):
+    try:
+        import numpy as np
+        if isinstance(v, np.generic):
+            return v.item()
+    except ImportError:
+        pass
+    if isinstance(v, (list, tuple, set)):
+        return [_ao_json(x) for x in v]
+    if isinstance(v, dict):
+        return {str(k): _ao_json(x) for k, x in v.items()}
+    if v is None or isinstance(v, (bool, int, float, str)):
+        return v
+    return repr(v)
+
+def _trilha_perguntar(perguntas_json):
+    # Cada pergunta é uma expressão em Python, avaliada no espaço de nomes do
+    # caderno, com os DataFrames à mão em quadros() e as Séries em series().
+    # A pergunta que estoura responde None: a tarefa fica por fazer, e a
+    # célula de quem estuda não fica sabendo de nada.
+    respostas = {}
+    extras = {'quadros': _quadros, 'series': _series, 'linha': _linha}
+    for chave, expr in _json.loads(perguntas_json).items():
+        try:
+            with _warnings.catch_warnings():
+                _warnings.simplefilter('ignore')
+                valor = eval(expr, dict(_trilha['ns'] or {}, **extras))
+            respostas[chave] = _ao_json(valor)
+        except Exception:
+            respostas[chave] = None
+    return _json.dumps(respostas, ensure_ascii=False)
+
 def _trilha_pasta():
     # O que está na pasta agora, para a lateral: nome e tamanho.
     itens = []
@@ -362,6 +427,15 @@ export const gravarArquivos = (arquivos: Record<string, ArquivoDoCaderno>) =>
 
 /** Chamada que esquece todas as variáveis e recomeça a contagem. */
 export const REINICIAR_NUCLEO = '_trilha_reiniciar()';
+
+/**
+ * Chamada que responde às perguntas das tarefas: cada valor é uma expressão em
+ * Python avaliada no espaço de nomes do caderno, com `quadros()` e `series()`
+ * devolvendo os DataFrames e as Séries como pares (nome, valor), e
+ * `linha(v, rótulo)` os números de uma linha.
+ */
+export const perguntarAoNucleo = (perguntas: Record<string, string>) =>
+  `_trilha_perguntar(${JSON.stringify(JSON.stringify(perguntas))})`;
 
 /** Chamada que lista a pasta do caderno. */
 export const LISTAR_PASTA = '_trilha_pasta()';

@@ -16,7 +16,8 @@
  */
 
 import {
-  gravarArquivos, LISTAR_PASTA, NUCLEO_DO_CADERNO, pacotesDaCelula, REINICIAR_NUCLEO, rodarCelula,
+  gravarArquivos, LISTAR_PASTA, NUCLEO_DO_CADERNO, pacotesDaCelula, perguntarAoNucleo, REINICIAR_NUCLEO,
+  rodarCelula,
   type ArquivoDoCaderno, type ResultadoDaCelula,
 } from './nucleoDoCaderno';
 
@@ -30,13 +31,16 @@ export type PedidoAoCaderno =
   | { tipo: 'celula'; codigo: string }
   | { tipo: 'arquivos'; arquivos: Record<string, ArquivoDoCaderno> }
   | { tipo: 'reiniciar' }
-  | { tipo: 'pasta' };
+  | { tipo: 'pasta' }
+  /* As perguntas das tarefas, avaliadas no espaço de nomes de agora. */
+  | { tipo: 'perguntar'; perguntas: Record<string, string> };
 
 export type RespostaDoCaderno =
   /* Os pacotes chegaram e a célula começou a rodar: o prazo da célula conta daqui. */
   | { tipo: 'executando' }
   | { tipo: 'celula'; resultado: ResultadoDaCelula }
   | { tipo: 'pasta'; itens: { nome: string; bytes: number }[] }
+  | { tipo: 'respostas'; respostas: Record<string, unknown> }
   | { tipo: 'feito' }
   | { tipo: 'falha'; mensagem: string };
 
@@ -78,6 +82,8 @@ async function atender(pedido: PedidoAoCaderno): Promise<RespostaDoCaderno> {
       return { tipo: 'feito' };
     case 'pasta':
       return { tipo: 'pasta', itens: JSON.parse(py.runPython(LISTAR_PASTA) as string) };
+    case 'perguntar':
+      return { tipo: 'respostas', respostas: JSON.parse(py.runPython(perguntarAoNucleo(pedido.perguntas)) as string) };
   }
 }
 
