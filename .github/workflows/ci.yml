@@ -49,6 +49,15 @@ jobs:
           cache: npm
       - run: npm ci
 
+      # The pandas and matplotlib wheels of CC-BE004 are not on npm: the build
+      # and the tests download them from the Pyodide CDN, checked against the
+      # sha256 in the lock that came with the npm package. The cache saves the
+      # 17 MB on every run; its key is the package-lock, which pins that lock.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/pyodide-pacotes
+          key: pyodide-pacotes-${{ hashFiles('package-lock.json') }}
+
       # The Dart lab of CC-MB001 runs on a simulator written for the platform,
       # because no Dart compiler runs inside a browser. The real SDK is
       # installed here only so the tests can run every example, every reference
