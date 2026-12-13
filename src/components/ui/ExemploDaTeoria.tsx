@@ -711,6 +711,33 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
     );
   }
 
+  if (como === 'pandas') {
+    /*
+      O caderno da CC-BE004: o código de uma célula, e embaixo o que ela
+      mostrou — a tabela como o pandas a escreve em texto, e a figura pela
+      descrição dela. É a transcrição que exemplosDePandas.test.ts confere
+      contra o pandas de verdade; a figura em si o laboratório desenha.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, numa célula do caderno</p>
+            <Codigo linhas={realcarLinhasPython(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o caderno mostra</p>
+              <pre className="ex-saida">{topico.exemploSaida || '(a célula não mostra nada)'}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
   if (como === 'sql') {
     /*
       Em SQL o resultado é uma tabela, e se desenha como a grade do editor de

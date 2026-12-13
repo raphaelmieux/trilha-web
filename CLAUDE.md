@@ -7893,6 +7893,85 @@ calling onTaskUpdate" com todos os testes passando: o arquivo simplesmente
 nunca relatou. `rodarNoMaven` é assíncrono por isso. Ferramenta de verdade
 que leva minutos se chama sem bloquear.
 
+**A CC-BE004 roda o pandas de verdade, e as rodas moram no nosso domínio.**
+O Pyodide que a plataforma já servia traz o pandas 3.0.2 e o matplotlib 3.10.8
+no lock, e o dono da plataforma escolheu os dois de verdade, e não um
+simulador. Só que o pacote do npm traz o interpretador e mais nada: as rodas
+moram no CDN do Pyodide, e CDN bloqueado no computador do clube dá
+laboratório que não abre. `scripts/pacotesDoPyodide.mjs` baixa as treze rodas
+que os dois pedem, confere cada uma pelo sha256 do `pyodide-lock.json` e as
+guarda em `.cache/pyodide-pacotes/`; o `copiar-assets.mjs` as põe em
+`public/pyodide/`, ao lado do Pyodide, onde o lock as procura. As travas leem
+o mesmo cache, e o `ci.yml` e o `deploy.yml` o guardam entre execuções.
+Ninguém baixa os dezessete megabytes ao abrir a teoria: o worker carrega o que
+os `import` da célula pedem, e o matplotlib quando a célula desenha
+(`pacotesDaCelula`) — o `df.plot()` importa o matplotlib por dentro, e o
+Pyodide só baixa o que vê escrito.
+
+**O núcleo é o que o IPython põe em volta, e mora num worker que guarda
+estado.** `nucleoDoCaderno.ts` é Python num texto, rodado igual pelo worker e
+pelas travas: as variáveis valem de uma célula para a seguinte, a última
+expressão aparece como `Out[n]` — o ponto e vírgula a cala, e a coluna do
+`ast` é em bytes, senão um "preço" antes dele a deslocaria —, `display()`
+mostra no meio, a figura sai no fim da célula ou no `plt.show()` por um
+backend próprio (`trilha_inline`, o inline do Jupyter), e o erro mostra só as
+linhas das células. Os avisos seguem os filtros do IPython: os do Python, mais
+o `DeprecationWarning` da própria célula. Mostrar todos fazia o
+`ResourceWarning` de uma conexão esquecida numa célula aparecer em outra.
+
+O worker é outro, e não o do Python das veredas anteriores, porque aquele roda
+cada programa do zero e pode ser encerrado à vontade; este, encerrado, leva as
+variáveis junto. Sem SharedArrayBuffer não há como interromper só a célula:
+"Interromper" e a célula que passa do prazo encerram o worker, a tela diz que
+as variáveis se perderam, e o runtime devolve a pasta da lição ao núcleo novo.
+Quem esperava a resposta é solto na hora, e não no fim do prazo de carga.
+
+**A tabela chega como dado, e não como HTML.** O Jupyter desenha o
+`_repr_html_` direto na página; aqui qualquer objeto poderia ter um que
+devolvesse o que quisesse. O núcleo lê o HTML que o pandas gerou — que tem o
+corte, o "…" e as dimensões iguais aos do Jupyter — e devolve as células como
+texto, e o React desenha. O Markdown das células de texto também é React, e
+nunca HTML: o `<img onerror>` escrito numa célula aparece como texto. Cada
+figura chega com o que se lê nela — título, rótulos, limites, e quantas
+barras, linhas, pontos e fatias —, e a dispersão conta só o ponto desenhado: a
+de oito linhas com um ausente mostra sete.
+
+**Os dados são reais em todos os laboratórios, e nada foi plantado.** O dono
+da plataforma escolheu os municípios do IBGE, o Censo 2022 e o PIB dos
+municípios, tirados da API de dados por `scripts/dados-do-ibge.mjs`, que roda
+à mão. Os arquivos ficam versionados em `public/assets/dados/ibge/`, porque as
+lições citam números deles e as travas os conferem. O que a API traz de
+esquisito fica: o município que existe na lista e não no Censo (Boa Esperança
+do Norte), o nome que o Censo escreve com " - UF", os 273 nomes repetidos,
+São Paulo com onze milhões. É por eles que as lições de juntar, de ausentes e
+de atípicos existem. `metasDaCcBe004.test.ts` confere os fatos que os
+enunciados citam.
+
+**As tarefas perguntam ao núcleo, e não impõem nome de variável.** Cada lição
+declara `perguntas`, expressões em Python que o núcleo avalia depois de cada
+célula sobre o espaço de nomes de agora, com `quadros()`, `series()` e
+`linha()` à mão: "algum DataFrame tem as 246 linhas de Goiás, em ordem". As
+outras duas leituras são o que o caderno mostrou — ter o `dtypes` na tela, e
+não ter chamado a função — e o gesto: a proposta aprovada antes do primeiro
+código e o "Reiniciar e executar tudo" sobre as fontes de agora. Reiniciar
+esvazia o espaço de nomes e as tarefas que perguntam a ele voltam a vermelho,
+de propósito: o caderno que só funciona na ordem em que alguém o rodou à mão
+não funciona. Duas armadilhas da conta: o Censo sozinho tem 5.570 linhas sem
+ausente, e por isso "tratou os ausentes" pede a coluna `uf`, que só a junção
+tem; e rodar as células que a lição entrega já fecha as tarefas de ver o
+erro, que são gestos — a trava de "abre sem nada feito" olha o caderno sem
+nada rodado.
+
+**O caderno é o JupyterLab, com as teclas dele.** Edição e comando, a barra
+verde e a azul, Shift + Enter roda e desce, A e B abrem célula, D D apaga, M e
+Y trocam o tipo. A saída fica na célula e esmaece quando o código muda, e
+reiniciar a mantém na tela com as variáveis vazias, como lá. O exemplo da
+teoria é a cantina — oito vendas com um ausente, um atípico e uma segunda
+tabela —, e `exemploComo: 'pandas'` mostra a transcrição do que a célula
+mostrou, com a tabela como o pandas a escreve; `exemplosDePandas.test.ts` roda
+cada um no núcleo e compara caractere por caractere. Gerar os exemplos achou
+os três defeitos do núcleo escritos acima.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8545,6 +8624,11 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/referenciasDaCcBe003.test.ts` | referência, variante ou teste escondido da CC-BE003 que o JDK ou o Maven de verdade escrevem diferente do simulador |
 | `src/components/LaboratorioDeJava.test.tsx` | lição da CC-BE003 impossível de vencer pelos botões, `.class` que não aparece depois do `javac`, JVM rodando o código do editor em vez do compilado, ou banco que não sobrevive à execução seguinte |
 | `src/curriculum/exemplosDeJava.test.ts` | exemplo de Java da teoria cujo terminal do `javac` e do `java`, ou do Maven, não é o que a lição mostra, ou que o JDK e o Maven de verdade escrevem diferente |
+| `src/labs/nucleoDoCaderno.test.ts` | núcleo do caderno que esquece a variável entre células, mostra o Out calado pelo ponto e vírgula, desenha a tabela como HTML, ou deixa o aviso de uma célula sair noutra |
+| `src/labs/pacotesDoPyodide.test.ts` | roda do pandas ou do matplotlib fora do fecho do lock, que o navegador pediria ao nosso domínio e não acharia |
+| `src/labs/metasDaCcBe004.test.ts` | tarefa da CC-BE004 que abre feita, que a referência não fecha, ou caminho errado — junção que perde o município, ordem ao contrário, média inventada, gráfico sem eixo, eixo que não chega ao zero, código antes da aprovação — passando |
+| `src/components/LaboratorioDeCaderno.test.tsx` | lição da CC-BE004 impossível de vencer pelas teclas do Jupyter, Markdown que vira HTML, ou "Reiniciar e executar tudo" que não vale |
+| `src/curriculum/exemplosDePandas.test.ts` | exemplo de pandas da teoria cujo quadro não é o que a célula mostra no pandas de verdade |
 | `src/labs/csharpSimulado.test.ts` | simulador de C# escrevendo erro, aviso, saída ou exceção diferente do .NET SDK 8.0.134 em português |
 | `src/labs/aspnetSimulado.test.ts` | servidor simulado respondendo código, tipo, `Location`, `Allow`, corpo ou terminal diferente do ASP.NET Core 8 de verdade |
 | `src/labs/aspnetSimulado.test.ts` | EF Core simulado escrevendo outro SQL, outra exceção ou outro log que o EF Core 8 de verdade, ou banco que não sobrevive a subir de novo |

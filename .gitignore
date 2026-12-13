@@ -33,3 +33,6 @@ supabase/.temp/
 # Pyodide e Scratch: copiados do node_modules por scripts/copiar-assets.mjs
 public/pyodide/
 public/scratch/
+
+# As rodas do pandas e do matplotlib, baixadas por scripts/pacotesDoPyodide.mjs
+.cache/

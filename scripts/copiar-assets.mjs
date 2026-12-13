@@ -16,6 +16,7 @@
  */
 
 import { cp, mkdir, stat, rm } from 'node:fs/promises';
+import { garantirPacotes } from './pacotesDoPyodide.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -56,6 +57,17 @@ await copiar(modulo('pyodide'), publico('pyodide'), [
   'python_stdlib.zip',
   'pyodide-lock.json',
 ]);
+
+/*
+  Os pacotes da CC-BE004: pandas, matplotlib e os deles, baixados uma vez para
+  o cache e servidos ao lado do Pyodide — o lock resolve cada roda relativo à
+  pasta dele. O motivo de baixar na build, e não no navegador, está em
+  pacotesDoPyodide.mjs.
+*/
+const cacheDosPacotes = join(raiz, '.cache', 'pyodide-pacotes');
+for (const roda of await garantirPacotes(modulo('pyodide'), cacheDosPacotes)) {
+  await cp(join(cacheDosPacotes, roda.arquivo), join(publico('pyodide'), roda.arquivo));
+}
 
 /*
   Scratch: tudo menos o pacote de código.

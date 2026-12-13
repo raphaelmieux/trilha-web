@@ -32,6 +32,7 @@ import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
 import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
 import LaboratorioDeJava from '../components/LaboratorioDeJava';
+import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
 import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
@@ -623,6 +624,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'java' && profile?.id) {
     return (
       <LaboratorioDeJava vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-BE004: o caderno do Jupyter, com o pandas de verdade e os dados do IBGE. */
+  if (licaoAberta?.tipo === 'caderno' && profile?.id) {
+    return (
+      <LaboratorioDeCaderno vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

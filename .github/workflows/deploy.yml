@@ -27,6 +27,15 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+
+      # The pandas and matplotlib wheels of CC-BE004 are not on npm: the build
+      # and the tests download them from the Pyodide CDN, checked against the
+      # sha256 in the lock that came with the npm package. The cache saves the
+      # 17 MB on every run; its key is the package-lock, which pins that lock.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/pyodide-pacotes
+          key: pyodide-pacotes-${{ hashFiles('package-lock.json') }}
       - run: npm run typecheck
       - run: npm test
       - run: npm run build

@@ -4,6 +4,7 @@ import { MODULOS_DE_JAVASCRIPT } from './javascript';
 import { MODULOS_DE_NODE } from './node';
 import { MODULOS_DE_CSHARP } from './csharp';
 import { MODULOS_DE_JAVA } from './java';
+import { MODULOS_DE_PANDAS } from './pandas';
 import { MODULOS_DE_DART } from './dart';
 import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_KOTLIN } from './kotlin';
@@ -131,7 +132,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -1058,6 +1059,20 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/metasDaCcBe003').LicaoDaCcBe003;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O caderno da CC-BE004: um Jupyter com o pandas e o matplotlib de
+      verdade, sobre os dados do IBGE. Quem diz de que caderno se parte, que
+      arquivos ficam na pasta e o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'caderno';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcBe004').LicaoDaCcBe004;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }
@@ -2075,8 +2090,23 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_JAVA,
   },
-  anunciada('CC-BE004', 'Pandas', 'Back-end',
-    'Ler uma planilha por programa e fazer perguntas a ela que o Excel não responde sozinho.'),
+  {
+    id: 'cc-be004',
+    code: 'CC-BE004',
+    name: 'Pandas',
+    familia: 'Back-end',
+    description: 'Ler uma planilha por programa e fazer perguntas a ela que o Excel não responde sozinho.',
+    /*
+      O requisito 1 pede duas: a CC004, porque o pandas é Python e a vereda
+      não ensina Python de novo, e a CC005, porque o dado que chega por
+      consulta SQL é o SQL de lá. A origem é a de Python, de onde a vereda
+      continua. O id é o que o cartão anunciado já tinha.
+    */
+    origem: 'CC004',
+    preRequisitos: ['cc004', 'cc005'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_PANDAS,
+  },
   anunciada('CC-BE005', 'R', 'Back-end',
     'Estatística e gráfico feitos por código, do jeito que a pesquisa faz.'),
   anunciada('CC-BE006', 'Projeto de Servidor', 'Back-end',
