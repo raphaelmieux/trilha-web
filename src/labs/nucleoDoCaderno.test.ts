@@ -47,6 +47,8 @@ describe('o núcleo do caderno', () => {
     expect(rodar('1\n2').saidas).toEqual([{ tipo: 'texto', texto: '2', resultado: true }]);
     expect(rodar('3;').saidas).toEqual([]);
     expect(rodar('3;  # sem Out').saidas).toEqual([]);
+    // A coluna do ast é em bytes: o acento antes do ponto e vírgula não o desloca.
+    expect(rodar('len("preço, ação");').saidas).toEqual([]);
     expect(rodar('y = 3').saidas).toEqual([]);
     expect(rodar('None').saidas).toEqual([]);
   });
@@ -187,6 +189,20 @@ describe('as figuras do matplotlib', () => {
   it('a figura não passa para a célula seguinte', () => {
     rodar('import matplotlib.pyplot as plt\nplt.plot([1, 2]);');
     expect(doTipo(rodar('1'), 'imagem')).toEqual([]);
+  });
+});
+
+describe('o que fica calado', () => {
+  it('o aviso de recurso de dentro do Python não aparece, como no Jupyter', () => {
+    rodar('import sqlite3\nc = sqlite3.connect(":memory:")');
+    py.runPython(REINICIAR_NUCLEO);
+    const r = rodar('import gc\ngc.collect()\n1');
+    expect(r.saidas).toEqual([{ tipo: 'texto', texto: '1', resultado: true }]);
+  });
+
+  it('a dispersão conta só os pontos desenhados: o que não tem valor não aparece', () => {
+    const r = rodar('import matplotlib.pyplot as plt\nplt.scatter([1, 2, 3], [1, float("nan"), 3]);');
+    expect(doTipo(r, 'imagem')[0].eixos[0].pontos).toBe(2);
   });
 });
 

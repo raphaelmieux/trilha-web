@@ -45,6 +45,11 @@ export interface TabelaDoCaderno {
   forma: [number, number];
   /** Os nomes das colunas, para as tarefas. */
   nomes: string[];
+  /**
+   * A mesma tabela como o pandas a escreve em texto. É o que a transcrição dos
+   * exemplos da teoria mostra, e o que o leitor de tela poderia ler inteiro.
+   */
+  texto: string;
 }
 
 /** O que se mede de um eixo de uma figura. */
@@ -209,6 +214,7 @@ def _tabela(df):
         'dimensoes': leitor.dimensoes.strip(),
         'forma': [int(df.shape[0]), int(df.shape[1])],
         'nomes': [str(c) for c in df.columns],
+        'texto': _cortar(repr(df)),
     }
 
 def _representar(valor, resultado):
@@ -230,7 +236,15 @@ def _medir_eixo(ax):
     from matplotlib.patches import Wedge
     barras = sum(len(c) for c in ax.containers if isinstance(c, BarContainer))
     fatias = sum(1 for p in ax.patches if isinstance(p, Wedge))
-    pontos = sum(len(c.get_offsets()) for c in ax.collections if isinstance(c, PathCollection))
+    # O ponto sem valor não se desenha, e não conta: a dispersão de oito linhas
+    # com um ausente mostra sete pontos.
+    import numpy as np
+    pontos = 0
+    for c in ax.collections:
+        if isinstance(c, PathCollection):
+            xy = np.ma.filled(np.ma.asarray(c.get_offsets(), dtype=float), np.nan)
+            if xy.size:
+                pontos += int(np.isfinite(xy).all(axis=1).sum())
     linhas = sum(1 for l in ax.lines if len(l.get_xdata()) > 1)
     return {
         'titulo': ax.get_title() or ax.get_title('left') or ax.get_title('right'),
@@ -289,7 +303,10 @@ def _trilha_erro(e, n):
 
 def _calada(codigo, ultima):
     # O ponto e vírgula depois da última expressão cala o Out, como no IPython.
-    resto = codigo.splitlines()[ultima.end_lineno - 1][ultima.end_col_offset:]
+    # A coluna que o ast dá é em bytes de UTF-8: um "preço" antes dela a
+    # deslocaria, contada em letras.
+    linha = codigo.splitlines()[ultima.end_lineno - 1].encode('utf-8')
+    resto = linha[ultima.end_col_offset:].decode('utf-8', 'replace')
     resto = resto.split('#', 1)[0].strip()
     return resto.startswith(';')
 
@@ -306,8 +323,11 @@ def _trilha_rodar(codigo):
     _sys.stdout, _sys.stderr = _Fluxo('saida'), _Fluxo('erro')
     ok = True
     try:
+        # Os filtros de aviso são os do IPython: os do Python, que calam o
+        # ResourceWarning e o DeprecationWarning de dentro das bibliotecas, e
+        # mais o DeprecationWarning da própria célula, que é de quem estuda.
         with _warnings.catch_warnings():
-            _warnings.simplefilter('default')
+            _warnings.filterwarnings('default', category=DeprecationWarning, module='__main__')
             arvore = _ast.parse(codigo, filename=nome, mode='exec')
             ultima = None
             if arvore.body and isinstance(arvore.body[-1], _ast.Expr):
