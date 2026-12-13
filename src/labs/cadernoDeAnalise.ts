@@ -107,3 +107,19 @@ export function secao(celulas: CelulaDoCaderno[], titulo: RegExp): string | null
   const fim = linhas.findIndex((l, i) => i > inicio && /^#{1,6}\s/.test(l));
   return linhas.slice(inicio + 1, fim < 0 ? undefined : fim).join('\n').trim();
 }
+
+/** O que a figura diz, para quem não a vê: o título e o que há em cada eixo. */
+export function descricaoDaFigura(titulo: string, eixos: EixoDaFigura[]): string {
+  const partes = eixos.map(e => {
+    const marcas = [
+      e.barras && `${e.barras} barras`, e.linhas && `${e.linhas} linha${e.linhas > 1 ? 's' : ''}`,
+      e.pontos && `${e.pontos} pontos`, e.fatias && `${e.fatias} fatias`,
+    ].filter(Boolean).join(', ');
+    return [e.titulo && `"${e.titulo}"`, marcas, e.rotuloX && `eixo x: ${e.rotuloX}`, e.rotuloY && `eixo y: ${e.rotuloY}`]
+      .filter(Boolean).join('; ');
+  });
+  return `Gráfico${titulo ? ` "${titulo}"` : ''}${partes.length ? ` — ${partes.join(' | ')}` : ''}`;
+}
+
+/** A saída velha: a fonte mudou depois da execução. */
+export const saidaVelha = (c: CelulaDoCaderno) => c.rodouCom !== undefined && c.rodouCom !== c.fonte;

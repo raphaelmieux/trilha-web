@@ -56,6 +56,10 @@ export const avisoDeReinicio = (prazo: number) =>
   + 'As variáveis das células anteriores se perderam: rode de novo, de cima para baixo, '
   + 'as que preparam os dados. Quase sempre é um laço "while" cuja condição nunca fica falsa.';
 
+export const AVISO_DE_INTERRUPCAO =
+  'O núcleo foi interrompido e reiniciado. As variáveis das células anteriores se perderam: '
+  + 'rode de novo, de cima para baixo, as que preparam os dados.';
+
 export class NucleoNoWorker implements Nucleo {
   private worker: Worker | null = null;
   private fila: Promise<unknown> = Promise.resolve();
@@ -73,9 +77,21 @@ export class NucleoNoWorker implements Nucleo {
     return this.worker;
   }
 
+  /** Solta quem espera a resposta do pedido em andamento, quando o núcleo é encerrado. */
+  private soltar: (() => void) | null = null;
+
+  /*
+    Encerrar no meio de uma célula é o "Interromper" do Jupyter: sem
+    SharedArrayBuffer não há como parar só a célula, e o worker vai inteiro.
+    Quem esperava a resposta é solto na hora, e não no fim do prazo — senão o
+    botão de parar levaria três minutos para responder.
+  */
   encerrar() {
     this.worker?.terminate();
     this.worker = null;
+    const soltar = this.soltar;
+    this.soltar = null;
+    soltar?.();
   }
 
   /* Um pedido por vez, em ordem: a célula de baixo espera a de cima, como no Jupyter. */
@@ -113,6 +129,11 @@ export class NucleoNoWorker implements Nucleo {
         clearTimeout(relogio);
         worker.removeEventListener('message', aoResponder);
         worker.removeEventListener('error', aoFalhar);
+        this.soltar = null;
+      };
+      this.soltar = () => {
+        limpar();
+        resolve({ tipo: 'falha', mensagem: 'interrompido' });
       };
       const aoResponder = (ev: MessageEvent<RespostaDoCaderno>) => {
         if (ev.data.tipo === 'executando') {
@@ -141,6 +162,9 @@ export class NucleoNoWorker implements Nucleo {
     if (r.tipo === 'falha' && r.mensagem === 'prazo') {
       this.encerrar();
       return { ok: false, reiniciado: true, mensagem: avisoDeReinicio(r.prazoUsado ?? PRAZO_DA_CELULA_MS) };
+    }
+    if (r.tipo === 'falha' && r.mensagem === 'interrompido') {
+      return { ok: false, reiniciado: true, mensagem: AVISO_DE_INTERRUPCAO };
     }
     if (r.tipo === 'falha') this.encerrar();
     return { ok: false, reiniciado: false, mensagem: r.tipo === 'falha' ? r.mensagem : 'Resposta inesperada do núcleo.' };

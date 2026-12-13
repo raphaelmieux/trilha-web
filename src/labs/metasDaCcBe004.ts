@@ -704,3 +704,19 @@ export const LICOES_DA_CC_BE004: Record<LicaoDaCcBe004, DefinicaoDaLicaoDeCadern
 };
 
 export const VAZIO_DA_PROPOSTA = VAZIO;
+
+/**
+ * O que falta na proposta, nas palavras de quem a devolve. Vazio é completa.
+ *
+ * É o arranjo da CC006: o examinador não aprova pergunta sem ponto de
+ * interrogação, nem análise que não diz de onde vêm os dados — sem isso não
+ * há o que aprovar, e "previamente aprovado" vira carimbo.
+ */
+export function faltasDaProposta(celulas: CelulaDoCaderno[]): string[] {
+  const faltas: string[] = [];
+  const pergunta = perguntaDaProposta(celulas);
+  if (!pergunta) faltas.push('A seção Pergunta precisa de uma pergunta, terminando em "?".');
+  else if (palavras(pergunta).length < 5) faltas.push('A pergunta está curta demais para dizer o que se quer descobrir.');
+  if (!dadosDaProposta(celulas)) faltas.push('A seção Dados precisa dizer quais arquivos do IBGE a análise vai usar.');
+  return faltas;
+}
