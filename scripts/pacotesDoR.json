@@ -1,0 +1,114 @@
+[
+  {
+    "nome": "cli",
+    "versao": "3.6.6",
+    "arquivo": "cli_3.6.6.tgz",
+    "md5": "9969e89a653cbd6adab0f2272549f629",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "farver",
+    "versao": "2.1.2",
+    "arquivo": "farver_2.1.2.tgz",
+    "md5": "d4d2197542b63048e6d99dcefef59a43",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "ggplot2",
+    "versao": "4.0.3",
+    "arquivo": "ggplot2_4.0.3.tgz",
+    "md5": "853c8cabb5f13906af19a92c26210247",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "glue",
+    "versao": "1.8.1",
+    "arquivo": "glue_1.8.1.tgz",
+    "md5": "4e61fadc9bdd09c8b66fe9b1f8532127",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "gtable",
+    "versao": "0.3.6",
+    "arquivo": "gtable_0.3.6.tgz",
+    "md5": "e7fbf6603a3ff216ddcf38249bfaf3b4",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "isoband",
+    "versao": "0.3.0",
+    "arquivo": "isoband_0.3.0.tgz",
+    "md5": "b622cf2a0d972e4e9d867e360a484692",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "labeling",
+    "versao": "0.4.3",
+    "arquivo": "labeling_0.4.3.tgz",
+    "md5": "8716cde95fcede366579cc56d8952769",
+    "licenca": "MIT + file LICENSE | Unlimited"
+  },
+  {
+    "nome": "lifecycle",
+    "versao": "1.0.5",
+    "arquivo": "lifecycle_1.0.5.tgz",
+    "md5": "56e8354c9d8473374c6139f2ed97be80",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "R6",
+    "versao": "2.6.1",
+    "arquivo": "R6_2.6.1.tgz",
+    "md5": "2e7090562ea49b1d39c450c6377b6977",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "RColorBrewer",
+    "versao": "1.1-3",
+    "arquivo": "RColorBrewer_1.1-3.tgz",
+    "md5": "504f10e0d20f54951e847f0b5d53e145",
+    "licenca": "Apache License 2.0"
+  },
+  {
+    "nome": "rlang",
+    "versao": "1.3.0",
+    "arquivo": "rlang_1.3.0.tgz",
+    "md5": "a758fe02ecac28000732930e4d7fd69c",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "S7",
+    "versao": "0.2.2",
+    "arquivo": "S7_0.2.2.tgz",
+    "md5": "d5ae73c0b21af2b5fba3fd0be60007a7",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "scales",
+    "versao": "1.4.0",
+    "arquivo": "scales_1.4.0.tgz",
+    "md5": "c6a768d2e66ef32d1933e7f2541240a2",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "vctrs",
+    "versao": "0.7.3",
+    "arquivo": "vctrs_0.7.3.tgz",
+    "md5": "0987e2b4d65141176b517116bbf51b20",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "viridisLite",
+    "versao": "0.4.3",
+    "arquivo": "viridisLite_0.4.3.tgz",
+    "md5": "83445396fcda8e37120348484c244f63",
+    "licenca": "MIT + file LICENSE"
+  },
+  {
+    "nome": "withr",
+    "versao": "3.0.3",
+    "arquivo": "withr_3.0.3.tgz",
+    "md5": "b9d1f008c66332e986372b51ff5ded77",
+    "licenca": "MIT + file LICENSE"
+  }
+]

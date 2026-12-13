@@ -36,6 +36,14 @@ jobs:
         with:
           path: .cache/pyodide-pacotes
           key: pyodide-pacotes-${{ hashFiles('package-lock.json') }}
+
+      # The ggplot2 packages of CC-BE005 come from the webR repository, which
+      # keeps only the newest version of each package; the list the platform
+      # pins is scripts/pacotesDoR.json, and that is the key.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/webr-pacotes
+          key: webr-pacotes-${{ hashFiles('scripts/pacotesDoR.json') }}
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
