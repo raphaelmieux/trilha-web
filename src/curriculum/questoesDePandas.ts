@@ -46,7 +46,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       data: { scenarios: [
         { id: 'a', text: 'Que falta algum valor na coluna.', correct: true },
         { id: 'b', text: 'Que alguém vendeu meio pastel.', porque: 'Pode ser, mas a causa mais comum é outra: o NaN que marca o ausente só existe entre os números com vírgula.' },
-        { id: 'c', text: 'Que o CSV foi lido errado.', porque: 'A leitura deu certo. O pandas trocou o tipo para conseguir guardar o valor que falta.' },
+        { id: 'c', text: 'Que o CSV foi lido errado pelo pandas.', porque: 'A leitura deu certo. O pandas trocou o tipo para conseguir guardar o valor que falta.' },
         { id: 'd', text: 'Que a coluna é de texto.', porque: 'Texto aparece como str, e não como float64.' },
       ]},
       explanation: 'Uma coluna inteira com um buraco vira float64, porque o NaN é um número com vírgula. É pista de ausente.',
@@ -142,7 +142,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       prompt: 'A consulta SELECT u.sigla, p.pib FROM pib_uf p JOIN uf u ON u.codigo = p.uf WHERE p.ano = 2023 trouxe 27 linhas. O que o JOIN fez?',
       data: { scenarios: [
         { id: 'a', text: 'Trouxe a sigla da tabela uf para cada PIB.', correct: true },
-        { id: 'b', text: 'Somou o PIB de todos os anos.', porque: 'O JOIN liga linhas; somar seria o SUM. E o WHERE deixou só um ano.' },
+        { id: 'b', text: 'Somou o PIB de todos os anos de cada UF.', porque: 'O JOIN liga linhas; somar seria o SUM. E o WHERE deixou só um ano.' },
         { id: 'c', text: 'Apagou as UFs sem PIB do banco.', porque: 'Uma consulta lê, não apaga nada.' },
         { id: 'd', text: 'Ordenou as UFs pela sigla.', porque: 'Ordenar seria o ORDER BY, que a consulta não tem.' },
       ]},
@@ -179,7 +179,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
         { id: 'a', text: 'Existir nas duas, igual, sem se repetir.', correct: true },
         { id: 'b', text: 'Ser a primeira coluna das duas.', porque: 'A posição não importa: o merge procura a coluna pelo nome.' },
         { id: 'c', text: 'Ser um texto, como o nome.', porque: 'Nome se escreve de vários jeitos e se repete. Código costuma ser melhor chave.' },
-        { id: 'd', text: 'Ter os maiores números.', porque: 'O tamanho do valor não faz uma chave boa: o que importa é identificar sem dúvida.' },
+        { id: 'd', text: 'Ter os maiores números de todas as colunas.', porque: 'O tamanho do valor não faz uma chave boa: o que importa é identificar sem dúvida.' },
       ]},
       explanation: 'A chave identifica cada linha sem dúvida, e é escrita igual nas duas tabelas.',
     },
@@ -279,7 +279,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       data: { options: [
         { id: 'a', text: 'sort_values("populacao", ascending=False)', correct: true },
         { id: 'b', text: 'sort_values("populacao")', porque: 'De fábrica a ordem é do menor para o maior.' },
-        { id: 'c', text: 'value_counts("populacao")', porque: 'value_counts conta repetições, e não ordena linhas.' },
+        { id: 'c', text: 'value_counts("populacao", ascending=False)', porque: 'value_counts conta repetições, e não ordena linhas.' },
         { id: 'd', text: 'head("populacao")', porque: 'head mostra as primeiras linhas, na ordem em que estão.' },
       ]},
       explanation: 'ascending=False inverte a ordem: do maior para o menor.',
@@ -337,7 +337,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
         { id: 'a', text: 'Um valor que devia existir e não existe.', correct: true },
         { id: 'b', text: 'Um valor igual a zero.', porque: 'Zero é uma informação. Ausente é a falta dela.' },
         { id: 'c', text: 'Um valor muito diferente dos outros.', porque: 'Esse é o dado atípico. O ausente nem tem valor.' },
-        { id: 'd', text: 'Uma coluna que ninguém usa.', porque: 'A coluna existe e tem valores. Ausente é um valor que falta numa linha.' },
+        { id: 'd', text: 'Uma coluna que ninguém usa em nenhuma conta.', porque: 'A coluna existe e tem valores. Ausente é um valor que falta numa linha.' },
       ]},
       explanation: 'O pandas marca o dado ausente como NaN, e as contas o pulam sem avisar.',
     },
@@ -346,7 +346,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       prompt: 'A quantidade de pipoca de sábado não foi anotada. A Ana preencheu com 0. O que muda na média do sábado?',
       data: { scenarios: [
         { id: 'a', text: 'Ela cai, porque um zero entrou na conta.', correct: true },
-        { id: 'b', text: 'Nada, porque o zero não soma nada.', porque: 'O zero não soma, mas conta mais uma linha na divisão, e a média cai.' },
+        { id: 'b', text: 'Nada, porque o zero não soma nada à conta.', porque: 'O zero não soma, mas conta mais uma linha na divisão, e a média cai.' },
         { id: 'c', text: 'Ela sobe, porque há mais uma linha.', porque: 'Mais uma linha com zero divide a mesma soma por mais, e a média cai.' },
         { id: 'd', text: 'A média dá erro com o zero.', porque: 'O zero é um número como outro qualquer. A conta sai, só que diferente.' },
       ]},
@@ -434,7 +434,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       prompt: 'O que é a mediana de uma coluna?',
       data: { options: [
         { id: 'a', text: 'O valor do meio, com tudo em ordem.', correct: true },
-        { id: 'b', text: 'A soma dividida pela quantidade.', porque: 'Essa é a média.' },
+        { id: 'b', text: 'A soma de todos dividida pela quantidade.', porque: 'Essa é a média.' },
         { id: 'c', text: 'O valor que mais aparece.', porque: 'Esse é a moda.' },
         { id: 'd', text: 'A metade do maior valor.', porque: 'A mediana depende da posição dos valores em ordem, e não do maior.' },
       ]},
@@ -544,7 +544,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       prompt: 'Para que serve o ponto e vírgula no fim de df.plot.bar(...); no caderno?',
       data: { options: [
         { id: 'a', text: 'Esconder o texto que o matplotlib devolve.', correct: true },
-        { id: 'b', text: 'Fazer o gráfico aparecer.', porque: 'O gráfico aparece com ou sem ele. O ponto e vírgula só cala o Out.' },
+        { id: 'b', text: 'Fazer o gráfico aparecer embaixo da célula.', porque: 'O gráfico aparece com ou sem ele. O ponto e vírgula só cala o Out.' },
         { id: 'c', text: 'Terminar a linha, como no Java.', porque: 'No Python a linha termina sozinha. No caderno, o ponto e vírgula cala o último valor.' },
         { id: 'd', text: 'Salvar a figura num arquivo.', porque: 'Salvar é o savefig. O ponto e vírgula não grava nada.' },
       ]},
@@ -603,7 +603,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
         { id: 'a', text: 'O recorte esconde as semanas que caíram.', correct: true },
         { id: 'b', text: 'O eixo não começa no zero.', porque: 'O eixo pode estar certo. O problema é o que ficou de fora do período.' },
         { id: 'c', text: 'Faltam o título e os eixos.', porque: 'Pode ter tudo isso e enganar pelo recorte.' },
-        { id: 'd', text: 'Nenhuma: se subiu, subiu.', porque: 'Subiu naquelas semanas. Escolhidas a dedo, elas não contam a história toda.' },
+        { id: 'd', text: 'Nenhuma: se a venda subiu, ela subiu mesmo.', porque: 'Subiu naquelas semanas. Escolhidas a dedo, elas não contam a história toda.' },
       ]},
       explanation: 'A pergunta a fazer a todo gráfico é: o que ficou de fora?',
     },
@@ -623,7 +623,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       prompt: 'O gráfico da Ana mostra vendas sem dizer se são reais ou unidades. Em reais o pastel ganha; em unidades, o suco. O que falta?',
       data: { scenarios: [
         { id: 'a', text: 'A unidade no nome do eixo.', correct: true },
-        { id: 'b', text: 'Começar o eixo no zero.', porque: 'O eixo pode começar no zero e continuar sem dizer o que mede.' },
+        { id: 'b', text: 'Começar o eixo vertical no zero.', porque: 'O eixo pode começar no zero e continuar sem dizer o que mede.' },
         { id: 'c', text: 'Mais cores nas colunas.', porque: 'Cor não diz se é real ou unidade.' },
         { id: 'd', text: 'Um gráfico de pizza.', porque: 'A pizza teria o mesmo problema: sem unidade, ninguém sabe o que se divide.' },
       ]},
@@ -661,7 +661,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       data: { options: [
         { id: 'a', text: 'A cantina vende mais no domingo?', correct: true },
         { id: 'b', text: 'Estudar a cantina.', porque: 'É um assunto, e não uma pergunta: não se sabe quando ele está respondido.' },
-        { id: 'c', text: 'A cantina é boa?', porque: 'Boa em quê? Sem dizer o que se mede, nenhum número responde.' },
+        { id: 'c', text: 'A cantina do clube é boa ou não é boa?', porque: 'Boa em quê? Sem dizer o que se mede, nenhum número responde.' },
         { id: 'd', text: 'Tudo sobre as vendas.', porque: 'Não há como saber quando "tudo" foi respondido.' },
       ]},
       explanation: 'Uma boa pergunta diz o que se compara e tem uma resposta que os dados podem dar.',
@@ -713,7 +713,7 @@ export const QUESTOES_DE_PANDAS: Record<string, Question[]> = {
       prompt: 'A conclusão diz: "Domingo vende mais." O que falta nela?',
       data: { scenarios: [
         { id: 'a', text: 'Dizer o que os dados não permitem afirmar.', correct: true },
-        { id: 'b', text: 'Repetir todos os números das tabelas.', porque: 'Os números estão nas tabelas e nos gráficos. A conclusão responde e diz os limites.' },
+        { id: 'b', text: 'Repetir todos os números das tabelas e gráficos.', porque: 'Os números estão nas tabelas e nos gráficos. A conclusão responde e diz os limites.' },
         { id: 'c', text: 'Um gráfico novo, feito só para ela.', porque: 'Os gráficos têm seção própria. A conclusão fala deles.' },
         { id: 'd', text: 'Nada: ela respondeu à pergunta.', porque: 'Respondeu, mas não disse o que fica de fora — por exemplo, por que domingo vende mais.' },
       ]},
