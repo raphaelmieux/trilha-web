@@ -1,0 +1,140 @@
+// @vitest-environment jsdom
+import { describe, it, expect, beforeAll, beforeEach, afterEach, vi } from 'vitest';
+import { act } from 'react';
+import { createRoot, type Root } from 'react-dom/client';
+import { MemoryRouter } from 'react-router-dom';
+import initSqlJs from 'sql.js';
+import LaboratorioDeServidor from './LaboratorioDeServidor';
+import type { Vereda } from '../curriculum/veredas';
+import { servidorNaMesmaThread } from '../labs/servidorNaMesmaThread';
+import type { MotorSqlJs } from '../labs/sqliteNoNode';
+import { definicaoNoNode, referenciaNoNode } from '../labs/projetoDeServidorNode';
+import { LICOES_DE_CONSTRUCAO, type LicaoDeConstrucao } from '../labs/projetoDeServidor';
+
+/*
+  O projeto de servidor da CC-BE006, em Node, clicado.
+
+  As tarefas são conferidas pelo motor em `metasDaCcBe006Servico.test.ts`.
+  Aqui se confere o caminho até elas pela tela: cada arquivo novo criado
+  pelo botão, a referência escrita no editor, a conferência, e a lição
+  concluída. E o que só a tela faz — o npm test no terminal, e o log que o
+  servidor escreveu aparecendo na pasta, só de leitura.
+*/
+
+declare global {
+  var IS_REACT_ACT_ENVIRONMENT: boolean;
+}
+globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+
+let SQL: MotorSqlJs;
+beforeAll(async () => { SQL = await initSqlJs(); });
+
+const vereda = { id: 'cc-be006', code: 'CC-BE006', name: 'Projeto de Servidor' } as unknown as Vereda;
+
+let container: HTMLDivElement;
+let root: Root;
+
+const desenhar = (licao: LicaoDeConstrucao, aoVencer = vi.fn()) => {
+  act(() => {
+    root.render(
+      <MemoryRouter>
+        <LaboratorioDeServidor vereda={vereda} licao={{ id: `m-${licao}-node`, titulo: `Lição ${licao}` }} userId="teste"
+          aoVencer={aoVencer} aoSair={() => {}} criarServidor={() => servidorNaMesmaThread(SQL)} projeto={definicaoNoNode(licao)} />
+      </MemoryRouter>,
+    );
+  });
+  return aoVencer;
+};
+
+const assentar = async (ms = 20) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); };
+const setar = (campo: HTMLInputElement | HTMLTextAreaElement, valor: string) => act(() => {
+  const proto = campo instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
+  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(campo, valor);
+  campo.dispatchEvent(new Event('input', { bubbles: true }));
+});
+const botao = (texto: RegExp) => [...container.querySelectorAll('button')].find(b => texto.test((b.textContent ?? '').trim()));
+const clicar = async (b: Element | undefined | null) => {
+  expect(b, 'botão não encontrado').toBeTruthy();
+  await act(async () => { (b as HTMLElement).click(); });
+  await assentar();
+};
+const editor = () => container.querySelector('textarea.ide-texto') as HTMLTextAreaElement;
+const nomesNaPasta = () => [...container.querySelectorAll('.ide-arquivo .truncate')].map(b => b.textContent);
+const abrir = (nome: string) => act(() => {
+  ([...container.querySelectorAll('.ide-arquivo')].find(b => b.querySelector('.truncate')?.textContent === nome) as HTMLButtonElement).click();
+});
+const terminal = () => container.querySelector('.sv-saida')!.textContent ?? '';
+const digitar = async (comando: string, ms = 20) => {
+  const campo = container.querySelector('input[aria-label="Linha de comando"]') as HTMLInputElement;
+  setar(campo, comando);
+  await act(async () => { campo.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
+  await assentar(ms);
+};
+const concluir = () => botao(/Concluir a lição|Faltam/);
+
+/** Escreve a referência pela tela: cria o que falta pelo botão, e escreve cada arquivo no editor. */
+async function escreverReferencia(licao: LicaoDeConstrucao) {
+  const def = definicaoNoNode(licao);
+  for (const [nome, texto] of Object.entries(referenciaNoNode(licao))) {
+    if (!def.editaveis.includes(nome)) continue;
+    if (!nomesNaPasta().includes(nome)) await clicar(botao(new RegExp(`^Novo: ${nome.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`)));
+    abrir(nome);
+    setar(editor(), texto);
+  }
+}
+
+beforeEach(() => {
+  localStorage.clear();
+  container = document.createElement('div');
+  document.body.appendChild(container);
+  root = createRoot(container);
+});
+afterEach(() => {
+  act(() => root.unmount());
+  container.remove();
+});
+
+describe('o projeto de servidor em Node, pela tela', () => {
+  it.each(LICOES_DE_CONSTRUCAO)('a lição %s se vence escrevendo a referência e conferindo', async licao => {
+    const aoVencer = desenhar(licao);
+    expect(concluir()?.textContent).toMatch(/^Faltam \d+$/);
+    await escreverReferencia(licao);
+    await clicar(botao(/^Conferir$/));
+    await assentar(100);
+    expect(concluir()?.textContent).toBe('Concluir a lição');
+    await clicar(concluir());
+    expect(aoVencer).toHaveBeenCalled();
+  }, 60000);
+
+  it('o npm test roda os testes no terminal e volta ao prompt', async () => {
+    desenhar('testes');
+    await escreverReferencia('testes');
+    await digitar('npm test', 100);
+    expect(terminal()).toContain('> saidas-api@1.0.0 test');
+    expect(terminal()).toContain('✔ aceita uma saída certa');
+    expect(terminal()).toContain('ℹ pass 4');
+    expect((container.querySelector('input[aria-label="Linha de comando"]') as HTMLInputElement).disabled).toBe(false);
+  }, 60000);
+
+  it('o log que o servidor escreve aparece na pasta, só de leitura, e o cat o lê', async () => {
+    desenhar('testes');
+    await escreverReferencia('testes');
+    await digitar('npm start', 50);
+    expect(terminal()).toContain('API das saídas ouvindo');
+    const sel = container.querySelector('select[aria-label="Método"]') as HTMLSelectElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, 'GET');
+      sel.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    setar(container.querySelector('input[aria-label="Endereço"]') as HTMLInputElement, 'http://localhost:3000/saidas');
+    await act(async () => { (container.querySelector('form.sv-pedido') as HTMLFormElement).requestSubmit(); });
+    await assentar(50);
+    expect(nomesNaPasta()).toContain('logs/api.log');
+    abrir('logs/api.log');
+    expect(editor().readOnly).toBe(true);
+    expect(editor().value).toMatch(/GET \/saidas 200/);
+    await clicar(botao(/Parar \(Ctrl\+C\)/));
+    await digitar('cat logs/api.log');
+    expect(terminal()).toMatch(/GET \/saidas 200/);
+  }, 60000);
+});

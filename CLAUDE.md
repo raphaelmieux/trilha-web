@@ -8099,6 +8099,46 @@ comparado com o console; o que a prosa cita fora dele fica numa tabela em
 `exemplosDeR.test.ts`, cada trecho com a conta em R que tem de dar o mesmo
 número.
 
+**A CC-BE006 tem duas modalidades e cinco linguagens, e as tarefas de cada
+modalidade são escritas uma vez.** O requisito 1 deixa a pessoa fazer o
+projeto em Serviço (Node, C# ou Java) ou em Dados (Pandas ou R), conforme a
+vereda que concluiu, e o dono da plataforma decidiu que todas valem. É a
+decisão da CC-MB005, um andar acima: `projetoDeServidor.ts` guarda o contrato
+da API das saídas do clube, os cenários da conferência e as tarefas das seis
+lições de construção, e cada tarefa lê só o que a API respondeu e o que ficou
+no log. Cada linguagem entra por como sobe a API (`SubirApi`) e como roda os
+testes; o passo a passo é dela. Três cópias das tarefas divergiriam no
+primeiro ajuste, e a mesma lição cobraria coisas diferentes conforme a
+linguagem.
+
+As tarefas que abririam verdes — aceitar o certo da beirada, não duplicar as
+saídas iniciais, ler sem chave, a API continuar respondendo depois dos testes
+— viajam como condição da tarefa que pede a mudança, pela regra de sempre.
+
+**A internet dos projetos é guardada, e falha de dois jeitos.** O `fetch` do
+Node simulado ia ao `fetch` do navegador — à rede de verdade, de dentro de um
+laboratório. Hoje ele responde do `localhost` (o servidor que o próprio
+programa subiu, que é como um teste conversa com a API) e de `redeExterna.ts`,
+que tem modo: **fora do ar** a BrasilAPI responde 503, e o pedido volta com
+resposta; **sem internet** o nome nem se resolve, e o `fetch` rejeita com
+`fetch failed`. São o `if (!resposta.ok)` e o `catch`, e cada um esquece um
+deles. Os outros motores vão perguntar ao mesmo módulo.
+
+**O `node --test` é o do Node 22, e o `node:assert` escreve as mensagens
+dele.** Cada arquivo roda num processo só dele, a saída é a do repórter
+`spec`, e a mensagem da asserção que falha segue as regras do Node — a forma
+curta quando os dois valores cabem em doze caracteres, a diferença com
+`+ actual - expected`, a seta embaixo da primeira letra diferente, o código do
+`assert.ok` que falhou. `testesNoNode.test.ts` compara com o `node --test` de
+verdade, tirando as durações e o rastro de dentro do Node. O arquivo que deixa
+um servidor ouvindo faria o de verdade esperar para sempre; aqui ele é
+encerrado e o terminal diz por quê, com `[simulador]`.
+
+E o `fs` simulado passou a ter pastas — `mkdirSync` e arquivo em `logs/` —,
+porque o log consultável do requisito 4.2 mora num arquivo, e o `require`
+relativo passou a partir da pasta de quem pede: o teste em `test/` pede
+`../validar`.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8765,6 +8805,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/referenciasDaCcBe002.test.ts` | referência da CC-BE002 que o .NET de verdade compila, roda ou testa diferente do simulador |
 | `src/components/LaboratorioDeDotnet.test.tsx` | lição da CC-BE002 impossível de vencer pelos botões, programa que roda com erro de compilação, ou banco que não sobrevive a subir de novo |
 | `src/curriculum/exemplosDeCsharp.test.ts` | exemplo de C# da teoria cujo terminal, troca ou `dotnet test` não é o que a lição mostra, ou que o .NET de verdade escreve diferente |
+| `src/labs/testesNoNode.test.ts` | `node --test` simulado escrevendo outra linha, outro resumo ou outra mensagem de asserção que o Node 22 de verdade, ou `fetch` do localhost diferente do de verdade |
+| `src/labs/metasDaCcBe006Servico.test.ts` | tarefa da API da CC-BE006 que abre verde, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — lista na rota, validação que recusa a beirada, iniciais duplicadas, chave no código, `.env` versionado, `catch` sem o 503, teste que não importa o projeto — passando |
+| `src/components/LaboratorioDeServidorDoProjeto.test.tsx` | lição da API da CC-BE006 em Node impossível de vencer pela tela, `npm test` que não roda no terminal, ou log do servidor que não aparece na pasta |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

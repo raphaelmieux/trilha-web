@@ -20,7 +20,9 @@ import { lerComandoNode, type ComoSobe } from './metasDaCcBe001';
 
 export type AcaoDoTerminal =
   | { tipo: 'saida'; saida: string; codigo: number; arquivos?: Pasta; modulos?: Record<string, string>; bancos?: Bancos; limpar?: boolean }
-  | { tipo: 'subir'; eco: string; como: ComoSobe; env: Record<string, string> };
+  | { tipo: 'subir'; eco: string; como: ComoSobe; env: Record<string, string> }
+  /** O node --test: roda os arquivos de teste num processo à parte, e o terminal volta quando acabam. */
+  | { tipo: 'testar'; eco: string };
 
 export interface EstadoDoTerminal {
   arquivos: Pasta;
@@ -105,8 +107,8 @@ function npm(args: string[], e: EstadoDoTerminal, lerAmbiente: (t: string) => Re
       arquivos: { ...e.arquivos, 'package.json': comDependencia(e.arquivos['package.json'], 'express', VERSAO_DO_EXPRESS) },
     });
   }
-  if (sub === 'start' || (sub === 'run' && resto[0])) {
-    const nome = sub === 'start' ? 'start' : resto[0];
+  if (sub === 'start' || sub === 'test' || sub === 't' || (sub === 'run' && resto[0])) {
+    const nome = sub === 'start' ? 'start' : sub === 'test' || sub === 't' ? 'test' : resto[0];
     const pacote = lerPacote(e.arquivos);
     if (!pacote) return saida('npm error code ENOENT\nnpm error enoent Could not read package.json\n', 254);
     const scripts = (pacote.scripts as Record<string, string> | undefined) ?? {};
@@ -115,6 +117,8 @@ function npm(args: string[], e: EstadoDoTerminal, lerAmbiente: (t: string) => Re
       return saida(`npm error Missing script: "${nome}"\nnpm error\nnpm error To see a list of scripts, run:\nnpm error   npm run\n`, 1);
     }
     const eco = `\n> ${String(pacote.name ?? e.projeto)}@${String(pacote.version ?? '1.0.0')} ${nome}\n> ${script}\n\n`;
+    /* O test que o npm init escreve só avisa que não há teste, e sai com erro. */
+    if (/^echo "Error: no test specified" && exit 1$/.test(script)) return saida(`${eco}Error: no test specified\n`, 1);
     const r = linhaDoNode(script, e, lerAmbiente);
     if (r.tipo === 'saida') return { ...r, saida: eco + r.saida };
     return { ...r, eco };
@@ -124,10 +128,11 @@ function npm(args: string[], e: EstadoDoTerminal, lerAmbiente: (t: string) => Re
     const scripts = Object.entries((pacote?.scripts as Record<string, string> | undefined) ?? {});
     return saida(`Lifecycle scripts included in ${e.projeto}@1.0.0:\n${scripts.map(([k, v]) => `  ${k}\n    ${v}`).join('\n')}\n`);
   }
-  return saida(`[simulador] Este terminal conhece npm init, npm install, npm start e npm run — "npm ${sub}" não está aqui.\n`, 1);
+  return saida(`[simulador] Este terminal conhece npm init, npm install, npm start, npm test e npm run — "npm ${sub}" não está aqui.\n`, 1);
 }
 
 function linhaDoNode(linha: string, e: EstadoDoTerminal, lerAmbiente: (t: string) => Record<string, string>): AcaoDoTerminal {
+  if (/^node(\s+--[\w-]+(=\S+)?)*\s+--test\b/.test(linha.trim())) return { tipo: 'testar', eco: '' };
   const como = lerComandoNode(linha);
   if ('erro' in como) {
     if (/^node\s*$/.test(linha.trim())) {
