@@ -1,6 +1,7 @@
 import { iniciarNode, type ProcessoNode } from './nodeSimulado';
 import type { MotorSqlJs } from './sqliteNoNode';
 import type { EstadoDoServidor, ServidorDaTela } from './servidorRuntime';
+import { executarTestesNode } from './rodarTestesNoNode';
 
 /**
  * O servidor da tela sem worker, para as travas que clicam.
@@ -31,5 +32,6 @@ export function servidorNaMesmaThread(sqlite?: MotorSqlJs): ServidorDaTela {
       return { ...estado(), vivo: false, portas: [] };
     },
     encerrar() { p?.parar(); },
+    testar(pasta, opcoes) { return executarTestesNode(pasta, { ...opcoes, sqlite }); },
   };
 }
