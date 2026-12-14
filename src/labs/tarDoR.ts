@@ -66,6 +66,10 @@ export function lerTar(tar: Uint8Array): ArquivoDoTar[] {
 
 /** Descomprime o gzip com o descompressor do próprio ambiente. */
 export async function descomprimir(gz: Uint8Array): Promise<Uint8Array> {
-  const fluxo = new Blob([gz]).stream().pipeThrough(new DecompressionStream('gzip'));
+  /* O fluxo é montado à mão, e não por Blob.stream(): nas travas o Blob é o
+     do jsdom, que não tem stream(), e o fluxo do navegador é o mesmo. */
+  const fluxo = new ReadableStream<Uint8Array>({
+    start(c) { c.enqueue(gz); c.close(); },
+  }).pipeThrough(new DecompressionStream('gzip'));
   return new Uint8Array(await new Response(fluxo).arrayBuffer());
 }

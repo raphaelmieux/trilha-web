@@ -510,7 +510,7 @@ export default function LaboratorioDeCaderno({
                           ? <MarkdownDoCaderno fonte={c.fonte} />
                           : <div className="jp-md jp-md-vazio">Célula de texto vazia: dois cliques para escrever.</div>
                       ) : (
-                        <div className="jp-entrada">
+                        <div className="jp-entrada ide-claro">
                           <EditorDeCodigo codigo={c.fonte} rotulo={`Célula ${i + 1}`}
                             linguagem={c.tipo === 'codigo' ? 'python' : 'texto'} aoMudar={t => mudarFonte(c.id, t)} />
                         </div>

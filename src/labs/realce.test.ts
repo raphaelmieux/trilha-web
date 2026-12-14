@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { realcarLinhas, escapar, contarLinhas, realcarLinhasPython } from './realce';
+import { realcarLinhas, escapar, contarLinhas, realcarLinhasPython, realcarLinhasR } from './realce';
 
 /* O realce inteiro, num texto só: é sobre ele que valem as garantias de escape
    — o corte em linhas é arranjo de tela, e não pode mudar o que sai. */
@@ -174,5 +174,25 @@ describe('o realce de Python', () => {
       const fecha = (linha.match(/<\/span>/g) ?? []).length;
       expect(abre, linha).toBe(fecha);
     }
+  });
+});
+
+describe('realcarLinhasR', () => {
+  const html = (codigo: string) => realcarLinhasR(codigo).join('\n');
+  it('pinta comentário, texto, número, palavra da linguagem e função', () => {
+    const h = html('# média\nx <- c(1, 2.5, 10L, NA)\nif (TRUE) mean(x, na.rm = TRUE)');
+    expect(h).toContain('<span class="ide-com"># média</span>');
+    expect(h).toContain('<span class="ide-pon">&lt;-</span>');
+    expect(h).toContain('<span class="ide-val">10L</span>');
+    expect(h).toContain('<span class="ide-tag">NA</span>');
+    expect(h).toContain('<span class="ide-attr">mean</span>');
+  });
+  it('a coluna depois do $ é nome, e não função', () => {
+    expect(html('dados$mean')).toContain('<span class="ide-txt">mean</span>');
+  });
+  it('o texto com # dentro não vira comentário, e o operador entre % sai inteiro', () => {
+    const h = html('x <- "a # b" %in% y');
+    expect(h).toContain('<span class="ide-val">&quot;a # b&quot;</span>');
+    expect(h).toContain('<span class="ide-pon">%in%</span>');
   });
 });
