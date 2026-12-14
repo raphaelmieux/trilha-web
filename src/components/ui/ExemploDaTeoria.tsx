@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
+import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
 import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch';
@@ -731,6 +731,34 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
             <div className="ex-caixa">
               <p className="ex-caixa-topo">E o caderno mostra</p>
               <pre className="ex-saida">{topico.exemploSaida || '(a célula não mostra nada)'}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'r') {
+    /*
+      O RStudio da CC-BE005: o código no script, e o console como ele ficou
+      depois de rodar linha por linha — o prompt, o "+" da linha que continua,
+      o [1] na frente do valor, o aviso. O gráfico aparece pela descrição, e
+      o laboratório o desenha. É a transcrição que exemplosDeR.test.ts confere
+      contra o R de verdade.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, no script</p>
+            <Codigo linhas={realcarLinhasR(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o console mostra</p>
+              <pre className="ex-saida">{topico.exemploSaida}</pre>
             </div>
           )}
         </div>

@@ -598,3 +598,78 @@ export function realcarLinhasSql(codigo: string): string[] {
   }
   return saida.split('\n');
 }
+
+/*
+ * O R da CC-BE005.
+ *
+ * As cores seguem o sentido das outras: `com` para o comentário de `#`, `tag`
+ * para palavra da linguagem (`function`, `if`, `TRUE`, `NA`), `val` para texto
+ * e número — `10L` e `1e5` inteiros —, `attr` para as funções que a vereda
+ * usa, e `pon` para a pontuação, com os operadores de duas letras inteiros:
+ * `<-`, `|>`, `%in%`. O `$` de `dados$coluna` é pontuação, e o nome depois
+ * dele, nome comum: colorir a coluna como função diria que ela se chama.
+ */
+const CHAVES_R = new Set([
+  'if', 'else', 'for', 'while', 'repeat', 'function', 'return', 'next', 'break',
+  'TRUE', 'FALSE', 'NULL', 'NA', 'NaN', 'Inf', 'in',
+]);
+const FUNCOES_R = new Set([
+  'library', 'read.csv', 'write.csv', 'head', 'tail', 'str', 'summary', 'dim', 'nrow', 'ncol',
+  'names', 'mean', 'median', 'sd', 'var', 'quantile', 'table', 'which.max', 'sort', 'order',
+  'cor', 'cor.test', 'lm', 'coef', 'predict', 'hist', 'boxplot', 'plot', 'abline', 'lines',
+  'barplot', 'merge', 'subset', 'aggregate', 'tapply', 'sample', 'set.seed', 'log', 'log10',
+  'c', 'data.frame', 'print', 'paste', 'round', 'sum', 'length', 'unique', 'is.na', 'View',
+  'ggplot', 'aes', 'geom_histogram', 'geom_point', 'geom_boxplot', 'geom_smooth', 'geom_col',
+  'geom_density', 'labs', 'scale_x_log10', 'scale_y_log10', 'theme_minimal', 'source',
+]);
+
+export function realcarLinhasR(codigo: string): string[] {
+  let saida = '';
+  let i = 0;
+  while (i < codigo.length) {
+    const resto = codigo.slice(i);
+    const c = resto[0];
+    if (c === '#') {
+      const fim = codigo.indexOf('\n', i);
+      const ate = fim === -1 ? codigo.length : fim;
+      saida += pinta('com', codigo.slice(i, ate));
+      i = ate;
+      continue;
+    }
+    if (c === '"' || c === "'" || c === '`') {
+      let j = i + 1;
+      while (j < codigo.length && codigo[j] !== c) j += codigo[j] === '\\' ? 2 : 1;
+      const ate = Math.min(j + 1, codigo.length);
+      /* O nome entre crases é nome, e não texto. */
+      saida += pinta(c === '`' ? 'txt' : 'val', codigo.slice(i, ate));
+      i = ate;
+      continue;
+    }
+    const numero = /^(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?L?/.exec(resto);
+    if (numero) {
+      saida += pinta('val', numero[0]);
+      i += numero[0].length;
+      continue;
+    }
+    const palavra = /^[A-Za-z.][\w.]*/.exec(resto);
+    if (palavra) {
+      const p = palavra[0];
+      const depoisDoCifrao = i > 0 && codigo[i - 1] === '$';
+      saida += pinta(
+        depoisDoCifrao ? 'txt' : CHAVES_R.has(p) ? 'tag' : FUNCOES_R.has(p) ? 'attr' : 'txt',
+        p,
+      );
+      i += p.length;
+      continue;
+    }
+    const operador = /^(?:<<-|<-|->|\|>|%[^%\n]*%|==|!=|<=|>=|&&|\|\||[()[\]{}:,;=+\-*/^<>!&|~$@?])/.exec(resto);
+    if (operador) {
+      saida += pinta('pon', operador[0]);
+      i += operador[0].length;
+      continue;
+    }
+    saida += pinta('txt', c);
+    i += 1;
+  }
+  return saida.split('\n');
+}

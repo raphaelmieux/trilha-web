@@ -33,6 +33,7 @@ import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
 import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
 import LaboratorioDeJava from '../components/LaboratorioDeJava';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
+import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
 import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
@@ -632,6 +633,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'caderno' && profile?.id) {
     return (
       <LaboratorioDeCaderno vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-BE005: o RStudio, com o R de verdade e os dados do IBGE. */
+  if (licaoAberta?.tipo === 'rstudio' && profile?.id) {
+    return (
+      <LaboratorioDeR vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

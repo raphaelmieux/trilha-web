@@ -70,6 +70,7 @@ local({
   est$repete <- -1L
   est$continua <- FALSE
   est$reproduzindo <- FALSE
+  est$reaberta <- 0L
   est$visualizar <- list()
   assign(".estado", est, envir = amb)
   GRAFICOS_DE_BASE <- c("hist", "boxplot", "barplot", "plot", "pie", "curve", "dotchart",
@@ -114,7 +115,10 @@ local({
       width = ${LARGURA_DO_GRAFICO}, height = ${ALTURA_DO_GRAFICO}, res = 96)
     grDevices::dev.control("enable")
     est$dispositivo <- grDevices::dev.cur()
-    est$tipo <- NULL
+    est$atual <- est$abertura
+    # O tipo da página fica: o ggplot chama grid.newpage() antes de haver
+    # dispositivo, o gancho anota "grid", e só então o R abre este png.
+    # Zerar aqui faria o primeiro ggplot da sessão sair sem nada lido.
     invisible(NULL)
   }
   options(device = abrir)
@@ -128,7 +132,7 @@ local({
 
   metricasBase <- function(dl) {
     titulo <- NULL; x <- NULL; y <- NULL
-    retangulos <- 0L; pontos <- 0L; linhas <- 0L
+    retangulos <- 0L; pontos <- 0L; linhas <- 0L; cheias <- 0L
     for (it in dl) {
       args <- it[[2]]
       f <- args[[1]]
@@ -139,6 +143,7 @@ local({
         if (!is.null(texto(args[[5]]))) y <- texto(args[[5]])
       } else if (nome == "C_rect") {
         retangulos <- retangulos + length(args[[2]])
+        cheias <- cheias + sum(abs(as.numeric(args[[5]]) - as.numeric(args[[3]])) > 0, na.rm = TRUE)
       } else if (nome == "C_plotXY" || nome == "C_plotxy") {
         xy <- args[[2]]
         tipo <- args[[3]]
@@ -154,7 +159,9 @@ local({
       titulo = titulo, x = x, y = y,
       explicitos = lista(if (is.null(b)) character() else b$explicitos),
       camadas = lista(character()),
-      retangulos = retangulos, pontos = pontos, linhas = linhas
+      retangulos = retangulos, pontos = pontos, linhas = linhas,
+      barras = retangulos, barrasCheias = cheias,
+      transformacoes = lista(character())
     )
   }
 
@@ -163,6 +170,21 @@ local({
     camadas <- vapply(p$layers, function(l) class(l$geom)[1], "")
     estatisticas <- vapply(p$layers, function(l) class(l$stat)[1], "")
     mapa <- tryCatch(names(p$mapping), error = function(e) character())
+    construido <- tryCatch(ggplot2::ggplot_build(p)$data, error = function(e) list())
+    barras <- 0L; cheias <- 0L; pontos <- 0L
+    for (i in seq_along(construido)) {
+      d <- construido[[i]]
+      if (i <= length(estatisticas) && estatisticas[i] == "StatBin" && !is.null(d$count)) {
+        barras <- barras + nrow(d); cheias <- cheias + sum(d$count > 0)
+      }
+      if (i <= length(camadas) && camadas[i] == "GeomPoint") pontos <- pontos + nrow(d)
+    }
+    transformacao <- function(eixo) tryCatch({
+      e <- p$scales$get_scales(eixo)
+      if (is.null(e)) NULL else e$get_transformation()$name
+    }, error = function(e) NULL)
+    tr <- c(x = transformacao("x"), y = transformacao("y"))
+    tr <- tr[!is.na(tr) & tr != "identity"]
     list(
       motor = "ggplot2",
       funcao = "ggplot",
@@ -171,7 +193,9 @@ local({
       camadas = lista(camadas),
       estatisticas = lista(estatisticas),
       mapeamento = lista(if (is.null(mapa)) character() else mapa),
-      facetas = !inherits(p$facet, "FacetNull")
+      facetas = !inherits(p$facet, "FacetNull"),
+      barras = barras, barrasCheias = cheias, pontos = pontos,
+      transformacoes = lista(if (length(tr)) paste0(names(tr), ":", tr) else character())
     )
   }
 
@@ -190,6 +214,7 @@ local({
         m <- metricas()
         m$repetida <- identical(n, est$repete)
         m$continuacao <- est$continua
+        m$abertura <- est$atual
         est$paginas[[length(est$paginas) + 1L]] <- m
       }
     }
@@ -239,6 +264,8 @@ local({
   }, envir = amb)
 
   coletar <- function() {
+    # A reaberta do comando anterior: reabrir, mais abaixo, troca o número.
+    reaberta <- est$reaberta
     if (grDevices::dev.cur() > 1L && identical(grDevices::dev.cur(), est$dispositivo)) {
       gravado <- grDevices::recordPlot()
       n <- length(gravado[[1]])
@@ -246,6 +273,7 @@ local({
         m <- metricas()
         m$repetida <- identical(n, est$repete)
         m$continuacao <- est$continua
+        m$abertura <- est$atual
         est$paginas[[length(est$paginas) + 1L]] <- m
       }
       tipo <- est$tipo; gg <- est$gg; base <- est$base
@@ -264,6 +292,7 @@ local({
         est$tipo <- tipo; est$gg <- gg; est$base <- base
         est$repete <- n
         est$continua <- TRUE
+        est$reaberta <- est$abertura
       }
     } else {
       arquivos <- sort(unlist(lapply(est$aberturas, function(a)
@@ -272,11 +301,26 @@ local({
       est$paginas <- list()
       est$aberturas <- if (grDevices::dev.cur() > 1L && identical(grDevices::dev.cur(), est$dispositivo)) est$abertura else integer()
     }
+    # Cada png se casa com a página que o desenhou pela abertura e pela
+    # ordem dentro dela, e não pela posição na lista: a página reaberta que
+    # se fechou sem nada novo deixa um png sem página, e contar por posição
+    # daria a ela as medidas do gráfico seguinte.
+    aberturaDe <- function(m) if (is.null(m$abertura)) -1L else m$abertura
     saida <- list()
-    for (i in seq_along(arquivos)) {
-      m <- if (i <= length(paginas)) paginas[[i]] else NULL
-      if (!is.null(m) && isTRUE(m$repetida)) { file.remove(arquivos[i]); next }
-      saida[[length(saida) + 1L]] <- list(arquivo = arquivos[i], metricas = m)
+    for (arquivo in arquivos) {
+      partes <- regmatches(basename(arquivo), regexec("^a([0-9]+)_([0-9]+)\\.png$", basename(arquivo)))[[1]]
+      a <- as.integer(partes[2]); k <- as.integer(partes[3])
+      daAbertura <- Filter(function(m) aberturaDe(m) == a, paginas)
+      m <- if (k <= length(daAbertura)) daAbertura[[k]] else NULL
+      if (!is.null(m) && isTRUE(m$repetida)) { file.remove(arquivo); next }
+      # A página reaberta para o comando seguinte, fechada por dev.off() ou
+      # graphics.off() sem nada novo: o png sai no disco, e é o gráfico de
+      # antes, que já foi mostrado. Sem gancho no fechamento, não há o que
+      # medir — e o que se desenhou por cima e se fechou no mesmo comando
+      # se perde com ela, que é o caso raro.
+      if (is.null(m) && identical(a, reaberta) && k == 1L) { file.remove(arquivo); next }
+      if (!is.null(m)) m$abertura <- NULL
+      saida[[length(saida) + 1L]] <- list(arquivo = arquivo, metricas = m)
       if (!is.null(m)) est$historico[[length(est$historico) + 1L]] <- m
     }
     vistas <- est$visualizar
@@ -369,6 +413,11 @@ export interface MetricasDoGrafico {
   retangulos?: number;
   pontos?: number;
   linhas?: number;
+  /** As barras de histograma desenhadas, e quantas têm altura: o histograma da população crua tem quase todas vazias. */
+  barras?: number;
+  barrasCheias?: number;
+  /** A escala de cada eixo do ggplot que não é a identidade, como "x:log-10". */
+  transformacoes?: string[];
 }
 
 export interface GraficoDoR {
@@ -644,6 +693,14 @@ export class SessaoDoR {
         `get(".json", "tools:trilha")(lapply(list.files(recursive = TRUE), function(f) list(nome = f, bytes = file.size(f))))`,
       );
       return JSON.parse(r);
+    });
+  }
+
+  /** Um arquivo da pasta do projeto, como o painel Files o abre. */
+  ler(nome: string): Promise<Uint8Array> {
+    return this.emFila(async () => {
+      await this.garantirLigado();
+      return this.webR!.FS.readFile(`${PASTA_DO_PROJETO}/${nome}`);
     });
   }
 

@@ -2,7 +2,7 @@ import {
   Files, Search, GitBranch, Blocks, Play, RotateCw, Lock,
   FileCode, ChevronDown, CircleAlert, TriangleAlert, Code2, Eye, BookOpen,
 } from 'lucide-react';
-import { escapar, realcarLinhasCss, realcarLinhas, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasSwift, realcarLinhasCsharp, realcarLinhasJava, realcarLinhasJavascript, realcarLinhasTypescript, realcarLinhasPython, realcarLinhasSql } from './realce';
+import { escapar, realcarLinhasCss, realcarLinhas, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasSwift, realcarLinhasCsharp, realcarLinhasJava, realcarLinhasJavascript, realcarLinhasTypescript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql } from './realce';
 
 /*
  * A moldura do editor de código, compartilhada pelos laboratórios de HTML.
@@ -158,6 +158,22 @@ export const CSS_IDE = `
   }
   .ide-texto:focus { outline: none; }
   .ide-texto::selection { background: #264F78; color: transparent; }
+
+  /* O tema claro, para o editor que mora num programa claro — a célula do
+     Jupyter, o script do RStudio. As cores de cima são do tema escuro: o
+     cinza-claro do texto sobre o fundo branco da célula media 1,4:1, e o
+     código do caderno da CC-BE004 saiu assim, quase invisível. Estas são as
+     do tema claro do VS Code, e o pior par fica acima de 4,5:1. */
+  .ide-claro .ide-codigo { background: #FFFFFF; }
+  .ide-claro .ide-realce, .ide-claro .ide-txt { color: #1F1F1F; }
+  .ide-claro .ide-tag { color: #0000FF; }
+  .ide-claro .ide-attr { color: #795E26; }
+  .ide-claro .ide-val { color: #A31515; }
+  .ide-claro .ide-com { color: #008000; }
+  .ide-claro .ide-pon { color: #5C5C5C; }
+  .ide-claro .ide-num { color: #646B75; }
+  .ide-claro .ide-texto { caret-color: #000000; }
+  .ide-claro .ide-texto::selection { background: #ADD6FF; color: transparent; }
 
   ${CORES_DO_REALCE}
 
@@ -365,7 +381,7 @@ function escrever(
 export function EditorDeCodigo({ codigo, aoMudar, rotulo, somenteLeitura = false, linguagem = 'html' }: {
   codigo: string; aoMudar: (c: string) => void; rotulo: string;
   /** Decide o realce. O arranjo do editor é o mesmo; a coloração, não. */
-  linguagem?: 'html' | 'css' | 'python' | 'sql' | 'javascript' | 'typescript' | 'json' | 'dart' | 'kotlin' | 'swift' | 'csharp' | 'java' | 'texto';
+  linguagem?: 'html' | 'css' | 'python' | 'r' | 'sql' | 'javascript' | 'typescript' | 'json' | 'dart' | 'kotlin' | 'swift' | 'csharp' | 'java' | 'texto';
   /**
    * Arquivo de referência, aberto e não editável.
    *
@@ -378,6 +394,7 @@ export function EditorDeCodigo({ codigo, aoMudar, rotulo, somenteLeitura = false
 }) {
   const linhas = (linguagem === 'css' ? realcarLinhasCss
     : linguagem === 'python' ? realcarLinhasPython
+      : linguagem === 'r' ? realcarLinhasR
       : linguagem === 'sql' ? realcarLinhasSql
         /* O JSON é um pedaço do JavaScript: texto, número, true e null, e a
            mesma coloração serve aos dois. */

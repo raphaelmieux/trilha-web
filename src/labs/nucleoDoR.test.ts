@@ -108,6 +108,14 @@ describe('os gráficos', () => {
       camadas: ['GeomBar'],
       estatisticas: ['StatBin'],
     });
+  }, 60_000);
+
+  it('o ggplot que abre o dispositivo também é lido', async () => {
+    /* O ggplot chama grid.newpage() antes de haver dispositivo: o gancho
+       anota a página, e só então o R abre o png. Abrir não pode esquecer. */
+    const a = await r.enviar('graphics.off()\nggplot(mtcars, aes(wt, mpg)) + geom_point()');
+    expect(a.graficos).toHaveLength(1);
+    expect(a.graficos[0].metricas).toMatchObject({ motor: 'ggplot2', camadas: ['GeomPoint'], pontos: 32 });
   });
 
   it('pedeGgplot2 reconhece library, require e o ::', () => {
