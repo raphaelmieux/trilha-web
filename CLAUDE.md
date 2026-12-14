@@ -7972,6 +7972,64 @@ mostrou, com a tabela como o pandas a escreve; `exemplosDePandas.test.ts` roda
 cada um no núcleo e compara caractere por caractere. Gerar os exemplos achou
 os três defeitos do núcleo escritos acima.
 
+**A CC-BE005 roda o R de verdade, e o console é o REPL dele.** O dono da
+plataforma escolheu o webR — o R 4.6 compilado para WebAssembly — e não um
+simulador. O pacote do npm traz o R inteiro (48 MB) e `copiar-assets.mjs` o
+põe em `public/webr/`, ao lado do Pyodide; ninguém o baixa antes de abrir um
+laboratório da vereda. A licença dos binários do webR é a GPL-3, que se
+combina com a AGPL pela seção 13 das duas.
+
+A sessão (`nucleoDoR.ts`) não avalia nada por conta própria: escreve uma linha
+no console do R, lê o que ele escreveu até pedir a próxima, e só então manda a
+seguinte. É por isso que o "+" da linha que continua, o "Warning message:"
+depois do comando, o "There were 12 warnings" e o "Error: unexpected symbol
+in" saem exatamente como no RStudio — quem os escreve é o R. E o "Source" manda
+`source("analise.R")`, que é o que o botão do RStudio faz: o valor solto no
+script não aparece, que é a primeira surpresa de quem sai do console.
+
+Entre um comando e outro o worker do webR atende pedidos avulsos, e é assim que
+a tela lê o Environment, os gráficos e as perguntas das tarefas sem nada passar
+pelo console. O núcleo em R mora num ambiente anexado como `tools:trilha`, como
+o RStudio pendura o dele: no caminho de busca e fora do `ls()`. Três decisões
+erram calado se invertidas:
+
+- **a função do gráfico se lê da pilha, e não de um embrulho.** Embrulhar
+  `hist()` para saber quem desenhou mudaria o que o R diz: o objeto que não
+  existe sairia "Error in eval(cl, parent.frame())" no lugar de "Error: object
+  'x' not found". O gancho `before.plot.new` lê `sys.calls()`, e o título e os
+  rótulos que saíram vêm da lista de desenho do dispositivo, o padrão
+  inclusive. O ggplot se lê no gancho `before.grid.newpage`, pelo
+  `get_last_plot()`;
+- **a página aberta continua aberta.** O dispositivo é um `png()` com a lista
+  de desenho ligada; depois de cada comando a página é gravada e reaberta com
+  o mesmo desenho, senão o `abline()` do comando seguinte daria "plot.new has
+  not been called yet". A reaberta sem nada novo não vira gráfico, e a que
+  ganhou algo por cima vem marcada `continuacao`, para o painel Plots trocar a
+  imagem em vez de acrescentar outra;
+- **o comando que não termina reinicia o R.** O GitHub Pages não liga o
+  isolamento de origem, o webR fala com o R por mensagens, e por mensagem a
+  interrupção não chega. Passado o prazo, o worker é encerrado e um R novo
+  sobe com a pasta do projeto de volta — e o console diz que as variáveis se
+  perderam. No Node, onde o canal é o de memória compartilhada, a interrupção
+  chega e o R continua com as variáveis.
+
+**O ggplot2 vem do repositório do webR, e a lista é nossa.** O dono da
+plataforma escolheu o R base mais o ggplot2. O ggplot2 compilado mora no
+repositório do projeto webR, que guarda só a versão mais nova de cada pacote:
+o que a plataforma usa — nome, versão, arquivo e MD5 — está fixado em
+`scripts/pacotesDoR.json`, e a build baixa e confere por ele, como as rodas do
+Pyodide pelo lock. Se uma versão sair do repositório, a build para dizendo
+qual, e `node scripts/pacotesDoR.mjs --atualizar` refaz a lista com o fecho das
+dependências.
+
+Os .tgz se desempacotam em JavaScript (`tarDoR.ts`), na primeira linha que
+pede o ggplot2, e não pelo `untar()` do R: no canal de mensagens ele não volta.
+Do mesmo canal veio o defeito que mais custou achar: **o servidor de
+desenvolvimento manda todo .gz com "Content-Encoding: gzip"**, o navegador
+descomprime antes, e o webR recebe imagens da instalação do R que já não são
+gzip — todo gráfico, de qualquer dispositivo, morria com um erro sem mensagem,
+só no `npm run dev`. O `vite.config.ts` serve os .gz do webR como arquivo.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8638,6 +8696,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/referenciasDaCcBe002.test.ts` | referência da CC-BE002 que o .NET de verdade compila, roda ou testa diferente do simulador |
 | `src/components/LaboratorioDeDotnet.test.tsx` | lição da CC-BE002 impossível de vencer pelos botões, programa que roda com erro de compilação, ou banco que não sobrevive a subir de novo |
 | `src/curriculum/exemplosDeCsharp.test.ts` | exemplo de C# da teoria cujo terminal, troca ou `dotnet test` não é o que a lição mostra, ou que o .NET de verdade escreve diferente |
+| `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
+| `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
+| `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

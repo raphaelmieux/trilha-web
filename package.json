@@ -28,7 +28,8 @@
     "react-router-dom": "^6.24.0",
     "scratch-gui": "^5.3.0",
     "sql.js": "1.13.0",
-    "typescript": "^5.5.3"
+    "typescript": "^5.5.3",
+    "webr": "0.6.1"
   },
   "devDependencies": {
     "@eslint/js": "^9.9.0",

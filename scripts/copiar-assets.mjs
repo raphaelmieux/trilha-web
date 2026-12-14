@@ -12,11 +12,12 @@
  * onde versão de dependência se fixa. O `npm ci` do workflow instala, isto
  * copia, e o Pages serve do nosso próprio domínio.
  *
- * `public/pyodide/` e `public/scratch/` estão no .gitignore por isso.
+ * `public/pyodide/`, `public/webr/` e `public/scratch/` estão no .gitignore por isso.
  */
 
 import { cp, mkdir, stat, rm } from 'node:fs/promises';
 import { garantirPacotes } from './pacotesDoPyodide.mjs';
+import { garantirPacotesDoR } from './pacotesDoR.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -70,6 +71,33 @@ for (const roda of await garantirPacotes(modulo('pyodide'), cacheDosPacotes)) {
 }
 
 /*
+  webR: o R da CC-BE005, só o que o worker dele pede rodando.
+
+  O worker carrega o R.wasm, as duas bibliotecas de álgebra linear e a árvore
+  `vfs/`, que é a instalação do R inteira: os pacotes que vêm com ele, as
+  fontes dos gráficos e os arquivos de tradução. O `repl/` é uma página de
+  console que executa R arbitrário e não passa a existir no nosso domínio, e
+  `tests/` é do próprio projeto.
+
+  Os pacotes de fora — o ggplot2 e os dele — vão em `pacotes/`, um .tgz cada,
+  como o repositório do webR os serve; a sessão os desempacota na biblioteca
+  quando a lição pede. O motivo de baixar na build está em pacotesDoR.mjs.
+*/
+await copiar(join(modulo('webr'), 'dist'), publico('webr'), [
+  'R.js',
+  'R.wasm',
+  'libRblas.so',
+  'libRlapack.so',
+  'webr-worker.js',
+  'vfs',
+]);
+const cacheDoR = join(raiz, '.cache', 'webr-pacotes');
+await mkdir(join(publico('webr'), 'pacotes'), { recursive: true });
+for (const pacote of await garantirPacotesDoR(cacheDoR)) {
+  await cp(join(cacheDoR, pacote.arquivo), join(publico('webr'), 'pacotes', pacote.arquivo));
+}
+
+/*
   Scratch: tudo menos o pacote de código.
 
   `scratch-gui.js` fica de fora porque é o módulo que o Vite empacota — copiá-lo
@@ -88,4 +116,4 @@ await copiar(modulo('scratch-gui/dist'), publico('scratch'), [
   '30d09ba32a17082ef820b57d52d60b7b.hex',
 ]);
 
-console.log('assets: public/pyodide/ e public/scratch/ prontos');
+console.log('assets: public/pyodide/, public/webr/ e public/scratch/ prontos');

@@ -58,6 +58,14 @@ jobs:
           path: .cache/pyodide-pacotes
           key: pyodide-pacotes-${{ hashFiles('package-lock.json') }}
 
+      # The ggplot2 packages of CC-BE005 come from the webR repository, which
+      # keeps only the newest version of each package; the list the platform
+      # pins is scripts/pacotesDoR.json, and that is the key.
+      - uses: actions/cache@v4
+        with:
+          path: .cache/webr-pacotes
+          key: webr-pacotes-${{ hashFiles('scripts/pacotesDoR.json') }}
+
       # The Dart lab of CC-MB001 runs on a simulator written for the platform,
       # because no Dart compiler runs inside a browser. The real SDK is
       # installed here only so the tests can run every example, every reference
