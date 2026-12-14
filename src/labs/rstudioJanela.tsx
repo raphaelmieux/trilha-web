@@ -53,7 +53,9 @@ export const CSS_DO_RSTUDIO = `
 .rs-barra-direita { margin-left: auto; display: inline-flex; gap: 4px; align-items: center; color: #4B4E52; font-size: 12px; }
 .rs-editor { flex: 1; min-height: 0; display: flex; }
 .rs-editor > * { flex: 1; min-width: 0; }
-.rs-console { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px 10px; background: #FFFFFF;
+/* O pé do console fica livre: a cápsula de volta da plataforma pousa no canto
+   de baixo, e sem esta folga ela cobriria a linha em que se digita. */
+.rs-console { flex: 1; min-height: 0; overflow: auto; padding: 6px 8px 64px; background: #FFFFFF;
   font-family: 'Cascadia Mono', Consolas, 'Courier New', monospace; font-variant-ligatures: none;
   font-size: 12.5px; line-height: 18px; cursor: text; }
 .rs-linha { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
@@ -113,6 +115,10 @@ export const CSS_DO_RSTUDIO = `
 @media (max-width: 900px) {
   .rs-grade { display: flex; flex-direction: column; overflow: auto; }
   .rs-painel { flex: none; height: 340px; }
+  /* Empilhados, o console vem logo depois do script, e o Environment por
+     último: no RStudio os dois ficam lado a lado, e a ordem da grade
+     poria o Environment entre o código e a resposta dele. */
+  .rs-grade > .rs-painel:nth-child(2) { order: 4; }
 }
 `;
 
