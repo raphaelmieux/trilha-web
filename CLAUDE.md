@@ -8077,6 +8077,28 @@ Nada estourava — o texto estava lá, e o realce também. `.ide-claro` veste as
 cores do tema claro do VS Code, e o RStudio e o Jupyter a usam;
 `temaClaroDoEditor.test.ts` mede cada cor nos dois fundos.
 
+**O exemplo de R é a cantina, e o mês dela é inventado de propósito.** A
+teoria da CC-BE005 roda no R de verdade (`exemplosDeR.test.ts`), com o fim de
+semana da CC-BE004 — para a lição de R e Python fazer a mesma conta sobre a
+mesma tabela — e um mês de vendas com a temperatura de cada dia, porque oito
+linhas não dão correlação, amostra nem regressão. A regra do mês é uma só: o
+calor vende suco e vende sorvete, e nada mais liga os dois; entre dias de 22 a
+26 graus a correlação deles cai de 0,89 para 0,03.
+
+A primeira versão do mês tinha a chuva baixando as duas vendas, e aí a
+ligação não sumia em faixa nenhuma; achar uma faixa estreita em que ela
+sumisse seria escolher o recorte pelo resultado, que é o erro que o módulo
+ensina a desconfiar. A faixa foi fixada antes, e o mês foi refeito até a
+ilustração sair limpa — num exemplo inventado isso é montar a história, e o
+comentário em `exemploDeR.ts` diz isso.
+
+**Os números da prosa de R são conferidos, e não só os quadros.** Escrevendo a
+teoria de memória, seis números saíram errados e plausíveis: a correlação, a
+inclinação, o R², a previsão, a média da amostra. O quadro de cada exemplo é
+comparado com o console; o que a prosa cita fora dele fica numa tabela em
+`exemplosDeR.test.ts`, cada trecho com a conta em R que tem de dar o mesmo
+número.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8750,6 +8772,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/rstudio.test.ts` | Ctrl+Enter que manda só a linha de um ggplot em várias, ou que não desce; CSV da Nova tabela com linhas vazias no fim, ou nome de arquivo com acento |
 | `src/components/LaboratorioDeR.test.tsx` | lição da CC-BE005 impossível de vencer pelas teclas do RStudio, gráfico que não vai para o Plots, Upload que troca um arquivo da lição, ou pacote que não baixa deixando o console ocupado |
 | `src/labs/temaClaroDoEditor.test.ts` | código em programa claro com as cores do tema escuro, que somem no fundo branco |
+| `src/curriculum/exemplosDeR.test.ts` | exemplo de R da teoria cujo console não é o que o R mostra, ou número citado na prosa que a conta em R não devolve |
 | `src/labs/metasDaAp042.test.ts` | tarefa do laboratório de formatação que nasce verde, ou que ninguém consegue vencer |
 | `src/labs/FormatacaoTextoLab.test.tsx` | margem fora da guia Layout, ou tarefa da AP042 que não fecha pelos gestos do Word |
 | `src/labs/InsercaoTextoLab.test.tsx` | guia contextual da tabela que fica sem tabela, ou cabeçalho fechado que se escreve |

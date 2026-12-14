@@ -5,6 +5,7 @@ import { MODULOS_DE_NODE } from './node';
 import { MODULOS_DE_CSHARP } from './csharp';
 import { MODULOS_DE_JAVA } from './java';
 import { MODULOS_DE_PANDAS } from './pandas';
+import { MODULOS_DE_R } from './linguagemR';
 import { MODULOS_DE_DART } from './dart';
 import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_KOTLIN } from './kotlin';
@@ -132,7 +133,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -1073,6 +1074,20 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/metasDaCcBe004').LicaoDaCcBe004;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O RStudio da CC-BE005: o script, o console do R de verdade, o
+      Environment e os gráficos, sobre os dados do IBGE. Quem diz de que
+      script se parte, que arquivos ficam na pasta e o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'rstudio';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcBe005').LicaoDaCcBe005;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }
@@ -2107,8 +2122,23 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_PANDAS,
   },
-  anunciada('CC-BE005', 'R', 'Back-end',
-    'Estatística e gráfico feitos por código, do jeito que a pesquisa faz.'),
+  {
+    id: 'cc-be005',
+    code: 'CC-BE005',
+    name: 'R',
+    familia: 'Back-end',
+    description: 'Estatística e gráfico feitos por código, do jeito que a pesquisa faz.',
+    /*
+      O requisito 1 pede a CC-BE004: a análise de dados já foi feita uma vez,
+      no pandas, e a vereda ensina a estatística que ela deixou de fora. A
+      origem é a de Pandas, de onde a vereda continua. O id é o que o cartão
+      anunciado já tinha.
+    */
+    origem: 'CC-BE004',
+    preRequisitos: ['cc-be004'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_R,
+  },
   anunciada('CC-BE006', 'Projeto de Servidor', 'Back-end',
     'Um serviço que guarda dados e responde a pedidos, publicado e funcionando.'),
 
