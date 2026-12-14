@@ -8070,6 +8070,12 @@ png da página reaberta, e ele vinha casado por posição com as medidas do
 gráfico seguinte. Hoje cada png se casa com a página pela abertura e pela
 ordem dentro dela.
 
+**E o ggplot2 sorteia uma dica de boas-vindas.** Anexado numa sessão
+interativa, ele escreve uma dica uma vez em cada dez, e o console é comparado
+com o texto da lição: o `ci.yml` reprovou o exemplo de R de um PR que não
+mexia em R. O núcleo troca o `.onAttach` do pacote no gancho de carga, e a
+trava fixa a semente que cai na dica.
+
 **O editor de código tem um tema claro, e o caderno da CC-BE004 precisava
 dele.** As cores do editor são do tema escuro, e a célula do Jupyter é
 branca: o código do caderno saía em cinza-claro sobre quase branco, a 1,4:1.

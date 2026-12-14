@@ -123,6 +123,15 @@ local({
   }
   options(device = abrir)
 
+  # O ggplot2, ao ser anexado numa sessão interativa, mostra uma dica sorteada
+  # uma vez em cada dez. No RStudio ela aparece ou não ao acaso; aqui o console
+  # é comparado com o texto da lição, e a mesma linha daria duas respostas.
+  # Trocar o .onAttach no gancho de carga é o que cala só ela: o carregamento
+  # já selou o pacote, e o assignInNamespace é a porta que o R tem para isso.
+  setHook(packageEvent("ggplot2", "onLoad"), function(...) {
+    try(utils::assignInNamespace(".onAttach", function(...) invisible(), "ggplot2"), silent = TRUE)
+  })
+
   texto <- function(v) {
     if (is.null(v)) return(NULL)
     if (is.language(v) || is.expression(v)) v <- paste(deparse(v), collapse = " ")

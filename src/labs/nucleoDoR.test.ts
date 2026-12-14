@@ -94,11 +94,14 @@ describe('os gráficos', () => {
   });
 
   it('o ggplot2 se instala na primeira vez que se pede, e o gráfico diz as camadas', async () => {
+    /* Com a semente 12, o sorteio do ggplot2 cai na dica de boas-vindas: a
+       sessão a cala, senão o console sairia diferente uma vez em dez. */
     const a = await r.enviar(
-      'library(ggplot2)\n'
+      'set.seed(12)\nlibrary(ggplot2)\n'
       + 'ggplot(mtcars, aes(x = mpg)) + geom_histogram(bins = 8) + labs(title = "Consumo", x = "milhas por galão")',
     );
     expect(texto(a)).not.toMatch(/there is no package/);
+    expect(texto(a)).not.toMatch(/ggplot2-book|posit|tidyverse/i);
     expect(a.graficos).toHaveLength(1);
     expect(a.graficos[0].metricas).toMatchObject({
       motor: 'ggplot2',
