@@ -127,7 +127,7 @@ class Visao implements Colecao {
   limpar() { this.mapa.t.limpar(); this.mapa.mod++; }
 }
 
-class Mapa {
+export class Mapa {
   mod = 0;
   imutavel = false;
   constructor(public t: TabelaHash | TabelaOrdenada) {}
@@ -144,9 +144,9 @@ function entradaComoObjeto(ex: Executor, e: Entrada, mapa: Mapa | null): Obj {
   return o;
 }
 
-const tabelaHash = (ex: Executor, ligada: boolean) => new TabelaHash(v => ex.hashDe(v), (a, b) => ex.iguais(a, b), ligada);
+export const tabelaHash = (ex: Executor, ligada: boolean) => new TabelaHash(v => ex.hashDe(v), (a, b) => ex.iguais(a, b), ligada);
 
-function col(_ex: Executor, v: Valor): Colecao {
+export function col(_ex: Executor, v: Valor): Colecao {
   if (!(v instanceof Obj) || !v.nativo?.col) throw new Error('coleção sem estado nativo');
   return v.nativo.col as Colecao;
 }
@@ -168,7 +168,7 @@ export function novaColecao(ex: Executor, q: string, c: Colecao): Obj {
   return o;
 }
 
-function novaLista(ex: Executor, itens: Valor[], imutavel = false): Obj {
+export function novaLista(ex: Executor, itens: Valor[], imutavel = false): Obj {
   const l = new Lista(ex, itens);
   l.imutavel = imutavel;
   return novaColecao(ex, 'java.util.ArrayList', l);
@@ -178,7 +178,7 @@ function semMudar(ex: Executor, c: Colecao) {
   if (c.imutavel) ex.lancar('java.lang.UnsupportedOperationException', null);
 }
 
-function iterador(ex: Executor, c: Colecao, aoRemover?: (v: Valor) => void): Obj {
+export function iterador(ex: Executor, c: Colecao, aoRemover?: (v: Valor) => void): Obj {
   const o = new Obj(ex.classe('java.util.Iterator'));
   let cursor = 0;
   let ultimo = -1;
@@ -1100,6 +1100,11 @@ APOS_INICIAR['java.lang.System'] = ex => {
   ex.estaticos.set(sys.campos.get('in')!, entrada);
 };
 reg('java.lang.System.currentTimeMillis()', () => BigInt(Date.now()));
+reg('java.lang.System.getenv(String)', (ex, _, [n]) => {
+  if (n === null) ex.lancar('java.lang.NullPointerException', null);
+  const v = ex.opcoes.env?.[texto(n as string)];
+  return v === undefined ? null : novoTexto(v);
+});
 reg('java.lang.System.nanoTime()', () => BigInt(Math.round(performance.now() * 1e6)));
 reg('java.lang.System.exit(int)', (_ex, _, [n]) => { throw new (saidaDoNativo!)(n as number); });
 reg('java.lang.System.lineSeparator()', () => '\n');

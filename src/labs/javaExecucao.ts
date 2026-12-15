@@ -71,6 +71,10 @@ export interface OpcoesDoJava {
   pastas?: string[];
   /** O que chega no `args` do `main`. */
   argumentos?: string[];
+  /** As variáveis de ambiente do processo: o `System.getenv` as lê. */
+  env?: Record<string, string>;
+  /** Como a internet está para o `HttpClient`. */
+  rede?: import('./redeExterna').ModoDaRede;
 }
 
 /* O limite do Java é bem mais fundo; o daqui é o que a pilha do navegador aguenta com folga. */
@@ -240,6 +244,15 @@ export class Executor {
     const d = c.decl;
     if (!d) return;
     if (c.biblioteca) {
+      /* O enum da biblioteca não tem construtor a rodar: cada constante é o nome e a posição dela. */
+      if (c.tipo === 'enum' && !this.constantes.has(c)) {
+        this.constantes.set(c, d.constantes.map((k, i) => {
+          const o = new Obj(c);
+          o.nativo = { nome: k.nome, ordinal: i };
+          this.estaticos.set(c.campos.get(k.nome)!, o);
+          return o;
+        }));
+      }
       this.inicializadoresEstaticos(c, d);
       this.aoIniciar(c);
       return;
@@ -683,7 +696,8 @@ export class Executor {
   lancarCom(q: string, args: Valor[]): never {
     const c = this.classe(q);
     const str = this.classe('java.lang.String');
-    const serve = (t: Tipo, v: Valor) => (t.k === 'prim' ? typeof v === 'number' || typeof v === 'bigint' : t.k === 'classe' && t.c === str ? v === null || ehTexto(v) : v === null || !ehTexto(v));
+    const aceitaTexto = (t: Tipo) => t.k === 'classe' && (t.c === str || t.c.qualificado === 'java.lang.CharSequence' || t.c.qualificado === 'java.lang.Object');
+    const serve = (t: Tipo, v: Valor) => (t.k === 'prim' ? typeof v === 'number' || typeof v === 'bigint' : aceitaTexto(t) ? v === null || ehTexto(v) || t.k !== 'classe' || t.c !== str : v === null || !ehTexto(v));
     const ctor = c.construtores.find(k => k.params.length === args.length && k.params.every((t, i) => serve(t, args[i])));
     const o = new Obj(c);
     for (let k: Classe | null = c; k; k = k.mae?.k === 'classe' ? k.mae.c : null) {

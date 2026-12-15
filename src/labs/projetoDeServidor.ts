@@ -416,6 +416,11 @@ const ROTAS: MetaDoServico[] = [
         'Saída que não existe é 404: Results.NotFound(new { erro = "Saída não encontrada" }) — e não 200 com null. Rode dotnet run e peça GET /saidas/2 e GET /saidas/999 no cliente de testes.',
         'As saídas vêm do Dados.cs. Não escreva nenhuma delas dentro da rota: a conferência troca o Dados.cs por outro clube.',
       ],
+      java: [
+        'GET /saidas já existe no App.java. Escreva ao lado app.get("/saidas/{id}", ctx -> ...) com repo.buscar(ctx.pathParamAsClass("id", Integer.class).get()).',
+        'Saída que não existe é 404: ctx.status(404).json(Map.of("erro", "Saída não encontrada")) — e não 200 com null. Rode mvn compile exec:java e peça GET /saidas/2 e GET /saidas/999 no cliente de testes.',
+        'As saídas vêm do Dados.java. Não escreva nenhuma delas dentro da rota: a conferência troca o Dados.java por outro clube.',
+      ],
     },
     feita: ctx => st(ctx, 'rotas', 0) === 200 && (titulos(r(ctx, 'rotas', 0))?.length ?? 0) >= 3 && st(ctx, 'rotas', 1) === 200
       && campo(r(ctx, 'rotas', 1), 'titulo') === 'Trilha do Pico' && st(ctx, 'rotas', 2) === 404
@@ -440,6 +445,11 @@ const ROTAS: MetaDoServico[] = [
         'Responda Results.Created($"/saidas/{nova.Id}", nova): o 201 leva o endereço da saída nova no cabeçalho Location.',
         'A Memoria precisa ser uma só para todos os pedidos, e é o AddSingleton que garante isso. Com AddScoped, cada pedido ganha uma memória nova e esquece a saída criada.',
       ],
+      java: [
+        'app.post("/saidas", ctx -> ...): leia o corpo com ctx.bodyAsClass(SaidaPedido.class) e guarde com repo.criar(corpo.titulo(), corpo.data(), corpo.vagas()).',
+        'Responda ctx.header("Location", "/saidas/" + nova.id()) e ctx.status(201).json(nova): o 201 leva o endereço da saída nova no cabeçalho Location.',
+        'A Memoria é criada uma vez, no começo do main, e todas as rotas usam a mesma. Criada dentro de uma rota, cada pedido teria uma memória nova e esqueceria a saída criada.',
+      ],
     },
     feita: ctx => st(ctx, 'rotas', 3) === 201 && idDa(r(ctx, 'rotas', 3)) > 0 && st(ctx, 'rotas', 4) === 200
       && campo(r(ctx, 'rotas', 4), 'titulo') === SAIDA_NOVA.titulo,
@@ -460,6 +470,11 @@ const ROTAS: MetaDoServico[] = [
       csharp: [
         'app.MapPut("/saidas/{id:int}", ...): se repo.Buscar(id) é null, NaoAchou(); senão, repo.Atualizar(...) e Results.Ok com a saída.',
         'app.MapDelete("/saidas/{id:int}", ...): repo.Apagar(id) ? Results.NoContent() : NaoAchou() — 204 não tem corpo.',
+        'Apagar a mesma saída de novo é 404: ela já não existe.',
+      ],
+      java: [
+        'app.put("/saidas/{id}", ...): se repo.buscar(id) é null, naoAchou(ctx); senão, ctx.json(repo.atualizar(...)).',
+        'app.delete("/saidas/{id}", ...): se repo.apagar(id), ctx.status(204); senão, naoAchou(ctx) — 204 não tem corpo.',
         'Apagar a mesma saída de novo é 404: ela já não existe.',
       ],
     },
@@ -485,6 +500,11 @@ const ROTAS: MetaDoServico[] = [
         'app.MapPost("/saidas/{id:int}/inscricoes", (int id, InscricaoPedido pedido, IRepositorio repo) => ...): saída que não existe é 404.',
         'Se repo.Inscritos(id).Count já chegou a saida.Vagas, responda Results.Conflict(new { erro = "Saída lotada" }).',
         'Senão, repo.Inscrever(id, nome) e 201. E app.MapGet("/saidas/{id:int}/inscricoes", ...) devolve a lista.',
+      ],
+      java: [
+        'app.post("/saidas/{id}/inscricoes", ...): saída que não existe é 404.',
+        'Se repo.inscritos(id).size() já chegou a saida.vagas(), responda ctx.status(409).json(Map.of("erro", "Saída lotada")).',
+        'Senão, repo.inscrever(id, nome) e 201. E app.get("/saidas/{id}/inscricoes", ...) devolve a lista.',
       ],
     },
     feita: ctx => st(ctx, 'rotas', 11) === 201 && st(ctx, 'rotas', 12) === 201 && st(ctx, 'rotas', 13) === 409
@@ -514,6 +534,14 @@ const ENTRADA: MetaDoServico[] = [
         'No POST e no PUT, antes de guardar: var erros = Validar.Saida(pedido); if (erros.Count > 0) return Results.BadRequest(new { erros });',
         'Para a data, DateOnly.TryParseExact(texto, "yyyy-MM-dd", out _) recusa 2026-02-30 e 12/09/2026 de uma vez.',
         'A web lê "10" como 10 se ninguém disser nada. Deixe o JSON estrito: builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict); — com using System.Text.Json.Serialization;',
+        'Validar demais também é defeito: uma vaga, cem vagas, um título de 80 letras e 29 de fevereiro de 2028 são saídas certas, e precisam dar 201.',
+      ],
+      java: [
+        'Lido para o registro SaidaPedido, o Jackson converte "10" em 10 sem ninguém pedir: a validação do registro já montado não tem como recusar o número escrito como texto.',
+        'Leia o corpo como árvore: JsonNode corpo = ctx.bodyAsClass(JsonNode.class); — com import com.fasterxml.jackson.databind.JsonNode; — e escreva Validar.java com public static List<String> saida(JsonNode corpo).',
+        'Na árvore nada se converte: corpo.path("vagas").isInt() responde false para "10" e para 2.5, e corpo.path("titulo").isTextual() responde false para 42. Confira também corpo.isObject(), porque uma lista no lugar do objeto também chega.',
+        'Para a data, LocalDate.parse(texto) dentro de um try, com catch (DateTimeParseException e): ele recusa 2026-02-30 e 12/09/2026 de uma vez.',
+        'No POST e no PUT, antes de guardar: if (!erros.isEmpty()) { ctx.status(400).json(Map.of("erros", erros)); return; }',
         'Validar demais também é defeito: uma vaga, cem vagas, um título de 80 letras e 29 de fevereiro de 2028 são saídas certas, e precisam dar 201.',
       ],
     },
@@ -550,6 +578,11 @@ const ENTRADA: MetaDoServico[] = [
         'Escreva um middleware antes das rotas: app.Use(async (contexto, proximo) => { try { await proximo(); } catch (BadHttpRequestException) { ... } });',
         'No catch: contexto.Response.StatusCode = 400; e await contexto.Response.WriteAsJsonAsync(new { erro = "O corpo não é um JSON válido" });',
       ],
+      java: [
+        'Mande pelo cliente de testes um corpo cortado no meio, como {"titulo": "Saída", "data": — o Jackson lança JsonProcessingException, e o Javalin responde 500 Server Error.',
+        'Registre um tratador antes das rotas: app.exception(JsonProcessingException.class, (e, ctx) -> ...); — com import com.fasterxml.jackson.core.JsonProcessingException;',
+        'No tratador: ctx.status(400).json(Map.of("erro", "O corpo não é um JSON válido")); — é erro de quem pediu, e a resposta sai em JSON como as outras.',
+      ],
     },
     feita: ctx => st(ctx, 'entrada', E.quebrado) === 400 && jsonDaResposta(r(ctx, 'entrada', E.quebrado)) !== undefined,
     motivo: ctx => motivoComum(ctx, ['entrada'])
@@ -567,6 +600,10 @@ const ENTRADA: MetaDoServico[] = [
       ],
       csharp: [
         'Em Validar.cs, escreva Inscricao(InscricaoPedido pedido): nome não vazio, de até 60 letras.',
+        'Na rota de inscrição, valide depois de achar a saída e antes de contar as vagas.',
+      ],
+      java: [
+        'Em Validar.java, escreva inscricao(JsonNode corpo): nome texto, não vazio, de até 60 letras.',
         'Na rota de inscrição, valide depois de achar a saída e antes de contar as vagas.',
       ],
     },
@@ -601,6 +638,13 @@ const BANCO: MetaDoServico[] = [
         'No Program.cs: builder.Services.AddDbContext<ClubeDb>(o => o.UseSqlite("Data Source=saidas.db")); e troque AddSingleton<IRepositorio, Memoria>() por AddScoped<IRepositorio, Banco>(). As rotas não mudam.',
         'Depois do Build, num escopo: db.Database.EnsureCreated(); e, só se !db.Saidas.Any(), db.Saidas.AddRange(Dados.Saidas) e db.SaveChanges(). Sem o Any, cada dotnet run soma mais três iguais.',
         'Rode dotnet run, crie uma saída, aperte Ctrl+C e suba de novo: ela continua lá.',
+      ],
+      java: [
+        'No pom.xml, acrescente a dependência org.xerial:sqlite-jdbc:3.47.1.0. Sem ela, o DriverManager responde No suitable driver.',
+        'Escreva Banco.java: public class Banco implements Repositorio, com cada método abrindo DriverManager.getConnection("jdbc:sqlite:saidas.db") num try-with-resources e usando PreparedStatement. As rotas não mudam.',
+        'No construtor do Banco, CREATE TABLE IF NOT EXISTS para saidas e inscricoes, e as saídas do Dados.java só se SELECT COUNT(*) FROM saidas der zero. Sem essa conta, cada subida soma mais três iguais.',
+        'Leia a contagem e feche o ResultSet antes de inserir: com ele aberto, o criar, que usa outra conexão, recebe SQLITE_BUSY — a leitura que não terminou segura o arquivo.',
+        'No App.java, troque new Memoria() por new Banco() — e o main passa a dizer throws Exception, porque o Banco pode lançar SQLException. Rode, crie uma saída, aperte Ctrl+C e suba de novo: ela continua lá.',
       ],
     },
     feita: ctx => {
@@ -637,6 +681,12 @@ const ACESSO: MetaDoServico[] = [
         'Uma chave errada também é 401. E nada muda: o 401 sai antes de qualquer gravação.',
         'Ler e se inscrever continuam sem chave: GET /saidas, GET /saidas/{id} e a inscrição são de qualquer membro do clube.',
       ],
+      java: [
+        'Leia a chave do ambiente no começo do main: String chave = System.getenv("CHAVE_DA_API");',
+        'Escreva static boolean temChave(Context ctx, String chave): chave != null, não vazia, e ("Bearer " + chave).equals(ctx.header("Authorization")).',
+        'No POST, no PUT e no DELETE, comece com if (!temChave(ctx, chave)) { ctx.status(401); return; } — uma chave errada também é 401, e nada muda antes dele.',
+        'Ler e se inscrever continuam sem chave: GET /saidas, GET /saidas/{id} e a inscrição são de qualquer membro do clube.',
+      ],
     },
     feita: ctx => [0, 1, 2, 3, 4].every(i => { const s = st(ctx, 'acesso', i); return s === 401 || s === 403; })
       && (titulos(r(ctx, 'acesso', 5))?.length ?? -1) === SAIDAS_DO_CLUBE.length
@@ -671,6 +721,10 @@ const ACESSO: MetaDoServico[] = [
         'No terminal, antes do dotnet run: export CHAVE_DA_API=uma-chave-sua. O IConfiguration lê as variáveis de ambiente sozinho.',
         'No código, a chave aparece só como app.Configuration["CHAVE_DA_API"]: a conferência troca o valor do ambiente e confere que só a nova abre.',
       ],
+      java: [
+        'No terminal, antes do mvn exec:java: export CHAVE_DA_API=uma-chave-sua. O System.getenv lê só o que foi exportado no terminal que sobe o servidor.',
+        'No código, a chave aparece só como System.getenv("CHAVE_DA_API"): a conferência troca o valor do ambiente e confere que só a nova abre.',
+      ],
     },
     feita: ctx => { const s = st(ctx, 'acesso-outra-chave', 0); return (s === 401 || s === 403) && st(ctx, 'acesso-outra-chave', 1) === 201; },
     motivo: ctx => motivoComum(ctx, ['acesso-outra-chave'])
@@ -689,6 +743,10 @@ const ACESSO: MetaDoServico[] = [
       ],
       csharp: [
         'O valor da chave não aparece em nenhum arquivo do projeto: nem no Program.cs, nem no appsettings.json, que vão para o repositório.',
+        'Ela mora só no ambiente do terminal, e cada computador exporta a sua.',
+      ],
+      java: [
+        'O valor da chave não aparece em nenhum arquivo do projeto: nem no App.java, nem num arquivo de configuração que vá para o repositório.',
         'Ela mora só no ambiente do terminal, e cada computador exporta a sua.',
       ],
     },
@@ -726,6 +784,12 @@ const FALHA: MetaDoServico[] = [
         'Leia a lista com await resposta.Content.ReadFromJsonAsync<List<Feriado>>() — com using System.Net.Http.Json; e um record Feriado(string Date, string Name).',
         'No POST e no PUT, a rota passa a ser async, e a saída leva Feriado = await Feriados.De(pedido.Data!). Acrescente public string? Feriado { get; set; } à Saida.',
       ],
+      java: [
+        'Escreva Feriados.java com public static String de(String data): busca https://brasilapi.com.br/api/feriados/v1/ANO com o HttpClient do Java e devolve o nome do feriado daquela data, ou null.',
+        'HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(endereco)).GET().build(), HttpResponse.BodyHandlers.ofString()) devolve a resposta; leia a lista com new ObjectMapper().readTree(resposta.body()) e percorra com for (JsonNode f : lista).',
+        'Acrescente String feriado ao registro Saida, com um segundo construtor de quatro valores que chama this(..., null): o Dados.java não sabe do feriado e continua compilando por ele.',
+        'No POST e no PUT, passe Feriados.de(data) para o repositório.',
+      ],
     },
     feita: ctx => temFeriado(r(ctx, 'falha', 0), 'Tiradentes') && temFeriado(r(ctx, 'falha', 1), null)
       && temFeriado(r(ctx, 'falha', 2), 'Dia da consciência negra') && temFeriado(r(ctx, 'falha', 3), 'Natal')
@@ -751,6 +815,11 @@ const FALHA: MetaDoServico[] = [
         'Chame resposta.EnsureSuccessStatusCode() antes de ler: ele lança HttpRequestException para o 503. Sem ele, o ReadFromJsonAsync tenta ler o HTML e lança JsonException.',
         'No catch (HttpRequestException), devolva null: a saída é criada sem o feriado, com 201.',
       ],
+      java: [
+        'Fora do ar, a BrasilAPI responde 503: o send volta normalmente, com uma página de erro em HTML no corpo.',
+        'Confira resposta.statusCode() antes de ler: if (resposta.statusCode() != 200) throw new IOException("a BrasilAPI respondeu " + resposta.statusCode()); — o mesmo catch trata os dois casos.',
+        'No catch, devolva null: a saída é criada sem o feriado, com 201.',
+      ],
     },
     feita: ctx => st(ctx, 'fora-do-ar', 0) === 201 && temFeriado(r(ctx, 'fora-do-ar', 0), null) && st(ctx, 'fora-do-ar', 1) === 200,
     motivo: ctx => motivoComum(ctx, ['fora-do-ar'])
@@ -769,6 +838,11 @@ const FALHA: MetaDoServico[] = [
       csharp: [
         'Sem internet o GetAsync nem volta: ele lança HttpRequestException, porque o nome do servidor não se resolve.',
         'Ponha a consulta dentro de try { ... } catch (HttpRequestException e) { ... } e, no catch, devolva null.',
+        'Sem o try, a exceção sobe até a rota, e o pedido de criar a saída volta 500.',
+      ],
+      java: [
+        'Sem internet o send nem volta: ele lança ConnectException, que é uma IOException, porque o nome do servidor não se resolve.',
+        'Ponha a consulta dentro de try { ... } catch (IOException | InterruptedException e) { ... } e, no catch, devolva null. O send declara as duas, e o javac cobra que alguém trate.',
         'Sem o try, a exceção sobe até a rota, e o pedido de criar a saída volta 500.',
       ],
     },
@@ -790,6 +864,11 @@ const FALHA: MetaDoServico[] = [
         'Escreva Log.cs com public static void Registrar(string texto): Directory.CreateDirectory("logs") e File.AppendAllText("logs/api.log", ...) com a hora e o texto.',
         'No middleware do app.Use, depois do try: Log.Registrar($"{contexto.Request.Method} {contexto.Request.Path} {contexto.Response.StatusCode}");',
         'AppendAllText acrescenta: o log de ontem continua lá depois de subir de novo.',
+      ],
+      java: [
+        'Escreva Log.java com public static void registrar(String texto): new File("logs").mkdirs() e um new FileWriter("logs/api.log", true) que escreve a hora e o texto.',
+        'No App.java, um tratador que roda depois de cada pedido: app.after(ctx -> Log.registrar(ctx.method() + " " + ctx.path() + " " + ctx.statusCode()));',
+        'O true do FileWriter acrescenta: o log de ontem continua lá depois de subir de novo.',
       ],
     },
     feita: ctx => {
@@ -818,6 +897,10 @@ const FALHA: MetaDoServico[] = [
         'No catch de Feriados.De, antes de devolver null, registre o que aconteceu: Log.Registrar($"AVISO feriado de {data} não consultado: {e.Message}");',
         'É o log que conta, no dia seguinte, por que as saídas daquela tarde vieram sem feriado.',
       ],
+      java: [
+        'No catch de Feriados.de, antes de devolver null, registre o que aconteceu: Log.registrar("AVISO feriado de " + data + " não consultado: " + e.getMessage());',
+        'É o log que conta, no dia seguinte, por que as saídas daquela tarde vieram sem feriado.',
+      ],
     },
     feita: ctx => ['fora-do-ar', 'sem-internet'].every(id => (cen(ctx, id)?.log ?? '').split('\n').some(l => /feriado|brasilapi/i.test(l) && !/^\S+ (GET|POST|PUT|DELETE) /.test(l))),
     motivo: ctx => motivoComum(ctx, ['fora-do-ar', 'sem-internet'])
@@ -841,6 +924,11 @@ const TESTES: MetaDoServico[] = [
         'O projeto de testes já existe ao lado: Clube.Testes, com o xUnit. Crie nele ValidarTestes.cs.',
         'Comece com using Clube; e uma public class ValidarTestes. Cada teste é um método com [Fact].',
         'Escreva pelo menos três — uma saída certa aceita, a data que não existe recusada, vagas fora do limite recusadas — e rode dotnet test.',
+      ],
+      java: [
+        'No pom.xml, acrescente org.junit.jupiter:junit-jupiter:5.12.2 com <scope>test</scope>.',
+        'Crie src/test/java/clube/ValidarTest.java, com import static org.junit.jupiter.api.Assertions.*; e import org.junit.jupiter.api.Test;. Cada teste é um método com @Test.',
+        'Escreva pelo menos três — uma saída certa aceita, a data que não existe recusada, vagas fora do limite recusadas — e rode mvn test.',
       ],
     },
     /* Separar o código para testar não pode quebrar a API: ela continua
@@ -870,6 +958,10 @@ const TESTES: MetaDoServico[] = [
       csharp: [
         'Um teste que não usa nada do projeto — Assert.Equal(2, 1 + 1) — passa sempre, e não confere nada.',
         'O teste chama o que o projeto declara, como Validar.Saida(...), e confere a resposta. A classe Validar precisa ser public: internal não se vê de outro projeto.',
+      ],
+      java: [
+        'Um teste que não usa nada do projeto — assertEquals(2, 1 + 1) — passa sempre, e não confere nada.',
+        'O teste chama o que o projeto declara, como Validar.saida(...) e Validar.dataExiste(...), e confere a resposta. Para montar um corpo, new ObjectMapper().readTree("{...}").',
       ],
     },
     feita: ctx => ctx.linguagem.testesQueUsamOProjeto(ctx.arquivos).length > 0,

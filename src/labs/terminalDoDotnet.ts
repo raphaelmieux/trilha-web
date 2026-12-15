@@ -1,3 +1,4 @@
+import { comandoDeAmbiente } from './ambienteDoShell';
 import { compilarCsharp, executarProgramaCsharp, ordenarProblemas, problemaNoTerminal, type PastaCs, type Leitura } from './csharpSimulado';
 import { BIBLIOTECAS_ASPNET, USINGS_IMPLICITOS_DA_WEB } from './bibliotecasAspNet';
 import { rodarTestes, PASTA_DA_SOLUCAO, type ResultadoDosTestes } from './xunitSimulado';
@@ -254,27 +255,8 @@ function solucao(sub: string, resto: string[], ctx: ContextoDoTerminal): AcaoDoD
   return null;
 }
 
-/** O pouco de bash que mexe no ambiente: export, unset, echo $NOME, env. */
+/** O pouco de bash que mexe no ambiente, de `ambienteDoShell.ts`. */
 function shell(linha: string, ambiente: Record<string, string>): AcaoDoDotnet {
-  const saida = (s: string, codigo = 0): AcaoDoDotnet => ({ tipo: 'saida', saida: s, codigo });
-  const [cmd, ...resto] = linha.split(/\s+/);
-  const tirarAspas = (v: string) => v.replace(/^"(.*)"$/, '$1').replace(/^'(.*)'$/, '$1');
-  if (cmd === 'export') {
-    if (!resto.length) return saida(Object.entries(ambiente).map(([k, v]) => `declare -x ${k}="${v}"\n`).join(''));
-    const novo = { ...ambiente };
-    for (const r of resto) {
-      const i = r.indexOf('=');
-      const nome = i < 0 ? r : r.slice(0, i);
-      if (!/^[A-Za-z_][A-Za-z0-9_]*$/.test(nome)) return saida(`bash: export: \`${r}': não é um identificador válido\n`, 1);
-      if (i >= 0) novo[nome] = tirarAspas(r.slice(i + 1));
-    }
-    return { tipo: 'ambiente', ambiente: novo, saida: '' };
-  }
-  if (cmd === 'unset') {
-    const novo = { ...ambiente };
-    for (const r of resto) delete novo[r];
-    return { tipo: 'ambiente', ambiente: novo, saida: '' };
-  }
-  if (cmd === 'echo') return saida(`${resto.join(' ').replace(/\$\{?([A-Za-z_][A-Za-z0-9_]*)\}?/g, (_m, n: string) => ambiente[n] ?? '')}\n`);
-  return saida(Object.entries(ambiente).map(([k, v]) => `${k}=${v}\n`).join(''));
+  const r = comandoDeAmbiente(linha, ambiente);
+  return r.ambiente ? { tipo: 'ambiente', ambiente: r.ambiente, saida: r.saida } : { tipo: 'saida', saida: r.saida, codigo: r.codigo };
 }

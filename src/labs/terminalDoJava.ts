@@ -1,6 +1,8 @@
-import { compilarJava, rodarCompilado, acharPrincipal, classeNaoEncontrada, type PastaJava } from './javaSimulado';
+import { compilarJava, rodarCompilado, acharPrincipal, classeNaoEncontrada, type PastaJava, type ProcessoJava } from './javaSimulado';
 import { rodarMaven, rodarJavaNoProjeto, RAIZ_DO_PROJETO_JAVA, type ProjetoMaven, type LinhaDoTerminal } from './mavenSimulado';
 import type { MotorSqlJs } from './sqliteNoNode';
+import type { ModoDaRede } from './redeExterna';
+import { comandoDeAmbiente, COMANDOS_DE_AMBIENTE } from './ambienteDoShell';
 
 /**
  * O terminal dos laboratórios da CC-BE003.
@@ -55,6 +57,13 @@ export interface AcaoDoJava {
   limpar?: boolean;
   execucao?: ExecucaoDoJava;
   limiteDePassos?: boolean;
+  /** `export`, `unset`: o ambiente novo, que o próximo `mvn exec:java` leva. */
+  ambiente?: Record<string, string>;
+  /**
+   * O programa deixou um servidor ouvindo: o comando não acabou, e o terminal
+   * fica sem prompt até o Ctrl+C. Só o projeto da CC-BE006 chega aqui.
+   */
+  processo?: ProcessoJava;
 }
 
 export interface ContextoDoTerminalJava {
@@ -64,6 +73,11 @@ export interface ContextoDoTerminalJava {
   entrada?: string[];
   sqlite?: MotorSqlJs;
   limiteDePassos?: number;
+  /** As variáveis do terminal: só o projeto da CC-BE006 as tem. */
+  ambiente?: Record<string, string>;
+  rede?: ModoDaRede;
+  /** O que o programa escreveu numa execução anterior, fora do código: o log. */
+  disco?: Record<string, string>;
 }
 
 /** As fontes como um texto só: duas execuções com o mesmo texto são o mesmo programa. */
@@ -120,6 +134,7 @@ function listar(ctx: ContextoDoTerminalJava): string[] {
   for (const n of Object.keys(ctx.arquivos)) raiz.add(n.includes('/') ? n.slice(0, n.indexOf('/')) : n);
   if (ctx.estado.projeto.alvo) raiz.add('target');
   for (const b of Object.keys(ctx.estado.projeto.bancos)) raiz.add(b);
+  for (const n of Object.keys(ctx.disco ?? {})) raiz.add(n.includes('/') ? n.slice(0, n.indexOf('/')) : n);
   return [...raiz].sort((a, b) => a.localeCompare(b));
 }
 
@@ -146,23 +161,34 @@ export function interpretarJava(linha: string, ctx: ContextoDoTerminalJava): Aca
   if (cmd === 'help' || cmd === 'ajuda') return saida(estado, AJUDA);
   if (cmd === 'pwd') return saida(estado, `${RAIZ_DO_PROJETO_JAVA}\n`);
   if (cmd === 'ls') return saida(estado, `${listar(ctx).join('  ')}\n`);
+  if (COMANDOS_DE_AMBIENTE.has(cmd)) {
+    if (!ctx.ambiente) return saida(estado, `[simulador] Este terminal não guarda variáveis: nesta lição nada se lê do ambiente.\n`, 1, 'err');
+    const r = comandoDeAmbiente(linha, ctx.ambiente);
+    return { ...saida(estado, r.saida, r.codigo, r.codigo === 0 ? 'out' : 'err'), ...(r.ambiente ? { ambiente: r.ambiente } : {}) };
+  }
   if (cmd === 'cat') {
     const nome = (args[0] ?? '').replace(/^\.\//, '');
     if (!nome) return saida(estado, 'cat: falta o nome do arquivo\n', 1, 'err');
-    if (nome in ctx.arquivos) return saida(estado, ctx.arquivos[nome].endsWith('\n') ? ctx.arquivos[nome] : `${ctx.arquivos[nome]}\n`);
+    const texto = ctx.arquivos[nome] ?? ctx.disco?.[nome];
+    if (texto !== undefined) return saida(estado, texto.endsWith('\n') || !texto ? texto : `${texto}\n`);
     return saida(estado, `cat: ${nome}: Arquivo ou diretório inexistente\n`, 1, 'err');
   }
   const fontes = fontesDoJava(ctx.arquivos);
 
   if (cmd === 'mvn') {
     if (ctx.modo !== 'maven') return saida(estado, `[simulador] Esta pasta não é um projeto Maven: não há pom.xml. Aqui se compila com javac e se roda com java.\n`, 1, 'err');
-    const r = rodarMaven({ ...estado.projeto, arquivos: ctx.arquivos }, args, { sqlite: ctx.sqlite, entrada: ctx.entrada, limiteDePassos: ctx.limiteDePassos });
+    const r = rodarMaven({ ...estado.projeto, arquivos: ctx.arquivos }, args, {
+      sqlite: ctx.sqlite, entrada: ctx.entrada, limiteDePassos: ctx.limiteDePassos, env: ctx.ambiente, rede: ctx.rede, disco: ctx.disco,
+    });
     const texto = r.terminal.map(t => t.t).join('');
     const execucao: ExecucaoDoJava = {
       comando: 'mvn', argumentos: args, fontes, rodou: r.projeto.alvo?.classes ? fontesDoJava(r.projeto.alvo.classes) : undefined,
       compilou: !/COMPILATION ERROR/.test(texto), saida: texto, codigo: r.codigo, caiu: /An exception occurred while executing the Java class/.test(texto),
     };
-    return { terminal: r.terminal, codigo: r.codigo, estado: { ...estado, projeto: r.projeto }, execucao, limiteDePassos: r.limiteDePassos };
+    return {
+      terminal: r.terminal, codigo: r.codigo, estado: { ...estado, projeto: r.projeto }, execucao, limiteDePassos: r.limiteDePassos,
+      ...(r.processo ? { processo: r.processo } : {}),
+    };
   }
 
   if (cmd === 'javac') {
