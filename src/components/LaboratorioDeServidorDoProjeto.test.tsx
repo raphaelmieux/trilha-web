@@ -47,6 +47,16 @@ const desenhar = (licao: LicaoDeConstrucao, aoVencer = vi.fn()) => {
 };
 
 const assentar = async (ms = 20) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); };
+/**
+ * Confere e espera a conferência acabar. Ela sobe a API escondida e manda os
+ * pedidos de cada cenário, e numa máquina ocupada isso passa de qualquer
+ * espera fixa: o botão diz "Conferindo…" até acabar, e é por ele que se espera.
+ */
+const conferir = async () => {
+  await clicar(botao(/^Conferir$/));
+  for (let i = 0; i < 600 && [...container.querySelectorAll('button')].some(b => b.textContent === 'Conferindo…'); i++) await assentar(50);
+  await assentar(20);
+};
 const setar = (campo: HTMLInputElement | HTMLTextAreaElement, valor: string) => act(() => {
   const proto = campo instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(campo, valor);
@@ -99,8 +109,7 @@ describe('o projeto de servidor em Node, pela tela', () => {
     const aoVencer = desenhar(licao);
     expect(concluir()?.textContent).toMatch(/^Faltam \d+$/);
     await escreverReferencia(licao);
-    await clicar(botao(/^Conferir$/));
-    await assentar(100);
+    await conferir();
     expect(concluir()?.textContent).toBe('Concluir a lição');
     await clicar(concluir());
     expect(aoVencer).toHaveBeenCalled();
