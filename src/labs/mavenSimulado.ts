@@ -207,6 +207,8 @@ export interface OpcoesDoTerminal {
   env?: Record<string, string>;
   /** Como a internet está para o `HttpClient` do programa. */
   rede?: import('./redeExterna').ModoDaRede;
+  /** Os arquivos que o programa escreveu numa execução anterior, fora do código: o log. */
+  disco?: Record<string, string>;
 }
 
 /* ── O pom.xml ───────────────────────────────────────────────────────── */
@@ -891,6 +893,7 @@ function execJava(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
     principal, entrada: opcoes.entrada, sqlite: opcoes.sqlite, bancos: projeto.bancos, raiz: RAIZ_DO_PROJETO_JAVA,
     pastas: pastasDo(projeto), limiteDePassos: opcoes.limiteDePassos, argumentos: args,
     classpath: cp, threadPrincipal: `${principal}.main()`, env: opcoes.env, rede: opcoes.rede,
+    arquivos: new Map(Object.entries(opcoes.disco ?? {})),
   }, ex => {
     ex.naoTratada = obj => { escapou = { obj, ex }; };
     ex.aoSair = () => { exitPedido = true; };

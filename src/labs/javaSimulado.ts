@@ -140,6 +140,8 @@ export interface ProcessoJava {
   terminal(): { k: 'out' | 'err'; t: string }[];
   portas(): number[];
   vivo(): boolean;
+  /** Os arquivos que o programa escreveu até agora: o log. */
+  arquivos(): Map<string, string>;
   /** O Ctrl+C: fecha os bancos e devolve o que ficou no disco. */
   parar(): { arquivos: Map<string, string>; bancos: Record<string, Uint8Array> };
 }
@@ -205,6 +207,7 @@ export function rodarCompilado(compilacao: Compilacao, opcoes: OpcoesDeExecucao 
       terminal: () => ex.terminal,
       portas: () => (vivo ? servidoresOuvindo(ex) : []),
       vivo: () => vivo,
+      arquivos: () => arquivos,
       parar: () => {
         if (vivo) {
           vivo = false;
