@@ -2,10 +2,11 @@ import { lerArquivoJava, NaoSuportado, type ArquivoJava } from './javaSintaxe';
 import { diagnosticoDoJavac } from './javaLexico';
 import { analisarJava, type Analise, type Problema } from './javaAnalisador';
 import { BIBLIOTECAS_JAVA, BIBLIOTECA_DO_SQLITE_JDBC } from './bibliotecasJava';
-import { BIBLIOTECA_DO_JAVALIN, BIBLIOTECA_DO_JACKSON } from './bibliotecasJavalin';
+import { BIBLIOTECA_DO_JAVALIN, BIBLIOTECA_DO_JACKSON, BIBLIOTECA_DO_JUNIT } from './bibliotecasJavalin';
 import { Executor, LimiteDePassos, ExcecaoJava, Saida, type OpcoesDoJava } from './javaExecucao';
 import { APOS_INICIAR, registrarExcecao, registrarSaida } from './javaNativos';
 import { fecharBancos } from './javaJdbc';
+import './javaNativosDoSistema';
 import { hospedarJavalin, servidoresOuvindo, atender, type HospedeDoJavalin } from './javalinSimulado';
 import type { PedidoHttp, RespostaHttp } from './servidorSimulado';
 import type { FalhaDoPedido } from './nodeSimulado';
@@ -49,6 +50,8 @@ export interface Classpath {
   jackson?: boolean;
   /** O slf4j-simple: sem ele, o log do Javalin não sai em lugar nenhum. */
   slf4j?: boolean;
+  /** O junit-jupiter, no escopo de teste. */
+  junit?: boolean;
 }
 
 function bibliotecas(cp: Classpath = {}): ArquivoJava[] {
@@ -56,6 +59,7 @@ function bibliotecas(cp: Classpath = {}): ArquivoJava[] {
   if (cp.sqliteJdbc) todas.push(...Object.entries(BIBLIOTECA_DO_SQLITE_JDBC).map(([n, f]) => lerBiblioteca(n, f)));
   if (cp.javalin) todas.push(...Object.entries(BIBLIOTECA_DO_JAVALIN).map(([n, f]) => lerBiblioteca(n, f)));
   if (cp.jackson) todas.push(...Object.entries(BIBLIOTECA_DO_JACKSON).map(([n, f]) => lerBiblioteca(n, f)));
+  if (cp.junit) todas.push(...Object.entries(BIBLIOTECA_DO_JUNIT).map(([n, f]) => lerBiblioteca(n, f)));
   return todas;
 }
 

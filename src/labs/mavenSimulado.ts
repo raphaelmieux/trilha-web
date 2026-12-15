@@ -1,5 +1,6 @@
 import { compilarJava, rodarCompilado, acharPrincipal, classeNaoEncontrada, type Classpath, type Compilacao, type ProcessoJava } from './javaSimulado';
-import { VERSAO_DO_JAVALIN, VERSAO_DO_JACKSON, VERSAO_DO_SLF4J } from './bibliotecasJavalin';
+import { rodarTestesJUnit } from './junitSimulado';
+import { VERSAO_DO_JAVALIN, VERSAO_DO_JACKSON, VERSAO_DO_SLF4J, VERSAO_DO_JUNIT } from './bibliotecasJavalin';
 import { linhaEColuna } from './javaLexico';
 import { comNomesQualificados } from './javaTipos';
 import type { MotorSqlJs } from './sqliteNoNode';
@@ -101,6 +102,18 @@ export const DEPENDENCIAS_CONHECIDAS: Conhecida[] = [
     grupo: 'com.fasterxml.jackson.core', artefato: 'jackson-databind', versao: VERSAO_DO_JACKSON, chave: 'jackson', tamanho: '1.6 MB',
     arvore: [[`com.fasterxml.jackson.core:jackson-annotations:${VERSAO_DO_JACKSON}`, []], [`com.fasterxml.jackson.core:jackson-core:${VERSAO_DO_JACKSON}`, []]],
   },
+  {
+    grupo: 'org.junit.jupiter', artefato: 'junit-jupiter', versao: VERSAO_DO_JUNIT, chave: 'junit', tamanho: '6.4 kB',
+    arvore: [
+      [`org.junit.jupiter:junit-jupiter-api:${VERSAO_DO_JUNIT}`, [
+        ['org.opentest4j:opentest4j:1.3.0', []],
+        ['org.junit.platform:junit-platform-commons:1.12.2', []],
+        ['org.apiguardian:apiguardian-api:1.1.2', []],
+      ]],
+      [`org.junit.jupiter:junit-jupiter-params:${VERSAO_DO_JUNIT}`, []],
+      [`org.junit.jupiter:junit-jupiter-engine:${VERSAO_DO_JUNIT}`, [['org.junit.platform:junit-platform-engine:1.12.2', []]]],
+    ],
+  },
 ];
 
 const conhecida = (d: { grupo: string | null; artefato: string | null }) => DEPENDENCIAS_CONHECIDAS.find(k => k.grupo === d.grupo && k.artefato === d.artefato);
@@ -152,6 +165,8 @@ export interface Alvo {
   classes: Record<string, string> | null;
   /** O classpath daquela compilação: o que o `exec:java` e o `java -cp` vão encontrar junto. */
   jar: { classes: Record<string, string>; principal: string | null } | null;
+  /** Os fontes do último `testCompile` que deu certo: o `target/test-classes`. */
+  testes?: Record<string, string> | null;
 }
 
 export interface ProjetoMaven {
@@ -190,6 +205,8 @@ export interface OpcoesDoTerminal {
   limiteDePassos?: number;
   /** As variáveis de ambiente do terminal: o `System.getenv` as lê. */
   env?: Record<string, string>;
+  /** Como a internet está para o `HttpClient` do programa. */
+  rede?: import('./redeExterna').ModoDaRede;
 }
 
 /* ── O pom.xml ───────────────────────────────────────────────────────── */
@@ -584,7 +601,7 @@ function resolver(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
     const caminho = `${CENTRAL}/${d.grupo!.replace(/\./g, '/')}/${d.artefato}/${d.versao}/${d.artefato}-${d.versao}`;
     const k = conhecida(d);
     const ehSqlite = d.grupo === 'org.xerial' && d.artefato === 'sqlite-jdbc';
-    const parecido = ehSqlite || (d.grupo === 'org.xerial' || /sqlite/i.test(d.artefato ?? '') || d.grupo === 'io.javalin' || d.grupo === 'org.slf4j' || /^com\.fasterxml\.jackson/.test(d.grupo ?? ''));
+    const parecido = ehSqlite || (d.grupo === 'org.xerial' || /sqlite/i.test(d.artefato ?? '') || d.grupo === 'io.javalin' || d.grupo === 'org.slf4j' || /^com\.fasterxml\.jackson/.test(d.grupo ?? '') || /^org\.junit/.test(d.grupo ?? ''));
     if (k && d.versao === k.versao) {
       if (!projeto.baixados.includes(coord)) {
         s.info(`Downloading from central: ${caminho}.pom`);
@@ -650,12 +667,9 @@ function executar(
     case 'compiler:compile':
       return compilar(projeto, s, m, deps, semCodificacao);
     case 'compiler:testCompile':
-      if (Object.keys(fontesDe(projeto, 'src/test/java')).length) return limite(projeto, s, 'O simulador não roda testes automatizados em Java: as lições desta vereda não os usam.');
-      s.info('No sources to compile');
-      return null;
+      return compilar(projeto, s, m, deps, semCodificacao, true);
     case 'surefire:test':
-      s.info('No tests to run.');
-      return null;
+      return rodarTestes(projeto, s, m, deps, opcoes);
     case 'jar:jar': {
       const classes = projeto.alvo?.classes ?? {};
       const principal = mainClassDoJar(m);
@@ -708,35 +722,46 @@ function mainClassDoJar(m: Modelo): string | null {
   return c ? c.texto.trim() : null;
 }
 
-function compilar(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[], semCodificacao: boolean): ResultadoDoTerminal | null {
-  const fontes = fontesDe(projeto, 'src/main/java');
+/** As saídas desta execução do Maven que recompilaram o código principal: o `testCompile` seguinte diz "changed dependency". */
+const recompilouPrincipal = new WeakSet<Saida>();
+
+function compilar(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[], semCodificacao: boolean, testes = false): ResultadoDoTerminal | null {
+  const fontes = fontesDe(projeto, testes ? 'src/test/java' : 'src/main/java');
   const nomes = Object.keys(fontes);
   projeto.alvo ??= { classes: null, jar: null };
   if (!nomes.length) {
     s.info('No sources to compile');
     return null;
   }
-  const antes = projeto.alvo.classes;
-  if (antes) {
-    const mudou = nomes.some(n => antes[n] !== fontes[n]);
-    const sumiu = Object.keys(antes).some(n => !(n in fontes));
-    if (!mudou && !sumiu) {
-      s.info('Nothing to compile - all classes are up to date.');
-      return null;
-    }
-    s.info(mudou ? 'Recompiling the module because of changed source code.' : 'Recompiling the module because of added or removed source files.');
-  } else s.info('Recompiling the module because of changed source code.');
-  if (semCodificacao) s.aviso('File encoding has not been set, using platform encoding UTF-8, i.e. build is platform dependent!');
-  s.info(`Compiling ${nomes.length} source file${nomes.length === 1 ? '' : 's'} with javac [debug release 21] to target/classes`);
-  const c = comNomesQualificados(() => compilarJava(absoluto(fontes), classpathDe(deps, ['compile', 'provided'])));
-  if (c.limite) return limite(projeto, s, c.limite);
-  if (c.ok) {
-    projeto.alvo.classes = fontes;
+  const antes = testes ? projeto.alvo.testes ?? null : projeto.alvo.classes;
+  const dependenciaMudou = testes && recompilouPrincipal.has(s);
+  const mudou = !!antes && nomes.some(n => antes[n] !== fontes[n]);
+  const sumiu = !!antes && Object.keys(antes).some(n => !(n in fontes));
+  if (antes && !mudou && !sumiu && !dependenciaMudou) {
+    s.info('Nothing to compile - all classes are up to date.');
     return null;
   }
-  projeto.alvo.classes = null;
+  s.info(dependenciaMudou ? 'Recompiling the module because of changed dependency.'
+    : !antes || mudou ? 'Recompiling the module because of changed source code.' : 'Recompiling the module because of added or removed source files.');
+  if (semCodificacao) s.aviso('File encoding has not been set, using platform encoding UTF-8, i.e. build is platform dependent!');
+  s.info(`Compiling ${nomes.length} source file${nomes.length === 1 ? '' : 's'} with javac [debug release 21] to target/${testes ? 'test-classes' : 'classes'}`);
+  const principais = testes ? projeto.alvo.classes ?? {} : {};
+  const juntos = { ...principais, ...fontes };
+  const cp = classpathDe(deps, testes ? ['compile', 'provided', 'runtime', 'test'] : ['compile', 'provided']);
+  const c = comNomesQualificados(() => compilarJava(absoluto(juntos), cp));
+  if (c.limite) return limite(projeto, s, c.limite);
+  if (c.ok) {
+    if (testes) projeto.alvo.testes = fontes;
+    else {
+      projeto.alvo.classes = fontes;
+      recompilouPrincipal.add(s);
+    }
+    return null;
+  }
+  if (testes) projeto.alvo.testes = null;
+  else projeto.alvo.classes = null;
   const linhas = c.problemas.map(p => {
-    const { linha, coluna } = linhaEColuna(absoluto(fontes)[p.arquivo] ?? '', p.pos);
+    const { linha, coluna } = linhaEColuna(absoluto(juntos)[p.arquivo] ?? '', p.pos);
     const [cabeca, ...resto] = p.mensagem.split('\n');
     return [`${p.arquivo}:[${linha},${coluna}] ${cabeca}`, ...resto];
   });
@@ -751,8 +776,82 @@ function compilar(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
   s.info(linhas.length === 1 ? '1 error' : `${linhas.length} errors `);
   s.info(LINHA_CURTA);
   falhou(s);
-  s.erro(`Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:compile (default-compile) on project ${m.artefato}: Compilation failure${linhas.length > 1 ? ': Compilation failure: ' : ''}`);
+  const objetivo = testes ? 'testCompile (default-testCompile)' : 'compile (default-compile)';
+  s.erro(`Failed to execute goal org.apache.maven.plugins:maven-compiler-plugin:3.13.0:${objetivo} on project ${m.artefato}: Compilation failure${linhas.length > 1 ? ': Compilation failure: ' : ''}`);
   for (const l of linhas) for (const x of l) s.erro(x);
+  s.erro('-> [Help 1]');
+  rodape(s, ['MojoFailureException']);
+  return { terminal: s.terminal, codigo: 1, projeto, limite: null };
+}
+
+/** O surefire com o provedor do JUnit Platform: o relatório de cada classe, o resumo e o BUILD. */
+function rodarTestes(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[], opcoes: OpcoesDoTerminal): ResultadoDoTerminal | null {
+  const testes = projeto.alvo?.testes;
+  if (!testes || !Object.keys(testes).length) {
+    s.info('No tests to run.');
+    return null;
+  }
+  if (!classpathDe(deps, ['test', 'compile']).junit) {
+    s.info('No tests to run.');
+    return null;
+  }
+  const cp = classpathDe(deps, ['compile', 'provided', 'runtime', 'test']);
+  const c = compilarJava(absoluto({ ...(projeto.alvo?.classes ?? {}), ...testes }), cp);
+  if (!c.analise) return null;
+  const doTeste = new Set(Object.keys(testes).map(n => n.replace(/^src\/test\/java\//, '').replace(/\.java$/, '').replace(/\//g, '.')));
+  const classesDeTeste = c.analise.doUsuario.filter(k => doTeste.has(k.binario.split('$')[0])).map(k => k.binario);
+  const r = rodarTestesJUnit(c.analise, {
+    classesDeTeste, bancos: projeto.bancos, pastas: pastasDo(projeto), env: opcoes.env, raiz: RAIZ_DO_PROJETO_JAVA, limiteDePassos: opcoes.limiteDePassos,
+  });
+  s.info('Using auto detected provider org.apache.maven.surefire.junitplatform.JUnitPlatformProvider');
+  s.info();
+  s.info('-------------------------------------------------------');
+  s.info(' T E S T S');
+  s.info('-------------------------------------------------------');
+  if (r.saida) s.escrever('out', r.saida);
+  let total = 0;
+  let falhas = 0;
+  let erros = 0;
+  const resumos: { falhas: string[]; erros: string[] } = { falhas: [], erros: [] };
+  for (const k of r.porClasse) {
+    s.info(`Running ${k.classe}`);
+    const f = k.testes.filter(t => t.tipo === 'falhou').length;
+    const e = k.testes.filter(t => t.tipo === 'erro').length;
+    total += k.testes.length;
+    falhas += f;
+    erros += e;
+    const linha = `Tests run: ${k.testes.length}, Failures: ${f}, Errors: ${e}, Skipped: 0, Time elapsed: 0.042 s`;
+    if (f || e) {
+      s.erro(`${linha} <<< FAILURE! -- in ${k.classe}`);
+      for (const t of k.testes.filter(x => x.tipo !== 'passou')) {
+        s.erro(`${t.classe}.${t.metodo} -- Time elapsed: 0.003 s <<< ${t.tipo === 'falhou' ? 'FAILURE' : 'ERROR'}!`);
+        s.cru(`${t.rastro!.replace(/\n$/, '')}\n\n`);
+        (t.tipo === 'falhou' ? resumos.falhas : resumos.erros).push(t.resumo!);
+      }
+    } else s.info(`${linha} -- in ${k.classe}`);
+  }
+  s.info();
+  s.info('Results:');
+  s.info();
+  if (resumos.falhas.length) {
+    s.erro('Failures: ');
+    for (const x of resumos.falhas.sort()) s.erro(`  ${x}`);
+  }
+  if (resumos.erros.length) {
+    s.erro('Errors: ');
+    for (const x of resumos.erros.sort()) s.erro(`  ${x}`);
+  }
+  if (resumos.falhas.length || resumos.erros.length) s.info();
+  const contas = `Tests run: ${total}, Failures: ${falhas}, Errors: ${erros}, Skipped: 0`;
+  if (falhas || erros) s.erro(contas);
+  else s.info(contas);
+  s.info();
+  if (!falhas && !erros) return null;
+  falhou(s);
+  s.erro(`Failed to execute goal org.apache.maven.plugins:maven-surefire-plugin:3.2.5:test (default-test) on project ${m.artefato}: There are test failures.`);
+  s.erro();
+  s.erro(`Please refer to ${RAIZ_DO_PROJETO_JAVA}/target/surefire-reports for the individual test results.`);
+  s.erro('Please refer to dump files (if any exist) [date].dump, [date]-jvmRun[N].dump and [date].dumpstream.');
   s.erro('-> [Help 1]');
   rodape(s, ['MojoFailureException']);
   return { terminal: s.terminal, codigo: 1, projeto, limite: null };
@@ -791,7 +890,7 @@ function execJava(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
   const r = rodarCompilado(compilacao, {
     principal, entrada: opcoes.entrada, sqlite: opcoes.sqlite, bancos: projeto.bancos, raiz: RAIZ_DO_PROJETO_JAVA,
     pastas: pastasDo(projeto), limiteDePassos: opcoes.limiteDePassos, argumentos: args,
-    classpath: cp, threadPrincipal: `${principal}.main()`, env: opcoes.env,
+    classpath: cp, threadPrincipal: `${principal}.main()`, env: opcoes.env, rede: opcoes.rede,
   }, ex => {
     ex.naoTratada = obj => { escapou = { obj, ex }; };
     ex.aoSair = () => { exitPedido = true; };

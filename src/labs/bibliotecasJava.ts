@@ -389,6 +389,11 @@ public class Error extends Throwable {
     public Error(String message) { super(message); }
 }
 
+public class AssertionError extends Error {
+    public AssertionError() { super(); }
+    public AssertionError(String detailMessage) { super(detailMessage); }
+}
+
 public class StackOverflowError extends Error {
     public StackOverflowError() { super(); }
 }
@@ -589,6 +594,143 @@ public class PrintWriter extends Writer {
 public class UncheckedIOException extends RuntimeException {
     public UncheckedIOException(String message, IOException cause) { super(message, cause); }
     public UncheckedIOException(IOException cause) { super(cause); }
+}
+
+public class File {
+    public File(String pathname) {}
+    public native boolean mkdirs();
+    public native boolean mkdir();
+    public native boolean exists();
+    public native boolean isDirectory();
+    public native String getPath();
+    public native String getName();
+    public native String toString();
+}
+`,
+
+  'java.time': `package java.time;
+
+public class DateTimeException extends RuntimeException {
+    public DateTimeException(String message) { super(message); }
+}
+
+public final class LocalDate implements Comparable<LocalDate> {
+    LocalDate() {}
+    public static native LocalDate parse(CharSequence text);
+    public static native LocalDate of(int year, int month, int dayOfMonth);
+    public static native LocalDate now();
+    public native int getYear();
+    public native int getMonthValue();
+    public native int getDayOfMonth();
+    public native boolean isBefore(LocalDate other);
+    public native boolean isAfter(LocalDate other);
+    public native LocalDate plusDays(long daysToAdd);
+    public native int compareTo(LocalDate other);
+    public native boolean equals(Object obj);
+    public native int hashCode();
+    public native String toString();
+}
+
+public final class LocalDateTime implements Comparable<LocalDateTime> {
+    LocalDateTime() {}
+    public static native LocalDateTime now();
+    public static native LocalDateTime of(int year, int month, int dayOfMonth, int hour, int minute, int second);
+    public native LocalDateTime withNano(int nanoOfSecond);
+    public native LocalDate toLocalDate();
+    public native int compareTo(LocalDateTime other);
+    public native boolean equals(Object obj);
+    public native int hashCode();
+    public native String toString();
+}
+`,
+
+  'java.time.format': `package java.time.format;
+
+public class DateTimeParseException extends java.time.DateTimeException {
+    public DateTimeParseException(String message, CharSequence parsedData, int errorIndex) { super(message); }
+    public native int getErrorIndex();
+    public native String getParsedString();
+}
+`,
+
+  'java.net': `package java.net;
+
+public final class URI implements Comparable<URI> {
+    URI() {}
+    public static native URI create(String str);
+    public native String getHost();
+    public native String getPath();
+    public native int compareTo(URI other);
+    public native String toString();
+}
+
+public class SocketException extends java.io.IOException {
+    public SocketException() { super(); }
+    public SocketException(String msg) { super(msg); }
+}
+
+public class ConnectException extends SocketException {
+    public ConnectException() { super(); }
+    public ConnectException(String msg) { super(msg); }
+}
+`,
+
+  'java.net.http': `package java.net.http;
+
+import java.net.URI;
+
+public class HttpClient {
+    HttpClient() {}
+    public static native HttpClient newHttpClient();
+    public native <T> HttpResponse<T> send(HttpRequest request, HttpResponse.BodyHandler<T> responseBodyHandler) throws java.io.IOException, InterruptedException;
+}
+
+public class HttpRequest {
+    HttpRequest() {}
+    public static native HttpRequest.Builder newBuilder();
+    public static native HttpRequest.Builder newBuilder(URI uri);
+    public native URI uri();
+    public native String method();
+
+    public interface Builder {
+        Builder uri(URI uri);
+        Builder GET();
+        Builder header(String name, String value);
+        HttpRequest build();
+    }
+}
+
+class HttpRequestBuilderImpl implements HttpRequest.Builder {
+    HttpRequestBuilderImpl() {}
+    public native HttpRequest.Builder uri(URI uri);
+    public native HttpRequest.Builder GET();
+    public native HttpRequest.Builder header(String name, String value);
+    public native HttpRequest build();
+}
+
+public interface HttpResponse<T> {
+    int statusCode();
+    T body();
+    HttpRequest request();
+
+    public interface BodyHandler<T> {}
+
+    public static class BodyHandlers {
+        BodyHandlers() {}
+        public static native BodyHandler<String> ofString();
+    }
+}
+
+class HttpResponseImpl<T> implements HttpResponse<T> {
+    HttpResponseImpl() {}
+    public native int statusCode();
+    public native T body();
+    public native HttpRequest request();
+    public native String toString();
+}
+
+class BodyHandlerImpl<T> implements HttpResponse.BodyHandler<T> {
+    BodyHandlerImpl() {}
 }
 `,
 

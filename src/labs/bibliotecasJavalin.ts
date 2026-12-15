@@ -15,6 +15,7 @@
 export const VERSAO_DO_JAVALIN = '6.7.0';
 export const VERSAO_DO_JACKSON = '2.18.3';
 export const VERSAO_DO_SLF4J = '2.0.17';
+export const VERSAO_DO_JUNIT = '5.12.2';
 
 export const BIBLIOTECA_DO_JAVALIN: Record<string, string> = {
   'io.javalin': `package io.javalin;
@@ -279,5 +280,58 @@ public class DoubleNode extends JsonNode { DoubleNode() {} }
 public class BooleanNode extends JsonNode { BooleanNode() {} }
 public class NullNode extends JsonNode { NullNode() {} }
 public class MissingNode extends JsonNode { MissingNode() {} }
+`,
+};
+
+/**
+ * O JUnit 5.12.2, o que o `junit-jupiter` traz no escopo de teste: as
+ * anotações, as asserções com as mensagens da opentest4j e o `assertThrows`.
+ * Quem acha e roda os testes é `junitSimulado.ts`, pelo `mvn test`.
+ */
+export const BIBLIOTECA_DO_JUNIT: Record<string, string> = {
+  'org.opentest4j': `package org.opentest4j;
+
+public class AssertionFailedError extends AssertionError {
+    public AssertionFailedError(String message) { super(message); }
+}
+`,
+
+  'org.junit.jupiter.api.function': `package org.junit.jupiter.api.function;
+
+@FunctionalInterface
+public interface Executable {
+    void execute() throws Throwable;
+}
+`,
+
+  'org.junit.jupiter.api': `package org.junit.jupiter.api;
+
+import org.junit.jupiter.api.function.Executable;
+
+public @interface Test {}
+public @interface BeforeEach {}
+public @interface AfterEach {}
+public @interface DisplayName {}
+
+public class Assertions {
+    Assertions() {}
+    public static native void assertTrue(boolean condition);
+    public static native void assertTrue(boolean condition, String message);
+    public static native void assertFalse(boolean condition);
+    public static native void assertFalse(boolean condition, String message);
+    public static native void assertEquals(int expected, int actual);
+    public static native void assertEquals(int expected, int actual, String message);
+    public static native void assertEquals(long expected, long actual);
+    public static native void assertEquals(double expected, double actual);
+    public static native void assertEquals(Object expected, Object actual);
+    public static native void assertEquals(Object expected, Object actual, String message);
+    public static native void assertNotEquals(Object unexpected, Object actual);
+    public static native void assertNull(Object actual);
+    public static native void assertNull(Object actual, String message);
+    public static native void assertNotNull(Object actual);
+    public static native void assertNotNull(Object actual, String message);
+    public static native <T extends Throwable> T assertThrows(Class<T> expectedType, Executable executable);
+    public static native void fail(String message);
+}
 `,
 };
