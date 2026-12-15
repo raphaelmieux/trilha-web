@@ -23,7 +23,7 @@ import {
 export const LEITURA_NODE: LeituraDaLinguagem = {
   nome: 'Node',
   comandoDeTeste: 'npm test',
-  ondeMoraAChave: 'o .env — e o npm start precisa do --env-file=.env',
+  ondeMoraAChave: 'a chave mora no .env, e o npm start precisa do --env-file=.env para lê-lo',
   testesQueUsamOProjeto: arquivos => arquivosDeTeste(Object.keys(arquivos)).filter(n => {
     const testes = new Set(arquivosDeTeste(Object.keys(arquivos)));
     /* O que o arquivo pede com caminho relativo, e que é do projeto e não outro teste. */

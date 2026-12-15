@@ -10,14 +10,6 @@
  * a que aponta a posição da primeira letra diferente.
  */
 export const BIBLIOTECA_XUNIT: Record<string, string> = {
-  'System.Attribute': `
-namespace System;
-
-public abstract class Attribute
-{
-}
-`,
-
   Xunit: `
 namespace Xunit;
 

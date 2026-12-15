@@ -19,7 +19,7 @@ export const BIBLIOTECAS_ASPNET: Record<string, string> = {
   'Microsoft.AspNetCore.Builder': `
 namespace Microsoft.AspNetCore.Builder;
 
-public sealed class WebApplication : IEndpointRouteBuilder, IDisposable
+public sealed class WebApplication : IEndpointRouteBuilder, IApplicationBuilder, IDisposable
 {
     public static WebApplicationBuilder CreateBuilder();
     public static WebApplicationBuilder CreateBuilder(string[] args);
@@ -39,6 +39,18 @@ public sealed class WebApplicationBuilder
     public ConfigurationManager Configuration { get; }
     public IWebHostEnvironment Environment { get; }
     public WebApplication Build();
+}
+
+/* O app.Use: o middleware recebe o contexto e o próximo da fila. A
+   sobrecarga do RequestDelegate (proximo(contexto)) fica de fora: chamá-la
+   aqui é limite do simulador, e não erro do programa. */
+public interface IApplicationBuilder
+{
+}
+
+public static class UseExtensions
+{
+    public static IApplicationBuilder Use(this IApplicationBuilder app, Func<HttpContext, Func<Task>, Task> middleware);
 }
 
 public sealed class RouteHandlerBuilder
@@ -80,6 +92,54 @@ public interface IResult
 
 public abstract class HttpContext
 {
+    public HttpRequest Request { get; }
+    public HttpResponse Response { get; }
+}
+
+public abstract class HttpRequest
+{
+    public string Method { get; }
+    public PathString Path { get; }
+    public QueryString QueryString { get; }
+}
+
+public readonly struct PathString
+{
+    public string? Value { get; }
+    public override string ToString();
+}
+
+public readonly struct QueryString
+{
+    public string? Value { get; }
+    public bool HasValue { get; }
+    public override string ToString();
+}
+
+public abstract class HttpResponse
+{
+    public int StatusCode { get; set; }
+    public string? ContentType { get; set; }
+    public bool HasStarted { get; }
+}
+
+public static class HttpResponseWritingExtensions
+{
+    public static Task WriteAsync(this HttpResponse response, string text);
+}
+
+public static class HttpResponseJsonExtensions
+{
+    public static Task WriteAsJsonAsync<TValue>(this HttpResponse response, TValue value);
+}
+
+/* O que o ASP.NET lança, no Development, quando o pedido não se deixa ler:
+   o corpo que não é JSON, o parâmetro que falta. */
+public sealed class BadHttpRequestException : System.IO.IOException
+{
+    public BadHttpRequestException(string message);
+    public BadHttpRequestException(string message, int statusCode);
+    public int StatusCode { get; }
 }
 
 public static class Results
@@ -112,6 +172,49 @@ public static class StatusCodes
     public const int Status409Conflict = 409;
     public const int Status422UnprocessableEntity = 422;
     public const int Status500InternalServerError = 500;
+}
+`,
+
+  'Microsoft.AspNetCore.Http.Json': `
+namespace Microsoft.AspNetCore.Http.Json;
+
+public class JsonOptions
+{
+    public System.Text.Json.JsonSerializerOptions SerializerOptions { get; }
+}
+`,
+
+  /* O [FromHeader] mora aqui, fora dos usings implícitos do projeto web: sem
+     o using Microsoft.AspNetCore.Mvc, ele não se acha — como no .NET. */
+  'Microsoft.AspNetCore.Mvc': `
+namespace Microsoft.AspNetCore.Mvc;
+
+public sealed class FromHeaderAttribute : Attribute
+{
+    public FromHeaderAttribute();
+    public string? Name { get; set; }
+}
+
+public sealed class FromServicesAttribute : Attribute
+{
+    public FromServicesAttribute();
+}
+
+public sealed class FromBodyAttribute : Attribute
+{
+    public FromBodyAttribute();
+}
+
+public sealed class FromQueryAttribute : Attribute
+{
+    public FromQueryAttribute();
+    public string? Name { get; set; }
+}
+
+public sealed class FromRouteAttribute : Attribute
+{
+    public FromRouteAttribute();
+    public string? Name { get; set; }
 }
 `,
 
@@ -169,6 +272,11 @@ public interface IServiceScope : IDisposable
     IServiceProvider ServiceProvider { get; }
 }
 
+public static class HttpJsonServiceExtensions
+{
+    public static IServiceCollection ConfigureHttpJsonOptions(this IServiceCollection services, Action<Microsoft.AspNetCore.Http.Json.JsonOptions> configureOptions);
+}
+
 public static class ServiceCollectionServiceExtensions
 {
     public static IServiceCollection AddSingleton<TService, TImplementation>(this IServiceCollection services) where TService : class where TImplementation : class, TService;
@@ -219,6 +327,7 @@ public abstract class DbSet<TEntity> : IQueryable<TEntity> where TEntity : class
 {
     public virtual void Add(TEntity entity);
     public virtual void AddRange(params TEntity[] entities);
+    public virtual void AddRange(IEnumerable<TEntity> entities);
     public virtual void Remove(TEntity entity);
     public virtual void Update(TEntity entity);
     public virtual TEntity? Find(params object?[] keyValues);

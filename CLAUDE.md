@@ -8145,6 +8145,49 @@ porque o log consultável do requisito 4.2 mora num arquivo, e o `require`
 relativo passou a partir da pasta de quem pede: o teste em `test/` pede
 `../validar`.
 
+**Em C#, a mesma API em dois projetos, e a memória vira banco no contêiner.**
+A solução é a da lição de testes da CC-BE002 — a API em `Clube/`, o xUnit em
+`Clube.Testes/` —, e o terminal abre na pasta dela: o `dotnet run` pede o
+`--project Clube`, com a frase do SDK, e o `dotnet test` acha os dois. As
+rotas recebem um `IRepositorio`, e a lição do banco troca o
+`AddSingleton<IRepositorio, Memoria>` pelo `AddScoped<IRepositorio, Banco>`
+sem mexer em rota nenhuma — é a injeção da CC-BE002 servindo para alguma
+coisa. O `AddScoped` na memória é o caminho errado da lição de rotas: cada
+pedido ganha uma lista nova, e a saída criada some no pedido seguinte.
+
+A chave é uma variável de ambiente, que é o que o requisito 4.1 diz: o
+`export` do terminal a põe, o `IConfiguration` a lê sem código nenhum, e a
+conferência troca o valor do ambiente. Na de Node ela mora no `.env`, porque o
+Node tem `--env-file`; o .NET não lê `.env`. Chave no `appsettings.json`
+funciona e reprova o segredo: o arquivo vai para o repositório.
+
+Três coisas do ASP.NET que a validação precisou, conferidas contra o de
+verdade. **A web lê `"10"` como 10** se ninguém disser nada: o
+`ConfigureHttpJsonOptions` com `JsonNumberHandling.Strict` é o que faz a
+"vaga como texto" ser recusada, e `jsonDoDotnet.ts` passou a obedecê-lo. **O
+corpo quebrado é uma `BadHttpRequestException`** lançada antes da rota, que
+no Development sai na página de exceção, em texto: quem a responde em JSON é
+um middleware com `try`/`catch` em volta do `await proximo()`. Por isso o
+`app.Use` entrou no simulador, com o `HttpContext` que ele lê — o método, o
+caminho, o `StatusCode` —, e o erro que o próprio ASP.NET acha no pedido vira
+exceção do .NET quando há middleware, em vez de página na hora. E a exceção
+que atravessa o `await proximo()` ganha o quadro do middleware na pilha, como
+no .NET. **A data se confere com `DateOnly.TryParseExact`**, que quer quatro,
+dois e dois algarismos e um dia que exista.
+
+O simulador de C# tinha quatro buracos que só um projeto de verdade achou: a
+propriedade estática com corpo (`public static List<Saida> Saidas => new()
+{...}`) devolvia nulo; o setter de uma propriedade da biblioteca nunca
+chegava ao corpo nativo dela; o `ReadFromJsonAsync` de uma página HTML
+estourava em JavaScript, em vez de lançar a `JsonException`; e o ano da data
+saía sem os zeros (`01/01/1`). E o Kestrel recusa com 400, antes de qualquer
+rota, o cabeçalho que não é ASCII.
+
+Cada referência de C# responde, em todo cenário de rotas, entrada, banco e
+acesso, o mesmo que o ASP.NET Core 8 de verdade (`metasDaCcBe006Csharp.test.ts`,
+com `EXIGE_DOTNET`). O programa ouve na 3000, e o comparador tira o endereço
+do `app.Run` para o de verdade subir na porta que ele escolhe.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8813,6 +8856,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/exemplosDeCsharp.test.ts` | exemplo de C# da teoria cujo terminal, troca ou `dotnet test` não é o que a lição mostra, ou que o .NET de verdade escreve diferente |
 | `src/labs/testesNoNode.test.ts` | `node --test` simulado escrevendo outra linha, outro resumo ou outra mensagem de asserção que o Node 22 de verdade, ou `fetch` do localhost diferente do de verdade |
 | `src/labs/metasDaCcBe006Servico.test.ts` | tarefa da API da CC-BE006 que abre verde, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — lista na rota, validação que recusa a beirada, iniciais duplicadas, chave no código, `.env` versionado, `catch` sem o 503, teste que não importa o projeto — passando |
+| `src/labs/metasDaCcBe006Csharp.test.ts` | tarefa da API da CC-BE006 em C# que abre verde, que a referência não fecha, que o ASP.NET de verdade responderia diferente, ou caminho errado — memória `Scoped`, JSON que lê `"10"`, corpo quebrado sem middleware, chave no código ou no `appsettings.json`, 503 sem `EnsureSuccessStatusCode` — passando |
+| `src/components/LaboratorioDoProjetoEmCsharp.test.tsx` | lição da API da CC-BE006 em C# impossível de vencer pela tela, `export` que não chega ao `dotnet run`, `dotnet run` sem `--project` na pasta da solução, ou log da API que não aparece na pasta |
 | `src/components/LaboratorioDeServidorDoProjeto.test.tsx` | lição da API da CC-BE006 em Node impossível de vencer pela tela, `npm test` que não roda no terminal, ou log do servidor que não aparece na pasta |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |

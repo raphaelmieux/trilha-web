@@ -112,10 +112,15 @@ function portaLivre(): Promise<number> {
 /** Entre os pedidos de um caso: o Ctrl+C e o `dotnet run` de novo, que é como se confere o que sobrevive. */
 export const REINICIAR = 'REINICIAR';
 
-/** O pedido do caso: `POST /membros {"nome":"Ana"}`. */
-export function lerPedido(linha: string): { metodo: string; caminho: string; corpo: string } {
-  const [metodo, caminho, ...resto] = linha.split(' ');
-  return { metodo, caminho, corpo: resto.join(' ') };
+/**
+ * O pedido do caso: `POST /membros {"nome":"Ana"}`. Cabeçalhos a mais vêm
+ * depois de ` || `, um por pedaço: `DELETE /x || Authorization: Bearer abc`.
+ */
+export function lerPedido(linha: string): { metodo: string; caminho: string; corpo: string; extras: [string, string][] } {
+  const [principal, ...cabecalhos] = linha.split(' || ');
+  const [metodo, caminho, ...resto] = principal.split(' ');
+  const extras = cabecalhos.map(c => [c.slice(0, c.indexOf(':')).trim(), c.slice(c.indexOf(':') + 1).trim()] as [string, string]);
+  return { metodo, caminho, corpo: resto.join(' '), extras };
 }
 
 /** Os cabeçalhos que o cliente de testes da plataforma manda. */
@@ -126,10 +131,10 @@ export function cabecalhosDoCliente(porta: number, corpo: string): [string, stri
 }
 
 function pedir(porta: number, linha: string): Promise<RespostaComparavel | null> {
-  const { metodo, caminho, corpo } = lerPedido(linha);
+  const { metodo, caminho, corpo, extras } = lerPedido(linha);
   return new Promise(resolve => {
     const headers: Record<string, string> = {};
-    for (const [k, v] of cabecalhosDoCliente(porta, corpo)) headers[k] = v;
+    for (const [k, v] of [...cabecalhosDoCliente(porta, corpo), ...extras]) headers[k] = v;
     const req = request({ host: '127.0.0.1', port: porta, method: metodo, path: caminho, headers }, res => {
       const partes: Buffer[] = [];
       res.on('data', (b: Buffer) => partes.push(b));
@@ -154,7 +159,10 @@ function diagnosticos(texto: string, tipo: 'error' | 'warning'): string[] {
   return r;
 }
 
-export async function rodarNoAspNet(casos: { arquivos: Record<string, string>; pedidos: string[] }[]): Promise<ResultadoDoAspNet[]> {
+/** Um pedido do caso: a linha, ou a linha montada a partir das respostas de antes (o id que o POST devolveu). */
+export type PedidoDoCaso = string | ((anteriores: RespostaComparavel[]) => string);
+
+export async function rodarNoAspNet(casos: { arquivos: Record<string, string>; pedidos: PedidoDoCaso[]; env?: Record<string, string> }[]): Promise<ResultadoDoAspNet[]> {
   const dir = mkdtempSync(join(tmpdir(), 'aspnet-de-verdade-'));
   spawnSync('dotnet', ['build-server', 'shutdown'], { encoding: 'utf8', timeout: 120000, env: AMBIENTE });
   const resultados: ResultadoDoAspNet[] = [];
@@ -166,6 +174,8 @@ export async function rodarNoAspNet(casos: { arquivos: Record<string, string>; p
     if (rest.status !== 0) throw new Error(`dotnet restore falhou: ${rest.stdout}${rest.stderr}`);
     for (const caso of casos) {
       for (const f of readdirSync(dir)) if (f.endsWith('.cs') || f.startsWith('appsettings') || /\.db(-wal|-shm)?$/.test(f)) unlinkSync(join(dir, f));
+      /* O log que um caso escreveu não pode aparecer no seguinte. */
+      rmSync(join(dir, 'logs'), { recursive: true, force: true });
       for (const [nome, fonte] of Object.entries({ ...CONFIGURACAO_DO_MODELO, ...caso.arquivos })) {
         mkdirSync(dirname(join(dir, nome)), { recursive: true });
         writeFileSync(join(dir, nome), fonte);
@@ -187,7 +197,7 @@ export async function rodarNoAspNet(casos: { arquivos: Record<string, string>; p
       /* Subir: o mesmo processo que o `dotnet run` deixa de pé, e espera ele dizer que começou. */
       const subir = async () => {
         const p = spawn('dotnet', [join(dir, 'bin/Debug/net8.0/Clube.dll')], {
-          cwd: dir, env: { ...AMBIENTE, ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: `http://localhost:${porta}` },
+          cwd: dir, env: { ...AMBIENTE, ...(caso.env ?? {}), ASPNETCORE_ENVIRONMENT: 'Development', ASPNETCORE_URLS: `http://localhost:${porta}` },
         });
         proc = p;
         vivo = true;
@@ -207,8 +217,9 @@ export async function rodarNoAspNet(casos: { arquivos: Record<string, string>; p
       };
       await subir();
       const respostas: RespostaComparavel[] = [];
-      for (const linha of caso.pedidos) {
+      for (const pedido of caso.pedidos) {
         if (!vivo) break;
+        const linha = typeof pedido === 'function' ? pedido(respostas) : pedido;
         if (linha === REINICIAR) {
           await parar();
           await subir();

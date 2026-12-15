@@ -61,7 +61,8 @@ export class Par {
 
 /** `DateTime`: os milissegundos do relógio de parede, guardados como se fossem UTC. */
 export class DataCs {
-  constructor(public ms: number) {}
+  /** `soData`: um `DateOnly`, que guarda o dia e não tem hora. */
+  constructor(public ms: number, public soData = false) {}
 }
 
 export class Grupo {

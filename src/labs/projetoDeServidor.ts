@@ -189,7 +189,7 @@ export interface LeituraDaLinguagem {
   comandoDeTeste: string;
   /** Os arquivos de teste que importam código do projeto. */
   testesQueUsamOProjeto(arquivos: Pasta): string[];
-  /** Onde a pessoa guarda a chave, para o motivo dizer onde olhar. */
+  /** Onde a chave mora, numa oração que se lê sozinha: o motivo a põe depois de um travessão. */
   ondeMoraAChave: string;
 }
 
@@ -411,6 +411,11 @@ const ROTAS: MetaDoServico[] = [
         'Saída que não existe é 404 com { erro: \'Saída não encontrada\' } — e não 200 com um corpo vazio. Rode npm start e peça GET /saidas/2 e GET /saidas/999 no cliente de testes.',
         'As saídas vêm do dados.js. Não escreva nenhuma delas dentro da rota: a conferência troca o dados.js por outro clube.',
       ],
+      csharp: [
+        'GET /saidas já existe no Program.cs. Escreva ao lado app.MapGet("/saidas/{id:int}", (int id, IRepositorio repo) => ...) com repo.Buscar(id).',
+        'Saída que não existe é 404: Results.NotFound(new { erro = "Saída não encontrada" }) — e não 200 com null. Rode dotnet run e peça GET /saidas/2 e GET /saidas/999 no cliente de testes.',
+        'As saídas vêm do Dados.cs. Não escreva nenhuma delas dentro da rota: a conferência troca o Dados.cs por outro clube.',
+      ],
     },
     feita: ctx => st(ctx, 'rotas', 0) === 200 && (titulos(r(ctx, 'rotas', 0))?.length ?? 0) >= 3 && st(ctx, 'rotas', 1) === 200
       && campo(r(ctx, 'rotas', 1), 'titulo') === 'Trilha do Pico' && st(ctx, 'rotas', 2) === 404
@@ -430,6 +435,11 @@ const ROTAS: MetaDoServico[] = [
         'app.post(\'/saidas\', ...) lê titulo, data e vagas do req.body, cria a saída com o próximo id e responde res.status(201).json(nova).',
         'Ponha também o endereço da saída nova no cabeçalho Location: res.status(201).location(`/saidas/${nova.id}`).json(nova).',
       ],
+      csharp: [
+        'app.MapPost("/saidas", (SaidaPedido pedido, IRepositorio repo) => ...): monte uma Saida com os campos do pedido e guarde com repo.Criar(...).',
+        'Responda Results.Created($"/saidas/{nova.Id}", nova): o 201 leva o endereço da saída nova no cabeçalho Location.',
+        'A Memoria precisa ser uma só para todos os pedidos, e é o AddSingleton que garante isso. Com AddScoped, cada pedido ganha uma memória nova e esquece a saída criada.',
+      ],
     },
     feita: ctx => st(ctx, 'rotas', 3) === 201 && idDa(r(ctx, 'rotas', 3)) > 0 && st(ctx, 'rotas', 4) === 200
       && campo(r(ctx, 'rotas', 4), 'titulo') === SAIDA_NOVA.titulo,
@@ -445,6 +455,11 @@ const ROTAS: MetaDoServico[] = [
       node: [
         'app.put(\'/saidas/:id\', ...): se a saída não existe, 404; se existe, troca os campos e responde 200 com ela.',
         'app.delete(\'/saidas/:id\', ...): apaga e responde res.status(204).end() — 204 não tem corpo.',
+        'Apagar a mesma saída de novo é 404: ela já não existe.',
+      ],
+      csharp: [
+        'app.MapPut("/saidas/{id:int}", ...): se repo.Buscar(id) é null, NaoAchou(); senão, repo.Atualizar(...) e Results.Ok com a saída.',
+        'app.MapDelete("/saidas/{id:int}", ...): repo.Apagar(id) ? Results.NoContent() : NaoAchou() — 204 não tem corpo.',
         'Apagar a mesma saída de novo é 404: ela já não existe.',
       ],
     },
@@ -465,6 +480,11 @@ const ROTAS: MetaDoServico[] = [
         'app.post(\'/saidas/:id/inscricoes\', ...): saída que não existe é 404.',
         'Conte os inscritos da saída: se já são tantos quanto as vagas, responda 409 com { erro: \'Saída lotada\' }.',
         'Senão, guarde { id, saidaId, nome } e responda 201. E app.get(\'/saidas/:id/inscricoes\', ...) devolve a lista.',
+      ],
+      csharp: [
+        'app.MapPost("/saidas/{id:int}/inscricoes", (int id, InscricaoPedido pedido, IRepositorio repo) => ...): saída que não existe é 404.',
+        'Se repo.Inscritos(id).Count já chegou a saida.Vagas, responda Results.Conflict(new { erro = "Saída lotada" }).',
+        'Senão, repo.Inscrever(id, nome) e 201. E app.MapGet("/saidas/{id:int}/inscricoes", ...) devolve a lista.',
       ],
     },
     feita: ctx => st(ctx, 'rotas', 11) === 201 && st(ctx, 'rotas', 12) === 201 && st(ctx, 'rotas', 13) === 409
@@ -487,6 +507,13 @@ const ENTRADA: MetaDoServico[] = [
         'Escreva validar.js com uma função validarSaida(corpo) que devolve a lista de erros: titulo texto não vazio de até 80 letras, data AAAA-MM-DD que exista no calendário, vagas número inteiro de 1 a 100.',
         'No POST e no PUT, antes de qualquer outra coisa: const erros = validarSaida(req.body); if (erros.length > 0) return res.status(400).json({ erros });',
         'Number.isInteger recusa 2.5 e "10" de uma vez. Para a data, monte um Date e confira se o dia, o mês e o ano continuam os mesmos: 2026-02-30 vira 2 de março.',
+        'Validar demais também é defeito: uma vaga, cem vagas, um título de 80 letras e 29 de fevereiro de 2028 são saídas certas, e precisam dar 201.',
+      ],
+      csharp: [
+        'Escreva Validar.cs com public static List<string> Saida(SaidaPedido pedido): titulo não vazio de até 80 letras, data AAAA-MM-DD que exista no calendário, vagas de 1 a 100.',
+        'No POST e no PUT, antes de guardar: var erros = Validar.Saida(pedido); if (erros.Count > 0) return Results.BadRequest(new { erros });',
+        'Para a data, DateOnly.TryParseExact(texto, "yyyy-MM-dd", out _) recusa 2026-02-30 e 12/09/2026 de uma vez.',
+        'A web lê "10" como 10 se ninguém disser nada. Deixe o JSON estrito: builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict); — com using System.Text.Json.Serialization;',
         'Validar demais também é defeito: uma vaga, cem vagas, um título de 80 letras e 29 de fevereiro de 2028 são saídas certas, e precisam dar 201.',
       ],
     },
@@ -518,6 +545,11 @@ const ENTRADA: MetaDoServico[] = [
         'Escreva no fim do app.js o tratador de quatro parâmetros: app.use((err, req, res, next) => { ... }).',
         'Quando err.status for 400, responda res.status(400).json({ erro: \'O corpo não é um JSON válido\' }). Sem o tratador, a resposta sai em HTML.',
       ],
+      csharp: [
+        'Mande pelo cliente de testes um corpo cortado no meio, como {"titulo": "Saída", "data": — o ASP.NET lança BadHttpRequestException antes de chegar à rota, e a página de exceção sai em texto.',
+        'Escreva um middleware antes das rotas: app.Use(async (contexto, proximo) => { try { await proximo(); } catch (BadHttpRequestException) { ... } });',
+        'No catch: contexto.Response.StatusCode = 400; e await contexto.Response.WriteAsJsonAsync(new { erro = "O corpo não é um JSON válido" });',
+      ],
     },
     feita: ctx => st(ctx, 'entrada', E.quebrado) === 400 && jsonDaResposta(r(ctx, 'entrada', E.quebrado)) !== undefined,
     motivo: ctx => motivoComum(ctx, ['entrada'])
@@ -531,6 +563,10 @@ const ENTRADA: MetaDoServico[] = [
     passos: {
       node: [
         'Em validar.js, escreva validarInscricao(corpo): nome texto, não vazio, de até 60 letras.',
+        'Na rota de inscrição, valide depois de achar a saída e antes de contar as vagas.',
+      ],
+      csharp: [
+        'Em Validar.cs, escreva Inscricao(InscricaoPedido pedido): nome não vazio, de até 60 letras.',
         'Na rota de inscrição, valide depois de achar a saída e antes de contar as vagas.',
       ],
     },
@@ -559,6 +595,12 @@ const BANCO: MetaDoServico[] = [
         'As saídas do dados.js entram no banco só quando a tabela está vazia — SELECT count(*) antes de inserir. Sem isso, cada npm start soma mais três iguais.',
         'Troque o require(\'./memoria\') do app.js por require(\'./banco\'), com as mesmas funções: listar, buscar, criar, atualizar, apagar, inscritos e inscrever.',
         'Rode npm start, crie uma saída, aperte Ctrl+C e suba de novo: ela continua lá.',
+      ],
+      csharp: [
+        'Escreva Banco.cs com a ClubeDb : DbContext — DbSet<Saida> e DbSet<Inscricao> — e a classe Banco : IRepositorio, que recebe a ClubeDb no construtor e responde às mesmas perguntas da Memoria.',
+        'No Program.cs: builder.Services.AddDbContext<ClubeDb>(o => o.UseSqlite("Data Source=saidas.db")); e troque AddSingleton<IRepositorio, Memoria>() por AddScoped<IRepositorio, Banco>(). As rotas não mudam.',
+        'Depois do Build, num escopo: db.Database.EnsureCreated(); e, só se !db.Saidas.Any(), db.Saidas.AddRange(Dados.Saidas) e db.SaveChanges(). Sem o Any, cada dotnet run soma mais três iguais.',
+        'Rode dotnet run, crie uma saída, aperte Ctrl+C e suba de novo: ela continua lá.',
       ],
     },
     feita: ctx => {
@@ -589,6 +631,12 @@ const ACESSO: MetaDoServico[] = [
         'Uma chave errada também é 401. E nada muda: o 401 sai antes de qualquer gravação.',
         'Ler e se inscrever continuam sem chave: GET /saidas, GET /saidas/:id e a inscrição são de qualquer membro do clube.',
       ],
+      csharp: [
+        'Leia a chave do ambiente — var chave = app.Configuration["CHAVE_DA_API"]; — e escreva bool TemChave(string? autorizacao) => !string.IsNullOrEmpty(chave) && autorizacao == $"Bearer {chave}";',
+        'No POST, no PUT e no DELETE, receba o cabeçalho com [FromHeader(Name = "Authorization")] string? autorizacao — e using Microsoft.AspNetCore.Mvc; — e comece com if (!TemChave(autorizacao)) return Results.Unauthorized();',
+        'Uma chave errada também é 401. E nada muda: o 401 sai antes de qualquer gravação.',
+        'Ler e se inscrever continuam sem chave: GET /saidas, GET /saidas/{id} e a inscrição são de qualquer membro do clube.',
+      ],
     },
     feita: ctx => [0, 1, 2, 3, 4].every(i => { const s = st(ctx, 'acesso', i); return s === 401 || s === 403; })
       && (titulos(r(ctx, 'acesso', 5))?.length ?? -1) === SAIDAS_DO_CLUBE.length
@@ -601,7 +649,11 @@ const ACESSO: MetaDoServico[] = [
       const sem = [0, 1, 2, 3, 4].find(i => ![401, 403].includes(st(ctx, 'acesso', i) ?? 0));
       if (sem !== undefined) return `Um pedido ${sem >= 3 ? 'com a chave errada' : 'sem chave'} devolveu ${descreva(r(ctx, 'acesso', sem))}: tinha de ser 401.`;
       if (st(ctx, 'acesso', 5) !== 200 || st(ctx, 'acesso', 7) !== 201) return 'Ler ou se inscrever sem chave foi recusado: a chave é só para quem muda as saídas.';
-      if (st(ctx, 'acesso', 8) !== 201) return `Com a chave certa, criar devolveu ${descreva(r(ctx, 'acesso', 8))}: confira se a chave do .env chega ao servidor — o npm start precisa do --env-file=.env.`;
+      if (st(ctx, 'acesso', 8) !== 201) {
+        return cen(ctx, 'acesso')?.chave
+          ? `Com a chave certa, criar devolveu ${descreva(r(ctx, 'acesso', 8))}: confira se a rota compara com a chave que vem do ambiente.`
+          : `Com a chave certa, criar devolveu ${descreva(r(ctx, 'acesso', 8))}: a API subiu sem chave nenhuma — ${ctx.linguagem.ondeMoraAChave}.`;
+      }
       return 'Algum pedido recusado mudou as saídas assim mesmo: o 401 precisa sair antes de gravar.';
     },
   },
@@ -615,11 +667,15 @@ const ACESSO: MetaDoServico[] = [
         'No package.json, o start passa a ser "node --env-file=.env servidor.js".',
         'No código, a chave aparece só como process.env.CHAVE_DA_API: a conferência troca o valor do .env e confere que só a nova abre.',
       ],
+      csharp: [
+        'No terminal, antes do dotnet run: export CHAVE_DA_API=uma-chave-sua. O IConfiguration lê as variáveis de ambiente sozinho.',
+        'No código, a chave aparece só como app.Configuration["CHAVE_DA_API"]: a conferência troca o valor do ambiente e confere que só a nova abre.',
+      ],
     },
     feita: ctx => { const s = st(ctx, 'acesso-outra-chave', 0); return (s === 401 || s === 403) && st(ctx, 'acesso-outra-chave', 1) === 201; },
     motivo: ctx => motivoComum(ctx, ['acesso-outra-chave'])
       ?? (st(ctx, 'acesso-outra-chave', 1) !== 201
-        ? `Com outra chave no ambiente, o pedido com ela devolveu ${descreva(r(ctx, 'acesso-outra-chave', 1))}: o servidor não está lendo a chave de ${ctx.linguagem.ondeMoraAChave}.`
+        ? `Com outra chave no ambiente, o pedido com ela devolveu ${descreva(r(ctx, 'acesso-outra-chave', 1))}: o servidor não está lendo a chave do ambiente — ${ctx.linguagem.ondeMoraAChave}.`
         : 'Com outra chave no ambiente, a chave antiga ainda abre: ela está escrita no código.'),
   },
   {
@@ -631,6 +687,10 @@ const ACESSO: MetaDoServico[] = [
         'Acrescente .env ao .gitignore: o arquivo continua na sua máquina e não vai para o repositório.',
         'Confira que o valor da chave não aparece em nenhum arquivo que vai para o repositório.',
       ],
+      csharp: [
+        'O valor da chave não aparece em nenhum arquivo do projeto: nem no Program.cs, nem no appsettings.json, que vão para o repositório.',
+        'Ela mora só no ambiente do terminal, e cada computador exporta a sua.',
+      ],
     },
     feita: ctx => {
       const chave = cen(ctx, 'acesso')?.chave;
@@ -641,6 +701,7 @@ const ACESSO: MetaDoServico[] = [
       const m = motivoComum(ctx, ['acesso']);
       if (m) return m;
       const chave = cen(ctx, 'acesso')?.chave ?? '';
+      if (!chave) return `A conferência não achou a chave da API — ${ctx.linguagem.ondeMoraAChave}.`;
       const onde = versionados(ctx.arquivos).filter(n => ctx.arquivos[n].includes(chave));
       return `O valor da chave está em ${onde.join(', ')}, que vai para o repositório: ${onde.includes('.env') ? 'ponha .env no .gitignore' : 'tire ele do código e leia do ambiente'}.`;
     },
@@ -659,6 +720,11 @@ const FALHA: MetaDoServico[] = [
         'Escreva feriados.js com async function feriadoDe(data): busca https://brasilapi.com.br/api/feriados/v1/ANO com fetch e devolve o name do feriado daquela data, ou null.',
         'No POST e no PUT, antes de guardar: const feriado = await feriadoDe(req.body.data). A rota passa a ser async.',
         'Guarde o feriado com a saída — uma coluna feriado na tabela —, e devolva ele no corpo.',
+      ],
+      csharp: [
+        'Escreva Feriados.cs com public static async Task<string?> De(string data): busca https://brasilapi.com.br/api/feriados/v1/ANO com um HttpClient e devolve o Name do feriado daquela data, ou null.',
+        'Leia a lista com await resposta.Content.ReadFromJsonAsync<List<Feriado>>() — com using System.Net.Http.Json; e um record Feriado(string Date, string Name).',
+        'No POST e no PUT, a rota passa a ser async, e a saída leva Feriado = await Feriados.De(pedido.Data!). Acrescente public string? Feriado { get; set; } à Saida.',
       ],
     },
     feita: ctx => temFeriado(r(ctx, 'falha', 0), 'Tiradentes') && temFeriado(r(ctx, 'falha', 1), null)
@@ -680,6 +746,11 @@ const FALHA: MetaDoServico[] = [
         'Em feriadoDe: if (!resposta.ok) throw new Error(`a BrasilAPI respondeu ${resposta.status}`) — o mesmo catch trata os dois casos.',
         'No catch, devolva null: a saída é criada sem o feriado, com 201.',
       ],
+      csharp: [
+        'Fora do ar, a BrasilAPI responde 503: o GetAsync volta normalmente, com uma página de erro em HTML no corpo.',
+        'Chame resposta.EnsureSuccessStatusCode() antes de ler: ele lança HttpRequestException para o 503. Sem ele, o ReadFromJsonAsync tenta ler o HTML e lança JsonException.',
+        'No catch (HttpRequestException), devolva null: a saída é criada sem o feriado, com 201.',
+      ],
     },
     feita: ctx => st(ctx, 'fora-do-ar', 0) === 201 && temFeriado(r(ctx, 'fora-do-ar', 0), null) && st(ctx, 'fora-do-ar', 1) === 200,
     motivo: ctx => motivoComum(ctx, ['fora-do-ar'])
@@ -695,6 +766,11 @@ const FALHA: MetaDoServico[] = [
         'Ponha o fetch dentro de try { ... } catch (e) { ... } e, no catch, devolva null.',
         'Sem o try, a promessa rejeitada derruba a rota: o pedido fica sem resposta, ou a API cai.',
       ],
+      csharp: [
+        'Sem internet o GetAsync nem volta: ele lança HttpRequestException, porque o nome do servidor não se resolve.',
+        'Ponha a consulta dentro de try { ... } catch (HttpRequestException e) { ... } e, no catch, devolva null.',
+        'Sem o try, a exceção sobe até a rota, e o pedido de criar a saída volta 500.',
+      ],
     },
     feita: ctx => st(ctx, 'sem-internet', 0) === 201 && temFeriado(r(ctx, 'sem-internet', 0), null) && st(ctx, 'sem-internet', 2) === 200,
     motivo: ctx => motivoComum(ctx, ['sem-internet'])
@@ -709,6 +785,11 @@ const FALHA: MetaDoServico[] = [
         'Escreva log.js com registrar(texto): fs.mkdirSync(\'logs\', { recursive: true }) uma vez, e fs.appendFileSync(\'logs/api.log\', ...) com a hora e o texto.',
         'Um middleware no começo do app.js registra quando a resposta sai: res.on(\'finish\', () => registrar(`${req.method} ${req.originalUrl} ${res.statusCode}`)).',
         'appendFileSync acrescenta: o log de ontem continua lá depois de subir de novo.',
+      ],
+      csharp: [
+        'Escreva Log.cs com public static void Registrar(string texto): Directory.CreateDirectory("logs") e File.AppendAllText("logs/api.log", ...) com a hora e o texto.',
+        'No middleware do app.Use, depois do try: Log.Registrar($"{contexto.Request.Method} {contexto.Request.Path} {contexto.Response.StatusCode}");',
+        'AppendAllText acrescenta: o log de ontem continua lá depois de subir de novo.',
       ],
     },
     feita: ctx => {
@@ -733,6 +814,10 @@ const FALHA: MetaDoServico[] = [
         'No catch de feriadoDe, antes de devolver null, chame registrar com o que aconteceu: registrar(`AVISO feriado de ${data} não consultado: ${e.message}`).',
         'É o log que conta, no dia seguinte, por que as saídas daquela tarde vieram sem feriado.',
       ],
+      csharp: [
+        'No catch de Feriados.De, antes de devolver null, registre o que aconteceu: Log.Registrar($"AVISO feriado de {data} não consultado: {e.Message}");',
+        'É o log que conta, no dia seguinte, por que as saídas daquela tarde vieram sem feriado.',
+      ],
     },
     feita: ctx => ['fora-do-ar', 'sem-internet'].every(id => (cen(ctx, id)?.log ?? '').split('\n').some(l => /feriado|brasilapi/i.test(l) && !/^\S+ (GET|POST|PUT|DELETE) /.test(l))),
     motivo: ctx => motivoComum(ctx, ['fora-do-ar', 'sem-internet'])
@@ -751,6 +836,11 @@ const TESTES: MetaDoServico[] = [
         'Crie a pasta test e, nela, validar.test.js.',
         'const { test } = require(\'node:test\'); const assert = require(\'node:assert\'); e importe as funções de ../validar.',
         'Escreva pelo menos três test(...) — uma saída certa aceita, a data que não existe recusada, vagas fora do limite recusadas —, e rode npm test.',
+      ],
+      csharp: [
+        'O projeto de testes já existe ao lado: Clube.Testes, com o xUnit. Crie nele ValidarTestes.cs.',
+        'Comece com using Clube; e uma public class ValidarTestes. Cada teste é um método com [Fact].',
+        'Escreva pelo menos três — uma saída certa aceita, a data que não existe recusada, vagas fora do limite recusadas — e rode dotnet test.',
       ],
     },
     /* Separar o código para testar não pode quebrar a API: ela continua
@@ -776,6 +866,10 @@ const TESTES: MetaDoServico[] = [
       node: [
         'Um teste que não importa nada do projeto — assert.strictEqual(1 + 1, 2) — passa sempre, e não confere nada.',
         'O arquivo de teste importa as funções do projeto, como require(\'../validar\'), e testa elas.',
+      ],
+      csharp: [
+        'Um teste que não usa nada do projeto — Assert.Equal(2, 1 + 1) — passa sempre, e não confere nada.',
+        'O teste chama o que o projeto declara, como Validar.Saida(...), e confere a resposta. A classe Validar precisa ser public: internal não se vê de outro projeto.',
       ],
     },
     feita: ctx => ctx.linguagem.testesQueUsamOProjeto(ctx.arquivos).length > 0,
