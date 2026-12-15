@@ -54,7 +54,7 @@ const assentar = async (ms = 20) => { await act(async () => { await new Promise(
  */
 const conferir = async () => {
   await clicar(botao(/^Conferir$/));
-  for (let i = 0; i < 600 && [...container.querySelectorAll('button')].some(b => b.textContent === 'Conferindo…'); i++) await assentar(50);
+  for (let i = 0; i < 600 && [...container.querySelectorAll('button')].some(b => b.textContent?.trim() === 'Conferindo…'); i++) await assentar(50);
   await assentar(20);
 };
 const setar = (campo: HTMLInputElement | HTMLTextAreaElement, valor: string) => act(() => {
