@@ -1,4 +1,5 @@
-import { rodarFluxoPython, type PythonDoFluxo, type ResultadoDoFluxo } from './fluxoDePython';
+import type { PythonDoFluxo, ResultadoDoFluxo } from './fluxoDePython';
+import { motorNaMesmaThread, type MotorDoFluxo, type LimiteDoFluxo } from './fluxoRuntime';
 import { projetoPythonDaEtapa, PROGRAMA_PYTHON, TESTE_PYTHON } from './fluxoDoClubePython';
 import {
   METAS_DOS_DADOS, partidaDosDados, conferirDados,
@@ -25,6 +26,10 @@ export const LEITURA_PANDAS: LeituraDosDados = {
   importaOProjeto: texto => /^\s*(from\s+fluxo\s+import\b|import\s+fluxo\b)/m.test(texto),
 };
 
+/** O comando que não terminou vira uma execução que caiu, com o motivo no erro. */
+export const comoExecucao = (r: ResultadoDoFluxo | LimiteDoFluxo): ResultadoDoFluxo =>
+  ('limite' in r ? { saida: '', erro: `Execução interrompida: ${r.limite}\n`, codigo: 1, arquivos: {}, binarios: {} } : r);
+
 /** Os números do resumo do unittest: "Ran 5 tests" e "FAILED (failures=1, errors=2)". */
 export function resumoDoUnittest(r: ResultadoDoFluxo): ResultadoDosTestesDeDados {
   const texto = r.erro;
@@ -34,25 +39,29 @@ export function resumoDoUnittest(r: ResultadoDoFluxo): ResultadoDosTestesDeDados
   return { total, falharam: falhas + erros, saida: `${r.saida}${r.erro}`, codigo: r.codigo };
 }
 
-/** Como a conferência roda o fluxo e os testes no Python que recebeu. */
-export function rodarDadosNoPython(py: PythonDoFluxo, arquivos: Record<string, string>): RodarDados {
+/** Como a conferência roda o fluxo e os testes: no worker, na tela; no Pyodide de teste, nas travas. */
+export function rodarDadosComMotor(motor: MotorDoFluxo, arquivos: Record<string, string>): RodarDados {
   return {
-    fluxo: async o => {
-      const r = rodarFluxoPython(py, {
-        argumentos: [PROGRAMA_PYTHON],
-        arquivos: { ...(o.antes?.arquivos ?? {}), ...arquivos },
-        binarios: o.antes?.binarios,
-        ambiente: o.ambiente,
-        rede: o.rede,
-      });
-      return r satisfies ExecucaoDeDados;
-    },
-    testes: async o => resumoDoUnittest(rodarFluxoPython(py, { argumentos: ['-m', 'unittest'], arquivos, rede: o.rede })),
+    fluxo: async o => comoExecucao(await motor.rodar({
+      argumentos: [PROGRAMA_PYTHON],
+      arquivos: { ...(o.antes?.arquivos ?? {}), ...arquivos },
+      binarios: o.antes?.binarios,
+      ambiente: o.ambiente,
+      rede: o.rede,
+    })) satisfies ExecucaoDeDados,
+    testes: async o => resumoDoUnittest(comoExecucao(await motor.rodar({ argumentos: ['-m', 'unittest'], arquivos, rede: o.rede }))),
   };
 }
 
+export const rodarDadosNoPython = (py: PythonDoFluxo, arquivos: Record<string, string>): RodarDados =>
+  rodarDadosComMotor(motorNaMesmaThread(py), arquivos);
+
 export async function conferirNoPython(licao: LicaoDeDados, py: PythonDoFluxo, arquivos: Record<string, string>, ambiente: Record<string, string>): Promise<ConferenciaDeDados> {
   return conferirDados(licao, rodarDadosNoPython(py, arquivos), ambiente);
+}
+
+export async function conferirComMotor(licao: LicaoDeDados, motor: MotorDoFluxo, arquivos: Record<string, string>, ambiente: Record<string, string>): Promise<ConferenciaDeDados> {
+  return conferirDados(licao, rodarDadosComMotor(motor, arquivos), ambiente);
 }
 
 /* ── A lição, no formato do laboratório ── */

@@ -67,7 +67,7 @@ async function errado(licao: LicaoDeDados, de: string | RegExp, para: string, ar
 
 describe('os caminhos errados de Python', () => {
   it('ler só a primeira página', async () => {
-    const r = await errado('coleta', /    for numero in range[^\n]*\n[^\n]*\n/, '');
+    const r = await errado('coleta', / {4}for numero in range[^\n]*\n[^\n]*\n/, '');
     expect(r.feitas['todas-as-paginas']).toBe(false);
     expect(r.motivos['todas-as-paginas']).toMatch(/só a primeira página/);
   }, 120000);
@@ -121,7 +121,7 @@ describe('os caminhos errados de Python', () => {
   }, 120000);
 
   it('os.environ[...] sem o export cai com KeyError', async () => {
-    const r = await errado('segredo', /valor = os\.environ\.get\('ASSOCIACAO_TOKEN'\)\n    if not valor:\n[^\n]*\n/, `valor = os.environ['ASSOCIACAO_TOKEN']\n`);
+    const r = await errado('segredo', /valor = os\.environ\.get\('ASSOCIACAO_TOKEN'\)\n {4}if not valor:\n[^\n]*\n/, `valor = os.environ['ASSOCIACAO_TOKEN']\n`);
     expect(r.feitas['sem-token']).toBe(false);
     expect(r.motivos['sem-token']).toMatch(/caiu/);
     expect(r.feitas['token-do-ambiente']).toBe(true);

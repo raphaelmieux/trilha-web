@@ -8229,6 +8229,44 @@ na mesma pasta quando o cenário pede. O `ci.yml` baixa antes o que esses
 testes usam, porque três arquivos de teste baixando no mesmo `~/.m2` ao
 mesmo tempo é o que já fez o do sqlite-jdbc ser baixado à parte.
 
+**A modalidade Dados coleta de uma associação guardada, e o token escolhe o
+clube.** O requisito 3.2 pede um fluxo que colete de fora, trate, guarde e
+publique, e o fora é a API de inscrições do campori em `api.associacao.example`
+(`associacaoGuardada.ts`), num domínio reservado para não parecer o sistema de
+ninguém. Ela tem o que um formulário exportado tem: páginas de vinte, a mesma
+inscrição no fim de uma página e no começo da seguinte, a unidade escrita de
+cinco jeitos, a idade como texto ou nula e a data em dois formatos. E cada
+clube tem o seu token: a conferência põe no ambiente o de outro clube, e quem
+deixou o token no código, ou escreveu o relatório à mão, traz o clube errado.
+
+As seis lições ocupam os lugares das do Serviço — a coleta no das rotas, o
+tratamento no da entrada, o banco e o relatório no do banco, o segredo no do
+acesso, a falha e o log no da falha, os testes no dos testes —, porque a vereda
+tem nove laboratórios e as duas modalidades os dividem igual. As tarefas
+moram em `projetoDoFluxoDeDados.ts` — e não em `projetoDeDados.ts`, que é o da
+CC-ES013 — e leem só o que o fluxo deixou na pasta: a coleta crua, o CSV
+tratado, a tabela do banco, o relatório e o log.
+
+**O Python do fluxo é o de verdade; só a rede é guardada.** `fluxoDePython.ts`
+roda `python fluxo.py` e `python -m unittest` no CPython do Pyodide, com o
+pandas, e troca o `urlopen` por um que pergunta a `redeExterna.ts`. As exceções
+são as classes do próprio `urllib`, e por isso as mensagens são as de verdade:
+"HTTP Error 503: Service Unavailable" e `<urlopen error [Errno -3] Temporary
+failure in name resolution>`. A armadilha do Python não é a do Node:
+`HTTPError` é filha de `URLError`, e quem trata só o `HTTPError` cai sem
+internet. O interpretador vive entre execuções, e três coisas dele viveriam
+erradas: os módulos do projeto (o teste importaria o `fluxo.py` de antes), os
+manipuladores do `logging` (o segundo `basicConfig` não faz nada, e o log iria
+para o arquivo da primeira execução) e o diretório. As três se refazem a cada
+comando. O rastro de erro fica com as linhas da pasta do projeto, pelo caminho
+absoluto, como o Python escreve desde a 3.9.
+
+O laboratório (`LaboratorioDoFluxoEmPython`) tem um seletor de rede na barra do
+terminal — normal, associação fora do ar, sem internet —, porque falha que
+nunca acontece não se trata, e o requisito 7 pede provocar uma na
+apresentação. O que o fluxo deixou passa para a execução seguinte, como num
+computador: é assim que rodar duas vezes mostra se a segunda duplica.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8900,6 +8938,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcBe006Csharp.test.ts` | tarefa da API da CC-BE006 em C# que abre verde, que a referência não fecha, que o ASP.NET de verdade responderia diferente, ou caminho errado — memória `Scoped`, JSON que lê `"10"`, corpo quebrado sem middleware, chave no código ou no `appsettings.json`, 503 sem `EnsureSuccessStatusCode` — passando |
 | `src/labs/javalinSimulado.test.ts` | Javalin simulado respondendo outro código, outro cabeçalho, outro corpo ou outro log que o Javalin 6.7.0 com o Jackson 2.18.3 de verdade |
 | `src/labs/junitSimulado.test.ts` | `mvn test` simulado escrevendo outra ordem, outra mensagem do `Assertions` ou outro resumo que o JUnit 5.12.2 e o surefire 3.2.5 de verdade |
+| `src/labs/metasDaCcBe006Dados.test.ts` | tarefa da modalidade Dados que abre verde, que a referência em Python não fecha, ou caminho errado — só a primeira página, o arquivo que acrescenta, a unidade com `title()`, a idade que falta virando zero, o `to_sql` com `append`, o token no código, o `except` só do `HTTPError`, o banco apagado antes de coletar, o log sem hora, o teste que copia a função ou que depende da internet — passando |
+| `src/components/LaboratorioDoFluxoEmPython.test.tsx` | lição da modalidade Dados impossível de vencer pela tela, saída do fluxo que não aparece na pasta ou não passa para a execução seguinte, seletor de rede que não faz a coleta falhar, ou `python -m unittest` que não roda |
 | `src/labs/metasDaCcBe006Java.test.ts` | tarefa da API da CC-BE006 em Java que abre verde, que a referência não fecha, que o Javalin de verdade responderia diferente, ou caminho errado — corpo ligado ao registro, JSON quebrado sem tratador, memória no lugar do banco, chave no código, `catch` que não pega o 503 — passando |
 | `src/components/LaboratorioDoProjetoEmJava.test.tsx` | lição da API da CC-BE006 em Java impossível de vencer pela tela, `mvn exec:java` que não deixa a API de pé até o Ctrl+C, `export` que não chega ao `System.getenv`, ou log da API que não aparece na pasta |
 | `src/components/LaboratorioDoProjetoEmCsharp.test.tsx` | lição da API da CC-BE006 em C# impossível de vencer pela tela, `export` que não chega ao `dotnet run`, `dotnet run` sem `--project` na pasta da solução, ou log da API que não aparece na pasta |

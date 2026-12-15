@@ -15,7 +15,7 @@ import { pedirNaRede, type ModoDaRede } from './redeExterna';
  *   `gaierror` -3 do Linux. `HTTPError` é filha de `URLError`, e por isso a
  *   armadilha do Python não é a do Node: quem trata só `HTTPError` cai sem
  *   internet, e quem trata `URLError` pega os dois.
- * - **A pasta.** Os arquivos do projeto são escritos em `/projeto` antes de
+ * - **A pasta.** Os arquivos do projeto são escritos em `~/fluxo` antes de
  *   cada execução, e o que o programa deixou lá — o banco, o log, o
  *   relatório — volta. A pasta é refeita a cada vez, pela decisão de
  *   `projetoDePython.ts`: sobra de uma execução não pode fazer a seguinte
@@ -34,7 +34,7 @@ import { pedirNaRede, type ModoDaRede } from './redeExterna';
  * caminho é absoluto, como o Python escreve desde a 3.9.
  */
 
-export const PASTA_DO_FLUXO = '/projeto';
+export const PASTA_DO_FLUXO = '/home/desbravador/fluxo';
 
 /** O que se pede ao Python: o comando, a pasta, o ambiente e como está a internet. */
 export interface ExecucaoDoFluxo {
