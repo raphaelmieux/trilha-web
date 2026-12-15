@@ -58,7 +58,7 @@ export function subirApiNoJava(arquivos: Record<string, string>, opcoes: OpcoesD
   return async (o, guardado) => {
     const g = guardado as Guardado | null;
     let pasta = arquivos;
-    if (o.variante) pasta = { ...pasta, ...varianteDosDadosJava(arquivos) };
+    if (o.variante) pasta = { ...pasta, ...varianteDosDadosJava() };
     const env: Record<string, string> = { ...opcoes.ambiente };
     let chave = '';
     if (o.chave === 'outra') { env.CHAVE_DA_API = CHAVE_DA_CONFERENCIA; chave = CHAVE_DA_CONFERENCIA; }

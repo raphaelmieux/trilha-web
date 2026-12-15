@@ -70,9 +70,8 @@ ${deps}  </dependencies>
 }
 
 /** Os dados do clube: só de leitura, porque a conferência os troca pelos da variante. */
-export function dadosEmJava(saidas: SaidaInicial[], etapa: EtapaDoServico): string {
-  const feriado = ja(etapa, 'falha') ? ', null' : '';
-  const linhas = saidas.map(s => `            new Saida(${s.id}, ${aspas(s.titulo)}, ${aspas(s.data)}, ${s.vagas}${feriado})`);
+export function dadosEmJava(saidas: SaidaInicial[]): string {
+  const linhas = saidas.map(s => `            new Saida(${s.id}, ${aspas(s.titulo)}, ${aspas(s.data)}, ${s.vagas})`);
   return `package clube;
 
 import java.util.List;
@@ -89,11 +88,23 @@ ${linhas.join(',\n')}
 }
 
 function saida(etapa: EtapaDoServico): string {
-  const feriado = ja(etapa, 'falha') ? ', String feriado' : '';
+  if (!ja(etapa, 'falha')) {
+    return `package clube;
+
+// Uma saída do clube. O Jackson escreve os componentes na ordem em que estão aqui.
+public record Saida(int id, String titulo, String data, int vagas) {}
+`;
+  }
   return `package clube;
 
 // Uma saída do clube. O Jackson escreve os componentes na ordem em que estão aqui.
-public record Saida(int id, String titulo, String data, int vagas${feriado}) {}
+public record Saida(int id, String titulo, String data, int vagas, String feriado) {
+    // As saídas de antes do feriado chegam sem ele: é por este construtor que o
+    // Dados.java, que não sabe do feriado, continua compilando.
+    public Saida(int id, String titulo, String data, int vagas) {
+        this(id, titulo, data, vagas, null);
+    }
+}
 `;
 }
 
@@ -607,7 +618,7 @@ export function projetoJavaDaEtapa(etapa: EtapaDoServico, saidas: SaidaInicial[]
     [PROGRAMA_JAVA]: etapa === 'comeco' ? PROGRAMA_DO_COMECO : programa(etapa),
     [c('Saida.java')]: saida(etapa),
     [c('Inscricao.java')]: INSCRICAO,
-    [ARQUIVO_DOS_DADOS_JAVA]: dadosEmJava(saidas, etapa),
+    [ARQUIVO_DOS_DADOS_JAVA]: dadosEmJava(saidas),
     [c('Repositorio.java')]: repositorio(etapa),
   };
   if (ja(etapa, 'banco')) pasta[c('Banco.java')] = banco(etapa);
@@ -620,10 +631,10 @@ export function projetoJavaDaEtapa(etapa: EtapaDoServico, saidas: SaidaInicial[]
 }
 
 /**
- * Os dados da variante, na forma da saída que a pessoa escreveu: com o
- * feriado no registro, cada saída inicial leva um `null` a mais.
+ * Os dados da variante. Valem em qualquer etapa: depois do feriado, o
+ * registro `Saida` guarda o construtor de quatro valores que o `Dados.java`
+ * usa, e é por isso que ele pode continuar só de leitura.
  */
-export function varianteDosDadosJava(arquivos: Record<string, string>): Record<string, string> {
-  const comFeriado = /\bString\s+feriado\b/.test(arquivos[`${FONTES}/Saida.java`] ?? '');
-  return { [ARQUIVO_DOS_DADOS_JAVA]: dadosEmJava(SAIDAS_DA_VARIANTE, comFeriado ? 'falha' : 'rotas') };
+export function varianteDosDadosJava(): Record<string, string> {
+  return { [ARQUIVO_DOS_DADOS_JAVA]: dadosEmJava(SAIDAS_DA_VARIANTE) };
 }

@@ -786,7 +786,8 @@ const FALHA: MetaDoServico[] = [
       java: [
         'Escreva Feriados.java com public static String de(String data): busca https://brasilapi.com.br/api/feriados/v1/ANO com o HttpClient do Java e devolve o nome do feriado daquela data, ou null.',
         'HttpClient.newHttpClient().send(HttpRequest.newBuilder(URI.create(endereco)).GET().build(), HttpResponse.BodyHandlers.ofString()) devolve a resposta; leia a lista com new ObjectMapper().readTree(resposta.body()) e percorra com for (JsonNode f : lista).',
-        'Acrescente String feriado ao registro Saida, e no POST e no PUT passe Feriados.de(data) para o repositório.',
+        'Acrescente String feriado ao registro Saida, com um segundo construtor de quatro valores que chama this(..., null): o Dados.java não sabe do feriado e continua compilando por ele.',
+        'No POST e no PUT, passe Feriados.de(data) para o repositório.',
       ],
     },
     feita: ctx => temFeriado(r(ctx, 'falha', 0), 'Tiradentes') && temFeriado(r(ctx, 'falha', 1), null)
