@@ -29,12 +29,13 @@
  */
 
 import type { PacoteDoR } from '../../scripts/pacotesDoR.mjs';
+import { fechoNaLista } from './fechoDoR';
 import { descomprimir, lerTar } from './tarDoR';
 
 export const PASTA_DO_PROJETO = '/home/web_user/clube';
 const PASTA_DA_SESSAO = '/trilha';
 const PASTA_DOS_GRAFICOS = `${PASTA_DA_SESSAO}/graficos`;
-const BIBLIOTECA = `${PASTA_DA_SESSAO}/lib`;
+export const BIBLIOTECA = `${PASTA_DA_SESSAO}/lib`;
 
 /** O tamanho do painel Plots, em pixels a 96 por polegada. */
 export const LARGURA_DO_GRAFICO = 720;
@@ -501,10 +502,41 @@ export const AVISO_DE_REINICIO_DO_R =
   "[?25h" no meio da saída.
 */
 // eslint-disable-next-line no-control-regex
-const semControle = (texto: string) => texto.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+export const semControle = (texto: string) => texto.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 
 const codificar = new TextEncoder();
 const aspas = (s: string) => JSON.stringify(s);
+
+/**
+ * Desempacota os pacotes na biblioteca da sessão, que já está no `.libPaths()`.
+ * Os .tgz se abrem aqui, e não pelo `untar()` do R: no canal de mensagens ele
+ * não volta.
+ */
+export async function instalarPacotesDoR(
+  webR: Pick<WebRDaSessao, 'FS'>,
+  pacotes: PacoteDoR[],
+  lerPacote: (arquivo: string) => Promise<Uint8Array>,
+): Promise<void> {
+  const criadas = new Set<string>();
+  const criar = async (pasta: string) => {
+    let atual = '';
+    for (const parte of pasta.split('/').filter(Boolean)) {
+      atual += `/${parte}`;
+      if (criadas.has(atual)) continue;
+      await webR.FS.mkdir(atual).catch(() => {});
+      criadas.add(atual);
+    }
+  };
+  for (const pacote of pacotes) {
+    const tar = await descomprimir(await lerPacote(pacote.arquivo));
+    for (const arquivo of lerTar(tar)) {
+      const destino = `${BIBLIOTECA}/${arquivo.caminho}`;
+      if (arquivo.pasta) { await criar(destino); continue; }
+      await criar(destino.slice(0, destino.lastIndexOf('/')));
+      await webR.FS.writeFile(destino, arquivo.dados);
+    }
+  }
+}
 
 /** Um console do R, do jeito que o RStudio o mostra. */
 export class SessaoDoR {
@@ -585,25 +617,7 @@ export class SessaoDoR {
 
   private async garantirGgplot2(webR: WebRDaSessao) {
     if (this.comGgplot2) return;
-    const criadas = new Set<string>();
-    const criar = async (pasta: string) => {
-      let atual = '';
-      for (const parte of pasta.split('/').filter(Boolean)) {
-        atual += `/${parte}`;
-        if (criadas.has(atual)) continue;
-        await webR.FS.mkdir(atual).catch(() => {});
-        criadas.add(atual);
-      }
-    };
-    for (const pacote of this.opcoes.pacotes) {
-      const tar = await descomprimir(await this.opcoes.lerPacote(pacote.arquivo));
-      for (const arquivo of lerTar(tar)) {
-        const destino = `${BIBLIOTECA}/${arquivo.caminho}`;
-        if (arquivo.pasta) { await criar(destino); continue; }
-        await criar(destino.slice(0, destino.lastIndexOf('/')));
-        await webR.FS.writeFile(destino, arquivo.dados);
-      }
-    }
+    await instalarPacotesDoR(webR, fechoNaLista(this.opcoes.pacotes, ['ggplot2']), this.opcoes.lerPacote);
     this.comGgplot2 = true;
   }
 

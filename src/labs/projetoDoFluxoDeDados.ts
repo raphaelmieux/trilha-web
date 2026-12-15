@@ -248,7 +248,7 @@ function conferirTabela(linhas: Record<string, unknown>[], esperadas: InscricaoT
    As tarefas
    ──────────────────────────────────────────────────────────────────────── */
 
-export type PassosDosDados = { pandas: string[]; r?: string[] };
+export type PassosDosDados = { pandas: string[]; r: string[] };
 
 export interface MetaDosDados {
   id: string;
@@ -299,6 +299,11 @@ const COLETA: MetaDosDados[] = [
         'Junte as inscrições de todas as páginas numa lista só, na ordem em que chegaram.',
         'Rode python fluxo.py no terminal e abra dados/inscricoes_brutas.json para ver quantas vieram.',
       ],
+      r: [
+        'A resposta da associação traz total_paginas: peça a página 1, leia esse número e peça da 2 até ele, com ?pagina=N no endereço.',
+        'Junte as inscrições com c(inscricoes, pagina$inscricoes): cada página é uma lista, e c() emenda uma na outra.',
+        'Rode Rscript fluxo.R no terminal e abra dados/inscricoes_brutas.json para ver quantas vieram.',
+      ],
     },
     feita: ctx => !motivoComum(ctx) && brutasDe(execucao(ctx, 'normal'))?.length === (ctx.conferencia ? totalCruoDo(ctx.conferencia.clube) : -1),
     motivo: ctx => motivoComum(ctx) ?? motivoDasBrutas(ctx, execucao(ctx, 'normal')),
@@ -311,6 +316,10 @@ const COLETA: MetaDosDados[] = [
         'A coleta crua é a prova do que a associação mandou: grave a lista com json.dump, sem tratar nada.',
         'A inscrição repetida entre a página 1 e a 2 fica: é o tratamento, na lição seguinte, que a tira.',
       ],
+      r: [
+        'Leia cada página com fromJSON(arquivo, simplifyVector = FALSE): simplificada, a idade que veio como "12" e a que veio como 12 viram o mesmo texto.',
+        'Grave com write_json(inscricoes, ..., auto_unbox = TRUE, null = "null"), sem tratar nada: a repetida entre a página 1 e a 2 fica para o tratamento.',
+      ],
     },
     feita: ctx => !motivoComum(ctx) && todasAsPaginas(ctx),
     motivo: ctx => motivoComum(ctx) ?? motivoDasBrutas(ctx, execucao(ctx, 'normal')),
@@ -322,6 +331,10 @@ const COLETA: MetaDosDados[] = [
       pandas: [
         'Abra o arquivo com open(..., \'w\'), que escreve do zero, e não com \'a\', que acrescenta ao fim.',
         'Rode python fluxo.py duas vezes seguidas e confira que o arquivo continua do mesmo tamanho.',
+      ],
+      r: [
+        'write_json escreve o arquivo do zero a cada vez; cat(..., append = TRUE) acrescenta ao fim.',
+        'Rode Rscript fluxo.R duas vezes seguidas e confira que o arquivo continua do mesmo tamanho.',
       ],
     },
     feita: ctx => !motivoComum(ctx, 'de-novo') && todasAsPaginas(ctx) && todasAsPaginas(ctx, 1),
@@ -364,30 +377,54 @@ function motivoDaTabela(linhas: Record<string, unknown>[] | null, esperadas: Ins
 const tabelaCerta = (linhas: Record<string, unknown>[] | null, esperadas: InscricaoTratada[], so?: 'linhas' | 'unidade' | 'idade' | 'data') =>
   !!linhas && !motivoDaTabela(linhas, esperadas, '', so);
 
-const metaDaTabela = (id: string, titulo: string, so: 'linhas' | 'unidade' | 'idade' | 'data', pandas: string[]): MetaDosDados => ({
-  id, titulo, passos: { pandas },
+const metaDaTabela = (id: string, titulo: string, so: 'linhas' | 'unidade' | 'idade' | 'data', passos: PassosDosDados): MetaDosDados => ({
+  id, titulo, passos,
   feita: ctx => !motivoComum(ctx) && tabelaCerta(tratadasDe(execucao(ctx, 'normal')), ctx.conferencia!.clube.tratadas, so),
   motivo: ctx => motivoComum(ctx) ?? motivoDaTabela(tratadasDe(execucao(ctx, 'normal')), ctx.conferencia!.clube.tratadas, ARQUIVOS_DO_FLUXO.tratadas, so),
 });
 
 const TRATAMENTO: MetaDosDados[] = [
-  metaDaTabela('uma-por-inscricao', 'Uma linha por inscrição', 'linhas', [
-    'Monte um DataFrame com as inscrições coletadas e tire as repetidas com drop_duplicates(subset=\'id\').',
-    'Grave com df.to_csv(\'dados/inscricoes.csv\', index=False).',
-  ]),
-  metaDaTabela('unidade', 'A unidade escrita de um jeito só', 'unidade', [
-    'Para comparar, reduza cada unidade a uma chave: sem acento (unicodedata.normalize(\'NFD\', ...)), sem espaço nas pontas e em minúsculas.',
-    'Monte um dicionário da chave para o nome do cadastro — Águia, Arara, Falcão, Onça, Tucano — e troque cada unidade pelo nome dele.',
-  ]),
-  metaDaTabela('idade', 'A idade como número, e a que falta continua faltando', 'idade', [
-    'pd.to_numeric(df[\'idade\']) transforma "12" em 12.',
-    'Com uma idade faltando a coluna vira float e o 12 é gravado como 12.0: .astype(\'Int64\') guarda inteiro e deixa a falta vazia.',
-    'Não preencha a que falta com zero nem com a média: seria uma idade que ninguém disse.',
-  ]),
-  metaDaTabela('data', 'A data num formato só', 'data', [
-    'Algumas datas chegam como 05/03/2027: troque por 2027-03-05.',
-    'Uma função que separa dia, mês e ano pela barra resolve, e deixa as que já estão em AAAA-MM-DD como estão.',
-  ]),
+  metaDaTabela('uma-por-inscricao', 'Uma linha por inscrição', 'linhas', {
+    pandas: [
+      'Monte um DataFrame com as inscrições coletadas e tire as repetidas com drop_duplicates(subset=\'id\').',
+      'Grave com df.to_csv(\'dados/inscricoes.csv\', index=False).',
+    ],
+    r: [
+      'Monte a tabela com fromJSON(toJSON(inscricoes, auto_unbox = TRUE, null = "null")) e tire as repetidas com df[!duplicated(df$id), ].',
+      'Grave com write.csv(df, "dados/inscricoes.csv", row.names = FALSE).',
+    ],
+  }),
+  metaDaTabela('unidade', 'A unidade escrita de um jeito só', 'unidade', {
+    pandas: [
+      'Para comparar, reduza cada unidade a uma chave: sem acento (unicodedata.normalize(\'NFD\', ...)), sem espaço nas pontas e em minúsculas.',
+      'Monte um dicionário da chave para o nome do cadastro — Águia, Arara, Falcão, Onça, Tucano — e troque cada unidade pelo nome dele.',
+    ],
+    r: [
+      'Para comparar, reduza cada unidade a uma chave: sem acento (chartr("ÁÃÇ...", "AAC...", texto)), sem espaço nas pontas (trimws) e em minúsculas (tolower).',
+      'Monte um vetor com nomes, da chave para o nome do cadastro — Águia, Arara, Falcão, Onça, Tucano — e troque cada unidade pelo nome dele.',
+    ],
+  }),
+  metaDaTabela('idade', 'A idade como número, e a que falta continua faltando', 'idade', {
+    pandas: [
+      'pd.to_numeric(df[\'idade\']) transforma "12" em 12.',
+      'Com uma idade faltando a coluna vira float e o 12 é gravado como 12.0: .astype(\'Int64\') guarda inteiro e deixa a falta vazia.',
+      'Não preencha a que falta com zero nem com a média: seria uma idade que ninguém disse.',
+    ],
+    r: [
+      'as.integer(df$idade) transforma "12" em 12, e a que falta continua NA.',
+      'Não preencha o NA com zero nem com a média: seria uma idade que ninguém disse.',
+    ],
+  }),
+  metaDaTabela('data', 'A data num formato só', 'data', {
+    pandas: [
+      'Algumas datas chegam como 05/03/2027: troque por 2027-03-05.',
+      'Uma função que separa dia, mês e ano pela barra resolve, e deixa as que já estão em AAAA-MM-DD como estão.',
+    ],
+    r: [
+      'Algumas datas chegam como 05/03/2027: troque por 2027-03-05.',
+      'format(as.Date(texto, format = "%d/%m/%Y"), "%Y-%m-%d") converte, só nas que têm barra.',
+    ],
+  }),
 ];
 
 function motivoDoRelatorio(texto: string | undefined, clube: ClubeDaAssociacao): string | undefined {
@@ -415,6 +452,10 @@ const BANCO: MetaDosDados[] = [
         'Abra o banco com sqlite3.connect(\'dados/clube.db\').',
         'df.to_sql(\'inscricoes\', conexao, index=False) grava o DataFrame tratado numa tabela inscricoes.',
       ],
+      r: [
+        'Abra o banco com dbConnect(RSQLite::SQLite(), "dados/clube.db"), com library(DBI) no começo.',
+        'dbWriteTable(conexao, "inscricoes", df) grava a tabela tratada, e on.exit(dbDisconnect(conexao)) fecha o banco no fim da função.',
+      ],
     },
     feita: ctx => {
       if (motivoComum(ctx)) return false;
@@ -436,6 +477,10 @@ const BANCO: MetaDosDados[] = [
       pandas: [
         'to_sql com if_exists=\'append\' soma a coleta nova à de antes: na segunda execução cada inscrição aparece duas vezes.',
         'if_exists=\'replace\' troca a tabela inteira pela coleta de agora.',
+      ],
+      r: [
+        'dbWriteTable com append = TRUE soma a coleta nova à de antes: na segunda execução cada inscrição aparece duas vezes.',
+        'overwrite = TRUE troca a tabela inteira pela coleta de agora.',
       ],
     },
     feita: ctx => {
@@ -459,6 +504,10 @@ const BANCO: MetaDosDados[] = [
         'Depois de guardar, leia do banco: SELECT COUNT(*), o COUNT(*) com WHERE NOT pagou e o COUNT(*) com GROUP BY unidade.',
         'Escreva relatorio.md com uma linha para o total, uma para os pendentes e uma por unidade, com o nome e o número.',
       ],
+      r: [
+        'Depois de guardar, leia do banco com dbGetQuery: o COUNT(*), o COUNT(*) com WHERE NOT pagou e o COUNT(*) com GROUP BY unidade.',
+        'Escreva relatorio.md com writeLines: uma linha para o total, uma para os pendentes e uma por unidade, com o nome e o número.',
+      ],
     },
     feita: ctx => !motivoComum(ctx) && !motivoDoRelatorio(execucao(ctx, 'normal')?.arquivos[ARQUIVOS_DO_FLUXO.relatorio], ctx.conferencia!.clube),
     motivo: ctx => motivoComum(ctx) ?? motivoDoRelatorio(execucao(ctx, 'normal')?.arquivos[ARQUIVOS_DO_FLUXO.relatorio], ctx.conferencia!.clube),
@@ -475,6 +524,11 @@ const SEGREDO: MetaDosDados[] = [
       pandas: [
         'Troque o TOKEN escrito no código por os.environ.get(\'ASSOCIACAO_TOKEN\').',
         'No terminal, export ASSOCIACAO_TOKEN=... antes do python fluxo.py.',
+        'A conferência põe no ambiente o token de outro clube e espera as inscrições dele.',
+      ],
+      r: [
+        'Troque o TOKEN escrito no código por Sys.getenv("ASSOCIACAO_TOKEN").',
+        'No terminal, export ASSOCIACAO_TOKEN=... antes do Rscript fluxo.R.',
         'A conferência põe no ambiente o token de outro clube e espera as inscrições dele.',
       ],
     },
@@ -501,6 +555,10 @@ const SEGREDO: MetaDosDados[] = [
         'os.environ[\'ASSOCIACAO_TOKEN\'] sem o export cai com KeyError; os.environ.get devolve None, e o pedido vai com "Bearer None" e volta 401.',
         'Confira antes de pedir: if not token: sys.exit(\'Falta o token da associação: rode export ASSOCIACAO_TOKEN=...\').',
       ],
+      r: [
+        'Sem o export, Sys.getenv devolve "", e o pedido vai com "Bearer " e volta 401.',
+        'Confira antes de pedir: if (valor == "") { message("Falta o token: rode export ASSOCIACAO_TOKEN=..."); quit(status = 1) }. O stop() sairia como o programa caindo, com "Execution halted".',
+      ],
     },
     feita: ctx => {
       const e = execucao(ctx, 'sem-token');
@@ -523,6 +581,10 @@ const SEGREDO: MetaDosDados[] = [
         'Tire o token do fluxo.py: ele vive só no ambiente do terminal.',
         'Se guardar num arquivo para não digitar de novo, ponha o arquivo no .gitignore.',
       ],
+      r: [
+        'Tire o token do fluxo.R: ele vive só no ambiente do terminal.',
+        'Se guardar num arquivo para não digitar de novo, ponha o arquivo no .gitignore.',
+      ],
     },
     feita: ctx => !!ctx.conferencia && versionados(ctx.arquivos).every(n => !TOKENS.some(t => ctx.arquivos[n].includes(t))),
     motivo: ctx => {
@@ -541,7 +603,7 @@ function linhasNovas(antes: string | undefined, depois: string | undefined): str
 
 const HORA = /\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}/;
 
-function metaDaFalha(cenario: 'fora-do-ar' | 'sem-internet', titulo: string, pandas: string[]): MetaDosDados {
+function metaDaFalha(cenario: 'fora-do-ar' | 'sem-internet', titulo: string, passos: PassosDosDados): MetaDosDados {
   const motivo = (ctx: ContextoDosDados) => {
     const m = motivoComum(ctx);
     if (m) return m;
@@ -555,18 +617,30 @@ function metaDaFalha(cenario: 'fora-do-ar' | 'sem-internet', titulo: string, pan
     if (b.arquivos[ARQUIVOS_DO_FLUXO.relatorio] !== a.arquivos[ARQUIVOS_DO_FLUXO.relatorio]) return 'A falha mudou o relatório: com a coleta falhando, ele continua o da última coleta que deu certo.';
     return undefined;
   };
-  return { id: cenario, titulo, passos: { pandas }, feita: ctx => !motivo(ctx), motivo };
+  return { id: cenario, titulo, passos, feita: ctx => !motivo(ctx), motivo };
 }
 
 const FALHA: MetaDosDados[] = [
-  metaDaFalha('fora-do-ar', 'Com a associação fora do ar, o fluxo não cai e o banco fica', [
-    'Fora do ar a associação responde 503, e o urlopen levanta urllib.error.HTTPError.',
-    'Ponha a coleta num try, e só trate, guarde e publique depois que ela deu certo: o banco e o relatório continuam os da última coleta.',
-  ]),
-  metaDaFalha('sem-internet', 'Sem internet, também não', [
-    'Sem internet o urlopen levanta urllib.error.URLError, que não é HTTPError: quem trata só o HTTPError cai aqui.',
-    'HTTPError é filha de URLError: except urllib.error.URLError pega os dois.',
-  ]),
+  metaDaFalha('fora-do-ar', 'Com a associação fora do ar, o fluxo não cai e o banco fica', {
+    pandas: [
+      'Fora do ar a associação responde 503, e o urlopen levanta urllib.error.HTTPError.',
+      'Ponha a coleta num try, e só trate, guarde e publique depois que ela deu certo: o banco e o relatório continuam os da última coleta.',
+    ],
+    r: [
+      'Fora do ar a associação responde 503, e o download.file avisa (warning) com o status e depois para (error) com "cannot open URL".',
+      'Ponha a coleta num tryCatch, e só trate, guarde e publique depois que ela deu certo: o banco e o relatório continuam os da última coleta.',
+    ],
+  }),
+  metaDaFalha('sem-internet', 'Sem internet, também não', {
+    pandas: [
+      'Sem internet o urlopen levanta urllib.error.URLError, que não é HTTPError: quem trata só o HTTPError cai aqui.',
+      'HTTPError é filha de URLError: except urllib.error.URLError pega os dois.',
+    ],
+    r: [
+      'Sem internet o download.file avisa que o nome não se resolve, e para do mesmo jeito.',
+      'O mesmo tryCatch pega os dois casos; na função de falha, registre e saia com quit(status = 1).',
+    ],
+  }),
   {
     id: 'log-da-falha',
     titulo: 'A falha fica no log, com a hora',
@@ -574,6 +648,10 @@ const FALHA: MetaDosDados[] = [
       pandas: [
         'logging.basicConfig(filename=\'logs/fluxo.log\', level=logging.INFO, format=\'%(asctime)s %(levelname)s %(message)s\'), com os.makedirs(\'logs\', exist_ok=True) antes.',
         'No except, logging.error(\'Coleta falhou: %s\', erro): o 503 aparece no texto do erro.',
+      ],
+      r: [
+        'Escreva no log com cat(sprintf("%s %s %s\\n", format(Sys.time(), "%Y-%m-%d %H:%M:%S"), nivel, texto), file = "logs/fluxo.log", append = TRUE), com dir.create("logs") antes.',
+        'O 503 só aparece no aviso: tryCatch(coletar(chave), warning = falhou, error = falhou), com conditionMessage(erro) na linha do log.',
       ],
     },
     feita: ctx => !motivoDoLog(ctx),
@@ -585,6 +663,9 @@ const FALHA: MetaDosDados[] = [
     passos: {
       pandas: [
         'Depois de publicar, logging.info(\'Coleta ok: %d inscrições\', len(df)): quem lê o log no dia seguinte sabe que a última deu certo e com quantas.',
+      ],
+      r: [
+        'Depois de publicar, registre a coleta que deu certo com quantas inscrições: quem lê o log no dia seguinte sabe que a última deu certo.',
       ],
     },
     feita: ctx => !motivoDoSucesso(ctx),
@@ -627,6 +708,11 @@ const TESTES: MetaDosDados[] = [
         'Teste o tratamento: a data brasileira vira ISO, a unidade escrita de outro jeito vira a do cadastro, a repetida conta uma vez.',
         'Rode python -m unittest no terminal.',
       ],
+      r: [
+        'Crie tests/test-fluxo.R com blocos test_that("...", { expect_equal(...) }).',
+        'Teste o tratamento: a data brasileira vira ISO, a unidade escrita de outro jeito vira a do cadastro, a repetida conta uma vez.',
+        'Rode Rscript -e \'testthat::test_dir("tests")\' no terminal.',
+      ],
     },
     feita: ctx => !motivoDosTestes(ctx),
     motivo: ctx => motivoDosTestes(ctx),
@@ -638,6 +724,10 @@ const TESTES: MetaDosDados[] = [
       pandas: [
         'No test_fluxo.py, from fluxo import tratar, data_iso: o teste confere a função que o fluxo usa.',
         'É o if __name__ == \'__main__\': do fluxo.py que deixa importar sem disparar a coleta.',
+      ],
+      r: [
+        'No começo do teste, source("../fluxo.R"): o test_dir roda o teste de dentro da pasta tests, e o teste confere a função que o fluxo usa.',
+        'É o if (sys.nframe() == 0) do fluxo.R que deixa carregar as funções sem disparar a coleta.',
       ],
     },
     feita: ctx => {
@@ -657,6 +747,9 @@ const TESTES: MetaDosDados[] = [
     titulo: 'Os testes passam sem internet',
     passos: {
       pandas: [
+        'Teste o tratamento com inscrições escritas no próprio teste, e não com a coleta: teste que depende da associação cai quando ela cai.',
+      ],
+      r: [
         'Teste o tratamento com inscrições escritas no próprio teste, e não com a coleta: teste que depende da associação cai quando ela cai.',
       ],
     },

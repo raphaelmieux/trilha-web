@@ -1,114 +1,453 @@
 [
   {
+    "nome": "bit",
+    "versao": "4.6.0",
+    "arquivo": "bit_4.6.0.tgz",
+    "md5": "f762575ab03f14565b7430dbf83c889d",
+    "licenca": "GPL-2 | GPL-3",
+    "depende": [],
+    "pasta": "4.5"
+  },
+  {
+    "nome": "bit64",
+    "versao": "4.8.0",
+    "arquivo": "bit64_4.8.0.tgz",
+    "md5": "903594b075f59cc2b1132b9e9ceebf35",
+    "licenca": "GPL-2 | GPL-3",
+    "depende": [
+      "bit"
+    ],
+    "pasta": "4.5"
+  },
+  {
+    "nome": "blob",
+    "versao": "1.3.0",
+    "arquivo": "blob_1.3.0.tgz",
+    "md5": "d9625d0609b267c8ff41a75dac76391b",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "rlang",
+      "vctrs"
+    ]
+  },
+  {
+    "nome": "brio",
+    "versao": "1.1.5",
+    "arquivo": "brio_1.1.5.tgz",
+    "md5": "1f4c7083439b143612572147bf0191e6",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "cachem",
+    "versao": "1.1.0",
+    "arquivo": "cachem_1.1.0.tgz",
+    "md5": "154f936625f5e30ad6e65b6a0e25fd03",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "fastmap",
+      "rlang"
+    ]
+  },
+  {
+    "nome": "callr",
+    "versao": "3.8.0",
+    "arquivo": "callr_3.8.0.tgz",
+    "md5": "f262aa6da02348db3f44e27803c06ccf",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "otel",
+      "processx",
+      "R6"
+    ]
+  },
+  {
     "nome": "cli",
     "versao": "3.6.6",
     "arquivo": "cli_3.6.6.tgz",
     "md5": "9969e89a653cbd6adab0f2272549f629",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "crayon",
+    "versao": "1.5.3",
+    "arquivo": "crayon_1.5.3.tgz",
+    "md5": "e2e843316f9cb55e9d8538f5df779794",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "DBI",
+    "versao": "1.3.0",
+    "arquivo": "DBI_1.3.0.tgz",
+    "md5": "0e519767931f48ef000f2b4967750aec",
+    "licenca": "LGPL (>= 2.1)",
+    "depende": []
+  },
+  {
+    "nome": "desc",
+    "versao": "1.4.3",
+    "arquivo": "desc_1.4.3.tgz",
+    "md5": "60f775d31a302bbe5ece4ac965a7ff34",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "R6"
+    ]
+  },
+  {
+    "nome": "diffobj",
+    "versao": "0.3.9",
+    "arquivo": "diffobj_0.3.9.tgz",
+    "md5": "3ef5757847fc2ff8de81c0582f468ab5",
+    "licenca": "GPL-2 | GPL-3",
+    "depende": [
+      "crayon"
+    ]
+  },
+  {
+    "nome": "evaluate",
+    "versao": "1.0.5",
+    "arquivo": "evaluate_1.0.5.tgz",
+    "md5": "a2512b26c925426eda02cfa33fe3170e",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   },
   {
     "nome": "farver",
     "versao": "2.1.2",
     "arquivo": "farver_2.1.2.tgz",
     "md5": "d4d2197542b63048e6d99dcefef59a43",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "fastmap",
+    "versao": "1.2.0",
+    "arquivo": "fastmap_1.2.0.tgz",
+    "md5": "c82b9058e1ff5341c0b08275e3d4946f",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "fs",
+    "versao": "2.1.0",
+    "arquivo": "fs_2.1.0.tgz",
+    "md5": "d8960842a51fa7819e77e1cc177be9ae",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   },
   {
     "nome": "ggplot2",
     "versao": "4.0.3",
     "arquivo": "ggplot2_4.0.3.tgz",
     "md5": "853c8cabb5f13906af19a92c26210247",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "gtable",
+      "isoband",
+      "lifecycle",
+      "rlang",
+      "S7",
+      "scales",
+      "vctrs",
+      "withr"
+    ]
   },
   {
     "nome": "glue",
     "versao": "1.8.1",
     "arquivo": "glue_1.8.1.tgz",
     "md5": "4e61fadc9bdd09c8b66fe9b1f8532127",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   },
   {
     "nome": "gtable",
     "versao": "0.3.6",
     "arquivo": "gtable_0.3.6.tgz",
     "md5": "e7fbf6603a3ff216ddcf38249bfaf3b4",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "glue",
+      "lifecycle",
+      "rlang"
+    ]
   },
   {
     "nome": "isoband",
     "versao": "0.3.0",
     "arquivo": "isoband_0.3.0.tgz",
     "md5": "b622cf2a0d972e4e9d867e360a484692",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "rlang"
+    ]
+  },
+  {
+    "nome": "jsonlite",
+    "versao": "2.0.0",
+    "arquivo": "jsonlite_2.0.0.tgz",
+    "md5": "4c4a5b39fdf8d03ea1d194080827352e",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   },
   {
     "nome": "labeling",
     "versao": "0.4.3",
     "arquivo": "labeling_0.4.3.tgz",
     "md5": "8716cde95fcede366579cc56d8952769",
-    "licenca": "MIT + file LICENSE | Unlimited"
+    "licenca": "MIT + file LICENSE | Unlimited",
+    "depende": []
   },
   {
     "nome": "lifecycle",
     "versao": "1.0.5",
     "arquivo": "lifecycle_1.0.5.tgz",
     "md5": "56e8354c9d8473374c6139f2ed97be80",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "rlang"
+    ]
+  },
+  {
+    "nome": "magrittr",
+    "versao": "2.0.5",
+    "arquivo": "magrittr_2.0.5.tgz",
+    "md5": "b8de5e142ae82a1e9ebdcc8cc60bc885",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "memoise",
+    "versao": "2.0.1",
+    "arquivo": "memoise_2.0.1.tgz",
+    "md5": "d82cce8a0b0e283d380bcd226f9ebcb9",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cachem",
+      "rlang"
+    ]
+  },
+  {
+    "nome": "otel",
+    "versao": "0.2.0",
+    "arquivo": "otel_0.2.0.tgz",
+    "md5": "fc79e1fb4687a4a5447d543f3233abee",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "pkgbuild",
+    "versao": "1.4.8",
+    "arquivo": "pkgbuild_1.4.8.tgz",
+    "md5": "dfafe22f8760057aeeeb4c07d9980901",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "callr",
+      "cli",
+      "desc",
+      "processx",
+      "R6"
+    ]
+  },
+  {
+    "nome": "pkgconfig",
+    "versao": "2.0.3",
+    "arquivo": "pkgconfig_2.0.3.tgz",
+    "md5": "d4c1433142b2533b9243ec4b41e45505",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "pkgload",
+    "versao": "1.5.3",
+    "arquivo": "pkgload_1.5.3.tgz",
+    "md5": "4ff8eb1ef57fa6f4cd893be50b9eac33",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "desc",
+      "fs",
+      "glue",
+      "lifecycle",
+      "pkgbuild",
+      "processx",
+      "rlang",
+      "rprojroot"
+    ]
+  },
+  {
+    "nome": "praise",
+    "versao": "1.0.0",
+    "arquivo": "praise_1.0.0.tgz",
+    "md5": "3f845434c7475d48923355d5939a1380",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "processx",
+    "versao": "3.9.0",
+    "arquivo": "processx_3.9.0.tgz",
+    "md5": "4fb88055a7ceb95b2e310a5b9f2fcb57",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "ps",
+      "R6"
+    ]
+  },
+  {
+    "nome": "ps",
+    "versao": "1.9.3",
+    "arquivo": "ps_1.9.3.tgz",
+    "md5": "3027458c8c3395c1dcc48cde920a26d7",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   },
   {
     "nome": "R6",
     "versao": "2.6.1",
     "arquivo": "R6_2.6.1.tgz",
     "md5": "2e7090562ea49b1d39c450c6377b6977",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   },
   {
     "nome": "RColorBrewer",
     "versao": "1.1-3",
     "arquivo": "RColorBrewer_1.1-3.tgz",
     "md5": "504f10e0d20f54951e847f0b5d53e145",
-    "licenca": "Apache License 2.0"
+    "licenca": "Apache License 2.0",
+    "depende": []
   },
   {
     "nome": "rlang",
     "versao": "1.3.0",
     "arquivo": "rlang_1.3.0.tgz",
     "md5": "a758fe02ecac28000732930e4d7fd69c",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "rprojroot",
+    "versao": "2.1.1",
+    "arquivo": "rprojroot_2.1.1.tgz",
+    "md5": "2e006d85247427beaabe9e9e107afb10",
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "RSQLite",
+    "versao": "2.4.6",
+    "arquivo": "RSQLite_2.4.6.tgz",
+    "md5": "2adeadc151f54c1decd88f2f48dd5840",
+    "licenca": "LGPL (>= 2.1)",
+    "depende": [
+      "bit64",
+      "blob",
+      "DBI",
+      "memoise",
+      "pkgconfig",
+      "rlang"
+    ],
+    "pasta": "4.5"
   },
   {
     "nome": "S7",
     "versao": "0.2.2",
     "arquivo": "S7_0.2.2.tgz",
     "md5": "d5ae73c0b21af2b5fba3fd0be60007a7",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   },
   {
     "nome": "scales",
     "versao": "1.4.0",
     "arquivo": "scales_1.4.0.tgz",
     "md5": "c6a768d2e66ef32d1933e7f2541240a2",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "farver",
+      "glue",
+      "labeling",
+      "lifecycle",
+      "R6",
+      "RColorBrewer",
+      "rlang",
+      "viridisLite"
+    ]
+  },
+  {
+    "nome": "testthat",
+    "versao": "3.3.2",
+    "arquivo": "testthat_3.3.2.tgz",
+    "md5": "0e318a0c1db2dae4730302470c54cce7",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "brio",
+      "callr",
+      "cli",
+      "desc",
+      "evaluate",
+      "jsonlite",
+      "lifecycle",
+      "magrittr",
+      "pkgload",
+      "praise",
+      "processx",
+      "ps",
+      "R6",
+      "rlang",
+      "waldo",
+      "withr"
+    ]
   },
   {
     "nome": "vctrs",
     "versao": "0.7.3",
     "arquivo": "vctrs_0.7.3.tgz",
     "md5": "0987e2b4d65141176b517116bbf51b20",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "glue",
+      "lifecycle",
+      "rlang"
+    ]
   },
   {
     "nome": "viridisLite",
     "versao": "0.4.3",
     "arquivo": "viridisLite_0.4.3.tgz",
     "md5": "83445396fcda8e37120348484c244f63",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
+  },
+  {
+    "nome": "waldo",
+    "versao": "0.6.2",
+    "arquivo": "waldo_0.6.2.tgz",
+    "md5": "3a004a89a703c00fd10709f264998b0f",
+    "licenca": "MIT + file LICENSE",
+    "depende": [
+      "cli",
+      "diffobj",
+      "glue",
+      "rlang"
+    ]
   },
   {
     "nome": "withr",
     "versao": "3.0.3",
     "arquivo": "withr_3.0.3.tgz",
     "md5": "b9d1f008c66332e986372b51ff5ded77",
-    "licenca": "MIT + file LICENSE"
+    "licenca": "MIT + file LICENSE",
+    "depende": []
   }
 ]

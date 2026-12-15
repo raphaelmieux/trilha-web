@@ -79,7 +79,8 @@ for (const roda of await garantirPacotes(modulo('pyodide'), cacheDosPacotes)) {
   console que executa R arbitrário e não passa a existir no nosso domínio, e
   `tests/` é do próprio projeto.
 
-  Os pacotes de fora — o ggplot2 e os dele — vão em `pacotes/`, um .tgz cada,
+  Os pacotes de fora — o ggplot2 da CC-BE005, o jsonlite, o RSQLite e o
+  testthat do fluxo de dados da CC-BE006, e os deles — vão em `pacotes/`, um .tgz cada,
   como o repositório do webR os serve; a sessão os desempacota na biblioteca
   quando a lição pede. O motivo de baixar na build está em pacotesDoR.mjs.
 */

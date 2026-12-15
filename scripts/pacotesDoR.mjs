@@ -1,5 +1,6 @@
 /*
- * Os pacotes de R que não vêm no npm: o ggplot2 e os dele, para a CC-BE005.
+ * Os pacotes de R que não vêm no npm: o ggplot2 e os dele, para a CC-BE005, e
+ * o jsonlite, o DBI, o RSQLite e o testthat, para o fluxo de dados da CC-BE006.
  *
  * ── De onde vêm ──────────────────────────────────────────────────────────
  * O pacote `webr` do npm traz o R e os pacotes que vêm com ele (base, stats,
@@ -23,8 +24,23 @@
  * Se um arquivo da lista sumir do repositório (ele não guarda versão antiga
  * para sempre), a build para dizendo qual. Aí se roda
  * `node scripts/pacotesDoR.mjs --atualizar`, que relê o índice, refaz a lista
- * com o fecho das dependências do ggplot2, e as travas dizem se algum
+ * com o fecho das dependências das raízes, e as travas dizem se algum
  * resultado mudou.
+ *
+ * ── Cada pacote diz de quem depende ──────────────────────────────────────
+ * A lista guarda as dependências de cada um (`depende`), para o R instalar só
+ * o fecho do que a linha pede: o ggplot2 da CC-BE005 não leva o testthat junto,
+ * e o fluxo da CC-BE006 não leva o ggplot2.
+ *
+ * ── Três pacotes vêm da pasta do R 4.5 ───────────────────────────────────
+ * O bit, o bit64 e o RSQLite compilados para o R 4.6 não carregam no webR que
+ * a plataforma usa: o carregador do webR para em `bit.so` com "Cannot read
+ * properties of undefined", e o RSQLite da pasta 4.6 nem é o RSQLite de
+ * sempre — leva o número de versão do SQLite (3.53.3) e chama o libcurl. Os da
+ * pasta 4.5 carregam e funcionam no R 4.6, e é deles que o fluxo de dados da
+ * CC-BE006 guarda o banco. `DA_PASTA` diz quais, e `--atualizar` os lê do
+ * índice daquela pasta. Quando o repositório do webR consertar os de 4.6, a
+ * exceção sai daqui.
  */
 
 import { createHash, randomUUID } from 'node:crypto';
@@ -35,9 +51,13 @@ import { fileURLToPath } from 'node:url';
 /** A versão do R do webR fixado no package-lock, que escolhe a pasta do repositório. */
 export const VERSAO_DO_R = '4.6';
 export const REPOSITORIO_DO_R = `https://repo.r-wasm.org/bin/emscripten/contrib/${VERSAO_DO_R}/`;
+const repositorio = (versao) => `https://repo.r-wasm.org/bin/emscripten/contrib/${versao}/`;
+
+/** Os pacotes que vêm de outra pasta do repositório, e não da do R do webR. */
+export const DA_PASTA = { bit: '4.5', bit64: '4.5', RSQLite: '4.5' };
 
 /** As raízes; as dependências saem do índice. */
-export const RAIZES_DO_R = ['ggplot2'];
+export const RAIZES_DO_R = ['ggplot2', 'jsonlite', 'DBI', 'RSQLite', 'testthat'];
 
 /* Os pacotes que vêm com o R: nunca se baixam. */
 const DO_R = new Set([
@@ -73,26 +93,36 @@ const dependencias = (registro) => ['Depends', 'Imports']
   .map(d => d.replace(/\(.*$/, '').trim())
   .filter(d => d && !DO_R.has(d));
 
-/** As raízes mais tudo o que elas pedem, em ordem alfabética. */
-export function fechoDoR(indice, raizes = RAIZES_DO_R) {
+/**
+ * As raízes mais tudo o que elas pedem, em ordem alfabética. `outras` são os
+ * índices das outras pastas, pela versão do R, para os pacotes de `pasta`.
+ */
+export function fechoDoR(indice, raizes = RAIZES_DO_R, outras = {}, pasta = {}) {
+  const registro = (nome) => (pasta[nome] ? outras[pasta[nome]]?.[nome] : indice[nome]);
   const vistos = new Set();
   const pilha = [...raizes];
   while (pilha.length) {
     const nome = pilha.pop();
     if (vistos.has(nome)) continue;
-    const registro = indice[nome];
-    if (!registro) throw new Error(`o índice do webR não tem o pacote ${nome}`);
+    const r = registro(nome);
+    if (!r) throw new Error(`o índice do webR${pasta[nome] ? ` da pasta ${pasta[nome]}` : ''} não tem o pacote ${nome}`);
     vistos.add(nome);
-    pilha.push(...dependencias(registro));
+    pilha.push(...dependencias(r));
   }
-  return [...vistos].sort((a, b) => a.localeCompare(b, 'en')).map(nome => ({
-    nome,
-    versao: indice[nome].Version,
-    arquivo: indice[nome].File ?? `${nome}_${indice[nome].Version}.tgz`,
-    md5: indice[nome].MD5sum,
-    licenca: indice[nome].License,
-  }));
+  return [...vistos].sort((a, b) => a.localeCompare(b, 'en')).map(nome => {
+    const r = registro(nome);
+    return {
+      nome,
+      versao: r.Version,
+      arquivo: r.File ?? `${nome}_${r.Version}.tgz`,
+      md5: r.MD5sum,
+      licenca: r.License,
+      depende: [...new Set(dependencias(r))].sort((a, b) => a.localeCompare(b, 'en')),
+      ...(pasta[nome] ? { pasta: pasta[nome] } : {}),
+    };
+  });
 }
+
 
 const existe = async (caminho) => {
   try { await stat(caminho); return true; } catch { return false; }
@@ -111,7 +141,7 @@ export async function garantirPacotesDoR(cache) {
   for (const pacote of pacotes) {
     const destino = join(cache, pacote.arquivo);
     if (await existe(destino) && md5(await readFile(destino)) === pacote.md5) continue;
-    const resposta = await fetch(REPOSITORIO_DO_R + pacote.arquivo);
+    const resposta = await fetch((pacote.pasta ? repositorio(pacote.pasta) : REPOSITORIO_DO_R) + pacote.arquivo);
     if (!resposta.ok) {
       throw new Error(
         `não foi possível baixar ${pacote.arquivo} do repositório do webR: ${resposta.status} ${resposta.statusText}. `
@@ -132,9 +162,14 @@ export async function garantirPacotesDoR(cache) {
 
 /* Refaz a lista a partir do índice de agora. */
 if (process.argv[1] === fileURLToPath(import.meta.url) && process.argv.includes('--atualizar')) {
-  const resposta = await fetch(REPOSITORIO_DO_R + 'PACKAGES');
-  if (!resposta.ok) throw new Error(`índice do webR: ${resposta.status}`);
-  const pacotes = fechoDoR(lerIndice(await resposta.text()));
+  const lerDe = async (base) => {
+    const resposta = await fetch(base + 'PACKAGES');
+    if (!resposta.ok) throw new Error(`índice do webR em ${base}: ${resposta.status}`);
+    return lerIndice(await resposta.text());
+  };
+  const outras = {};
+  for (const versao of new Set(Object.values(DA_PASTA))) outras[versao] = await lerDe(repositorio(versao));
+  const pacotes = fechoDoR(await lerDe(REPOSITORIO_DO_R), RAIZES_DO_R, outras, DA_PASTA);
   await writeFile(CAMINHO_DO_MANIFESTO, JSON.stringify(pacotes, null, 2) + '\n');
   console.log(`pacotesDoR.json: ${pacotes.length} pacotes`);
 }
