@@ -376,6 +376,8 @@ const LIMITES_GRANDES: Record<string, [bigint, bigint]> = {
 
 class Conversor {
   leitor: Leitor;
+  /** O `JsonNumberHandling.Strict`: o número escrito entre aspas não vira número. */
+  estrito = false;
   constructor(public ex: Executor, texto: string) { this.leitor = new Leitor(texto); }
 
   /** O erro de conversão: "The JSON value could not be converted to X", no pedaço que acabou de passar. */
@@ -454,7 +456,7 @@ class Conversor {
       const formato = { tipo: 'System.FormatException', mensagem: `Either the JSON value is not in a supported format, or is out of bounds for an ${NOME_NUMERICO[n]}.` };
       let texto: string;
       if (p.t === 'Number') texto = p.texto;
-      else if (p.t === 'String') {
+      else if (p.t === 'String' && !this.estrito) {
         /* A web lê número escrito entre aspas: `"3"` vira 3. */
         if (!/^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$/.test(p.texto)) this.falhar(quem, caminho, p, formato);
         texto = p.texto;
@@ -549,8 +551,9 @@ class Conversor {
  * Lê o corpo do pedido para o tipo `t`. Devolve o valor, ou lança
  * `ErroDoLeitor` (a sintaxe) ou `ErroDeConversao` (o tipo).
  */
-export function deJson(ex: Executor, texto: string, t: Tipo): Valor {
+export function deJson(ex: Executor, texto: string, t: Tipo, opcoes: { estrito?: boolean } = {}): Valor {
   const c = new Conversor(ex, texto);
+  c.estrito = !!opcoes.estrito;
   const p = c.pedir();
   const v = c.valor(p, t, '$');
   /* Depois do valor, só espaço: `{"id":2}x` é erro. */

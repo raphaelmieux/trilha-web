@@ -36,6 +36,22 @@ export interface CasoCs {
 }
 
 export const CASOS_CS: CasoCs[] = [
+  {
+    nome: 'DateOnly lido no formato exato',
+    fonte: `string[] datas = { "2026-09-12", "2026-02-30", "2028-02-29", "12/09/2026", "2026-2-3", " 2026-09-12", "2026-09-12 ", "", "20260-09-12", "0000-01-01", "2026-13-01" };
+foreach (var d in datas)
+{
+    var ok = DateOnly.TryParseExact(d, "yyyy-MM-dd", out var data);
+    Console.WriteLine($"[{d}] {ok} {data} {data.Year} {data.Month} {data.Day} {data:yyyy-MM-dd}");
+}
+string? nulo = null;
+Console.WriteLine(DateOnly.TryParseExact(nulo, "yyyy-MM-dd", out _));
+var x = DateOnly.ParseExact("2026-04-21", "yyyy-MM-dd");
+Console.WriteLine(x.ToString("yyyy-MM-dd"));
+Console.WriteLine(x.AddDays(1));
+`,
+    saida: "[2026-09-12] True 12/09/2026 2026 9 12 2026-09-12\n[2026-02-30] False 01/01/0001 1 1 1 0001-01-01\n[2028-02-29] True 29/02/2028 2028 2 29 2028-02-29\n[12/09/2026] False 01/01/0001 1 1 1 0001-01-01\n[2026-2-3] False 01/01/0001 1 1 1 0001-01-01\n[ 2026-09-12] False 01/01/0001 1 1 1 0001-01-01\n[2026-09-12 ] False 01/01/0001 1 1 1 0001-01-01\n[] False 01/01/0001 1 1 1 0001-01-01\n[20260-09-12] False 01/01/0001 1 1 1 0001-01-01\n[0000-01-01] False 01/01/0001 1 1 1 0001-01-01\n[2026-13-01] False 01/01/0001 1 1 1 0001-01-01\nFalse\n2026-04-21\n22/04/2026\n",
+  },
   { nome: "ponto e vírgula", fonte: "Console.WriteLine(\"oi\")\n", erros: ["Program.cs(1,24): error CS1002: ; esperado"] },
   { nome: "vírgula entre declarações", fonte: "int x = 3\nint y = 4;\n", erros: ["Program.cs(1,10): error CS1003: Erro de sintaxe, \",\" esperado"] },
   { nome: "expressão como instrução", fonte: "int x = 1;\nx + 1;\n", erros: ["Program.cs(2,1): error CS0201: Somente as expressões de atribuição, chamada, incremento, diminuição, espera e novo objeto podem ser utilizadas como uma instrução"] },
@@ -148,6 +164,13 @@ export const CASOS_CS: CasoCs[] = [
   { nome: "datas", fonte: "var d = new DateTime(2026, 12, 8);\nConsole.WriteLine(d);\nConsole.WriteLine(d.ToString(\"dd/MM/yyyy\"));\nConsole.WriteLine(d.AddDays(30).ToShortDateString());\nConsole.WriteLine(d.DayOfWeek);\nConsole.WriteLine(d.Month);\n", saida: "08/12/2026 00:00:00\n08/12/2026\n07/01/2027\nTuesday\n12\n" },
   { nome: "índice fora do vetor", fonte: "int[] notas = { 7, 8 };\nfor (int i = 0; i <= notas.Length; i++) Console.WriteLine(notas[i]);\n", saida: "7\n8\n", excecao: "Unhandled exception. System.IndexOutOfRangeException: Index was outside the bounds of the array.", linha: "Program.cs:line 2" },
   { nome: "parse que estoura", fonte: "Console.WriteLine(int.Parse(\"99999999999\"));\n", saida: "", excecao: "Unhandled exception. System.OverflowException: Value was either too large or too small for an Int32.", linha: "Program.cs:line 1" },
+  /* O disco, o ambiente e a rede: o que a API da CC-BE006 usa. A pasta do
+     projeto muda de máquina para máquina, e a mensagem a escreve inteira —
+     o programa a troca por um ponto antes de escrever. */
+  { nome: "arquivo que não existe, e pasta que não existe", fonte: "var aqui = Environment.CurrentDirectory;\ntry { File.ReadAllText(\"nao.txt\"); } catch (Exception e) { Console.WriteLine($\"{e.GetType().FullName}: {e.Message.Replace(aqui, \".\")}\"); }\ntry { File.AppendAllText(\"logs/api.log\", \"x\"); } catch (Exception e) { Console.WriteLine($\"{e.GetType().FullName}: {e.Message.Replace(aqui, \".\")}\"); }\n", saida: "System.IO.FileNotFoundException: Could not find file './nao.txt'.\nSystem.IO.DirectoryNotFoundException: Could not find a part of the path './logs/api.log'.\n" },
+  { nome: "o log acrescenta depois de criar a pasta", fonte: "var d = Directory.CreateDirectory(\"logs\");\nConsole.WriteLine(d.Name);\nFile.AppendAllText(\"logs/api.log\", \"GET /saidas 200\\n\");\nFile.AppendAllText(Path.Combine(\"logs\", \"api.log\"), \"POST /saidas 201\\n\");\nConsole.Write(File.ReadAllText(\"logs/api.log\"));\nConsole.WriteLine(File.Exists(\"logs/api.log\") && Directory.Exists(\"logs\") && !File.Exists(\"logs\"));\nConsole.WriteLine(File.ReadAllLines(\"logs/api.log\").Length);\n", saida: "logs\nGET /saidas 200\nPOST /saidas 201\nTrue\n2\n" },
+  { nome: "variável de ambiente que não existe", fonte: "Console.WriteLine(Environment.GetEnvironmentVariable(\"CHAVE_QUE_NINGUEM_POS\") ?? \"(nada)\");\n", saida: "(nada)\n" },
+  { nome: "o HttpClient num nome que não existe", fonte: "using System.Net.Http.Json;\nusing var http = new HttpClient();\ntry { await http.GetAsync(\"http://nao-existe.invalid/feriados\"); } catch (HttpRequestException e) { Console.WriteLine($\"{e.GetType().Name}: {e.Message} {e.StatusCode is null}\"); }\ntry { await http.GetFromJsonAsync<List<int>>(\"http://nao-existe.invalid/x\"); } catch (Exception e) { Console.WriteLine($\"{e.GetType().Name}: {e.Message}\"); }\ntry { await http.GetStringAsync(\"http://localhost:1/x\"); } catch (Exception e) { Console.WriteLine(e.Message); }\n", saida: "HttpRequestException: Name or service not known (nao-existe.invalid:80) True\nHttpRequestException: Name or service not known (nao-existe.invalid:80)\nConnection refused (localhost:1)\n" },
 ];
 
 const pastaDe = (c: CasoCs) => c.arquivos ?? { 'Program.cs': c.fonte! };

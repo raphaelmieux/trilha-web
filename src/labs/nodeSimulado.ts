@@ -6,6 +6,10 @@ import {
   type AmbienteDoServidor, type PedidoHttp, type RespostaHttp, type RotaRegistrada, type ServidorSimulado,
 } from './servidorSimulado';
 import { criarSqlite, type Bancos, type MotorSqlJs } from './sqliteNoNode';
+import { criarFetch } from './fetchNoNode';
+import { criarAssert } from './assertDoNode';
+import { criarNodeTest, type ArvoreDeTestes } from './testesNoNode';
+import type { ModoDaRede } from './redeExterna';
 
 /**
  * Um `node programa.js`, dentro do navegador.
@@ -89,7 +93,7 @@ const DESLOCAMENTO = (() => {
 const PARAMETROS = [
   'exports', 'require', 'module', '__filename', '__dirname',
   'console', 'process', 'setTimeout', 'clearTimeout', 'setInterval',
-  'clearInterval', 'setImmediate', 'Buffer', 'Date',
+  'clearInterval', 'setImmediate', 'Buffer', 'Date', 'fetch',
 ];
 
 /** O sinal de `process.exit`: atravessa o programa até o fim, e não é erro. */
@@ -151,6 +155,17 @@ function nomeNaPasta(caminho: unknown): string {
   if (c.startsWith(`${RAIZ}/`)) c = c.slice(RAIZ.length + 1);
   while (c.startsWith('./')) c = c.slice(2);
   return c;
+}
+
+/** O caminho pedido por um arquivo, a partir da pasta desse arquivo: `../app` de `test/x.test.js` é `app`. */
+function relativoA(deQuem: string, pedido: string): string {
+  if (pedido.startsWith('/')) return nomeNaPasta(pedido);
+  const partes = deQuem.split('/').slice(0, -1);
+  for (const p of pedido.split('/')) {
+    if (p === '..') partes.pop();
+    else if (p !== '.' && p !== '') partes.push(p);
+  }
+  return partes.join('/');
 }
 
 function textoDoDado(dado: unknown): string {
@@ -222,6 +237,8 @@ export interface OpcoesDoNode {
   sqlite?: MotorSqlJs;
   /** Os arquivos de banco de dados, em bytes, de antes desta execução. */
   bancos?: Bancos;
+  /** Como a internet está para o `fetch`: no ar, com o serviço fora do ar, ou sem conexão. */
+  rede?: ModoDaRede;
 }
 
 /** O que o cliente de testes recebe quando não há resposta nenhuma. */
@@ -232,6 +249,8 @@ export type FalhaDoPedido =
 
 export interface ProcessoNode {
   resultado(): ResultadoDoNode & { bancos: Bancos; portas: number[]; rotas: RotaRegistrada[] };
+  /** O que o `node:test` registrou e rodou, se o programa o usou. */
+  testes(): { arvore: ArvoreDeTestes; terminou: boolean };
   /** Ainda ouvindo numa porta, e sem ter caído. */
   vivo(): boolean;
   pedir(p: PedidoHttp): Promise<RespostaHttp | FalhaDoPedido>;
@@ -351,11 +370,35 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     const cod = codificacaoDe(opcoesDeLeitura);
     return cod ? pasta[nome] : new BufferSimulado(new TextEncoder().encode(pasta[nome]));
   };
+  /* As subpastas existem enquanto houver arquivo dentro delas, ou depois de um
+     mkdirSync: é o que deixa o log morar em logs/ sem a pasta guardar estado
+     próprio. */
+  const criadas = new Set<string>();
+  const ehPasta = (nome: string) => nome === '' || nome === '.' || criadas.has(nome)
+    || Object.keys(pasta).some(n => n.startsWith(`${nome}/`));
   const gravar = (caminho: unknown, dado: unknown) => {
     const texto = textoDoDado(dado);
     const nome = nomeNaPasta(caminho);
-    if (nome.includes('/')) throw erroDoSistema('ENOENT', 'open', String(caminho));
+    const dir = nome.includes('/') ? nome.slice(0, nome.lastIndexOf('/')) : '';
+    if (!ehPasta(dir)) throw erroDoSistema('ENOENT', 'open', String(caminho));
     pasta[nome] = texto;
+  };
+  const criarPasta = (caminho: unknown, opcoesDaPasta?: unknown) => {
+    const nome = nomeNaPasta(caminho).replace(/\/+$/, '');
+    const recursiva = !!(opcoesDaPasta && typeof opcoesDaPasta === 'object' && (opcoesDaPasta as { recursive?: unknown }).recursive);
+    if (ehPasta(nome)) {
+      if (recursiva) return undefined;
+      const e = new Error(`EEXIST: file already exists, mkdir '${String(caminho)}'`) as Error & Record<string, unknown>;
+      Object.assign(e, { errno: -17, code: 'EEXIST', syscall: 'mkdir', path: String(caminho) });
+      throw e;
+    }
+    const partes = nome.split('/');
+    for (let i = 1; i <= partes.length; i++) {
+      const parcial = partes.slice(0, i).join('/');
+      if (!ehPasta(parcial) && i < partes.length && !recursiva) throw erroDoSistema('ENOENT', 'mkdir', String(caminho));
+      criadas.add(parcial);
+    }
+    return recursiva ? `${RAIZ}/${partes[0]}` : undefined;
   };
   const acrescentar = (caminho: unknown, dado: unknown) => {
     const nome = nomeNaPasta(caminho);
@@ -378,6 +421,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     appendFile: (c: unknown, d: unknown) => prometer(() => { acrescentar(c, d); }),
     readdir: () => prometer(listar),
     unlink: (c: unknown) => prometer(() => { apagar(c); }),
+    mkdir: (c: unknown, o?: unknown) => prometer(() => criarPasta(c, o)),
     access: (c: unknown) => prometer(() => { if (!(nomeNaPasta(c) in pasta)) throw erroDoSistema('ENOENT', 'access', String(c)); }),
   };
   /* O estilo antigo, de função de retorno: ela é chamada numa volta seguinte do
@@ -395,10 +439,10 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     readFileSync: ler,
     writeFileSync: gravar,
     appendFileSync: acrescentar,
-    existsSync: (c: unknown) => { const n = nomeNaPasta(c); return n === '' || n === '.' || n in pasta; },
+    existsSync: (c: unknown) => { const n = nomeNaPasta(c).replace(/\/+$/, ''); return ehPasta(n) || n in pasta; },
     readdirSync: listar,
     unlinkSync: apagar,
-    mkdirSync: () => undefined,
+    mkdirSync: criarPasta,
     readFile: comRetorno(ler),
     writeFile: comRetorno(gravar),
     appendFile: comRetorno(acrescentar),
@@ -429,13 +473,35 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     apps,
   };
   const http = criarHttp(amb);
+  /* O node:test e o node:assert: os testes da CC-BE006. O lugar de quem
+     chamou sai do rastro, que é como o Node acha a linha de um teste e o
+     código de um assert.ok que falhou. */
+  const lugarDeQuemChamou = (pilha: string | undefined) => lugaresNoPrograma(pilha, pasta, linhasAMais)[0] ?? null;
+  const nodeTest = criarNodeTest({ lugar: lugarDeQuemChamou, depois: fn => { agendar(fn, 0, [], false); } });
+  const assert = criarAssert(pilha => {
+    const l = lugarDeQuemChamou(pilha);
+    const texto = l ? pasta[l.arquivo]?.split('\n')[l.linha - 1] : undefined;
+    if (!l || texto === undefined) return null;
+    let i = Math.min(l.coluna - 1, texto.length - 1);
+    while (i > 0 && /[\w$.]/.test(texto[i - 1])) i--;
+    let j = texto.indexOf('(', i);
+    if (j < 0) return null;
+    let fundo = 0;
+    for (; j < texto.length; j++) {
+      if (texto[j] === '(') fundo++;
+      else if (texto[j] === ')' && --fundo === 0) return texto.slice(i, j + 1);
+    }
+    return null;
+  });
+  const buscar = criarFetch({ agendar: (fn, ms) => { agendar(fn, ms, [], false); }, amb, modo: opcoes.rede ?? 'normal' });
   const sqlite = opcoes.sqlite ? criarSqlite(opcoes.sqlite, bancos) : null;
   let avisouSqlite = false;
   const EMBUTIDOS: Record<string, unknown> = {
-    fs, 'fs/promises': fsPromessas, path: caminho, http,
+    fs, 'fs/promises': fsPromessas, path: caminho, http, assert, 'assert/strict': assert,
     events: Object.assign(Emissor, { EventEmitter: Emissor }),
   };
   const SO_COM_PREFIXO: Record<string, () => unknown> = {
+    test: () => nodeTest.modulo,
     sqlite: () => {
       if (!sqlite) throw new Error('[simulador] o node:sqlite não está ligado neste laboratório.');
       if (!avisouSqlite) {
@@ -468,7 +534,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     const e0 = embutido(nome);
     if (e0.achou) return e0.valor;
     if (nome.startsWith('./') || nome.startsWith('../') || nome.startsWith('/')) {
-      const base = nomeNaPasta(nome);
+      const base = relativoA(deQuem, nome);
       const candidatos = [base, `${base}.js`, `${base}.json`, `${base}.cjs`];
       const achado = candidatos.find(c => c in pasta);
       if (achado) {
@@ -511,7 +577,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
       throw new ErroComLugar(e, nome, 'cjs');
     }
     fn.call(modulo.exports, modulo.exports, requerer(nome), modulo, `${RAIZ}/${nome}`, RAIZ,
-      consoleDoNode, processo, ...agendamentos, BufferSimulado, DataDoPrograma);
+      consoleDoNode, processo, ...agendamentos, BufferSimulado, DataDoPrograma, buscar);
     modulo.loaded = true;
     return modulo.exports;
   };
@@ -532,7 +598,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
     const e0 = embutido(pedido);
     if (e0.achou) return espacoDeCjs(e0.valor);
     const relativo = pedido.startsWith('./') || pedido.startsWith('../') || pedido.startsWith('/');
-    const nome = nomeNaPasta(pedido);
+    const nome = relativo ? relativoA(deQuem, pedido) : nomeNaPasta(pedido);
     if (!relativo || !(nome in pasta)) {
       /* O `import` não completa a extensão — o `require` completava —, e é o
          engano de quem vem dele. O Node sugere o nome certo, e aqui também. */
@@ -584,7 +650,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
       const meta = { url: `file://${RAIZ}/${nome}`, filename: `${RAIZ}/${nome}`, dirname: RAIZ };
       await fn(espacos, exportado, definir, reexportar, meta,
         (p: unknown) => importar(String(p), nome),
-        consoleDoNode, processo, ...agendamentos, BufferSimulado, DataDoPrograma);
+        consoleDoNode, processo, ...agendamentos, BufferSimulado, DataDoPrograma, buscar);
       return exportado;
     })();
     cacheEsm.set(nome, promessa);
@@ -655,6 +721,7 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
   let parado = false;
   return {
     resultado: () => ({ saida, erro, semFim, pasta, bancos, portas: [...portas.keys()], rotas: apps.flatMap(rotasDoApp) }),
+    testes: () => ({ arvore: nodeTest.resultado(), terminou: nodeTest.terminou() }),
     vivo: () => !encerrado && !parado && portas.size > 0,
     parar: () => {
       if (parado) return;
@@ -709,6 +776,22 @@ export function pilhaDoPrograma(e: unknown, pasta: Pasta, linhasAMais: Record<st
     linhas.push(`    at ${RAIZ}/${arquivo}:${linha}:${m[3]}`);
   }
   return [cabeca, ...linhas].join('\n');
+}
+
+/** Os lugares do programa num rastro, do mais de dentro para o mais de fora — os de dentro do simulado ficam de fora. */
+export function lugaresNoPrograma(pilha: string | undefined, pasta: Pasta, linhasAMais: Record<string, number> = {}): { arquivo: string; linha: number; coluna: number }[] {
+  if (DESLOCAMENTO === null || !pilha) return [];
+  const nomes = Object.keys(pasta).filter(n => /\.(c?m?js)$/.test(n)).map(n => n.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+  if (nomes.length === 0) return [];
+  const re = new RegExp(`(${nomes.join('|')}):(\\d+):(\\d+)`);
+  const r: { arquivo: string; linha: number; coluna: number }[] = [];
+  for (const l of pilha.split('\n')) {
+    const m = re.exec(l);
+    if (!m) continue;
+    const arquivo = m[1].replace(/\\/g, '');
+    r.push({ arquivo, linha: Number(m[2]) - DESLOCAMENTO - (linhasAMais[arquivo] ?? 0), coluna: Number(m[3]) });
+  }
+  return r;
 }
 
 /**

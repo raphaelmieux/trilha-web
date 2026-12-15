@@ -1,4 +1,5 @@
 import type { InfoDeTipo, MetodoInfo } from './csharpAnalisador';
+import type { ModoDaRede } from './redeExterna';
 import { type Tipo, DYN, nom, semAnul, descrever } from './csharpTipos';
 import { Executor, Falha, ExcecaoCs, SemFim, Ouvindo, Objeto, Funcao, Tarefa, Colecao, EnumValor, type Valor } from './csharpExecucao';
 import type { Nativo } from './csharpNativos';
@@ -71,6 +72,14 @@ export interface OpcoesDoAspNet {
   /** O SQLite do EF Core, e os arquivos de banco da pasta: o que o programa grava fica aqui. */
   sqlite?: MotorSqlJs;
   bancos?: Bancos;
+  /** Os arquivos que o programa lê e escreve pelo `System.IO` — o log. */
+  disco?: Record<string, string>;
+  /** As variáveis de ambiente do processo: o `IConfiguration` as lê por cima de tudo. */
+  env?: Record<string, string>;
+  /** O que o `dotnet user-secrets set` guardou, fora do projeto: vale no `Development`. */
+  segredos?: Record<string, string>;
+  /** Como a internet está para o `HttpClient`. */
+  rede?: ModoDaRede;
 }
 
 export interface EstadoDoAspNet {
@@ -86,6 +95,8 @@ export interface EstadoDoAspNet {
   rotas: RotaRegistrada[];
   vivo: boolean;
   bancos: Bancos;
+  /** O disco depois do que o programa escreveu. */
+  disco: Record<string, string>;
 }
 
 export interface ProcessoAspNet {
@@ -101,6 +112,17 @@ export interface ProcessoAspNet {
    ──────────────────────────────────────────────────────────────────────── */
 
 type Vida = 'Singleton' | 'Scoped' | 'Transient';
+
+/** A resposta enquanto passa pelos middlewares. */
+interface EstadoDaResposta {
+  status: number;
+  tipo: string | null;
+  corpo: string;
+  /** Um middleware escreveu no corpo: a resposta é a dele. */
+  escrita: boolean;
+  /** O que a rota respondeu, quando ela chegou a responder. */
+  pronta: RespostaHttp | null;
+}
 
 interface Descritor {
   servico: string;
@@ -229,17 +251,30 @@ class Servidor {
   erroDasRotas: string | null = null;
   rotasMontadas = false;
   limite: number;
+  /** Os middlewares do app.Use, na ordem em que foram escritos. */
+  middlewares: Funcao[] = [];
+  dentroDoMeio = false;
+  /** O texto que o ASP.NET escreve para cada exceção que ele mesmo lança no pedido. */
+  textoDoErro = new WeakMap<Objeto, { status: number; texto: string }>();
+  /** O ConfigureHttpJsonOptions com NumberHandling.Strict: "10" não vira 10. */
+  numeroEstrito = false;
 
   constructor(public leitura: Leitura, public fontes: PastaCs, opcoes: OpcoesDoAspNet) {
     this.ambiente = opcoes.ambiente ?? 'Development';
     this.url = opcoes.url ?? 'http://localhost:5000';
     this.pasta = opcoes.pasta ?? '/home/desbravador/Clube';
     this.config = lerConfiguracao(fontes, this.ambiente);
+    /* A ordem do ASP.NET: o appsettings, os segredos do usuário no
+       Development, e as variáveis de ambiente por cima de tudo — o __ do nome
+       vira os dois-pontos da seção. */
+    if (this.ambiente === 'Development') for (const [k, v] of Object.entries(opcoes.segredos ?? {})) this.config.set(k.toLowerCase(), v);
+    for (const [k, v] of Object.entries(opcoes.env ?? {})) this.config.set(k.replace(/__/g, ':').toLowerCase(), v);
     this.limite = opcoes.passos ?? 2_000_000;
     this.bancos = opcoes.bancos ?? {};
     const nativos: Record<string, Nativo> = {};
     this.ex = new Executor(leitura.analise!, leitura.arquivos, {
       entrada: opcoes.entrada, agora: opcoes.agora, pasta: this.pasta, passos: this.limite, nativos,
+      disco: opcoes.disco, env: opcoes.env, rede: opcoes.rede,
     });
     this.ef = new EfCore({
       ex: this.ex, bancos: this.bancos, sqlite: opcoes.sqlite,
@@ -443,6 +478,11 @@ class Servidor {
 
   nativos(): Record<string, Nativo> {
     const pecaDe = (v: Valor) => (v instanceof Objeto ? this.pecas.get(v) : undefined);
+    const enumDe = (nome: string, n: number): EnumValor => {
+      const info = this.ex.analise.tipos.get(nome)!;
+      const i = info.valores.findIndex((v, k) => this.ex.valorDoEnum(info, v, k) === n);
+      return new EnumValor(info, i >= 0 ? info.valores[i] : String(n), n);
+    };
     const resultado = (r: Partial<Resultado> & { status: number }): Objeto => this.peca('resultado', 'IResult', { resultado: { temValor: false, ...r } });
     const comValor = (status: number) => (_ex: Executor, _e: Valor, a: Valor[]) => resultado({ status, valor: a[0], temValor: a[0] !== null && a[0] !== undefined });
     const mapear = (metodo: string): Nativo => (_ex, _e, a) => {
@@ -566,6 +606,64 @@ class Servidor {
       'HostEnvironmentEnvExtensions.IsEnvironment': (_ex, _e, a) => String(a[1]).toLowerCase() === this.ambiente.toLowerCase(),
       'ConfigurationManager.this.get': (_ex, _e, a) => this.config.get(String(a[0]).toLowerCase()) ?? null,
       'ConfigurationExtensions.GetConnectionString': (_ex, _e, a) => this.config.get(`connectionstrings:${String(a[1]).toLowerCase()}`) ?? null,
+      'UseExtensions.Use': (_ex, _e, a) => { this.middlewares.push(a[1] as Funcao); return a[0]; },
+      'HttpJsonServiceExtensions.ConfigureHttpJsonOptions': (_ex, _e, a) => {
+        (a[1] as Funcao).chamar([this.peca('opcoesDoJson', 'JsonOptions')]);
+        return a[0];
+      },
+      'JsonOptions.SerializerOptions.get': () => this.peca('serializador', 'JsonSerializerOptions'),
+      'JsonSerializerOptions.NumberHandling.get': (_ex, este) => (pecaDe(este)?.k === 'serializador'
+        ? enumDe('JsonNumberHandling', this.numeroEstrito ? 0 : 1)
+        : (este as Objeto).campos.get('NumberHandling') ?? enumDe('JsonNumberHandling', 0)),
+      'JsonSerializerOptions.NumberHandling.set': (_ex, este, a) => {
+        const v = a[0] as EnumValor;
+        if (pecaDe(este)?.k === 'serializador') this.numeroEstrito = (v.num & 1) === 0;
+        else (este as Objeto).campos.set('NumberHandling', v);
+        return undefined;
+      },
+      'JsonSerializerOptions.PropertyNameCaseInsensitive.get': (_ex, este) => (este as Objeto).campos.get('PropertyNameCaseInsensitive') ?? false,
+      'JsonSerializerOptions.PropertyNameCaseInsensitive.set': (_ex, este, a) => { (este as Objeto).campos.set('PropertyNameCaseInsensitive', a[0]); return undefined; },
+      'HttpContext.Request.get': (_ex, este) => this.peca('pedido', 'HttpRequest', { ...pecaDe(este) }),
+      'HttpContext.Response.get': (_ex, este) => this.peca('resposta', 'HttpResponse', { ...pecaDe(este) }),
+      'HttpRequest.Method.get': (_ex, este) => (pecaDe(este)?.pedido as PedidoHttp).metodo.toUpperCase(),
+      'HttpRequest.Path.get': (_ex, este) => this.peca('caminho', 'PathString', { valor: (pecaDe(este)?.pedido as PedidoHttp).caminho.split('?')[0] }),
+      'HttpRequest.QueryString.get': (_ex, este) => {
+        const busca = (pecaDe(este)?.pedido as PedidoHttp).caminho.split('?')[1];
+        return this.peca('busca', 'QueryString', { valor: busca === undefined ? null : `?${busca}` });
+      },
+      'PathString.Value.get': (_ex, este) => pecaDe(este)?.valor as string,
+      'PathString.ToString': (_ex, este) => pecaDe(este)?.valor as string,
+      'QueryString.Value.get': (_ex, este) => (pecaDe(este)?.valor as string | null) ?? null,
+      'QueryString.HasValue.get': (_ex, este) => !!pecaDe(este)?.valor,
+      'QueryString.ToString': (_ex, este) => (pecaDe(este)?.valor as string | null) ?? '',
+      'HttpResponse.StatusCode.get': (_ex, este) => (pecaDe(este)?.estado as EstadoDaResposta).status,
+      'HttpResponse.StatusCode.set': (_ex, este, a) => {
+        const e = pecaDe(este)?.estado as EstadoDaResposta;
+        if (e.escrita || (e.pronta && e.pronta.corpo !== '')) this.lancarInvalida('StatusCode cannot be set because the response has already started.');
+        e.status = a[0] as number;
+        return undefined;
+      },
+      'HttpResponse.ContentType.get': (_ex, este) => (pecaDe(este)?.estado as EstadoDaResposta).tipo,
+      'HttpResponse.ContentType.set': (_ex, este, a) => { (pecaDe(este)?.estado as EstadoDaResposta).tipo = a[0] as string | null; return undefined; },
+      'HttpResponse.HasStarted.get': (_ex, este) => {
+        const e = pecaDe(este)?.estado as EstadoDaResposta;
+        return e.escrita || (!!e.pronta && e.pronta.corpo !== '');
+      },
+      'HttpResponseWritingExtensions.WriteAsync': (_ex, _e, a) => {
+        const e = pecaDe(a[0])?.estado as EstadoDaResposta;
+        e.escrita = true;
+        e.corpo += String(a[1] ?? '');
+        e.tipo ??= null;
+        return new Tarefa(undefined);
+      },
+      'HttpResponseJsonExtensions.WriteAsJsonAsync': (_ex, _e, a) => {
+        const e = pecaDe(a[0])?.estado as EstadoDaResposta;
+        e.escrita = true;
+        e.tipo = 'application/json; charset=utf-8';
+        e.corpo += paraJson(this.ex, a[1], DYN);
+        return new Tarefa(undefined);
+      },
+      'BadHttpRequestException.StatusCode.get': (_ex, este) => (este as Objeto).campos.get('StatusCode') ?? 400,
       'LoggerExtensions.LogInformation': (_ex, _e, a) => { this.logar('info', a); return undefined; },
       'LoggerExtensions.LogWarning': (_ex, _e, a) => { this.logar('warn', a); return undefined; },
       'LoggerExtensions.LogError': (_ex, _e, a) => { this.logar('fail', a); return undefined; },
@@ -586,6 +684,10 @@ class Servidor {
     if (!this.ouvindo) return { falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${p.porta}` };
     const porta = Number(new URL(this.url).port || 80);
     if (p.porta !== porta) return { falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${p.porta}` };
+    /* O Kestrel lê o cabeçalho como ASCII e recusa o pedido inteiro que traz
+       outra coisa, antes de qualquer rota: "Falcão" num cabeçalho é 400, sem
+       corpo e sem linha no log, que ele só escreve no nível Debug. */
+    if (p.cabecalhos.some(([k, v]) => [...k + v].some(c => c.charCodeAt(0) > 0x7f))) return this.resposta(400, [], '');
     this.ex.passos = 0;
     try {
       return this.responder(p);
@@ -625,9 +727,103 @@ class Servidor {
     return this.resposta(status, [['Content-Type', 'text/plain; charset=utf-8']], `${texto}\n\nHEADERS\n=======\n${cab.join('\n')}\n`);
   }
 
+  /**
+   * O erro que o próprio ASP.NET acha no pedido. Sem middleware, vira a
+   * página de exceção na hora; com middleware, vira a exceção do .NET, que
+   * sobe pela fila e pode ser apanhada — é assim que o corpo quebrado vira a
+   * BadHttpRequestException do catch de quem escreveu o middleware.
+   */
+  falha(status: number, texto: string, p: PedidoHttp): RespostaHttp {
+    if (!this.dentroDoMeio) return this.paginaDeErro(status, texto, p);
+    const m = /^([\w.`]+): ([^\n]*)/.exec(texto);
+    const curto = m ? m[1].split('.').pop()! : '';
+    const obj = this.ex.criarExcecao(curto && this.ex.analise.tipos.get(curto)?.biblioteca ? curto : 'InvalidOperationException', m ? m[2] : texto);
+    if (curto === 'BadHttpRequestException') obj.campos.set('StatusCode', status);
+    this.textoDoErro.set(obj, { status, texto });
+    throw this.ex.excecao(obj);
+  }
+
+  /** A página de uma exceção que chegou até o fim da fila sem ninguém apanhar. */
+  paginaDaExcecao(obj: Objeto, p: PedidoHttp): RespostaHttp {
+    const proprio = this.textoDoErro.get(obj);
+    if (proprio) return this.paginaDeErro(proprio.status, proprio.texto, p);
+    const texto = `${this.ex.excecaoComoTexto(obj)}\n   at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)`;
+    return this.paginaDeErro(500, texto, p);
+  }
+
+  /**
+   * O pedido passando pelos middlewares do app.Use, na ordem em que foram
+   * escritos, até a rota. Cada um recebe o contexto e o próximo; o que ele
+   * faz depois do await proximo() vê o código que a rota deixou.
+   */
+  responderComMeio(p: PedidoHttp): RespostaHttp {
+    const estado: EstadoDaResposta = { status: 200, tipo: null, corpo: '', escrita: false, pronta: null };
+    const contexto = this.peca('contexto', 'HttpContext', { estado, pedido: p });
+    const ate = (i: number): Tarefa => {
+      if (i >= this.middlewares.length) {
+        this.dentroDoMeio = true;
+        try {
+          const r = this.responder(p);
+          estado.pronta = r;
+          estado.status = r.status;
+          return new Tarefa(undefined);
+        } catch (e) {
+          if (e instanceof ExcecaoCs) return new Tarefa(undefined, e);
+          throw e;
+        } finally {
+          this.dentroDoMeio = false;
+        }
+      }
+      let veio: ExcecaoCs | null = null;
+      const proximo = new Funcao(() => { const t = ate(i + 1); veio = t.erro; return t; }, nom('Func', [nom('Task')]));
+      let t: Tarefa;
+      try {
+        const v = this.middlewares[i].chamar([contexto, proximo]);
+        t = v instanceof Tarefa ? v : new Tarefa(undefined);
+      } catch (e) {
+        if (e instanceof ExcecaoCs) t = new Tarefa(undefined, e);
+        else throw e;
+      }
+      /* A exceção que atravessou o await proximo() ganha o quadro do middleware,
+         como a pilha de um método assíncrono do .NET ganha o de quem esperou. */
+      if (t.erro && veio && t.erro.obj === (veio as ExcecaoCs).obj) this.quadroDoMeio(i, t.erro.obj);
+      return t;
+    };
+    const t = ate(0);
+    if (t.erro) {
+      if (estado.escrita) return this.resposta(estado.status, estado.tipo ? [['Content-Type', estado.tipo]] : [], estado.corpo);
+      return this.paginaDaExcecao(t.erro.obj, p);
+    }
+    if (estado.escrita) return this.resposta(estado.status, estado.tipo ? [['Content-Type', estado.tipo]] : [], estado.corpo);
+    if (estado.pronta) {
+      if (estado.pronta.status === estado.status) return estado.pronta;
+      return { ...estado.pronta, status: estado.status, mensagem: REASON[estado.status] ?? '' };
+    }
+    return this.resposta(estado.status, estado.tipo ? [['Content-Type', estado.tipo]] : [], '');
+  }
+
+  /** O quadro do middleware na pilha: a linha do proximo() que ele esperou. */
+  quadroDoMeio(i: number, obj: Objeto): void {
+    const lam = this.middlewares[i].lambda;
+    if (!lam || !obj.pilha) return;
+    const nome = lam.params[1]?.nome ?? 'next';
+    /* O app.Use mora no arquivo das instruções de topo, que é o que tem o app. */
+    const principal = [...this.ex.arquivos.values()].find(a => a.topo.length);
+    for (const a of principal ? [principal] : []) {
+      const arquivo = a.nome;
+      const trecho = a.fonte.slice(lam.ini, lam.corpo.fim);
+      const m = new RegExp(`\\b${nome}\\s*\\(`).exec(trecho);
+      if (!m) continue;
+      const linha = a.fonte.slice(0, lam.ini + m.index).split('\n').length;
+      obj.pilha.push(`   at Program.<>c.<<<Main>$>b__0_${i}>d.MoveNext() in ${this.pasta}/${arquivo}:line ${linha}`);
+      return;
+    }
+  }
+
   responder(p: PedidoHttp): RespostaHttp {
+    if (this.middlewares.length && !this.dentroDoMeio) return this.responderComMeio(p);
     const [caminhoCru, busca = ''] = p.caminho.split('?');
-    if (this.erroDasRotas) return this.paginaDeErro(500, this.erroDasRotas, p);
+    if (this.erroDasRotas) return this.falha(500, this.erroDasRotas, p);
     const casadas = this.rotas.map(r => ({ r, v: casar(r.molde, caminhoCru) })).filter(x => x.v) as { r: Rota; v: Record<string, string> }[];
     if (!casadas.length) return this.resposta(404, [], '');
     const doMetodo = casadas.filter(x => x.r.metodo === p.metodo.toUpperCase());
@@ -639,7 +835,7 @@ class Servidor {
     if (doMetodo.length > 1 && compararEspecificidade(doMetodo[0].r.molde, doMetodo[1].r.molde) === 0) {
       const empate = doMetodo.filter(x => compararEspecificidade(x.r.molde, doMetodo[0].r.molde) === 0);
       const texto = `Microsoft.AspNetCore.Routing.Matching.AmbiguousMatchException: The request matched multiple endpoints. Matches: \n\n${empate.map(x => `HTTP: ${x.r.metodo} ${x.r.molde.texto}`).join('\n')}`;
-      return this.paginaDeErro(500, texto, p);
+      return this.falha(500, texto, p);
     }
     const { r, v } = doMetodo[0];
     /* O ASP.NET monta todas as rotas no primeiro pedido, e o erro de uma vale para todas. */
@@ -649,7 +845,7 @@ class Servidor {
         const erro = this.conferirParametros(x);
         if (erro) { this.erroDasRotas = erro; break; }
       }
-      if (this.erroDasRotas) return this.paginaDeErro(500, this.erroDasRotas, p);
+      if (this.erroDasRotas) return this.falha(500, this.erroDasRotas, p);
     }
     const escopo: Escopo = { instancias: new Map(), descartaveis: [], raiz: false };
     try {
@@ -660,7 +856,7 @@ class Servidor {
   }
 
   /** Os parâmetros da lambda, com o tipo de cada um. */
-  parametros(r: Rota): { nome: string; tipo: Tipo; opcional: boolean; atributos: string[] }[] {
+  parametros(r: Rota): { nome: string; tipo: Tipo; opcional: boolean; atributos: string[]; cabecalho: string }[] {
     const lam = r.f.lambda;
     const t = semAnul(r.f.tipo);
     const tipos = t.k === 'nom' ? (t.nome === 'Action' ? t.args : t.args.slice(0, -1)) : [];
@@ -668,11 +864,21 @@ class Servidor {
     return lam.params.map((p, i) => ({
       nome: p.nome, tipo: tipos[i] ?? DYN, opcional: !!p.padrao || (tipos[i]?.k === 'anul'),
       atributos: p.atributos.map(a => a.nome.replace(/Attribute$/, '')),
+      /* O nome do cabeçalho do [FromHeader(Name = "...")], ou o do parâmetro. */
+      cabecalho: (() => {
+        const at = p.atributos.find(a => a.nome.replace(/Attribute$/, '') === 'FromHeader');
+        for (const arg of at?.args ?? []) {
+          const e = arg.e;
+          if (e.k === 'atrib' && e.alvo.k === 'nome' && e.alvo.nome === 'Name' && e.e.k === 'texto') return e.e.v;
+        }
+        return p.nome;
+      })(),
     }));
   }
 
-  origem(r: Rota, p: { nome: string; tipo: Tipo; atributos: string[] }): 'rota' | 'busca' | 'servico' | 'corpo' {
+  origem(r: Rota, p: { nome: string; tipo: Tipo; atributos: string[] }): 'rota' | 'busca' | 'servico' | 'corpo' | 'cabecalho' {
     if (p.atributos.includes('FromServices')) return 'servico';
+    if (p.atributos.includes('FromHeader')) return 'cabecalho';
     if (p.atributos.includes('FromBody')) return 'corpo';
     if (p.atributos.includes('FromQuery')) return 'busca';
     if (p.atributos.includes('FromRoute')) return 'rota';
@@ -699,7 +905,7 @@ class Servidor {
     }
     const corpo = ps.filter(p => this.origem(r, p) === 'corpo');
     if (corpo.length && SEM_CORPO.has(r.metodo) && !corpo.some(p => p.atributos.includes('FromBody'))) {
-      const linhas = ps.map(p => `${p.nome.padEnd(20)}| ${({ rota: 'Route (Inferred)', busca: 'Query String (Inferred)', servico: 'Services (Inferred)', corpo: 'Body (Inferred)' } as const)[this.origem(r, p)]}`);
+      const linhas = ps.map(p => `${p.nome.padEnd(20)}| ${({ rota: 'Route (Inferred)', busca: 'Query String (Inferred)', servico: 'Services (Inferred)', corpo: 'Body (Inferred)', cabecalho: 'Header (Attribute)' } as const)[this.origem(r, p)]}`);
       return 'System.InvalidOperationException: Body was inferred but the method does not allow inferred body parameters.\n'
         + `Below is the list of parameters that we found: \n\n${'Parameter'.padEnd(20)}| ${'Source'.padEnd(30)}\n${'-'.repeat(81)}\n${linhas.join('\n')}\n\n\n`
         + 'Did you mean to register the "Body (Inferred)" parameter(s) as a Service or apply the [FromServices] or [FromBody] attribute?\n\n';
@@ -763,11 +969,23 @@ class Servidor {
   chamar(r: Rota, valoresDaRota: Record<string, string>, busca: URLSearchParams, p: PedidoHttp, escopo: Escopo): RespostaHttp {
     const ps = this.parametros(r);
     const args: Valor[] = [];
-    const erro400 = (texto: string) => this.paginaDeErro(400, `Microsoft.AspNetCore.Http.BadHttpRequestException: ${texto}`, p);
+    const erro400 = (texto: string) => this.falha(400, `Microsoft.AspNetCore.Http.BadHttpRequestException: ${texto}`, p);
     for (const prm of ps) {
       const origem = this.origem(r, prm);
       if (origem === 'servico') {
         args.push(this.resolver(prm.tipo, escopo, true));
+        continue;
+      }
+      if (origem === 'cabecalho') {
+        const nome = prm.cabecalho.toLowerCase();
+        const valores = p.cabecalhos.filter(([k]) => k.toLowerCase() === nome).map(([, v]) => v);
+        if (valores.length === 0) {
+          if (prm.opcional) { args.push(null); continue; }
+          return erro400(`Required parameter "${this.descricaoDoParametro(prm)}" was not provided from header.`);
+        }
+        const c = this.converterTexto(valores.join(','), prm.tipo);
+        if (!c.ok) return erro400(`Failed to bind parameter "${this.descricaoDoParametro(prm)}" from "${valores.join(',')}".`);
+        args.push(c.v);
         continue;
       }
       if (origem === 'rota' || origem === 'busca') {
@@ -805,17 +1023,17 @@ class Servidor {
         return this.resposta(415, [], '');
       }
       try {
-        args.push(deJson(this.ex, p.corpo, prm.tipo));
+        args.push(deJson(this.ex, p.corpo, prm.tipo, { estrito: this.numeroEstrito }));
       } catch (e) {
         const inicio = `Microsoft.AspNetCore.Http.BadHttpRequestException: Failed to read parameter "${this.descricaoDoParametro(prm)}" from the request body as JSON.`;
         if (e instanceof ErroDoLeitor) {
           const onde = `LineNumber: ${e.linha} | BytePositionInLine: ${e.posicao}.`;
-          return this.paginaDeErro(400, `${inicio}\n ---> System.Text.Json.JsonException: ${e.mensagem} Path: ${e.caminho} | ${onde}\n ---> System.Text.Json.JsonReaderException: ${e.mensagem} ${onde}\n   --- End of inner exception stack trace ---\n   --- End of inner exception stack trace ---`, p);
+          return this.falha(400, `${inicio}\n ---> System.Text.Json.JsonException: ${e.mensagem} Path: ${e.caminho} | ${onde}\n ---> System.Text.Json.JsonReaderException: ${e.mensagem} ${onde}\n   --- End of inner exception stack trace ---\n   --- End of inner exception stack trace ---`, p);
         }
         if (e instanceof ErroDeConversao) {
           const onde = `Path: ${e.caminho} | LineNumber: ${e.linha} | BytePositionInLine: ${e.posicao}.`;
           const dentro = e.interno ? `\n ---> ${e.interno.tipo}: ${e.interno.mensagem}\n   --- End of inner exception stack trace ---` : '';
-          return this.paginaDeErro(400, `${inicio}\n ---> System.Text.Json.JsonException: ${e.mensagem} ${onde}${dentro}\n   --- End of inner exception stack trace ---`, p);
+          return this.falha(400, `${inicio}\n ---> System.Text.Json.JsonException: ${e.mensagem} ${onde}${dentro}\n   --- End of inner exception stack trace ---`, p);
         }
         throw e;
       }
@@ -834,8 +1052,9 @@ class Servidor {
       }
     } catch (e) {
       if (e instanceof ExcecaoCs) {
-        const texto = `${this.ex.excecaoComoTexto(e.obj)}\n   at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)`;
-        return this.paginaDeErro(500, texto, p);
+        /* Com middleware, a exceção sobe por ele: quem chamou o proximo() pode apanhá-la. */
+        if (this.dentroDoMeio) throw e;
+        return this.paginaDaExcecao(e.obj, p);
       }
       throw e;
     } finally {
@@ -863,7 +1082,7 @@ class Servidor {
     if (typeof v === 'string' || (s.k === 'nom' && s.nome === 'string')) {
       if (v === null || v === undefined) {
         const texto = "System.ArgumentNullException: Value cannot be null. (Parameter 'text')\n   at Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddlewareImpl.Invoke(HttpContext context)";
-        return this.paginaDeErro(500, texto, p);
+        return this.falha(500, texto, p);
       }
       return this.resposta(200, [['Content-Type', 'text/plain; charset=utf-8']], v as string);
     }
@@ -878,7 +1097,7 @@ class Servidor {
     } catch (e) {
       if (e instanceof CicloNoJson) {
         const texto = 'System.Text.Json.JsonException: A possible object cycle was detected. This can either be due to a cycle or if the object depth is larger than the maximum allowed depth of 64. Consider using ReferenceHandler.Preserve on JsonSerializerOptions to support cycles.';
-        return this.paginaDeErro(500, texto, p);
+        return this.falha(500, texto, p);
       }
       throw e;
     }
@@ -921,7 +1140,7 @@ export function iniciarAspNet(pasta: PastaCs, opcoes: OpcoesDoAspNet = {}): Proc
   const avisos = ordenarProblemas(leitura.avisos).map(p => problemaNoTerminal(p, pasta, 'warning'));
   if (leitura.problemas.length || !leitura.analise) {
     const erro = ordenarProblemas(leitura.problemas).map(p => problemaNoTerminal(p, pasta)).join('\n');
-    const estado: EstadoDoAspNet = { saida: '', erro, semFim: false, avisos, compilou: false, portas: [], rotas: [], vivo: false, bancos: opcoes.bancos ?? {} };
+    const estado: EstadoDoAspNet = { saida: '', erro, semFim: false, avisos, compilou: false, portas: [], rotas: [], vivo: false, bancos: opcoes.bancos ?? {}, disco: { ...(opcoes.disco ?? {}) } };
     return { estado: () => estado, pedir: p => ({ falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${p.porta}` }), parar: () => undefined, leitura };
   }
   const s = new Servidor(leitura, pasta, opcoes);
@@ -938,6 +1157,7 @@ export function iniciarAspNet(pasta: PastaCs, opcoes: OpcoesDoAspNet = {}): Proc
       rotas: s.rotas.map(r => ({ metodo: r.metodo, caminho: r.molde.texto })),
       vivo: s.ouvindo,
       bancos: s.bancos,
+      disco: Object.fromEntries(s.ex.disco),
     }),
     pedir: p => s.pedir(p),
     parar: () => s.parar(),

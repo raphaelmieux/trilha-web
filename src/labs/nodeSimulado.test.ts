@@ -70,6 +70,18 @@ const CASOS: [string, Pasta][] = [
   }],
   ['erro dentro de função chamada por outra', { 'programa.js': 'function a() { b(); }\nfunction b() { null.x; }\na();\n' }],
   ['process.exit no meio', { 'programa.js': "console.log('um');\nprocess.exit(0);\nconsole.log('dois');\n" }],
+  /* O fetch: o servidor que o próprio programa subiu responde, e o nome que
+     não existe rejeita com a causa no cause. É o par que a CC-BE006 usa —
+     o teste que conversa com a API, e a API que trata o serviço caído. */
+  ['fetch no servidor da própria máquina', {
+    'programa.js': "const http = require('http');\nconst s = http.createServer((req, res) => {\n  res.writeHead(req.url === '/x' ? 200 : 404, { 'content-type': 'application/json' });\n  res.end(JSON.stringify({ caminho: req.url, metodo: req.method }));\n});\ns.listen(3456, async () => {\n  const r = await fetch('http://localhost:3456/x', { method: 'POST', body: 'oi' });\n  console.log(r.ok, r.status, r.statusText, r.headers.get('content-type'), await r.json());\n  const n = await fetch('http://localhost:3456/nada');\n  console.log(n.ok, n.status, await n.text());\n  s.close();\n});\n",
+  }],
+  ['fetch num nome que não existe', {
+    'programa.js': "async function main() {\n  try {\n    await fetch('http://nao-existe.invalid/feriados');\n  } catch (e) {\n    console.log(e.name, e.message, e.cause.code, e.cause.message);\n  }\n  try { await fetch('feriados'); } catch (e) { console.log(e.name, e.message, e.cause.code); }\n  try { await fetch('http://localhost:3999/'); } catch (e) { console.log(e.message, e.cause.code); }\n}\nmain();\n",
+  }],
+  ['json de um corpo que não é JSON', {
+    'programa.js': "const http = require('http');\nconst s = http.createServer((req, res) => { res.writeHead(503); res.end('<html>503</html>'); });\ns.listen(3457, async () => {\n  const r = await fetch('http://127.0.0.1:3457/');\n  console.log(r.ok, r.status);\n  try { await r.json(); } catch (e) { console.log(e.name, e.message); }\n  s.close();\n});\n",
+  }],
 ];
 
 describe('o Node simulado escreve o que o Node de verdade escreve', () => {

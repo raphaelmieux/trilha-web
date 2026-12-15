@@ -1,7 +1,7 @@
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import type { OuvirRejeicoes, Pasta } from './nodeSimulado';
 
 /**
@@ -31,7 +31,9 @@ export function rodarNoNode(pasta: Pasta, principal: string): { saida: string; e
       erro = recortarErro(x.stderr ?? '', dir);
     }
     const depois: Pasta = {};
-    for (const nome of readdirSync(dir)) depois[nome] = readFileSync(join(dir, nome), 'utf8');
+    for (const nome of readdirSync(dir, { recursive: true }) as string[]) {
+      if (statSync(join(dir, nome)).isFile()) depois[nome] = readFileSync(join(dir, nome), 'utf8');
+    }
     return { saida, erro, pasta: depois };
   } finally {
     rmSync(dir, { recursive: true, force: true });
@@ -56,3 +58,31 @@ export const ouvirNoTeste: OuvirRejeicoes = aoRejeitar => {
   process.on('unhandledRejection', h);
   return () => { process.off('unhandledRejection', h); };
 };
+
+/**
+ * O `node --test` de verdade, com o repórter que o terminal usaria. Os
+ * arquivos podem estar em subpastas (`test/api.test.js`), e a pasta volta
+ * sem o que o Node criou fora dela.
+ */
+export function rodarTestesNoNode(pasta: Pasta): { saida: string; codigo: number } {
+  const dir = mkdtempSync(join(tmpdir(), 'node-test-de-verdade-'));
+  try {
+    for (const [nome, conteudo] of Object.entries(pasta)) {
+      const alvo = join(dir, nome);
+      mkdirSync(dirname(alvo), { recursive: true });
+      writeFileSync(alvo, conteudo);
+    }
+    try {
+      const saida = execFileSync(process.execPath, ['--test', '--test-reporter=spec'], {
+        cwd: dir, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], timeout: 30000,
+        env: { PATH: process.env.PATH ?? '', LANG: 'pt_BR.UTF-8', NO_COLOR: '1' },
+      });
+      return { saida: saida.split(dir).join('/projeto'), codigo: 0 };
+    } catch (e) {
+      const x = e as { stdout?: string; stderr?: string; status?: number };
+      return { saida: `${x.stderr ?? ''}${x.stdout ?? ''}`.split(dir).join('/projeto'), codigo: x.status ?? 1 };
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+}

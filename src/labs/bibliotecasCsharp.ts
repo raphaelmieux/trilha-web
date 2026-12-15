@@ -178,6 +178,24 @@ public struct DateTime : IComparable<DateTime>
     public static DateTime Parse(string s);
 }
 
+/* O dia sem hora. A leitura exata é a do .NET: "yyyy-MM-dd" quer quatro,
+   dois e dois algarismos, e o dia precisa existir no calendário. */
+public readonly struct DateOnly : IComparable<DateOnly>
+{
+    public DateOnly(int year, int month, int day);
+    public int Year { get; }
+    public int Month { get; }
+    public int Day { get; }
+    public DayOfWeek DayOfWeek { get; }
+    public DateOnly AddDays(int value);
+    public DateOnly AddMonths(int value);
+    public DateOnly AddYears(int value);
+    public string ToString(string? format);
+    public static bool TryParseExact(string? s, string format, out DateOnly result);
+    public static DateOnly ParseExact(string s, string format);
+    public static DateOnly FromDateTime(DateTime dateTime);
+}
+
 public enum DayOfWeek { Sunday, Monday, Tuesday, Wednesday, Thursday, Friday, Saturday }
 
 public struct TimeSpan
@@ -290,6 +308,17 @@ public interface IServiceProvider
     object? GetService(Type serviceType);
 }
 
+public abstract class Attribute
+{
+}
+
+public static class Environment
+{
+    public static string? GetEnvironmentVariable(string variable);
+    public static string NewLine { get; }
+    public static string CurrentDirectory { get; }
+}
+
 public class Exception
 {
     public Exception();
@@ -398,6 +427,159 @@ public class AggregateException : Exception
 {
     public AggregateException();
     public AggregateException(string? message);
+}
+`,
+
+  'System.IO': `
+namespace System.IO;
+
+public static class File
+{
+    public static string ReadAllText(string path);
+    public static string[] ReadAllLines(string path);
+    public static void WriteAllText(string path, string? contents);
+    public static void AppendAllText(string path, string? contents);
+    public static bool Exists(string? path);
+    public static void Delete(string path);
+}
+
+public sealed class DirectoryInfo
+{
+    public string Name { get; }
+    public string FullName { get; }
+    public bool Exists { get; }
+}
+
+public static class Directory
+{
+    public static DirectoryInfo CreateDirectory(string path);
+    public static bool Exists(string? path);
+}
+
+public static class Path
+{
+    public static string Combine(string path1, string path2);
+    public static string Combine(string path1, string path2, string path3);
+    public static string GetFileName(string? path);
+    public static string? GetDirectoryName(string? path);
+}
+
+public class IOException : SystemException
+{
+    public IOException();
+    public IOException(string? message);
+}
+
+public class FileNotFoundException : IOException
+{
+    public FileNotFoundException();
+    public FileNotFoundException(string? message);
+    public string? FileName { get; }
+}
+
+public class DirectoryNotFoundException : IOException
+{
+    public DirectoryNotFoundException();
+    public DirectoryNotFoundException(string? message);
+}
+`,
+
+  'System.Net': `
+namespace System.Net;
+
+public enum HttpStatusCode
+{
+    OK = 200,
+    Created = 201,
+    NoContent = 204,
+    BadRequest = 400,
+    Unauthorized = 401,
+    Forbidden = 403,
+    NotFound = 404,
+    Conflict = 409,
+    InternalServerError = 500,
+    BadGateway = 502,
+    ServiceUnavailable = 503,
+    GatewayTimeout = 504
+}
+`,
+
+  'System.Net.Http': `
+namespace System.Net.Http;
+
+public class HttpClient : IDisposable
+{
+    public HttpClient();
+    public TimeSpan Timeout { get; set; }
+    public Task<HttpResponseMessage> GetAsync(string? requestUri);
+    public Task<string> GetStringAsync(string? requestUri);
+    public void Dispose();
+}
+
+public abstract class HttpContent : IDisposable
+{
+    public Task<string> ReadAsStringAsync();
+    public void Dispose();
+}
+
+public class HttpResponseMessage : IDisposable
+{
+    public HttpStatusCode StatusCode { get; }
+    public bool IsSuccessStatusCode { get; }
+    public string? ReasonPhrase { get; }
+    public HttpContent Content { get; }
+    public HttpResponseMessage EnsureSuccessStatusCode();
+    public void Dispose();
+}
+
+public class HttpRequestException : Exception
+{
+    public HttpRequestException();
+    public HttpRequestException(string? message);
+    public HttpStatusCode? StatusCode { get; }
+}
+`,
+
+  /* Só o que a web configura: a leitura do número escrito entre aspas. */
+  'System.Text.Json': `
+namespace System.Text.Json;
+
+public sealed class JsonSerializerOptions
+{
+    public System.Text.Json.Serialization.JsonNumberHandling NumberHandling { get; set; }
+    public bool PropertyNameCaseInsensitive { get; set; }
+}
+
+public class JsonException : Exception
+{
+    public JsonException();
+    public JsonException(string? message);
+}
+`,
+
+  'System.Text.Json.Serialization': `
+namespace System.Text.Json.Serialization;
+
+public enum JsonNumberHandling
+{
+    Strict = 0,
+    AllowReadingFromString = 1,
+    WriteAsString = 2,
+    AllowNamedFloatingPointLiterals = 4
+}
+`,
+
+  'System.Net.Http.Json': `
+namespace System.Net.Http.Json;
+
+public static class HttpClientJsonExtensions
+{
+    public static Task<TValue?> GetFromJsonAsync<TValue>(this HttpClient client, string? requestUri);
+}
+
+public static class HttpContentJsonExtensions
+{
+    public static Task<T?> ReadFromJsonAsync<T>(this HttpContent content);
 }
 `,
 

@@ -2,6 +2,8 @@ import type { FalhaDoPedido, Pasta } from './nodeSimulado';
 import type { Bancos } from './sqliteNoNode';
 import type { PedidoHttp, RespostaHttp, RotaRegistrada } from './servidorSimulado';
 import type { MensagemAoServidor } from './servidorWorker';
+import type { ModoDaRede } from './redeExterna';
+import type { ResultadoDosTestesNode } from './rodarTestesNoNode';
 
 /**
  * O lado da página do servidor da CC-BE001: sobe o programa num worker,
@@ -16,6 +18,7 @@ import type { MensagemAoServidor } from './servidorWorker';
  */
 
 export const PRAZO_DO_SERVIDOR_MS = 5000;
+export const PRAZO_DOS_TESTES_MS = 20000;
 
 export interface EstadoDoServidor {
   saida: string;
@@ -34,8 +37,12 @@ const travou = (o_que: string) =>
   + 'confira se algo dentro dele muda a variável que a condição testa.';
 
 /** O servidor como a tela o usa — o worker no navegador, o mesmo processo nas travas. */
+export interface OpcoesDeSubir { modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos; rede?: ModoDaRede }
+
 export interface ServidorDaTela {
-  iniciar(pasta: Pasta, principal: string, opcoes: { modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos }): Promise<EstadoDoServidor>;
+  iniciar(pasta: Pasta, principal: string, opcoes: OpcoesDeSubir): Promise<EstadoDoServidor>;
+  /** O node --test, num processo à parte do servidor de pé. */
+  testar(pasta: Pasta, opcoes: Omit<OpcoesDeSubir, 'rede'>): Promise<ResultadoDosTestesNode>;
   pedir(pedido: PedidoHttp): Promise<{ resposta: RespostaHttp | FalhaDoPedido } & EstadoDoServidor>;
   parar(): Promise<EstadoDoServidor | null>;
   encerrar(): void;
@@ -77,7 +84,7 @@ export class ServidorNoNavegador implements ServidorDaTela {
     });
   }
 
-  iniciar(pasta: Pasta, principal: string, opcoes: { modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos }) {
+  iniciar(pasta: Pasta, principal: string, opcoes: OpcoesDeSubir) {
     this.encerrar();
     this.worker = new Worker(new URL('./servidorWorker.ts', import.meta.url), { type: 'module' });
     const base: EstadoDoServidor = { saida: '', erro: null, semFim: false, pasta, bancos: opcoes.bancos, portas: [], rotas: [], vivo: false };
@@ -90,6 +97,22 @@ export class ServidorNoNavegador implements ServidorDaTela {
       return { ...estado, resposta: { falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${pedido.porta}` } };
     }
     return this.conversar<{ resposta: RespostaHttp | FalhaDoPedido }>({ tipo: 'pedir', pedido }, 'respondeu', this.ultimo);
+  }
+
+  /** Um worker só para os testes, com prazo próprio: um teste que não termina não leva a página junto. */
+  testar(pasta: Pasta, opcoes: Omit<OpcoesDeSubir, 'rede'>): Promise<ResultadoDosTestesNode> {
+    const worker = new Worker(new URL('./servidorWorker.ts', import.meta.url), { type: 'module' });
+    return new Promise(resolve => {
+      const fim = (resultado: ResultadoDosTestesNode) => { clearTimeout(relogio); worker.terminate(); resolve(resultado); };
+      const falhou = (saida: string): ResultadoDosTestesNode => ({
+        saida, codigo: 1, contagem: { tests: 0, suites: 0, pass: 0, fail: 0, cancelled: 0, skipped: 0, todo: 0 },
+        arquivos: [], testes: [], pasta, bancos: opcoes.bancos,
+      });
+      const relogio = setTimeout(() => fim(falhou(`Os testes não terminaram em ${PRAZO_DOS_TESTES_MS / 1000} segundos e foram encerrados.\n`)), PRAZO_DOS_TESTES_MS);
+      worker.onmessage = (ev: MessageEvent<{ tipo: string; resultado: ResultadoDosTestesNode }>) => { if (ev.data.tipo === 'testado') fim(ev.data.resultado); };
+      worker.onerror = ev => { ev.preventDefault(); fim(falhou(`Os testes não puderam rodar: ${ev.message}\n`)); };
+      worker.postMessage({ tipo: 'testar', pasta, ...opcoes } satisfies MensagemAoServidor);
+    });
   }
 
   async parar(): Promise<EstadoDoServidor | null> {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Eraser, FilePlus2, Play, RotateCcw, Square } from 'lucide-react';
 import ClienteDeTestes from './ClienteDeTestes';
 import { tamanho } from '../labs/clienteHttp';
@@ -13,8 +13,11 @@ import type { Bancos } from '../labs/sqliteNoNode';
 import { interpretar } from '../labs/terminalDoServidor';
 import {
   LICOES_DA_CC_BE001, fontesDe, rodarCenario,
-  type ContextoDoServidor, type ItemDaColecao, type PedidoDoCliente, type ResultadoDoCenario, type Subir,
+  type ContextoDoServidor, type DefinicaoDaLicaoDeServidor, type ItemDaColecao, type LicaoDaCcBe001,
+  type PedidoDoCliente, type ResultadoDoCenario, type Subir,
 } from '../labs/metasDaCcBe001';
+import { conferirNoNode, LEITURA_NODE, type ConferenciaNoNode, type DefinicaoDoProjetoNode } from '../labs/projetoDeServidorNode';
+import type { ContextoDoServico } from '../labs/projetoDeServidor';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
 import { useMontado } from '../hooks/useMontado';
@@ -41,16 +44,27 @@ import type { Vereda, LicaoDeVereda } from '../curriculum/veredas';
 
 interface Guardado { arquivos: Pasta; modulos: Record<string, string>; colecao: ItemDaColecao[] }
 
-export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer, aoSair, criarServidor }: {
+export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer, aoSair, criarServidor, projeto, extra }: {
   vereda: Vereda;
-  licao: Extract<LicaoDeVereda, { tipo: 'servidor' }>;
+  /** A lição da CC-BE001, ou só o id e o título quando quem a monta é o projeto da CC-BE006. */
+  licao: Pick<Extract<LicaoDeVereda, { tipo: 'servidor' }>, 'id' | 'titulo'> & { licao?: LicaoDaCcBe001 };
   userId: string;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
   /** Quem sobe o servidor: o worker na tela, o mesmo processo nas travas. */
   criarServidor?: () => ServidorDaTela;
+  /**
+   * O projeto da CC-BE006 em Node: a pasta de partida, e as tarefas escritas
+   * uma vez para as três linguagens. A janela é a mesma da CC-BE001 — o
+   * editor, o terminal e o cliente —, porque o programa é o mesmo.
+   */
+  projeto?: DefinicaoDoProjetoNode;
+  /** Um botão a mais no painel de tarefas: o de trocar de linguagem. */
+  extra?: ReactNode;
 }) {
-  const definicao = LICOES_DA_CC_BE001[licao.licao];
+  const definicao: DefinicaoDaLicaoDeServidor = projeto
+    ? { projeto: projeto.projeto, arquivos: projeto.arquivos, modulos: projeto.modulos, editaveis: projeto.editaveis, criaveis: projeto.criaveis, abre: projeto.abre, cenarios: [], metas: [] }
+    : LICOES_DA_CC_BE001[licao.licao!];
   const chave = `${vereda.code}-${licao.id}`;
   const criar = useMemo(() => criarServidor ?? (() => new ServidorNoNavegador()), [criarServidor]);
   const montado = useMontado();
@@ -89,9 +103,11 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
   const [linha, setLinha] = useState('');
   const [anteriores, setAnteriores] = useState<string[]>([]);
   const [comandos, setComandos] = useState<string[]>([]);
-  const [situacao, setSituacao] = useState<'parado' | 'subindo' | 'ouvindo' | 'parando'>('parado');
+  const [situacao, setSituacao] = useState<'parado' | 'subindo' | 'ouvindo' | 'parando' | 'testando'>('parado');
+  /* O que o programa escreveu na pasta — o log —, só de leitura: é do programa, e não da pessoa. */
+  const [criados, setCriados] = useState<Pasta>({});
   const servidor = useRef<ServidorDaTela | null>(null);
-  const execucao = useRef<{ id: number; fontes: string; mostrado: number; erroMostrado: boolean } | null>(null);
+  const execucao = useRef<{ id: number; fontes: string; mostrado: number; erroMostrado: boolean; nomes: Set<string> } | null>(null);
   const contador = useRef(0);
   const escrever = (texto: string, tipo: 'prompt' | 'saida' | 'erro' = 'saida') => {
     if (texto) setTela(t => [...t, { texto, tipo }].slice(-400));
@@ -106,6 +122,8 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     if (e.saida.length > x.mostrado) { escrever(e.saida.slice(x.mostrado)); x.mostrado = e.saida.length; }
     if (e.erro && !x.erroMostrado) { escrever(`${e.erro}\n`, 'erro'); x.erroMostrado = true; }
     setBancos(e.bancos);
+    const novos = Object.entries(e.pasta).filter(([n]) => !x.nomes.has(n));
+    if (novos.length > 0) setCriados(c => ({ ...c, ...Object.fromEntries(novos) }));
   }, []);
 
   const terminar = useCallback(() => {
@@ -119,14 +137,26 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     const s = criar();
     servidor.current = s;
     contador.current += 1;
-    execucao.current = { id: contador.current, fontes: fontesDe(arquivos), mostrado: 0, erroMostrado: false };
+    execucao.current = { id: contador.current, fontes: fontesDe(arquivos), mostrado: 0, erroMostrado: false, nomes: new Set(Object.keys(arquivos)) };
     setSituacao('subindo');
-    const e = await s.iniciar(arquivos, principal, { modulos, env, bancos });
+    /* O log de antes continua no disco: o programa acrescenta a ele. */
+    const e = await s.iniciar({ ...criados, ...arquivos }, principal, { modulos, env, bancos });
     if (!montado.current) return;
     acompanhar(e);
     if (e.vivo) setSituacao('ouvindo');
     else terminar();
-  }, [criar, arquivos, modulos, bancos, acompanhar, terminar, montado]);
+  }, [criar, arquivos, criados, modulos, bancos, acompanhar, terminar, montado]);
+
+  /** O node --test: um processo à parte, e o terminal volta quando ele acaba. */
+  const testar = useCallback(async () => {
+    setSituacao('testando');
+    const s = criar();
+    const r = await s.testar({ ...criados, ...arquivos }, { modulos, env: {}, bancos });
+    s.encerrar();
+    if (!montado.current) return;
+    escrever(r.saida, r.codigo === 0 ? 'saida' : 'erro');
+    setSituacao('parado');
+  }, [criar, arquivos, criados, modulos, bancos, montado]);
 
   const pararServidor = useCallback(async () => {
     if (!servidor.current) return;
@@ -145,18 +175,23 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     if (!l) return;
     setAnteriores(a => [...a.filter(x => x !== l), l].slice(-30));
     setComandos(c => [...c, l].slice(-80));
-    const acao = interpretar(l, { arquivos, modulos, bancos, projeto: definicao.projeto, criaveis: definicao.criaveis ?? [] }, lerArquivoDeAmbiente);
+    /* O cat lê também o que o programa escreveu — é assim que se consulta o log. */
+    const acao = interpretar(l, { arquivos: { ...criados, ...arquivos }, modulos, bancos, projeto: definicao.projeto, criaveis: definicao.criaveis ?? [] }, lerArquivoDeAmbiente);
     if (acao.tipo === 'saida') {
       if (acao.limpar) { setTela([]); return; }
       escrever(acao.saida, acao.codigo === 0 ? 'saida' : 'erro');
-      if (acao.arquivos) setArquivos(acao.arquivos);
+      if (acao.arquivos) {
+        const deles = acao.arquivos;
+        setArquivos(Object.fromEntries(Object.entries(deles).filter(([n]) => !(n in criados) || n in arquivos)));
+      }
       if (acao.modulos) setModulos(acao.modulos);
       if (acao.bancos) setBancos(acao.bancos);
       return;
     }
     escrever(acao.eco);
+    if (acao.tipo === 'testar') { await testar(); return; }
     await subir(acao.como.principal, acao.env);
-  }, [situacao, definicao.projeto, definicao.criaveis, arquivos, modulos, bancos, subir]);
+  }, [situacao, definicao.projeto, definicao.criaveis, arquivos, criados, modulos, bancos, subir, testar]);
 
   const terminalRef = useRef<HTMLPreElement>(null);
   useEffect(() => {
@@ -203,6 +238,7 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
   /* ── A conferência ───────────────────────────────────────────────────── */
 
   const [cenarios, setCenarios] = useState<{ chave: string; r: Record<string, ResultadoDoCenario> } | null>(null);
+  const [doProjeto, setDoProjeto] = useState<{ chave: string; r: ConferenciaNoNode } | null>(null);
   const [conferindo, setConferindo] = useState(false);
   const chaveDaConferencia = `${fontesDe(arquivos)}|${JSON.stringify(modulos)}`;
 
@@ -219,8 +255,15 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
   const conferir = async () => {
     setConferindo(true);
     setAviso('');
-    const r: Record<string, ResultadoDoCenario> = {};
     const chaveAgora = chaveDaConferencia;
+    if (projeto) {
+      const r = await conferirNoNode(projeto.licao, arquivos, modulos, criar);
+      if (!montado.current) return;
+      setDoProjeto({ chave: chaveAgora, r });
+      setConferindo(false);
+      return;
+    }
+    const r: Record<string, ResultadoDoCenario> = {};
     for (const c of definicao.cenarios) r[c.id] = await rodarCenario(c, arquivos, modulos, subirEscondido, lerArquivoDeAmbiente);
     if (!montado.current) return;
     setCenarios({ chave: chaveAgora, r });
@@ -233,10 +276,19 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     arquivos, modulos, cliente, comandos, colecao,
     cenarios: cenarios && cenarios.chave === chaveDaConferencia ? cenarios.r : null,
   }), [arquivos, modulos, cliente, comandos, colecao, cenarios, chaveDaConferencia]);
-  const tarefas = definicao.metas.map(m => {
-    const feita = m.feita(ctx);
-    return { id: m.id, titulo: m.titulo, passos: m.passos, feita, detalhe: feita ? undefined : m.motivo?.(ctx) };
-  });
+  const ctxDoProjeto = useMemo<ContextoDoServico>(() => {
+    const valida = doProjeto && doProjeto.chave === chaveDaConferencia ? doProjeto.r : null;
+    return { arquivos, cenarios: valida?.cenarios ?? null, testes: valida?.testes ?? null, linguagem: LEITURA_NODE };
+  }, [arquivos, doProjeto, chaveDaConferencia]);
+  const tarefas = projeto
+    ? projeto.metas.map(m => {
+      const feita = m.feita(ctxDoProjeto);
+      return { id: m.id, titulo: m.titulo, passos: m.passos.node, feita, detalhe: feita ? undefined : m.motivo?.(ctxDoProjeto) };
+    })
+    : definicao.metas.map(m => {
+      const feita = m.feita(ctx);
+      return { id: m.id, titulo: m.titulo, passos: m.passos, feita, detalhe: feita ? undefined : m.motivo?.(ctx) };
+    });
   const faltam = tarefas.filter(t => !t.feita).length;
 
   const entregar = async () => {
@@ -261,6 +313,8 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
     setComandos([]);
     setTela([]);
     setCenarios(null);
+    setDoProjeto(null);
+    setCriados({});
     setAberto(definicao.abre);
     setAviso('');
   };
@@ -289,6 +343,7 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
       <button onClick={recomecar} className="btn-ghost w-full text-sm inline-flex items-center justify-center gap-1.5">
         <RotateCcw className="w-3.5 h-3.5" /> Recomeçar do zero
       </button>
+      {extra}
     </div>
   );
 
@@ -296,13 +351,15 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
 
   const nomes = [
     ...Object.keys(arquivos).sort((a, b) => a.replace(/^\./, '').localeCompare(b.replace(/^\./, ''))),
+    ...Object.keys(criados).filter(n => !(n in arquivos)).sort(),
     ...Object.keys(bancos).sort(),
   ];
   const ehBanco = aberto in bancos && !(aberto in arquivos);
-  const podeEscrever = definicao.editaveis.includes(aberto) && !ehBanco;
+  const ehCriado = aberto in criados && !(aberto in arquivos);
+  const podeEscrever = definicao.editaveis.includes(aberto) && !ehBanco && !ehCriado;
   const conteudo = ehBanco
     ? `[banco de dados SQLite — ${tamanho(bancos[aberto].length)}]\n\nÉ um arquivo binário: o editor não o mostra.\nQuem lê e grava nele é o servidor, pelo node:sqlite.\n`
-    : arquivos[aberto] ?? '';
+    : ehCriado ? criados[aberto] : arquivos[aberto] ?? '';
   const linguagem = aberto.endsWith('.js') ? 'javascript' : aberto.endsWith('.json') ? 'json' : 'texto';
   const nomeDaLinguagem = aberto.endsWith('.js') ? 'JavaScript' : aberto.endsWith('.json') ? 'JSON'
     : aberto.endsWith('.md') ? 'Markdown' : 'Texto';
@@ -347,7 +404,7 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
               <div className="sv-barra">
                 <span className="sv-rotulo">Terminal</span>
                 <span className={`sv-estado ${ouvindo ? 'sv-ouvindo' : ''}`}>
-                  {situacao === 'subindo' ? 'subindo…' : ouvindo ? 'servidor de pé' : situacao === 'parando' ? 'parando…' : ''}
+                  {situacao === 'subindo' ? 'subindo…' : ouvindo ? 'servidor de pé' : situacao === 'parando' ? 'parando…' : situacao === 'testando' ? 'rodando os testes…' : ''}
                 </span>
                 <button onClick={() => { void rodar('npm start'); }} disabled={situacao !== 'parado'} title="Digita: npm start">
                   <Play className="w-3.5 h-3.5" /> npm start
@@ -371,7 +428,7 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
                 <span className="sv-prompt">{situacao === 'parado' ? `~/${definicao.projeto}$` : ''}</span>
                 <input value={linha} onChange={e => setLinha(e.target.value)} onKeyDown={aoTeclarNoTerminal}
                   disabled={situacao !== 'parado'} aria-label="Linha de comando"
-                  placeholder={situacao === 'parado' ? '' : 'O servidor está de pé — Ctrl+C para parar'}
+                  placeholder={situacao === 'parado' ? '' : situacao === 'testando' ? 'Os testes estão rodando…' : 'O servidor está de pé — Ctrl+C para parar'}
                   spellCheck={false} autoCapitalize="off" autoComplete="off" />
               </label>
             </div>

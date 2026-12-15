@@ -1,13 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { CheckCircle2, Eraser, Hammer, Play, RotateCcw, Square, TestTube2 } from 'lucide-react';
+import { CheckCircle2, Eraser, FilePlus2, Hammer, ListChecks, Play, RotateCcw, Square, TestTube2 } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import ClienteDeTestes from './ClienteDeTestes';
 import { CSS_IDE, CabecalhoDaIde, LateralDaIde, EditorDeCodigo, StatusDaIde } from '../labs/ide';
 import { contarLinhas } from '../labs/realce';
 import { CSS_DO_SERVIDOR } from '../labs/cssDoServidor';
 import { iniciarAspNet, CONFIGURACAO_DO_MODELO, type ProcessoAspNet } from '../labs/aspnetSimulado';
-import { interpretarDotnet, fontesDoDotnet, diretorioDoTerminal, PASTA_DO_PROJETO, type ExecucaoDoDotnet } from '../labs/terminalDoDotnet';
-import { LICOES_DA_CC_BE002, type ContextoDoDotnet } from '../labs/metasDaCcBe002';
+import { interpretarDotnet, fontesDoDotnet, diretorioDoTerminal, PASTA_DO_PROJETO, PROJETO_DA_API, type ExecucaoDoDotnet } from '../labs/terminalDoDotnet';
+import { LICOES_DA_CC_BE002, type ContextoDoDotnet, type DefinicaoDaLicao, type LicaoDaCcBe002 } from '../labs/metasDaCcBe002';
+import { conferirNoCsharp, arquivosDaApi, LEITURA_CSHARP, type ConferenciaNoCsharp, type DefinicaoDoProjetoCsharp } from '../labs/projetoDeServidorCsharp';
+import { PORTA_DA_API, type ContextoDoServico } from '../labs/projetoDeServidor';
 import { tamanho, type ItemDaColecao, type PedidoDoCliente } from '../labs/clienteHttp';
 import { carregarSqlite as carregarSqliteDoNavegador } from '../labs/sqliteNoNavegador';
 import type { PastaCs } from '../labs/csharpSimulado';
@@ -17,7 +19,7 @@ import type { Bancos, MotorSqlJs } from '../labs/sqliteNoNode';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
 import { useMontado } from '../hooks/useMontado';
-import type { Vereda, LicaoDeVereda } from '../curriculum/veredas';
+import type { Vereda } from '../curriculum/veredas';
 
 /**
  * O laboratório da CC-BE002: o editor com a pasta do projeto, o terminal do
@@ -41,21 +43,36 @@ import type { Vereda, LicaoDeVereda } from '../curriculum/veredas';
  * fontes de então. As tarefas leem o código de agora — compilando, rodando e
  * subindo o servidor escondido — e o registro, para o que só acontece
  * fazendo: ver o compilador recusar, ver o dado voltar depois de reiniciar.
+ *
+ * ── O projeto da CC-BE006 ────────────────────────────────────────────────
+ * Com `projeto`, a pasta é a solução inteira — a API em `Clube/`, os testes
+ * em `Clube.Testes/` — e o terminal abre nela: o `dotnet run` precisa do
+ * `--project Clube`, o `dotnet test` acha os dois projetos, e o `export`
+ * põe a chave no ambiente que o próximo `dotnet run` leva. A API ouve na
+ * porta 3000, e o log e o banco que ela escreve aparecem na pasta, só de
+ * leitura. As tarefas são as do Serviço, escritas uma vez para as três
+ * linguagens, e o botão Conferir sobe a API escondida com os cenários delas.
  */
 
-interface Guardado { arquivos: PastaCs; entrada: string; colecao: ItemDaColecao[] }
+interface Guardado { arquivos: PastaCs; entrada: string; colecao: ItemDaColecao[]; ambiente?: Record<string, string> }
 
-export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, aoSair, carregarSqlite }: {
+export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, aoSair, carregarSqlite, projeto }: {
   vereda: Vereda;
-  licao: Extract<LicaoDeVereda, { tipo: 'dotnet' }>;
+  /** A lição da CC-BE002, ou só o id e o título quando quem a monta é o projeto da CC-BE006. */
+  licao: { id: string; titulo: string; licao?: string };
   userId: string;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
   /** Quem baixa o SQLite: o WebAssembly no navegador, o do Node nas travas. */
   carregarSqlite?: () => Promise<MotorSqlJs>;
+  /** O projeto da CC-BE006 em C#: a solução de partida, o ambiente e as tarefas do Serviço. */
+  projeto?: DefinicaoDoProjetoCsharp;
 }) {
-  const definicao = LICOES_DA_CC_BE002[licao.licao];
+  const definicao: DefinicaoDaLicao = projeto
+    ? { modo: 'solucao', arquivos: projeto.arquivos, editaveis: projeto.editaveis, abre: projeto.abre, metas: [] }
+    : LICOES_DA_CC_BE002[licao.licao as LicaoDaCcBe002];
   const { modo } = definicao;
+  const porta = projeto ? PORTA_DA_API : 5000;
   const chave = `${vereda.code}-${licao.id}`;
   const montado = useMontado();
 
@@ -70,6 +87,7 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
   });
   const [entrada, setEntrada] = useState(() => guardado?.entrada ?? definicao.entrada ?? '');
   const [colecao, setColecao] = useState<ItemDaColecao[]>(() => guardado?.colecao ?? []);
+  const [ambiente, setAmbiente] = useState<Record<string, string>>(() => guardado?.ambiente ?? projeto?.ambiente ?? {});
   const [aviso, setAviso] = useState(guardado ? 'Seu projeto voltou como você deixou.' : '');
   const [aberto, setAberto] = useState(definicao.abre);
   const [entregue, setEntregue] = useState(false);
@@ -81,13 +99,13 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
 
   const paraGuardar = useMemo<Guardado>(() => ({
     arquivos: Object.fromEntries(Object.entries(arquivos).filter(([n]) => definicao.editaveis.includes(n))),
-    entrada, colecao,
-  }), [arquivos, entrada, colecao, definicao.editaveis]);
+    entrada, colecao, ambiente,
+  }), [arquivos, entrada, colecao, ambiente, definicao.editaveis]);
   useRascunhoLocal(userId, chave, paraGuardar, !entregue);
 
   /* O SQLite só baixa na lição que tem servidor: a do banco precisa dele para subir, e as tarefas para conferir. */
   useEffect(() => {
-    if (modo !== 'servidor') return;
+    if (modo !== 'servidor' && modo !== 'solucao') return;
     let vivo = true;
     void (carregarSqlite ?? carregarSqliteDoNavegador)().then(m => { if (vivo) setSqlite(m); });
     return () => { vivo = false; };
@@ -104,6 +122,9 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
   const contador = useRef(0);
   const bancos = useRef<Bancos>({});
   const [arquivosDoBanco, setArquivosDoBanco] = useState<Bancos>({});
+  /* O que a API do projeto escreve no disco — o log —, que sobrevive a parar e subir. */
+  const disco = useRef<Record<string, string>>({});
+  const [escritos, setEscritos] = useState<Record<string, string>>({});
   const escrever = (texto: string, tipo: 'prompt' | 'saida' | 'erro' = 'saida') => {
     if (texto) setTela(t => [...t, { texto, tipo }].slice(-400));
   };
@@ -120,6 +141,8 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
     if (e.saida.length > x.mostrado) { escrever(e.saida.slice(x.mostrado)); x.mostrado = e.saida.length; }
     if (e.erro && !x.erroMostrado) { escrever(`${e.erro}\n`, 'erro'); x.erroMostrado = true; }
     setArquivosDoBanco({ ...bancos.current });
+    disco.current = e.disco;
+    setEscritos({ ...e.disco });
     if (!e.vivo) { processo.current = null; setOuvindo(false); }
   }, []);
 
@@ -130,7 +153,9 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
     }
     contador.current += 1;
     execucao.current = { id: contador.current, fontes: fontesDoDotnet(arquivos), mostrado: 0, erroMostrado: false };
-    const p = iniciarAspNet({ ...CONFIGURACAO_DO_MODELO, ...arquivos }, { sqlite, bancos: bancos.current, pasta: PASTA_DO_PROJETO });
+    const p = projeto
+      ? iniciarAspNet(arquivosDaApi(arquivos), { sqlite, bancos: bancos.current, disco: disco.current, env: ambiente, pasta: `${PASTA_DO_PROJETO}/${PROJETO_DA_API}` })
+      : iniciarAspNet({ ...CONFIGURACAO_DO_MODELO, ...arquivos }, { sqlite, bancos: bancos.current, pasta: PASTA_DO_PROJETO });
     const e = p.estado();
     if (!e.compilou) {
       escrever(`${e.erro ?? ''}\n\nOcorreu uma falha no build. Corrija os erros de build e execute novamente.\n`, 'erro');
@@ -142,7 +167,7 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
     processo.current = p;
     setOuvindo(e.vivo);
     acompanhar();
-  }, [arquivos, sqlite, acompanhar]);
+  }, [arquivos, sqlite, acompanhar, projeto, ambiente]);
 
   const pararServidor = useCallback(() => {
     const p = processo.current;
@@ -161,12 +186,15 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
     escrever(`~/${diretorio}$ ${l}\n`, 'prompt');
     if (!l) return;
     setAnteriores(a => [...a.filter(x => x !== l), l].slice(-30));
-    const acao = interpretarDotnet(l, { arquivos, modo, entrada: entrada.split('\n') });
+    /* O cat lê também o que a API escreveu — o log —, que mora na pasta do projeto dela. */
+    const escritosNaPasta = projeto ? Object.fromEntries(Object.entries(disco.current).map(([n, t]) => [`${PROJETO_DA_API}/${n}`, t])) : {};
+    const acao = interpretarDotnet(l, { arquivos: { ...escritosNaPasta, ...arquivos }, modo, entrada: entrada.split('\n'), ambiente });
     if (acao.tipo === 'servidor') { subir(); return; }
+    if (acao.tipo === 'ambiente') { setAmbiente(acao.ambiente); escrever(acao.saida); return; }
     if (acao.limpar) { setTela([]); return; }
     escrever(acao.saida, acao.codigo === 0 ? 'saida' : 'erro');
     if (acao.execucao) setExecucoes(x => [...x, acao.execucao!].slice(-60));
-  }, [ouvindo, diretorio, arquivos, modo, entrada, subir]);
+  }, [ouvindo, diretorio, arquivos, modo, entrada, ambiente, subir, projeto]);
 
   const terminalRef = useRef<HTMLPreElement>(null);
   useEffect(() => {
@@ -203,10 +231,36 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
   /* ── As tarefas ──────────────────────────────────────────────────────── */
 
   const ctx = useMemo<ContextoDoDotnet>(() => ({ arquivos, execucoes, cliente, sqlite }), [arquivos, execucoes, cliente, sqlite]);
-  const tarefas = useMemo(() => definicao.metas.map(m => {
-    const feita = m.feita(ctx);
-    return { id: m.id, titulo: m.titulo, passos: m.passos, feita, detalhe: feita ? undefined : m.motivo?.(ctx) };
-  }), [definicao.metas, ctx]);
+
+  /* A conferência do projeto vale para as fontes e o ambiente de quando rodou: mudou, ficou velha. */
+  const chaveDaConferencia = `${fontesDoDotnet(arquivos)}\u0000${JSON.stringify(ambiente)}`;
+  const [doProjeto, setDoProjeto] = useState<{ chave: string; r: ConferenciaNoCsharp } | null>(null);
+  const [conferindo, setConferindo] = useState(false);
+  const conferir = async () => {
+    if (!projeto) return;
+    if (!sqlite) { setAviso('O banco ainda está carregando. Espere um instante e confira de novo.'); return; }
+    setConferindo(true);
+    setAviso('');
+    const chaveAgora = chaveDaConferencia;
+    const r = await conferirNoCsharp(projeto.licao, arquivos, { ambiente, sqlite });
+    if (!montado.current) return;
+    setDoProjeto({ chave: chaveAgora, r });
+    setConferindo(false);
+  };
+  const ctxDoProjeto = useMemo<ContextoDoServico>(() => {
+    const valida = doProjeto && doProjeto.chave === chaveDaConferencia ? doProjeto.r : null;
+    return { arquivos, cenarios: valida?.cenarios ?? null, testes: valida?.testes ?? null, linguagem: LEITURA_CSHARP };
+  }, [arquivos, doProjeto, chaveDaConferencia]);
+
+  const tarefas = useMemo(() => (projeto
+    ? projeto.metas.map(m => {
+      const feita = m.feita(ctxDoProjeto);
+      return { id: m.id, titulo: m.titulo, passos: m.passos.csharp ?? [], feita, detalhe: feita ? undefined : m.motivo?.(ctxDoProjeto) };
+    })
+    : definicao.metas.map(m => {
+      const feita = m.feita(ctx);
+      return { id: m.id, titulo: m.titulo, passos: m.passos, feita, detalhe: feita ? undefined : m.motivo?.(ctx) };
+    })), [projeto, ctxDoProjeto, definicao.metas, ctx]);
   const faltam = tarefas.filter(t => !t.feita).length;
 
   const entregar = async () => {
@@ -224,6 +278,10 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
     processo.current = null;
     execucao.current = null;
     bancos.current = {};
+    disco.current = {};
+    setEscritos({});
+    setAmbiente(projeto?.ambiente ?? {});
+    setDoProjeto(null);
     setOuvindo(false);
     setArquivos({ ...definicao.arquivos });
     setEntrada(definicao.entrada ?? '');
@@ -249,6 +307,12 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
 
   const acoes = (
     <div className="flex flex-col gap-2">
+      {projeto && (
+        <button onClick={() => { void conferir(); }} disabled={conferindo}
+          className="btn-secondary w-full inline-flex items-center justify-center gap-1.5 disabled:opacity-50">
+          <ListChecks className="w-4 h-4" /> {conferindo ? 'Conferindo…' : 'Conferir'}
+        </button>
+      )}
       <button onClick={entregar} disabled={faltam > 0 || salvando} className="btn-primary w-full disabled:opacity-50">
         {salvando ? 'Salvando…' : faltam === 0 ? 'Concluir a lição' : `Faltam ${faltam}`}
       </button>
@@ -260,16 +324,25 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
 
   /* ── A pasta ─────────────────────────────────────────────────────────── */
 
+  /* O que o programa gravou mora na pasta de onde ele roda: a do projeto da API, no projeto da CC-BE006. */
+  const naPasta = (n: string) => (projeto ? `${PROJETO_DA_API}/${n}` : n);
+  const doBanco = Object.fromEntries(Object.entries(arquivosDoBanco).map(([n, b]) => [naPasta(n), b]));
+  const doDisco = Object.fromEntries(Object.entries(escritos).map(([n, t]) => [naPasta(n), t]));
   const nomes = [
     ...Object.keys(arquivos).filter(n => !n.endsWith('appsettings.json') && !n.endsWith('appsettings.Development.json')).sort((a, b) => a.localeCompare(b)),
-    ...Object.keys(arquivosDoBanco).sort(),
+    ...Object.keys(doDisco).filter(n => !(n in arquivos)).sort(),
+    ...Object.keys(doBanco).sort(),
   ];
-  const ehBanco = aberto in arquivosDoBanco && !(aberto in arquivos);
-  const podeEscrever = definicao.editaveis.includes(aberto) && !ehBanco;
+  const ehBanco = aberto in doBanco && !(aberto in arquivos);
+  const ehEscrito = aberto in doDisco && !(aberto in arquivos);
+  const podeEscrever = definicao.editaveis.includes(aberto) && !ehBanco && !ehEscrito;
   const conteudo = ehBanco
-    ? `[banco de dados SQLite — ${tamanho(arquivosDoBanco[aberto].length)}]\n\nÉ um arquivo binário: o editor não o mostra.\nQuem lê e grava nele é o servidor, pelo Entity Framework.\n`
-    : arquivos[aberto] ?? '';
-  const comServidor = modo === 'servidor';
+    ? `[banco de dados SQLite — ${tamanho(doBanco[aberto].length)}]\n\nÉ um arquivo binário: o editor não o mostra.\nQuem lê e grava nele é o servidor, pelo Entity Framework.\n`
+    : ehEscrito ? doDisco[aberto] : arquivos[aberto] ?? '';
+  const comServidor = modo === 'servidor' || modo === 'solucao';
+  /* Os arquivos que a lição pede para criar e que ainda não existem. */
+  const criaveis = (projeto?.criaveis ?? []).filter(n => !(n in arquivos));
+  const comandoDeRodar = projeto ? `dotnet run --project ${PROJETO_DA_API}` : 'dotnet run';
 
   return (
     <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`} titulo={licao.titulo}
@@ -290,6 +363,15 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
           <div className="sv-pasta">
             <LateralDaIde projeto="Clube" arquivos={nomes.map(nome => ({ nome, problemas: 0 }))}
               atual={aberto} aoAbrir={setAberto} aoAvisar={setAviso} />
+            {criaveis.length > 0 && (
+              <div className="sv-criar">
+                {criaveis.map(n => (
+                  <button key={n} onClick={() => { setArquivos(a => ({ ...a, [n]: '' })); setAberto(n); }}>
+                    <FilePlus2 className="w-3.5 h-3.5" /> Novo: {n}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
           <div className="sv-centro">
             <div className="sv-codigo">
@@ -299,17 +381,17 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
             <div className="sv-terminal" onKeyDown={aoTeclarNoPainel}>
               <div className="sv-barra">
                 <span className="sv-rotulo">Terminal</span>
-                <span className={`sv-estado ${ouvindo ? 'sv-ouvindo' : ''}`}>{ouvindo ? 'servidor de pé em localhost:5000' : ''}</span>
+                <span className={`sv-estado ${ouvindo ? 'sv-ouvindo' : ''}`}>{ouvindo ? `servidor de pé em localhost:${porta}` : ''}</span>
                 {modo !== 'testes' && (
-                  <button onClick={() => rodar('dotnet run')} disabled={ouvindo} title="Digita: dotnet run">
+                  <button onClick={() => rodar(comandoDeRodar)} disabled={ouvindo} title={`Digita: ${comandoDeRodar}`}>
                     <Play className="w-3.5 h-3.5" /> dotnet run
                   </button>
                 )}
                 <button onClick={() => rodar('dotnet build')} disabled={ouvindo} title="Digita: dotnet build" className="dn-build">
                   <Hammer className="w-3.5 h-3.5" /> dotnet build
                 </button>
-                {modo === 'testes' && (
-                  <button onClick={() => rodar('dotnet test')} title="Digita: dotnet test">
+                {(modo === 'testes' || modo === 'solucao') && (
+                  <button onClick={() => rodar('dotnet test')} disabled={ouvindo} title="Digita: dotnet test">
                     <TestTube2 className="w-3.5 h-3.5" /> dotnet test
                   </button>
                 )}
@@ -331,7 +413,7 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
               )}
               <pre className="sv-saida" ref={terminalRef} aria-live="polite" tabIndex={0}>
                 {tela.length === 0 && !ouvindo && (
-                  <span className="sv-nada">{`Digite um comando embaixo — ${modo === 'testes' ? 'dotnet test' : 'dotnet run'}, dotnet build, ls, cat — ou use os botões.\n`}</span>
+                  <span className="sv-nada">{`Digite um comando embaixo — ${modo === 'testes' ? 'dotnet test' : comandoDeRodar}, dotnet build, ${projeto ? 'dotnet test, export, ' : ''}ls, cat — ou use os botões.\n`}</span>
                 )}
                 {tela.map((t, i) => (
                   <span key={i} className={t.tipo === 'prompt' ? 'sv-prompt' : t.tipo === 'erro' ? 'sv-erro' : undefined}>{t.texto}</span>
@@ -347,7 +429,7 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
             </div>
           </div>
           {comServidor && (
-            <ClienteDeTestes porta={5000} colecao={colecao} aoMudarColecao={setColecao} enviar={enviarPedido} aoAvisar={setAviso} />
+            <ClienteDeTestes porta={porta} colecao={colecao} aoMudarColecao={setColecao} enviar={enviarPedido} aoAvisar={setAviso} />
           )}
         </div>
         <StatusDaIde problemas={0} linhas={contarLinhas(conteudo)} aoAvisar={setAviso}

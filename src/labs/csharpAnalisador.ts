@@ -2246,6 +2246,14 @@ class Analisador implements Hierarquia {
   /* ── Lambda ── */
 
   lambda(e: Expr & { k: 'lambda' }, ctx: Contexto, alvo?: Tipo): Tipo {
+    /* `[FromHeader]` num parâmetro de lambda é atributo como outro qualquer, e
+       sem o `using Microsoft.AspNetCore.Mvc;` o compilador não o acha. A
+       conferência troca o escopo, que aqui está no meio de uma expressão. */
+    if (e.params.some(p => p.atributos.length)) {
+      const escopo = this.escopo;
+      for (const p of e.params) this.conferirAtributos(p.atributos, ctx);
+      this.escopo = escopo;
+    }
     const sa = alvo ? semAnul(alvo) : null;
     if (sa?.k === 'nom' && sa.nome === 'Delegate' && e.params.length === 1 && !e.params[0].t) {
       /* No `MapGet`, é a sobrecarga do `RequestDelegate`: recebe o `HttpContext` e

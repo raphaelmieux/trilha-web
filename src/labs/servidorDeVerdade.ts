@@ -44,7 +44,7 @@ export interface ResultadoDeVerdade {
 }
 
 export async function rodarServidorDeVerdade(
-  pasta: Pasta, principal: string, pedidos: PedidoHttp[], opcoes: { env?: Record<string, string>; args?: string[]; bancos?: Record<string, Uint8Array> } = {},
+  pasta: Pasta, principal: string, pedidos: (PedidoHttp | ((anteriores: ResultadoDeVerdade['respostas']) => PedidoHttp))[], opcoes: { env?: Record<string, string>; args?: string[]; bancos?: Record<string, Uint8Array> } = {},
 ): Promise<ResultadoDeVerdade> {
   const dir = mkdtempSync(join(tmpdir(), 'servidor-de-verdade-'));
   try {
@@ -71,7 +71,8 @@ export async function rodarServidorDeVerdade(
     for (let i = 0; i < 100 && portas.size === 0 && !acabou; i++) await esperar(50);
 
     const respostas: ResultadoDeVerdade['respostas'] = [];
-    for (const p of pedidos) {
+    for (const passo of pedidos) {
+      const p = typeof passo === 'function' ? passo(respostas) : passo;
       const real = portas.get(p.porta);
       if (real === undefined || acabou) { respostas.push({ falha: 'recusado' }); continue; }
       try {

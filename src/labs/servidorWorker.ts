@@ -18,9 +18,12 @@ import { iniciarNode, type ProcessoNode, type Pasta } from './nodeSimulado';
 import type { Bancos } from './sqliteNoNode';
 import { carregarSqlite } from './sqliteNoNavegador';
 import type { PedidoHttp } from './servidorSimulado';
+import type { ModoDaRede } from './redeExterna';
+import { executarTestesNode } from './rodarTestesNoNode';
 
 export type MensagemAoServidor =
-  | { tipo: 'iniciar'; pasta: Pasta; principal: string; modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos }
+  | { tipo: 'iniciar'; pasta: Pasta; principal: string; modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos; rede?: ModoDaRede }
+  | { tipo: 'testar'; pasta: Pasta; modulos: Record<string, string>; env: Record<string, string>; bancos: Bancos }
   | { tipo: 'pedir'; pedido: PedidoHttp }
   | { tipo: 'parar' };
 
@@ -30,20 +33,25 @@ const estado = () => {
   return { saida: r.saida, erro: r.erro, semFim: r.semFim, pasta: r.pasta, bancos: r.bancos, portas: r.portas, rotas: r.rotas, vivo: processo!.vivo() };
 };
 
+const ouvirRejeicoes = (aoRejeitar: (motivo: unknown) => void) => {
+  const h = (e: PromiseRejectionEvent) => { e.preventDefault(); aoRejeitar(e.reason); };
+  self.addEventListener('unhandledrejection', h);
+  return () => self.removeEventListener('unhandledrejection', h);
+};
+
+const querBanco = (pasta: Pasta) => Object.entries(pasta).some(([n, t]) => /\.(c|m)?js$/.test(n) && t.includes('node:sqlite'));
+
 self.onmessage = async (ev: MessageEvent<MensagemAoServidor>) => {
   const m = ev.data;
   if (m.tipo === 'iniciar') {
-    const querBanco = Object.entries(m.pasta).some(([n, t]) => /\.(c|m)?js$/.test(n) && t.includes('node:sqlite'));
-    const sqlite = querBanco ? await carregarSqlite() : undefined;
-    processo = await iniciarNode(m.pasta, m.principal, {
-      modulos: m.modulos, env: m.env, bancos: m.bancos, sqlite,
-      ouvirRejeicoes: aoRejeitar => {
-        const h = (e: PromiseRejectionEvent) => { e.preventDefault(); aoRejeitar(e.reason); };
-        self.addEventListener('unhandledrejection', h);
-        return () => self.removeEventListener('unhandledrejection', h);
-      },
-    });
+    const sqlite = querBanco(m.pasta) ? await carregarSqlite() : undefined;
+    processo = await iniciarNode(m.pasta, m.principal, { modulos: m.modulos, env: m.env, bancos: m.bancos, sqlite, rede: m.rede, ouvirRejeicoes });
     self.postMessage({ tipo: 'iniciado', ...estado() });
+  } else if (m.tipo === 'testar') {
+    /* O node --test: um worker por rodada, que acaba junto com ela. */
+    const sqlite = querBanco(m.pasta) ? await carregarSqlite() : undefined;
+    const resultado = await executarTestesNode(m.pasta, { modulos: m.modulos, env: m.env, bancos: m.bancos, sqlite, ouvirRejeicoes });
+    self.postMessage({ tipo: 'testado', resultado });
   } else if (m.tipo === 'pedir') {
     if (!processo) return;
     const resposta = await processo.pedir(m.pedido);

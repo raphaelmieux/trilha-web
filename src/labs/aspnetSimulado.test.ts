@@ -25,7 +25,7 @@ beforeAll(async () => { SQL = await initSqlJs(); });
 function rodarNoSimulador(c: CasoWeb): ResultadoDoAspNet {
   /* O disco da pasta do projeto: o banco que um processo grava, o seguinte encontra. */
   const bancos = {};
-  const subir = () => iniciarAspNet({ ...CONFIGURACAO_DO_MODELO, ...c.arquivos }, { agora: () => Date.UTC(2026, 11, 8, 9, 0, 0), sqlite: SQL as never, bancos });
+  const subir = () => iniciarAspNet({ ...CONFIGURACAO_DO_MODELO, ...c.arquivos }, { agora: () => Date.UTC(2026, 11, 8, 9, 0, 0), sqlite: SQL as never, bancos, env: c.env });
   let p = subir();
   const e = p.estado();
   if (!e.compilou) return { erros: (e.erro ?? '').split('\n'), avisos: e.avisos, queda: null, respostas: [], terminal: '' };
@@ -42,8 +42,8 @@ function rodarNoSimulador(c: CasoWeb): ResultadoDoAspNet {
       if (!p.estado().vivo) { caiu = true; erro = p.estado().erro ?? null; }
       continue;
     }
-    const { metodo, caminho, corpo } = lerPedido(l);
-    const r = p.pedir({ metodo, caminho, porta: 5000, cabecalhos: cabecalhosDoCliente(5000, corpo), corpo });
+    const { metodo, caminho, corpo, extras } = lerPedido(l);
+    const r = p.pedir({ metodo, caminho, porta: 5000, cabecalhos: [...cabecalhosDoCliente(5000, corpo), ...extras], corpo });
     if ('falha' in r) { respostas.push({ status: 0, tipo: null, location: null, allow: null, corpo: '(sem resposta)' }); continue; }
     const h = (n: string) => r.cabecalhos.find(([k]) => k.toLowerCase() === n)?.[1] ?? null;
     respostas.push({ status: r.status, tipo: h('content-type'), location: h('location'), allow: h('allow'), corpo: normalizarCorpo(r.corpo) });

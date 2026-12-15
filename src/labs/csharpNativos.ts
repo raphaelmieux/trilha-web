@@ -164,6 +164,33 @@ function parseDec(ex: Executor, s: Valor): Dec {
   return n;
 }
 
+/**
+ * O `TryParseExact` do `DateOnly`, para os formatos que se escrevem com
+ * números: cada letra repetida quer exatamente aquele tanto de algarismos,
+ * e o dia precisa existir. Formato com outra coisa é limite do simulador.
+ */
+function dataExata(ex: Executor, s: Valor, f: Valor): DataCs | null {
+  if (typeof s !== 'string') return null;
+  const formato = String(f);
+  if (!/^(yyyy|MM|dd|[^A-Za-z])+$/.test(formato)) ex.falhaDoSimulador(`o formato de data "${formato}"`);
+  const partes: string[] = [];
+  const re = new RegExp(`^${formato.replace(/yyyy|MM|dd|[^A-Za-z]/g, t => {
+    if (t === 'yyyy') { partes.push('a'); return '(\\d{4})'; }
+    if (t === 'MM') { partes.push('m'); return '(\\d{2})'; }
+    if (t === 'dd') { partes.push('d'); return '(\\d{2})'; }
+    return t.replace(/[.*+?^${}()|[\]\\/]/g, '\\$&');
+  })}$`);
+  const m = re.exec(s);
+  if (!m) return null;
+  const v: Record<string, number> = {};
+  partes.forEach((k, i) => { v[k] = Number(m[i + 1]); });
+  const a = v.a ?? 1, mes = v.m ?? 1, d = v.d ?? 1;
+  if (a < 1 || mes < 1 || mes > 12 || d < 1) return null;
+  const dt = new Date(utc(a, mes - 1, d));
+  if (dt.getUTCFullYear() !== a || dt.getUTCMonth() !== mes - 1 || dt.getUTCDate() !== d) return null;
+  return new DataCs(dt.getTime(), true);
+}
+
 function tentar(ref: Valor, f: () => Valor, padrao: Valor): boolean {
   try {
     (ref as Ref).escrever(f());
@@ -802,6 +829,35 @@ export const NATIVOS: Record<string, Nativo> = {
     const m = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})(?::(\d{2}))?)?\s*$/.exec(String(s));
     if (!m) return ex.lancar('FormatException', `String '${s}' was not recognized as a valid DateTime.`);
     return data(utc(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] ?? 0), Number(m[5] ?? 0), Number(m[6] ?? 0)));
+  },
+  'DateOnly..ctor': (ex, _e, [a, m, d]) => {
+    const dt = new Date(utc(num(a), num(m) - 1, num(d)));
+    if (dt.getUTCFullYear() !== num(a) || dt.getUTCMonth() !== num(m) - 1 || dt.getUTCDate() !== num(d)) {
+      return ex.lancar('ArgumentOutOfRangeException', 'Year, Month, and Day parameters describe an un-representable DateTime.');
+    }
+    return new DataCs(dt.getTime(), true);
+  },
+  'DateOnly.Year.get': (_ex, este) => partesDaData(este as DataCs).getUTCFullYear(),
+  'DateOnly.Month.get': (_ex, este) => partesDaData(este as DataCs).getUTCMonth() + 1,
+  'DateOnly.Day.get': (_ex, este) => partesDaData(este as DataCs).getUTCDate(),
+  'DateOnly.DayOfWeek.get': (ex, este) => {
+    const t = ex.tipoDaBiblioteca('DayOfWeek');
+    const i = partesDaData(este as DataCs).getUTCDay();
+    return new EnumValor(t, t.valores[i], i);
+  },
+  'DateOnly.AddDays': (_ex, este, [n]) => new DataCs((este as DataCs).ms + num(n) * 86400000, true),
+  'DateOnly.AddMonths': (_ex, este, [n]) => new DataCs(somarMeses(este as DataCs, n as number).ms, true),
+  'DateOnly.AddYears': (_ex, este, [n]) => new DataCs(somarMeses(este as DataCs, (n as number) * 12).ms, true),
+  'DateOnly.ToString': (ex, este, [f]) => ex.textoDeData(este as DataCs, (f as string | undefined) ?? null),
+  'DateOnly.TryParseExact': (ex, _e, [s, f, r]) => {
+    const d = dataExata(ex, s, f);
+    (r as Ref).escrever(d ?? new DataCs(utc(1, 0, 1), true));
+    return d !== null;
+  },
+  'DateOnly.ParseExact': (ex, _e, [s, f]) => dataExata(ex, s, f) ?? ex.lancar('FormatException', `String '${s}' was not recognized as a valid DateOnly.`),
+  'DateOnly.FromDateTime': (_ex, _e, [d]) => {
+    const x = partesDaData(d as DataCs);
+    return new DataCs(utc(x.getUTCFullYear(), x.getUTCMonth(), x.getUTCDate()), true);
   },
   'TimeSpan.Days.get': (_ex, este) => Math.trunc(((este as Objeto).campos.get('ms') as number) / 86400000),
   'TimeSpan.TotalDays.get': (_ex, este) => ((este as Objeto).campos.get('ms') as number) / 86400000,

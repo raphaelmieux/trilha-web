@@ -19,6 +19,8 @@ export interface CasoWeb {
   arquivos: Record<string, string>;
   /** `MÉTODO /caminho corpo`, na ordem em que o cliente de testes os manda. */
   pedidos: string[];
+  /** As variáveis de ambiente do processo, que o `IConfiguration` lê por cima do appsettings. */
+  env?: Record<string, string>;
   esperado: Partial<ResultadoDoAspNet>;
 }
 
@@ -1059,5 +1061,103 @@ class Tarefa
       ],
       terminal: "info: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\ninfo: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
     },
+  },
+  {
+    nome: "cabeçalho e ambiente",
+    arquivos: {
+      "Program.cs": `using Microsoft.AspNetCore.Mvc;
+
+var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+var chave = app.Configuration["CHAVE_DA_API"];
+Directory.CreateDirectory("logs");
+app.MapGet("/livre", () => "aberto");
+app.MapPost("/fechado", ([FromHeader(Name = "Authorization")] string? autorizacao) =>
+{
+    File.AppendAllText("logs/api.log", $"POST /fechado {autorizacao ?? "(sem)"}\\n");
+    return chave is not null && autorizacao == $"Bearer {chave}" ? Results.Ok("entrou") : Results.Unauthorized();
+});
+app.MapGet("/exige", ([FromHeader(Name = "X-Unidade")] string unidade) => unidade);
+app.MapGet("/log", () => File.ReadAllText("logs/api.log"));
+app.MapGet("/secao", (IConfiguration c) => c["Clube:Nome"] ?? "(sem)");
+app.Run();
+`,
+    },
+    env: { CHAVE_DA_API: "pinheiro-azul", Clube__Nome: "Pioneiros" },
+    pedidos: [
+      "GET /livre",
+      "POST /fechado",
+      "POST /fechado || Authorization: Bearer errada",
+      "POST /fechado || Authorization: Bearer pinheiro-azul",
+      "GET /exige",
+      "GET /exige || X-Unidade: Falcão",
+      "GET /log",
+      "GET /secao",
+    ],
+    esperado: {
+      respostas: [
+        {"status":200,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"aberto"},
+        {"status":401,"tipo":null,"location":null,"allow":null,"corpo":""},
+        {"status":401,"tipo":null,"location":null,"allow":null,"corpo":""},
+        {"status":200,"tipo":"application/json; charset=utf-8","location":null,"allow":null,"corpo":"\"entrou\""},
+        {"status":400,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"Microsoft.AspNetCore.Http.BadHttpRequestException: Required parameter \"string unidade\" was not provided from header."},
+        /* Um cabeçalho com acento não é ASCII, e o Kestrel o recusa antes de chegar à rota. */
+        {"status":400,"tipo":null,"location":null,"allow":null,"corpo":""},
+        {"status":200,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"POST /fechado (sem)\nPOST /fechado Bearer errada\nPOST /fechado Bearer pinheiro-azul\n"},
+        {"status":200,"tipo":"text/plain; charset=utf-8","location":null,"allow":null,"corpo":"Pioneiros"},
+      ],
+      terminal: "info: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\nfail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]\n      An unhandled exception has occurred while executing the request.\n      Microsoft.AspNetCore.Http.BadHttpRequestException: Required parameter \"string unidade\" was not provided from header.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n",
+    },
+  },
+  {
+    nome: "FromHeader sem o using",
+    arquivos: {
+      "Program.cs": `var builder = WebApplication.CreateBuilder(args);
+var app = builder.Build();
+app.MapGet("/", ([FromHeader] string? x) => x);
+app.Run();
+`,
+    },
+    pedidos: ["GET /"],
+    esperado: {
+      erros: [
+        "Program.cs(3,19): error CS0246: O nome do tipo ou do namespace \"FromHeaderAttribute\" não pode ser encontrado (está faltando uma diretiva using ou uma referência de assembly?)",
+        "Program.cs(3,19): error CS0246: O nome do tipo ou do namespace \"FromHeader\" não pode ser encontrado (está faltando uma diretiva using ou uma referência de assembly?)",
+      ],
+      respostas: [],
+    },
+  },
+  {
+    nome: "middleware, JSON estrito e o corpo quebrado apanhado",
+    arquivos: {
+      "Program.cs": `using System.Text.Json.Serialization;
+
+var builder = WebApplication.CreateBuilder(args);
+builder.Services.ConfigureHttpJsonOptions(o => o.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
+var app = builder.Build();
+Directory.CreateDirectory("logs");
+app.Use(async (contexto, proximo) =>
+{
+    try
+    {
+        await proximo();
+    }
+    catch (BadHttpRequestException e)
+    {
+        contexto.Response.StatusCode = e.StatusCode;
+        await contexto.Response.WriteAsJsonAsync(new { erro = "O corpo não é um JSON válido" });
+    }
+    File.AppendAllText("logs/api.log", $"{contexto.Request.Method} {contexto.Request.Path}{contexto.Request.QueryString} {contexto.Response.StatusCode}\\n");
+});
+app.MapPost("/saidas", (Pedido p) => Results.Created($"/saidas/1", p));
+app.MapGet("/saidas/{id:int}", (int id) => id == 1 ? Results.Ok(new { id }) : Results.NotFound());
+app.MapGet("/quebra", () => { throw new InvalidOperationException("Quebrou aqui."); });
+app.MapGet("/log", () => File.ReadAllText("logs/api.log"));
+app.Run();
+record Pedido(string? Titulo, string? Data, int? Vagas);
+`,
+    },
+    pedidos: ['POST /saidas {"titulo":"A","data":"2026-01-01","vagas":10}', 'POST /saidas {"titulo":"A","data":"2026-01-01","vagas":"10"}', 'POST /saidas {"titulo":"A","data":', 'POST /saidas {"titulo":42}', 'GET /saidas/1?x=2', 'GET /saidas/9', 'GET /nada', 'GET /quebra', 'GET /log'],
+    esperado: {"respostas": [{"status": 201, "tipo": "application/json; charset=utf-8", "location": "/saidas/1", "allow": null, "corpo": "{\"titulo\":\"A\",\"data\":\"2026-01-01\",\"vagas\":10}"}, {"status": 400, "tipo": "application/json; charset=utf-8", "location": null, "allow": null, "corpo": "{\"erro\":\"O corpo não é um JSON válido\"}"}, {"status": 400, "tipo": "application/json; charset=utf-8", "location": null, "allow": null, "corpo": "{\"erro\":\"O corpo não é um JSON válido\"}"}, {"status": 400, "tipo": "application/json; charset=utf-8", "location": null, "allow": null, "corpo": "{\"erro\":\"O corpo não é um JSON válido\"}"}, {"status": 200, "tipo": "application/json; charset=utf-8", "location": null, "allow": null, "corpo": "{\"id\":1}"}, {"status": 404, "tipo": null, "location": null, "allow": null, "corpo": ""}, {"status": 404, "tipo": null, "location": null, "allow": null, "corpo": ""}, {"status": 500, "tipo": "text/plain; charset=utf-8", "location": null, "allow": null, "corpo": "System.InvalidOperationException: Quebrou aqui.\n   at Program.cs:line 22\n   at Program.cs:line 11"}, {"status": 200, "tipo": "text/plain; charset=utf-8", "location": null, "allow": null, "corpo": "POST /saidas 201\nPOST /saidas 400\nPOST /saidas 400\nPOST /saidas 400\nGET /saidas/1?x=2 200\nGET /saidas/9 404\nGET /nada 404\n"}], "terminal": "info: Microsoft.Hosting.Lifetime[14]\n      Now listening on: http://localhost:<porta>\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application started. Press Ctrl+C to shut down.\ninfo: Microsoft.Hosting.Lifetime[0]\n      Hosting environment: Development\ninfo: Microsoft.Hosting.Lifetime[0]\n      Content root path: <pasta>\nfail: Microsoft.AspNetCore.Diagnostics.DeveloperExceptionPageMiddleware[1]\n      An unhandled exception has occurred while executing the request.\n      System.InvalidOperationException: Quebrou aqui.\n         at Program.cs:line 22\n         at Program.cs:line 11\ninfo: Microsoft.Hosting.Lifetime[0]\n      Application is shutting down...\n"},
   },
 ];

@@ -1,4 +1,6 @@
 import type { ArquivoCs, Expr, Instr, Bloco, Argumento, Padrao, Metodo, Construtor, DeclTipo } from './csharpSintaxe';
+import { NATIVOS_DO_SISTEMA } from './csharpNativosDoSistema';
+import type { ModoDaRede } from './redeExterna';
 import type { Analise, InfoDeTipo, MetodoInfo, MembroInfo, ChamadaResolvida, ParamInfo } from './csharpAnalisador';
 import { type Tipo, descrever, substituir, ancestrais, nom, NOME_NO_DOTNET, DYN, OBJECT, ehDeValor, semAnul } from './csharpTipos';
 import { Car, Dec, textoDeDouble, formatarNumero } from './csharpValores';
@@ -89,6 +91,18 @@ export interface OpcoesDoExecutor {
    * servidor da CC-BE002 os entrega para o `MapGet` guardar a rota dele.
    */
   nativos?: Record<string, Nativo>;
+  /**
+   * Os arquivos que o programa lê e escreve pelo `System.IO`, por caminho
+   * relativo à pasta do projeto. O que o programa escreveu fica aqui depois —
+   * é assim que o log da CC-BE006 sobrevive a parar e subir.
+   */
+  disco?: Record<string, string>;
+  /** As pastas que já existem no disco, mesmo vazias. */
+  pastas?: string[];
+  /** As variáveis de ambiente do processo, que o `Environment` e o `IConfiguration` leem. */
+  env?: Record<string, string>;
+  /** Como a internet está para o `HttpClient`. */
+  rede?: ModoDaRede;
 }
 
 export class Executor {
@@ -113,13 +127,23 @@ export class Executor {
     this.agora = opcoes.agora ?? (() => Date.now() - 3 * 3600_000);
     this.aleatorio = opcoes.aleatorio ?? Math.random;
     this.extras = opcoes.nativos ?? {};
+    this.disco = new Map(Object.entries(opcoes.disco ?? {}));
+    for (const p of opcoes.pastas ?? []) this.pastasCriadas.add(p);
+    this.env = { ...(opcoes.env ?? {}) };
+    this.rede = opcoes.rede ?? 'normal';
   }
+
+  disco: Map<string, string>;
+  /** As pastas criadas pelo `Directory.CreateDirectory`, que podem estar vazias. */
+  pastasCriadas = new Set<string>();
+  env: Record<string, string>;
+  rede: ModoDaRede;
 
   extras: Record<string, Nativo>;
 
   /** O corpo pelo nome: primeiro os que o hospedeiro entregou, depois os do .NET. */
   corpoNativo(chave: string): Nativo | undefined {
-    return this.extras[chave] ?? NATIVOS[chave];
+    return this.extras[chave] ?? NATIVOS[chave] ?? NATIVOS_DO_SISTEMA[chave];
   }
 
   passo(): void {
@@ -168,6 +192,11 @@ export class Executor {
   }
 
   /** Lança uma exceção do .NET com a mensagem dele. */
+  /** O que o simulador não tem: sai como limite dele, e não como erro do programa. */
+  falhaDoSimulador(oQue: string): never {
+    throw new Falha(oQue);
+  }
+
   lancar(tipo: string, mensagem?: string, extras: Record<string, Valor> = {}): never {
     const obj = new Objeto(this.tipoDaBiblioteca(tipo));
     if (mensagem !== undefined) obj.campos.set('Message', mensagem);
@@ -303,6 +332,9 @@ export class Executor {
   toStringDe(o: Objeto): string {
     const m = this.acharVirtual(o.tipo, 'ToString', 0);
     if (m && !m.dono?.biblioteca) return this.texto(this.chamarMetodo(m, o, [], m.dono!));
+    /* O ToString de um tipo da biblioteca que tem corpo: o PathString do pedido. */
+    const nativo = this.corpoNativo(`${o.tipo.nome}.ToString`);
+    if (nativo) return this.texto(nativo(this, o, [], {} as never));
     if (o.tipo.tipo === 'record' || o.tipo.tipo === 'record struct') return this.textoDeRegistro(o);
     if (this.ehExcecao(o.tipo)) {
       const pilha = o.pilha?.length ? `\n${o.pilha.join('\n')}` : '';
@@ -344,10 +376,11 @@ export class Executor {
     const p = (n: number, t = 2) => String(n).padStart(t, '0');
     const dd = x.getUTCDate(), mm = x.getUTCMonth() + 1, yyyy = x.getUTCFullYear();
     const hh = x.getUTCHours(), mi = x.getUTCMinutes(), ss = x.getUTCSeconds();
-    if (!formato) return `${p(dd)}/${p(mm)}/${yyyy} ${p(hh)}:${p(mi)}:${p(ss)}`;
-    if (formato === 'd') return `${p(dd)}/${p(mm)}/${yyyy}`;
+    if (!formato && d.soData) return `${p(dd)}/${p(mm)}/${p(yyyy, 4)}`;
+    if (!formato) return `${p(dd)}/${p(mm)}/${p(yyyy, 4)} ${p(hh)}:${p(mi)}:${p(ss)}`;
+    if (formato === 'd') return `${p(dd)}/${p(mm)}/${p(yyyy, 4)}`;
     if (formato === 't') return `${p(hh)}:${p(mi)}`;
-    return formato.replace(/yyyy|yy|MM|dd|HH|mm|ss|d|M/g, t => ({ yyyy: String(yyyy), yy: p(yyyy % 100), MM: p(mm), dd: p(dd), HH: p(hh), mm: p(mi), ss: p(ss), d: String(dd), M: String(mm) })[t]!);
+    return formato.replace(/yyyy|yy|MM|dd|HH|mm|ss|d|M/g, t => ({ yyyy: p(yyyy, 4), yy: p(yyyy % 100), MM: p(mm), dd: p(dd), HH: p(hh), mm: p(mi), ss: p(ss), d: String(dd), M: String(mm) })[t]!);
   }
 
   /** O texto de `{valor:formato}`, de `ToString("F2")` e de `string.Format`. */
@@ -608,7 +641,7 @@ export class Executor {
     if (v instanceof Dicio) return ['Dictionary', 'IDictionary', 'IEnumerable', 'ICollection', 'IReadOnlyCollection'].includes(s.nome);
     if (v instanceof Sequencia) return ['IEnumerable', 'IOrderedEnumerable'].includes(s.nome);
     if (v instanceof EnumValor) return v.tipo.nome === s.nome;
-    if (v instanceof DataCs) return s.nome === 'DateTime';
+    if (v instanceof DataCs) return s.nome === (v.soData ? 'DateOnly' : 'DateTime');
     if (v instanceof Tarefa) return s.nome === 'Task';
     return false;
   }
@@ -672,6 +705,7 @@ export class Executor {
         case 'bool': return false;
         case 'char': return new Car(0);
         case 'DateTime': return new DataCs(utc(1, 0, 1));
+        case 'DateOnly': return new DataCs(utc(1, 0, 1), true);
       }
       const info = this.analise.tipos.get(t.nome);
       if (info?.tipo === 'enum') return new EnumValor(info, info.valores[0] ?? '0', 0);
@@ -685,6 +719,20 @@ export class Executor {
     if (m.estatico) {
       if (m.dono.biblioteca) return this.nativo(m.dono, m.nome, 'get')(this, null, [], { m: null, tipos: [] });
       if (m.constante && m.valor) return this.avaliar(m.valor, this.ctxDoTipo(m.dono, null, this.arquivos.get(m.dono.arquivo)!));
+      /* A propriedade estática com corpo roda o corpo a cada leitura:
+         `public static List<Saida> Saidas => new() { ... }` monta uma lista nova. */
+      const decl = m.decl;
+      if (decl && decl.k === 'propriedade' && (decl.expr || decl.get?.corpo)) {
+        const arq = this.arquivos.get(m.arquivo)!;
+        this.pilha.push({ nome: `${m.dono.nomeCompleto}.get_${m.nome}()`, arquivo: m.arquivo, ini: decl.ini });
+        try {
+          const ctx = this.ctxDoTipo(m.dono, null, arq);
+          if (decl.expr) return this.avaliar(decl.expr, ctx);
+          return this.rodarCorpo(decl.get!.corpo!, ctx);
+        } finally {
+          this.pilha.pop();
+        }
+      }
       return this.estaticosDe(m.dono).get(m.nome) ?? null;
     }
     /* `int?` nulo responde `HasValue` sem estourar: é um valor, e não uma referência. */
@@ -734,6 +782,12 @@ export class Executor {
         }
         return;
       }
+      /* A propriedade da biblioteca que tem corpo guarda onde o corpo manda:
+         o StatusCode da resposta mora na resposta, e não no objeto. */
+      if (efetivo.dono.biblioteca && this.temNativo(o.tipo, efetivo.nome, 'set')) {
+        this.nativo(o.tipo, efetivo.nome, 'set')(this, o, [v], { m: null, tipos: [] });
+        return;
+      }
       o.campos.set(efetivo.nome, v);
       return;
     }
@@ -764,7 +818,7 @@ export class Executor {
     if (v instanceof Grupo) return t.get('IGrouping');
     if (v instanceof Construtor$) return t.get('StringBuilder');
     if (v instanceof Tarefa) return t.get('Task');
-    if (v instanceof DataCs) return t.get('DateTime');
+    if (v instanceof DataCs) return t.get(v.soData ? 'DateOnly' : 'DateTime');
     if (v instanceof Par) return t.get('KeyValuePair');
     return undefined;
   }
