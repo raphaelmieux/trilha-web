@@ -1,4 +1,5 @@
 import { respostaDaBrasilApi } from './brasilApiGuardada';
+import { respostaDaAssociacao, HOST_DA_ASSOCIACAO } from './associacaoGuardada';
 
 /**
  * A internet que os projetos da CC-BE006 alcançam, em cada um dos motores.
@@ -65,6 +66,10 @@ const SERVICOS: Record<string, Servico> = {
     if (p.metodo !== 'GET') return json(405, { message: 'Method Not Allowed' });
     const r = respostaDaBrasilApi(url.href);
     return r ? json(r.status, r.corpo) : json(404, { message: 'Not Found', type: 'not_found', name: 'NotFoundError' });
+  },
+  [HOST_DA_ASSOCIACAO]: (url, p) => {
+    const r = respostaDaAssociacao(url.href, p.metodo, p.cabecalhos);
+    return r && json(r.status, r.corpo);
   },
 };
 
