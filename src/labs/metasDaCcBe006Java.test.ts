@@ -1,9 +1,15 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import initSqlJs from 'sql.js';
 import type { MotorSqlJs } from './sqliteNoNode';
-import { conferirNoJava, definicaoNoJava, referenciaNoJava, LEITURA_JAVA } from './projetoDeServidorJava';
-import { CHAVE_DE_EXEMPLO, LICOES_DE_CONSTRUCAO, METAS_DO_SERVICO, type ContextoDoServico, type LicaoDeConstrucao } from './projetoDeServidor';
-import { PROGRAMA_JAVA, TESTE_JAVA } from './saidasApiJava';
+import { conferirNoJava, definicaoNoJava, referenciaNoJava, subirApiNoJava, ambienteDaEtapaJava, LEITURA_JAVA } from './projetoDeServidorJava';
+import {
+  CHAVE_DE_EXEMPLO, CHAVE_DA_CONFERENCIA, CENARIOS_DO_SERVICO, LICOES_DE_CONSTRUCAO, METAS_DO_SERVICO, rodarCenarioDoServico,
+  type ContextoDoServico, type LicaoDeConstrucao, type Passo,
+} from './projetoDeServidor';
+import { PROGRAMA_JAVA, TESTE_JAVA, varianteDosDadosJava } from './saidasApiJava';
+import { mavenDisponivel } from './mavenDeVerdade';
+import { rodadasNoMaven, type PassoNoMaven } from './javalinDeVerdade';
+import type { Resposta } from './clienteHttp';
 
 /*
   As seis lições de construção da modalidade Serviço, em Java. As tarefas são
@@ -128,4 +134,34 @@ describe('os caminhos errados de Java', () => {
     expect(feitas('testes', ctx)['tres-testes']).toBe(true);
     expect(feitas('testes', ctx)['testam-o-projeto']).toBe(false);
   }, 120000);
+});
+
+const comparavel = (status: number, corpo: string) => {
+  try { return { status, json: JSON.parse(corpo) as unknown }; } catch { return { status, corpo }; }
+};
+
+/*
+  As referências no Javalin de verdade, cenário por cenário: o que a API
+  respondeu no simulado é o que o Javalin 6.7.0, o Jackson e o sqlite-jdbc
+  respondem. As lições da falha e dos testes ficam de fora, como no C#: a
+  primeira fala com a BrasilAPI, e a segunda é conferida pelo mvn test em
+  junitSimulado.test.ts.
+*/
+describe.runIf(mavenDisponivel())('as referências no Javalin de verdade', () => {
+  it.each(['rotas', 'entrada', 'banco', 'acesso'] as LicaoDeConstrucao[])('a lição %s responde o mesmo que no simulado, em todo cenário', async licao => {
+    const r = referenciaNoJava(licao);
+    const subir = subirApiNoJava(r.arquivos, { ambiente: r.ambiente, sqlite: SQL });
+    for (const c of CENARIOS_DO_SERVICO[licao]) {
+      const sim = await rodarCenarioDoServico(c, subir);
+      const pasta = c.variante ? { ...r.arquivos, ...varianteDosDadosJava() } : r.arquivos;
+      const env = c.chave === 'outra' ? { CHAVE_DA_API: CHAVE_DA_CONFERENCIA } : { ...ambienteDaEtapaJava(licao) };
+      const passo = (p: Passo): PassoNoMaven => (typeof p === 'function' ? ant => p(ant as unknown as Resposta[]) : p);
+      const rodadas = [c.pedidos(sim.chave).map(passo)];
+      if (c.depoisDeReiniciar) rodadas.push(c.depoisDeReiniciar(sim.chave).map(passo));
+      const real = await rodadasNoMaven(pasta, rodadas, env);
+      expect(real.subiu, `${licao}/${c.id}\n${real.terminal.slice(-1500)}`).toBe(true);
+      const esperado = [...sim.respostas, ...sim.reinicio].map(x => ('falha' in x ? { status: 0, corpo: String(x.falha) } : comparavel(x.status, x.corpo)));
+      expect(real.respostas.flat().map(x => comparavel(x.status, x.corpo)), `${licao}/${c.id}`).toEqual(esperado);
+    }
+  }, 900000);
 });

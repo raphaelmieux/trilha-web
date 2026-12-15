@@ -643,6 +643,7 @@ const BANCO: MetaDoServico[] = [
         'No pom.xml, acrescente a dependência org.xerial:sqlite-jdbc:3.47.1.0. Sem ela, o DriverManager responde No suitable driver.',
         'Escreva Banco.java: public class Banco implements Repositorio, com cada método abrindo DriverManager.getConnection("jdbc:sqlite:saidas.db") num try-with-resources e usando PreparedStatement. As rotas não mudam.',
         'No construtor do Banco, CREATE TABLE IF NOT EXISTS para saidas e inscricoes, e as saídas do Dados.java só se SELECT COUNT(*) FROM saidas der zero. Sem essa conta, cada subida soma mais três iguais.',
+        'Leia a contagem e feche o ResultSet antes de inserir: com ele aberto, o criar, que usa outra conexão, recebe SQLITE_BUSY — a leitura que não terminou segura o arquivo.',
         'No App.java, troque new Memoria() por new Banco() — e o main passa a dizer throws Exception, porque o Banco pode lançar SQLException. Rode, crie uma saída, aperte Ctrl+C e suba de novo: ela continua lá.',
       ],
     },

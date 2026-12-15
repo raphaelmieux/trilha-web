@@ -7829,6 +7829,21 @@ os bytes do projeto quando a última conexão fecha e no fim do programa, e o
 que estava numa transação sem `commit` volta atrás, como volta quando o
 processo termina.
 
+**E elas se travam como no SQLite, porque o primeiro DAO trava.** A leitura
+que ainda tem linha por ler segura o arquivo, e a escrita de outra conexão
+espera os três segundos do driver e desiste com `SQLITE_BUSY`: contar as
+linhas e, com o `ResultSet` aberto, inserir pelo método que abre a própria
+conexão é o construtor de banco que todo mundo escreve. O simulador deixava
+passar, e quem achou foi a referência da CC-BE006 subindo no Javalin de
+verdade. Medido no driver: a leitura esgotada, vazia ou fechada solta o
+arquivo; a da mesma conexão não atrapalha; dentro de uma transação escrever
+só reserva, e quem espera a leitura alheia é o `commit`; e o `SELECT` que não
+lê tabela não segura nada. O que lê e o que escreve sai do opcode
+`Transaction` do `EXPLAIN`, e não do texto: o `CREATE TABLE IF NOT EXISTS` de
+uma tabela que existe não escreve, e o de uma nova escreve. O que não se
+imita: quem lê durante a transação de outra conexão vê aqui o que ainda não
+teve `commit`, porque o banco do sql.js é um só.
+
 **Os oito laboratórios da CC-BE003 são uma tela só, com dois terminais.**
 `LaboratorioDeJava` é o editor com a pasta e o terminal: nas seis primeiras
 lições, o `javac` e o `java` de um JDK; nas duas últimas, o `mvn` e o `java
@@ -8187,6 +8202,32 @@ Cada referência de C# responde, em todo cenário de rotas, entrada, banco e
 acesso, o mesmo que o ASP.NET Core 8 de verdade (`metasDaCcBe006Csharp.test.ts`,
 com `EXIGE_DOTNET`). O programa ouve na 3000, e o comparador tira o endereço
 do `app.Run` para o de verdade subir na porta que ele escolhe.
+
+**Em Java, a API é do Javalin 6.7.0, e o corpo se lê como árvore.** O projeto
+é Maven, `mvn compile exec:java` sobe a API e não termina, e o terminal fica
+sem prompt até o Ctrl+C, como no `dotnet run`. A chave vem do ambiente pelo
+`System.getenv`, com `export`, que o terminal do Java e o do .NET leem do
+mesmo `ambienteDoShell.ts` — duas cópias aceitariam o mesmo `export` num
+laboratório e o recusariam no outro. O log que a API escreve aparece na
+pasta, só de leitura.
+
+A armadilha da entrada é a do C# do outro lado: ligar o corpo a um registro
+deixa o Jackson converter `"10"` em 10 e 2.5 em 2, e a validação passa por
+quem nunca validou. A referência lê `ctx.bodyAsClass(JsonNode.class)`, e a
+leitura de um `JsonNode` não converte nada.
+
+Na lição da falha o registro `Saida` ganha o feriado, e o `Dados.java`, que é
+só de leitura, deixava de compilar — a trava de motor passava porque usava a
+referência inteira, e só a lição clicada viu. O registro guarda um segundo
+construtor, de quatro valores, que passa `null`: é como um registro cresce
+sem quebrar quem o usa.
+
+Cada referência de Java responde, em todo cenário de rotas, entrada, banco e
+acesso, o mesmo que o Javalin, o Jackson e o sqlite-jdbc de verdade
+(`metasDaCcBe006Java.test.ts`, com `EXIGE_MAVEN`), parando e subindo de novo
+na mesma pasta quando o cenário pede. O `ci.yml` baixa antes o que esses
+testes usam, porque três arquivos de teste baixando no mesmo `~/.m2` ao
+mesmo tempo é o que já fez o do sqlite-jdbc ser baixado à parte.
 
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
@@ -8835,7 +8876,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/javaSimulado.test.ts` | simulador de Java escrevendo erro do `javac`, saída, exceção ou código de saída diferente do JDK 21 em pt-BR |
 | `src/labs/mavenSimulado.test.ts` | Maven simulado escrevendo outro cabeçalho, outra frase de compilação incremental, outro bloco de erro ou outra saída do `exec:java` que o Maven 3.9.11 de verdade |
 | `src/labs/mavenSimulado.test.ts` | código mudado sem compilar rodando a versão nova, ou o driver aparecendo sem a dependência no `pom.xml` |
-| `src/labs/javaJdbc.test.ts` | JDBC simulado com outra mensagem, outra conversão do `ResultSet` ou outra esquisitice que o sqlite-jdbc 3.47.1.0 de verdade, ou banco que não sobrevive à execução seguinte |
+| `src/labs/javaJdbc.test.ts` | JDBC simulado com outra mensagem, outra conversão do `ResultSet` ou outra esquisitice que o sqlite-jdbc 3.47.1.0 de verdade, banco que não sobrevive à execução seguinte, ou escrita que passa com a leitura de outra conexão ainda aberta |
 | `src/labs/metasDaCcBe003.test.ts` | tarefa da CC-BE003 que abre feita, que a referência com os gestos não fecha, ou caminho errado — resumo escrito à mão, saldo que fica negativo, descrição copiada em vez do `super`, recusa não verificada, SQL colado com `+` — passando |
 | `src/labs/referenciasDaCcBe003.test.ts` | referência, variante ou teste escondido da CC-BE003 que o JDK ou o Maven de verdade escrevem diferente do simulador |
 | `src/components/LaboratorioDeJava.test.tsx` | lição da CC-BE003 impossível de vencer pelos botões, `.class` que não aparece depois do `javac`, JVM rodando o código do editor em vez do compilado, ou banco que não sobrevive à execução seguinte |
@@ -8857,6 +8898,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/testesNoNode.test.ts` | `node --test` simulado escrevendo outra linha, outro resumo ou outra mensagem de asserção que o Node 22 de verdade, ou `fetch` do localhost diferente do de verdade |
 | `src/labs/metasDaCcBe006Servico.test.ts` | tarefa da API da CC-BE006 que abre verde, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — lista na rota, validação que recusa a beirada, iniciais duplicadas, chave no código, `.env` versionado, `catch` sem o 503, teste que não importa o projeto — passando |
 | `src/labs/metasDaCcBe006Csharp.test.ts` | tarefa da API da CC-BE006 em C# que abre verde, que a referência não fecha, que o ASP.NET de verdade responderia diferente, ou caminho errado — memória `Scoped`, JSON que lê `"10"`, corpo quebrado sem middleware, chave no código ou no `appsettings.json`, 503 sem `EnsureSuccessStatusCode` — passando |
+| `src/labs/javalinSimulado.test.ts` | Javalin simulado respondendo outro código, outro cabeçalho, outro corpo ou outro log que o Javalin 6.7.0 com o Jackson 2.18.3 de verdade |
+| `src/labs/junitSimulado.test.ts` | `mvn test` simulado escrevendo outra ordem, outra mensagem do `Assertions` ou outro resumo que o JUnit 5.12.2 e o surefire 3.2.5 de verdade |
+| `src/labs/metasDaCcBe006Java.test.ts` | tarefa da API da CC-BE006 em Java que abre verde, que a referência não fecha, que o Javalin de verdade responderia diferente, ou caminho errado — corpo ligado ao registro, JSON quebrado sem tratador, memória no lugar do banco, chave no código, `catch` que não pega o 503 — passando |
+| `src/components/LaboratorioDoProjetoEmJava.test.tsx` | lição da API da CC-BE006 em Java impossível de vencer pela tela, `mvn exec:java` que não deixa a API de pé até o Ctrl+C, `export` que não chega ao `System.getenv`, ou log da API que não aparece na pasta |
 | `src/components/LaboratorioDoProjetoEmCsharp.test.tsx` | lição da API da CC-BE006 em C# impossível de vencer pela tela, `export` que não chega ao `dotnet run`, `dotnet run` sem `--project` na pasta da solução, ou log da API que não aparece na pasta |
 | `src/components/LaboratorioDeServidorDoProjeto.test.tsx` | lição da API da CC-BE006 em Node impossível de vencer pela tela, `npm test` que não roda no terminal, ou log do servidor que não aparece na pasta |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |

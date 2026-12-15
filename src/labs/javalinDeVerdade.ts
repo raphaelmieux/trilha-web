@@ -120,3 +120,49 @@ export function normalizarJavalin(t: string): string {
     .filter(l => !/^\[INFO\] (Total time|Finished at)/.test(l) && !/^\s+at (io\.javalin|org\.eclipse|kotlin\.|jakarta\.|java\.|jdk\.|com\.fasterxml)/.test(l) && !/^\s+\.\.\. \d+ more$/.test(l))
     .join('\n');
 }
+
+/** Um passo de uma rodada: o pedido, ou como montá-lo a partir das respostas de antes. */
+export type PassoNoMaven = PedidoHttp | ((anteriores: RespostaHttp[]) => PedidoHttp);
+
+/**
+ * Várias subidas na mesma pasta: cada rodada é um `mvn -B compile exec:java`
+ * com os seus pedidos, e o Ctrl+C no fim. É o parar e subir de novo da lição
+ * do banco — o `saidas.db` e o log ficam na pasta de uma rodada para a outra.
+ * `env` é o que a pessoa exportou no terminal.
+ */
+export async function rodadasNoMaven(arquivos: Record<string, string>, rodadas: PassoNoMaven[][], env: Record<string, string> = {}, porta = 3000): Promise<{ respostas: RespostaHttp[][]; subiu: boolean; terminal: string }> {
+  const livre = await portaLivre();
+  const d = mkdtempSync(join(tmpdir(), 'javalin-'));
+  const respostas: RespostaHttp[][] = [];
+  let terminal = '';
+  try {
+    for (const [nome, fonte] of Object.entries(arquivos)) {
+      mkdirSync(join(d, dirname(nome)), { recursive: true });
+      writeFileSync(join(d, nome), nome.endsWith('.java') ? fonte.split(`start(${porta})`).join(`start(${livre})`) : fonte);
+    }
+    for (const passos of rodadas) {
+      const filho = spawn('sh', ['-c', 'exec mvn -B compile exec:java 2>&1'], { cwd: d, env: { ...ambiente(), ...env } });
+      let saida = '';
+      filho.stdout.setEncoding('utf8');
+      const subiu = await new Promise<boolean>(resolver => {
+        const prazo = setTimeout(() => resolver(false), 240000);
+        filho.stdout.on('data', (t: string) => {
+          saida += t;
+          if (saida.includes('Listening on http://localhost:')) { clearTimeout(prazo); resolver(true); }
+        });
+        filho.on('close', () => { clearTimeout(prazo); resolver(false); });
+      });
+      const desta: RespostaHttp[] = [];
+      if (subiu) for (const p of passos) desta.push(await pedir(livre, typeof p === 'function' ? p(desta) : p));
+      respostas.push(desta);
+      const fim = new Promise<void>(r => filho.on('close', () => r()));
+      filho.kill('SIGTERM');
+      await Promise.race([fim, new Promise(r => setTimeout(r, 10000))]);
+      terminal += saida;
+      if (!subiu) return { respostas, subiu: false, terminal: normalizar(terminal, d) };
+    }
+    return { respostas, subiu: true, terminal: normalizar(terminal, d) };
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+}

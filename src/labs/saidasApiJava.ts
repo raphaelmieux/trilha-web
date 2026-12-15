@@ -239,13 +239,18 @@ public class Banco implements Repositorio {
     // Cria as tabelas na primeira subida, e põe as saídas iniciais só quando
     // a tabela está vazia: subir de novo não as duplica.
     public Banco() throws SQLException {
+        int total;
         try (Connection c = DriverManager.getConnection(URL); Statement st = c.createStatement()) {
             st.executeUpdate("CREATE TABLE IF NOT EXISTS saidas (id INTEGER PRIMARY KEY AUTOINCREMENT, titulo TEXT NOT NULL, data TEXT NOT NULL, vagas INTEGER NOT NULL${coluna})");
             st.executeUpdate("CREATE TABLE IF NOT EXISTS inscricoes (id INTEGER PRIMARY KEY AUTOINCREMENT, saida_id INTEGER NOT NULL, nome TEXT NOT NULL)");
-            ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM saidas");
-            if (rs.getInt(1) == 0) {
-                for (Saida s : Dados.saidas()) criar(${iniciais});
+            try (ResultSet rs = st.executeQuery("SELECT COUNT(*) FROM saidas")) {
+                total = rs.next() ? rs.getInt(1) : 0;
             }
+        }
+        // Inserir com a contagem ainda aberta trava: o criar usa outra conexão,
+        // e a leitura que não terminou segura o arquivo (SQLITE_BUSY).
+        if (total == 0) {
+            for (Saida s : Dados.saidas()) criar(${iniciais});
         }
     }
 

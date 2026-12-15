@@ -47,6 +47,10 @@ interface ArquivoAberto {
   banco: BancoSqlJs;
   refs: number;
   emTransacao: boolean;
+  /** Os cursores que leram o arquivo e ainda têm linha por ler: cada um segura a leitura. */
+  leitores: Set<Cursor>;
+  /** A conexão com transação aberta que já escreveu: ela segura a escrita até o commit. */
+  escritor: Conexao | null;
 }
 
 interface Conexao {
@@ -188,6 +192,61 @@ function noBanco<T>(ex: Executor, banco: BancoSqlJs, f: () => T): T {
   }
 }
 
+/* ── As travas do arquivo ─────────────────────────────────────────────
+
+  Duas conexões para o mesmo arquivo dividem o banco, e o SQLite as separa
+  por travas: a leitura que ainda tem linha por ler segura o arquivo, e a
+  escrita de outra conexão espera os três segundos do driver e desiste com
+  SQLITE_BUSY. É o primeiro DAO de todo mundo — contar as linhas e, com o
+  ResultSet ainda aberto, inserir por outra conexão —, e o simulador deixava
+  passar. Medido no sqlite-jdbc 3.47.1.0: a leitura esgotada, vazia ou
+  fechada solta o arquivo; a da mesma conexão não atrapalha; o SELECT que não
+  lê tabela nenhuma (a constante, as chaves geradas) não segura nada; e o
+  CREATE TABLE IF NOT EXISTS de uma tabela que já existe não escreve.
+
+  O que lê e o que escreve sai do próprio SQLite, pelo opcode Transaction do
+  EXPLAIN — adivinhar pelo texto erraria justamente no IF NOT EXISTS.
+
+  O que não se imita: a conexão que lê durante a transação de outra vê aqui o
+  que ainda não teve commit, porque o banco do sql.js é um só.
+*/
+
+type Acesso = 'nada' | 'le' | 'escreve';
+
+function acessoDe(banco: BancoSqlJs, sql: string): Acesso {
+  let d: DeclaracaoSqlJs | null = null;
+  try {
+    d = banco.prepare(`EXPLAIN ${sql}`);
+    let a: Acesso = 'nada';
+    while (d.step()) {
+      const linha = d.get();
+      if (linha[1] === 'Transaction') {
+        if (Number(linha[3]) >= 1) return 'escreve';
+        a = 'le';
+      }
+    }
+    return a;
+  } catch {
+    /* O SQL que não prepara dá o erro dele no caminho de sempre. */
+    return 'nada';
+  } finally {
+    d?.free();
+  }
+}
+
+const ocupado = (ex: Executor): never =>
+  ex.lancarCom('org.sqlite.SQLiteException', [novoTexto('[SQLITE_BUSY] The database file is locked (database is locked)'), 5]);
+
+/** Alguma outra conexão segura o arquivo: uma leitura por terminar, ou (`tambemEscrita`) uma transação que escreveu. */
+function travadoPorOutra(con: Conexao, tambemEscrita: boolean): boolean {
+  for (const l of con.arq.leitores) if (l.dono && l.dono.con !== con) return true;
+  return tambemEscrita && con.arq.escritor !== null && con.arq.escritor !== con;
+}
+
+function soltarLeitura(c: Cursor) {
+  c.dono?.con.arq.leitores.delete(c);
+}
+
 /* ── Conexão ─────────────────────────────────────────────────────────── */
 
 function semDriver(ex: Executor, url: string): never {
@@ -217,7 +276,7 @@ function conectar(ex: Executor, urlV: Valor): Obj {
   let arq = memoria ? undefined : mapa.get(chave);
   if (!arq) {
     const bytes = memoria ? undefined : ex.opcoes.bancos?.[caminho];
-    arq = { nome: memoria ? null : caminho, banco: new motor.Database(bytes), refs: 0, emTransacao: false };
+    arq = { nome: memoria ? null : caminho, banco: new motor.Database(bytes), refs: 0, emTransacao: false, leitores: new Set(), escritor: null };
     if (!memoria) mapa.set(chave, arq);
     /* Abrir um arquivo que não existe cria o arquivo vazio, como o SQLite cria. */
     if (!memoria && ex.opcoes.bancos && !(caminho in ex.opcoes.bancos)) ex.opcoes.bancos[caminho] = new Uint8Array();
@@ -290,8 +349,13 @@ NATIVOS[`${CON}.setAutoCommit(boolean)`] = (ex, eu, [v]) => {
     noBanco(ex, c.arq.banco, () => c.arq.banco.exec('BEGIN'));
     c.arq.emTransacao = true;
   } else {
+    if (c.arq.escritor === c && travadoPorOutra(c, false)) {
+      c.autoCommit = false;
+      ocupado(ex);
+    }
     noBanco(ex, c.arq.banco, () => c.arq.banco.exec('COMMIT'));
     c.arq.emTransacao = false;
+    if (c.arq.escritor === c) c.arq.escritor = null;
   }
   return null;
 };
@@ -299,19 +363,25 @@ NATIVOS[`${CON}.getAutoCommit()`] = (ex, eu) => conexaoAberta(ex, eu).autoCommit
 NATIVOS[`${CON}.commit()`] = (ex, eu) => {
   const c = conexaoAberta(ex, eu);
   if (c.autoCommit) sqlEx(ex, 'database in auto-commit mode');
+  /* O commit precisa do arquivo inteiro: a leitura de outra conexão o recusa, e a transação continua aberta. */
+  if (c.arq.escritor === c && travadoPorOutra(c, false)) ocupado(ex);
   noBanco(ex, c.arq.banco, () => c.arq.banco.exec('COMMIT; BEGIN'));
+  if (c.arq.escritor === c) c.arq.escritor = null;
   return null;
 };
 NATIVOS[`${CON}.rollback()`] = (ex, eu) => {
   const c = conexaoAberta(ex, eu);
   if (c.autoCommit) sqlEx(ex, 'database in auto-commit mode');
   noBanco(ex, c.arq.banco, () => c.arq.banco.exec('ROLLBACK; BEGIN'));
+  if (c.arq.escritor === c) c.arq.escritor = null;
   return null;
 };
 NATIVOS[`${CON}.close()`] = (ex, eu) => {
   const c = conexao(eu);
   if (c.fechada) return null;
   c.fechada = true;
+  for (const l of [...c.arq.leitores]) if (l.dono?.con === c) c.arq.leitores.delete(l);
+  if (c.arq.escritor === c) c.arq.escritor = null;
   if (!c.autoCommit && c.arq.emTransacao) {
     try { c.arq.banco.exec('ROLLBACK'); } catch { /* nada aberto */ }
     c.arq.emTransacao = false;
@@ -351,6 +421,7 @@ function totalDeMudancas(banco: BancoSqlJs): number {
 function fecharCursorDoComando(ex: Executor, c: Comando) {
   if (!c.rs) return;
   const cur = c.rs.nativo as Cursor;
+  soltarLeitura(cur);
   soltar(ex, cur.declaracao);
   cur.declaracao = null;
   cur.linha = null;
@@ -379,7 +450,9 @@ function consultar(ex: Executor, c: Comando, sql: string, valores: Valor[] | nul
   }
   const tem = noBanco(ex, banco, () => d.step());
   if (!c.rs) c.rs = new Obj(ex.classe(RS));
-  c.rs.nativo = { dono: c, declaracao: d, colunas, linha: tem ? lerLinha(d) : null, pendente: tem, fechado: false, ultimoNulo: false } satisfies Cursor;
+  const cur: Cursor = { dono: c, declaracao: d, colunas, linha: tem ? lerLinha(d) : null, pendente: tem, fechado: false, ultimoNulo: false };
+  c.rs.nativo = cur;
+  if (tem && acessoDe(banco, sql) !== 'nada') c.con.arq.leitores.add(cur);
   c.contagem = -1;
   return c.rs;
 }
@@ -388,6 +461,13 @@ function consultar(ex: Executor, c: Comando, sql: string, valores: Valor[] | nul
 function atualizar(ex: Executor, c: Comando, sql: string, valores: Valor[] | null): number {
   const banco = c.con.arq.banco;
   fecharCursorDoComando(ex, c);
+  const escreve = acessoDe(banco, sql) === 'escreve';
+  /*
+    Dentro de uma transação, escrever só reserva o arquivo, e a leitura da
+    outra conexão continua: quem espera por ela é o commit. Fora, cada
+    escrita é o próprio commit, e espera já.
+  */
+  if (escreve && (c.con.autoCommit ? travadoPorOutra(c.con, true) : c.con.arq.escritor !== null && c.con.arq.escritor !== c.con)) ocupado(ex);
   const antes = totalDeMudancas(banco);
   if (valores) {
     const d = noBanco(ex, banco, () => banco.prepare(sql));
@@ -400,6 +480,7 @@ function atualizar(ex: Executor, c: Comando, sql: string, valores: Valor[] | nul
     noBanco(ex, banco, () => banco.exec(sql));
   }
   c.contagem = totalDeMudancas(banco) - antes;
+  if (escreve && !c.con.autoCommit) c.con.arq.escritor = c.con;
   return c.contagem;
 }
 
@@ -535,10 +616,12 @@ NATIVOS[`${RS}.next()`] = (ex, eu) => {
   const d = c.declaracao;
   const tem = noBanco(ex, banco, () => d.step());
   c.linha = tem ? lerLinha(d) : null;
+  if (!tem) soltarLeitura(c);
   return tem;
 };
 NATIVOS[`${RS}.close()`] = (ex, eu) => {
   const c = cursor(eu);
+  soltarLeitura(c);
   soltar(ex, c.declaracao);
   c.declaracao = null;
   c.fechado = true;
