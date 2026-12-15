@@ -71,6 +71,8 @@ export interface OpcoesDoJava {
   pastas?: string[];
   /** O que chega no `args` do `main`. */
   argumentos?: string[];
+  /** As variáveis de ambiente do processo: o `System.getenv` as lê. */
+  env?: Record<string, string>;
 }
 
 /* O limite do Java é bem mais fundo; o daqui é o que a pilha do navegador aguenta com folga. */
@@ -240,6 +242,15 @@ export class Executor {
     const d = c.decl;
     if (!d) return;
     if (c.biblioteca) {
+      /* O enum da biblioteca não tem construtor a rodar: cada constante é o nome e a posição dela. */
+      if (c.tipo === 'enum' && !this.constantes.has(c)) {
+        this.constantes.set(c, d.constantes.map((k, i) => {
+          const o = new Obj(c);
+          o.nativo = { nome: k.nome, ordinal: i };
+          this.estaticos.set(c.campos.get(k.nome)!, o);
+          return o;
+        }));
+      }
       this.inicializadoresEstaticos(c, d);
       this.aoIniciar(c);
       return;

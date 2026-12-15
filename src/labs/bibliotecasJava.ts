@@ -327,6 +327,7 @@ public final class System {
     public static native long nanoTime();
     public static native void exit(int status);
     public static native String lineSeparator();
+    public static native String getenv(String name);
 }
 
 public class Thread implements Runnable {

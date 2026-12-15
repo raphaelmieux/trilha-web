@@ -1,4 +1,5 @@
-import { compilarJava, rodarCompilado, acharPrincipal, classeNaoEncontrada, type Classpath, type Compilacao } from './javaSimulado';
+import { compilarJava, rodarCompilado, acharPrincipal, classeNaoEncontrada, type Classpath, type Compilacao, type ProcessoJava } from './javaSimulado';
+import { VERSAO_DO_JAVALIN, VERSAO_DO_JACKSON, VERSAO_DO_SLF4J } from './bibliotecasJavalin';
 import { linhaEColuna } from './javaLexico';
 import { comNomesQualificados } from './javaTipos';
 import type { MotorSqlJs } from './sqliteNoNode';
@@ -51,6 +52,68 @@ const LINHA_CURTA = '-----------------------------------------------------------
 /** O que o sqlite-jdbc publicou na Central, para o erro da versão que não existe ser o de verdade. */
 const VERSOES_DO_SQLITE_JDBC = '3.5.7 3.5.8 3.5.9 3.5.9-universal 3.6.0 3.6.2 3.6.3 3.6.4 3.6.6.2 3.6.6 3.6.7 3.6.10 3.6.11 3.6.13 3.6.14.1 3.6.14.2 3.6.15 3.6.16 3.6.17.1 3.6.17 3.6.20 3.7.2 3.7.15-M1 3.8.5-pre1 3.8.6 3.8.7 3.8.9.1 3.8.9 3.8.10.1 3.8.10.2 3.8.11.1 3.8.11.2 3.8.11 3.14.2.1 3.14.2 3.15.0 3.15.1 3.16.1 3.18.0 3.19.3 3.20.0 3.20.1 3.21.0.1 3.21.0 3.23.1 3.25.2 3.27.2.1 3.27.2 3.28.0 3.30.1 3.31.1 3.32.3.1 3.32.3.2 3.32.3.3 3.32.3 3.34.0 3.35.0.1 3.35.0 3.36.0.1 3.36.0.2 3.36.0.3 3.36.0 3.39.2.0 3.39.2.1 3.39.3.0 3.39.4.0 3.39.4.1 3.40.0.0 3.40.1.0 3.41.0.0 3.41.0.1 3.41.2.0 3.41.2.1 3.41.2.2 3.42.0.0 3.42.0.1 3.43.0.0 3.43.2.0 3.43.2.1 3.43.2.2 3.44.0.0 3.44.1.0 3.45.0.0 3.45.1.0 3.45.2.0 3.45.3.0 3.46.0.0 3.46.0.1 3.46.1.0 3.46.1.1 3.46.1.2 3.46.1.3 3.47.0.0 3.47.1.0 3.47.2.0 3.48.0.0 3.49.0.0 3.49.1.0 3.50.1.0 3.50.2.0 3.50.3.0 3.51.0.0 3.51.1.0 3.51.1.1 3.51.2.0 3.51.3.0 3.53.0.0 3.53.1.0 3.53.2.0 3.53.2.1 3.53.4.0 3.54.1.0 3.55.0.0'.split(' ');
 export const VERSAO_DO_SQLITE_JDBC = '3.47.1.0';
+
+/**
+ * O que o repositório local deste computador tem, além dos plugins: as
+ * dependências que as lições pedem, cada uma numa versão. A árvore é a que o
+ * `dependency:tree` do Maven de verdade escreve para ela — cada nó é
+ * `grupo:artefato:versão`, e o que já apareceu antes na árvore não se repete.
+ */
+interface Conhecida {
+  grupo: string;
+  artefato: string;
+  versao: string;
+  /** O que ela põe no caminho de classes do simulador. */
+  chave: keyof Classpath;
+  tamanho: string;
+  arvore: No2[];
+}
+type No2 = [string, No2[]];
+
+const JETTY = '11.0.25';
+const KOTLIN = '1.9.25';
+export const DEPENDENCIAS_CONHECIDAS: Conhecida[] = [
+  { grupo: 'org.xerial', artefato: 'sqlite-jdbc', versao: VERSAO_DO_SQLITE_JDBC, chave: 'sqliteJdbc', tamanho: '14 MB', arvore: [] },
+  {
+    grupo: 'io.javalin', artefato: 'javalin', versao: VERSAO_DO_JAVALIN, chave: 'javalin', tamanho: '1.1 MB',
+    arvore: [
+      [`org.slf4j:slf4j-api:${VERSAO_DO_SLF4J}`, []],
+      [`org.eclipse.jetty:jetty-server:${JETTY}`, [
+        [`org.eclipse.jetty:jetty-http:${JETTY}`, [[`org.eclipse.jetty:jetty-util:${JETTY}`, []]]],
+        [`org.eclipse.jetty:jetty-io:${JETTY}`, []],
+        ['org.eclipse.jetty.toolchain:jetty-jakarta-servlet-api:5.0.2', []],
+      ]],
+      [`org.eclipse.jetty.websocket:websocket-jetty-server:${JETTY}`, [
+        [`org.eclipse.jetty:jetty-servlet:${JETTY}`, [[`org.eclipse.jetty:jetty-security:${JETTY}`, []]]],
+        [`org.eclipse.jetty:jetty-webapp:${JETTY}`, [[`org.eclipse.jetty:jetty-xml:${JETTY}`, []]]],
+        [`org.eclipse.jetty.websocket:websocket-jetty-api:${JETTY}`, []],
+        [`org.eclipse.jetty.websocket:websocket-jetty-common:${JETTY}`, [[`org.eclipse.jetty.websocket:websocket-core-common:${JETTY}`, []]]],
+        [`org.eclipse.jetty.websocket:websocket-servlet:${JETTY}`, [[`org.eclipse.jetty.websocket:websocket-core-server:${JETTY}`, []]]],
+      ]],
+      [`org.jetbrains.kotlin:kotlin-stdlib-jdk8:${KOTLIN}`, [
+        [`org.jetbrains.kotlin:kotlin-stdlib:${KOTLIN}`, [['org.jetbrains:annotations:13.0', []]]],
+        [`org.jetbrains.kotlin:kotlin-stdlib-jdk7:${KOTLIN}`, []],
+      ]],
+    ],
+  },
+  { grupo: 'org.slf4j', artefato: 'slf4j-simple', versao: VERSAO_DO_SLF4J, chave: 'slf4j', tamanho: '16 kB', arvore: [[`org.slf4j:slf4j-api:${VERSAO_DO_SLF4J}`, []]] },
+  {
+    grupo: 'com.fasterxml.jackson.core', artefato: 'jackson-databind', versao: VERSAO_DO_JACKSON, chave: 'jackson', tamanho: '1.6 MB',
+    arvore: [[`com.fasterxml.jackson.core:jackson-annotations:${VERSAO_DO_JACKSON}`, []], [`com.fasterxml.jackson.core:jackson-core:${VERSAO_DO_JACKSON}`, []]],
+  },
+];
+
+const conhecida = (d: { grupo: string | null; artefato: string | null }) => DEPENDENCIAS_CONHECIDAS.find(k => k.grupo === d.grupo && k.artefato === d.artefato);
+
+/** O caminho de classes que as dependências dão, nos escopos que valem para a etapa. */
+function classpathDe(deps: Dependencia[], escopos: string[]): Classpath {
+  const cp: Classpath = {};
+  for (const d of deps) {
+    const k = conhecida(d);
+    if (k && d.versao === k.versao && escopos.includes(d.escopo)) cp[k.chave] = true;
+  }
+  return cp;
+}
 
 /* Os plugins que o Maven 3.9.11 liga ao ciclo de vida de um jar, com as versões dele. */
 const PLUGINS: Record<string, { grupo: string; artefato: string; versao: string }> = {
@@ -114,12 +177,19 @@ export interface ResultadoDoTerminal {
   limite: string | null;
   /** O programa passou do limite de passos. */
   limiteDePassos?: boolean;
+  /**
+   * O programa deixou um servidor ouvindo: o comando não acabou, e o terminal
+   * fica sem prompt até o Ctrl+C. Não há "BUILD SUCCESS" ainda.
+   */
+  processo?: ProcessoJava;
 }
 
 export interface OpcoesDoTerminal {
   sqlite?: MotorSqlJs;
   entrada?: string[];
   limiteDePassos?: number;
+  /** As variáveis de ambiente do terminal: o `System.getenv` as lê. */
+  env?: Record<string, string>;
 }
 
 /* ── O pom.xml ───────────────────────────────────────────────────────── */
@@ -512,23 +582,28 @@ function resolver(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
   for (const d of deps) {
     const coord = `${d.grupo}:${d.artefato}:${d.versao}`;
     const caminho = `${CENTRAL}/${d.grupo!.replace(/\./g, '/')}/${d.artefato}/${d.versao}/${d.artefato}-${d.versao}`;
-    const conhecido = d.grupo === 'org.xerial' && d.artefato === 'sqlite-jdbc';
-    const parecido = d.grupo === 'org.xerial' || /sqlite/i.test(d.artefato ?? '');
-    if (conhecido && d.versao === VERSAO_DO_SQLITE_JDBC) {
+    const k = conhecida(d);
+    const ehSqlite = d.grupo === 'org.xerial' && d.artefato === 'sqlite-jdbc';
+    const parecido = ehSqlite || (d.grupo === 'org.xerial' || /sqlite/i.test(d.artefato ?? '') || d.grupo === 'io.javalin' || d.grupo === 'org.slf4j' || /^com\.fasterxml\.jackson/.test(d.grupo ?? ''));
+    if (k && d.versao === k.versao) {
       if (!projeto.baixados.includes(coord)) {
         s.info(`Downloading from central: ${caminho}.pom`);
         s.info(`Downloaded from central: ${caminho}.pom (19 kB at 512 kB/s)`);
         s.info(`Downloading from central: ${caminho}.jar`);
-        s.info(`Downloaded from central: ${caminho}.jar (14 MB at 38 MB/s)`);
+        s.info(`Downloaded from central: ${caminho}.jar (${k.tamanho} at 38 MB/s)`);
         projeto.baixados.push(coord);
       }
       continue;
     }
-    if (conhecido && VERSOES_DO_SQLITE_JDBC.includes(d.versao!)) {
+    if (ehSqlite && VERSOES_DO_SQLITE_JDBC.includes(d.versao!)) {
       return limite(projeto, s, `O repositório deste computador só tem o sqlite-jdbc ${VERSAO_DO_SQLITE_JDBC}, que é o das lições. A versão ${d.versao} existe na Central, mas o simulador não a imita.`);
     }
-    if (!conhecido && !parecido) {
-      return limite(projeto, s, `O repositório deste computador só tem a dependência que a vereda usa, org.xerial:sqlite-jdbc:${VERSAO_DO_SQLITE_JDBC}. ${d.grupo}:${d.artefato} não se baixa aqui.`);
+    if (k && !ehSqlite) {
+      return limite(projeto, s, `O repositório deste computador só tem o ${k.artefato} ${k.versao}, que é o das lições. Se a versão ${d.versao} existe na Central, o simulador não a imita.`);
+    }
+    if (!parecido) {
+      const lista = DEPENDENCIAS_CONHECIDAS.map(x => `${x.grupo}:${x.artefato}:${x.versao}`).join(', ');
+      return limite(projeto, s, `O repositório deste computador só tem as dependências que as lições usam: ${lista}. ${d.grupo}:${d.artefato} não se baixa aqui.`);
     }
     s.info(`Downloading from central: ${caminho}.pom`);
     s.aviso(`The POM for ${d.grupo}:${d.artefato}:jar:${d.versao} is missing, no dependency information available`);
@@ -543,9 +618,6 @@ function resolver(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
   }
   return null;
 }
-
-const temSqlite = (deps: Dependencia[], escopos: string[]) =>
-  deps.some(d => d.grupo === 'org.xerial' && d.artefato === 'sqlite-jdbc' && escopos.includes(d.escopo));
 
 function fontesDe(projeto: ProjetoMaven, pasta: string): Record<string, string> {
   const r: Record<string, string> = {};
@@ -604,7 +676,24 @@ function executar(
     }
     case 'dependency:tree': {
       s.info(`${m.grupo}:${m.artefato}:jar:${m.versao}`);
-      deps.forEach((d, i) => s.info(`${i === deps.length - 1 ? '\\-' : '+-'} ${d.grupo}:${d.artefato}:jar:${d.versao}:${d.escopo}`));
+      const vistos = new Set<string>();
+      const nos: [string, No2[], string][] = deps.map(d => [`${d.grupo}:${d.artefato}:${d.versao}`, conhecida(d)?.versao === d.versao ? conhecida(d)!.arvore : [], d.escopo]);
+      for (const [c] of nos) vistos.add(c.split(':').slice(0, 2).join(':'));
+      const escrever = (lista: [string, No2[], string][], prefixo: string) => {
+        lista.forEach(([coord, filhos, escopo], i) => {
+          const ultimo = i === lista.length - 1;
+          const [g, a, v] = coord.split(':');
+          s.info(`${prefixo}${ultimo ? '\\-' : '+-'} ${g}:${a}:jar:${v}:${escopo}`);
+          const novos = filhos.filter(([f]) => {
+            const id = f.split(':').slice(0, 2).join(':');
+            if (vistos.has(id)) return false;
+            vistos.add(id);
+            return true;
+          }).map(([f, n]) => [f, n, escopo] as [string, No2[], string]);
+          escrever(novos, `${prefixo}${ultimo ? '   ' : '|  '}`);
+        });
+      };
+      escrever(nos, '');
       return null;
     }
     case 'exec:java':
@@ -639,7 +728,7 @@ function compilar(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
   } else s.info('Recompiling the module because of changed source code.');
   if (semCodificacao) s.aviso('File encoding has not been set, using platform encoding UTF-8, i.e. build is platform dependent!');
   s.info(`Compiling ${nomes.length} source file${nomes.length === 1 ? '' : 's'} with javac [debug release 21] to target/classes`);
-  const c = comNomesQualificados(() => compilarJava(absoluto(fontes), { sqliteJdbc: temSqlite(deps, ['compile', 'provided']) }));
+  const c = comNomesQualificados(() => compilarJava(absoluto(fontes), classpathDe(deps, ['compile', 'provided'])));
   if (c.limite) return limite(projeto, s, c.limite);
   if (c.ok) {
     projeto.alvo.classes = fontes;
@@ -689,7 +778,7 @@ function execJava(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
   const novo = maior > 3 || (maior === 3 && menor >= 6);
   if (!principal) return novo ? falha("The parameter 'mainClass' is missing or invalid") : falha(`The parameters 'mainClass' for goal org.codehaus.mojo:exec-maven-plugin:${versao}:java are missing or invalid`, 'PluginParameterException');
   const classes = projeto.alvo?.classes;
-  const cp: Classpath = { sqliteJdbc: temSqlite(deps, ['compile', 'runtime', 'provided']) };
+  const cp: Classpath = classpathDe(deps, ['compile', 'runtime', 'provided']);
   const compilacao = classes ? compilarJava(absoluto(classes), cp) : null;
   if (!compilacao?.analise || !acharPrincipal(compilacao.analise, principal)) {
     s.aviso();
@@ -702,12 +791,14 @@ function execJava(projeto: ProjetoMaven, s: Saida, m: Modelo, deps: Dependencia[
   const r = rodarCompilado(compilacao, {
     principal, entrada: opcoes.entrada, sqlite: opcoes.sqlite, bancos: projeto.bancos, raiz: RAIZ_DO_PROJETO_JAVA,
     pastas: pastasDo(projeto), limiteDePassos: opcoes.limiteDePassos, argumentos: args,
+    classpath: cp, threadPrincipal: `${principal}.main()`, env: opcoes.env,
   }, ex => {
     ex.naoTratada = obj => { escapou = { obj, ex }; };
     ex.aoSair = () => { exitPedido = true; };
   });
   projeto.bancos = r.bancos;
   for (const t of r.terminal) s.escrever(t.k, t.t);
+  if (r.processo) return { terminal: s.terminal, codigo: 0, projeto, limite: null, processo: r.processo };
   if (r.limiteDePassos) return { terminal: s.terminal, codigo: 130, projeto, limite: null, limiteDePassos: true };
   if (exitPedido) return { terminal: s.terminal, codigo: r.codigo, projeto, limite: null };
   if (escapou) {

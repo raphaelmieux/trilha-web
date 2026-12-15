@@ -2,9 +2,13 @@ import { lerArquivoJava, NaoSuportado, type ArquivoJava } from './javaSintaxe';
 import { diagnosticoDoJavac } from './javaLexico';
 import { analisarJava, type Analise, type Problema } from './javaAnalisador';
 import { BIBLIOTECAS_JAVA, BIBLIOTECA_DO_SQLITE_JDBC } from './bibliotecasJava';
+import { BIBLIOTECA_DO_JAVALIN, BIBLIOTECA_DO_JACKSON } from './bibliotecasJavalin';
 import { Executor, LimiteDePassos, ExcecaoJava, Saida, type OpcoesDoJava } from './javaExecucao';
 import { APOS_INICIAR, registrarExcecao, registrarSaida } from './javaNativos';
 import { fecharBancos } from './javaJdbc';
+import { hospedarJavalin, servidoresOuvindo, atender, type HospedeDoJavalin } from './javalinSimulado';
+import type { PedidoHttp, RespostaHttp } from './servidorSimulado';
+import type { FalhaDoPedido } from './nodeSimulado';
 
 /**
  * O `javac` e o `java` da plataforma juntos: o que o terminal mostra quando
@@ -39,11 +43,19 @@ function lerBiblioteca(nome: string, fonte: string): ArquivoJava {
  */
 export interface Classpath {
   sqliteJdbc?: boolean;
+  /** O Javalin, que o `pom.xml` da CC-BE006 traz. */
+  javalin?: boolean;
+  /** O jackson-databind: o Javalin só escreve JSON com ele no caminho. */
+  jackson?: boolean;
+  /** O slf4j-simple: sem ele, o log do Javalin não sai em lugar nenhum. */
+  slf4j?: boolean;
 }
 
 function bibliotecas(cp: Classpath = {}): ArquivoJava[] {
   const todas = Object.entries(BIBLIOTECAS_JAVA).map(([n, f]) => lerBiblioteca(n, f));
   if (cp.sqliteJdbc) todas.push(...Object.entries(BIBLIOTECA_DO_SQLITE_JDBC).map(([n, f]) => lerBiblioteca(n, f)));
+  if (cp.javalin) todas.push(...Object.entries(BIBLIOTECA_DO_JAVALIN).map(([n, f]) => lerBiblioteca(n, f)));
+  if (cp.jackson) todas.push(...Object.entries(BIBLIOTECA_DO_JACKSON).map(([n, f]) => lerBiblioteca(n, f)));
   return todas;
 }
 
@@ -108,12 +120,34 @@ export interface ResultadoDoJava {
   arquivos: Map<string, string>;
   /** Os bancos do projeto depois de rodar, em bytes. */
   bancos: Record<string, Uint8Array>;
+  /**
+   * O `main` acabou com um Javalin ouvindo: o processo continua de pé, como o
+   * do Java de verdade, porque o Jetty tem threads próprias. Os arquivos e os
+   * bancos acima são os de quando o `main` acabou; os de quando o processo
+   * para saem do `parar()`.
+   */
+  processo?: ProcessoJava;
+}
+
+/** O processo do `java` que ficou de pé servindo pedidos. */
+export interface ProcessoJava {
+  pedir(p: PedidoHttp): RespostaHttp | FalhaDoPedido;
+  /** O terminal inteiro até agora: a subida e o que cada pedido escreveu. */
+  terminal(): { k: 'out' | 'err'; t: string }[];
+  portas(): number[];
+  vivo(): boolean;
+  /** O Ctrl+C: fecha os bancos e devolve o que ficou no disco. */
+  parar(): { arquivos: Map<string, string>; bancos: Record<string, Uint8Array> };
 }
 
 export interface OpcoesDeExecucao extends OpcoesDoJava {
   /** A classe do `main`, pelo nome simples ou pelo nome com o pacote. */
   principal?: string;
   classpath?: Classpath;
+  /** O nome da thread do `main` no log: `main` no `java`, `clube.App.main()` no `exec:java`. */
+  threadPrincipal?: string;
+  /** O limite de passos de cada pedido ao servidor que ficou de pé. */
+  passosPorPedido?: number;
 }
 
 /** A classe que o `java` procuraria por esse nome: com pacote, o nome inteiro; sem, a do pacote padrão. */
@@ -135,19 +169,48 @@ export function rodarCompilado(compilacao: Compilacao, opcoes: OpcoesDeExecucao 
   const a = compilacao.analise;
   const ex = new Executor(a, { ...opcoes, arquivos, bancos });
   ex.aoIniciar = c => APOS_INICIAR[c.qualificado]?.(ex);
+  const hospede: HospedeDoJavalin = {
+    threadPrincipal: opcoes.threadPrincipal ?? 'main',
+    slf4j: !!opcoes.classpath?.slf4j,
+    jackson: !!opcoes.classpath?.jackson,
+    agora: () => Date.now(),
+  };
+  hospedarJavalin(ex, hospede);
   cabecalho?.(ex);
   const nomePrincipal = opcoes.principal ?? 'Main';
   const principal = acharPrincipal(a, nomePrincipal) ?? (opcoes.principal ? undefined : a.doUsuario.find(c => c.metodos.some(m => m.nome === 'main')));
   let codigo = 1;
   let limiteDePassos = false;
+  let saiu = false;
   try {
     if (!principal) ex.escrever('err', classeNaoEncontrada(nomePrincipal));
-    else codigo = ex.rodarMain(principal);
+    else {
+      const antes = ex.aoSair;
+      ex.aoSair = () => { saiu = true; antes(); };
+      codigo = ex.rodarMain(principal);
+    }
   } catch (e) {
     if (e instanceof LimiteDePassos) limiteDePassos = true;
     else throw e;
-  } finally {
-    fecharBancos(ex);
   }
+  /* Um Javalin ouvindo segura o processo, a não ser que o main tenha caído ou chamado System.exit. */
+  if (!limiteDePassos && !saiu && codigo === 0 && servidoresOuvindo(ex).length) {
+    let vivo = true;
+    const processo: ProcessoJava = {
+      pedir: p => (vivo ? atender(ex, p, { passos: opcoes.passosPorPedido ?? 2_000_000 }) : { falha: 'recusado', mensagem: `connect ECONNREFUSED 127.0.0.1:${p.porta}` }),
+      terminal: () => ex.terminal,
+      portas: () => (vivo ? servidoresOuvindo(ex) : []),
+      vivo: () => vivo,
+      parar: () => {
+        if (vivo) {
+          vivo = false;
+          fecharBancos(ex);
+        }
+        return { arquivos, bancos };
+      },
+    };
+    return { compilacao, saida: ex.saida, erro: ex.erro, terminal: ex.terminal, codigo, limiteDePassos, arquivos, bancos: { ...bancos }, processo };
+  }
+  fecharBancos(ex);
   return { compilacao, saida: ex.saida, erro: ex.erro, terminal: ex.terminal, codigo, limiteDePassos, arquivos, bancos };
 }

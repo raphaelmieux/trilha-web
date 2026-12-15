@@ -21,7 +21,7 @@ import { RAIZ_DO_PROJETO_JAVA, REPOSITORIO_LOCAL, VERSAO_DO_SQLITE_JDBC } from '
 
 const VERSAO = '3.9.11';
 
-const ambiente = () => ({
+export const ambiente = () => ({
   ...process.env,
   LANG: 'C.UTF-8',
   ...(BIN_DO_JDK_21 ? { JAVA_HOME: dirname(BIN_DO_JDK_21) } : {}),
@@ -38,7 +38,7 @@ export function mavenDisponivel(): boolean {
   return ok && !!(process.env.EXIGE_MAVEN || process.env.MAVEN_LOCAL);
 }
 
-const REPO_REAL = join(homedir(), '.m2', 'repository');
+export const REPO_REAL = join(homedir(), '.m2', 'repository');
 
 /** O jar do driver no repositório local, baixado pelo próprio Maven quando ainda não está lá. */
 export function jarDoSqliteJdbc(): string {
