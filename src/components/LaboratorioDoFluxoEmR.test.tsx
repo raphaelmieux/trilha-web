@@ -152,10 +152,10 @@ describe('o fluxo de dados em R, pela tela', () => {
     expect(terminal()).not.toMatch(/Execution halted/);
     setar(container.querySelector('select[aria-label="Como está a internet"]') as HTMLSelectElement, 'sem-internet');
     await digitar('Rscript fluxo.R');
-    expect(terminal()).toMatch(/status was 'Couldn't resolve host name'/);
+    expect(terminal()).toMatch(/status was 'Could not resolve hostname'/);
     await digitar('cat logs/fluxo.log');
     expect(terminal()).toMatch(/ERROR Coleta falhou: cannot open URL '[^']+': HTTP status was '503 Service Unavailable'/);
-    expect(terminal()).toMatch(/ERROR Coleta falhou: URL '[^']+': status was 'Couldn't resolve host name'/);
+    expect(terminal()).toMatch(/ERROR Coleta falhou: URL '[^']+': status was 'Could not resolve hostname'/);
     abrir('relatorio.md');
     expect(editor().value).toMatch(/Total: 46 inscritos/);
   }, 120000);

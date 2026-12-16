@@ -8292,6 +8292,11 @@ que a tabela ainda não tem interrompe a execução (o "abort", que nenhum
 com a pasta como estava. Só a última volta aparece. A resposta de erro da
 rede guardada vem sem Content-Length: com ele, o libcurl do R 4.3 põe antes um
 aviso "downloaded length 0 != reported length 0", que é defeito daquela versão.
+E o nome que não se resolve sai com a frase do libcurl de hoje, "Could not resolve
+hostname": o R só repete a do libcurl instalado, e o de antes escrevia "Couldn't
+resolve host name". A máquina que confere pode ter qualquer dos dois — o runner do CI
+e a sessão de desenvolvimento, com o mesmo 8.5.0 no número, deram um cada —, e a
+trava traduz a antiga antes de comparar.
 
 Entre execuções o webR continua de pé, porque ligá-lo custa segundos, e o que
 um Rscript novo não teria é limpo antes de cada uma: as variáveis, os pacotes

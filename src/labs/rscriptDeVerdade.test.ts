@@ -67,11 +67,18 @@ const CASOS: [string, () => string][] = [
   ['download.file: cabeçalho e utils::', () => `utils::download.file("${base}/ok", "a.json", quiet = TRUE, headers = c(Authorization = "Bearer x"))\ncat("ok\\n")\n`],
 ];
 
+/* A frase do nome que não se resolve é do libcurl, e não do R: o de antes escrevia
+   "Couldn't resolve host name", o de hoje escreve "Could not resolve hostname". O simulador
+   segue o de hoje, e a máquina que confere pode ter qualquer dos dois. */
+function comLibcurlDeHoje(erro: string): string {
+  return erro.replace(/Couldn't resolve host name/g, 'Could not resolve hostname');
+}
+
 describe.runIf(rscriptDisponivel())('o Rscript, contra o de verdade', () => {
   it.each(CASOS)('%s', async (_, programa) => {
     const texto = programa();
     const verdade = await rodarNoRscript({ 'a.R': texto });
     const aqui = await r.rodar({ comando: { arquivo: 'a.R' }, arquivos: { 'a.R': texto }, rede: { chave: base, pedir } }) as ResultadoDoRscript;
-    expect({ saida: aqui.saida, erro: aqui.erro, codigo: aqui.codigo }).toEqual(verdade);
+    expect({ saida: aqui.saida, erro: aqui.erro, codigo: aqui.codigo }).toEqual({ ...verdade, erro: comLibcurlDeHoje(verdade.erro) });
   }, 90_000);
 });

@@ -370,8 +370,10 @@ export class Rscript {
     const resposta = pedir(pendente.url, pendente.cabecalhos);
     let valor: string;
     if ('falha' in resposta) {
-      /* O libcurl não distingue o nome que não existe do nome que não se resolve por falta de rede. */
-      valor = 'list(falha = "Couldn\'t resolve host name")';
+      /* O libcurl não distingue o nome que não existe do nome que não se resolve por falta de rede.
+         A frase é a do libcurl de hoje; o de antes escrevia "Couldn't resolve host name", e o R
+         repete a de quem estiver instalado. */
+      valor = 'list(falha = "Could not resolve hostname")';
     } else {
       const bytes = codificar.encode(resposta.corpo);
       const arquivo = `${PASTA_DA_REDE}/${++this.registradas}`;

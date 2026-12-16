@@ -143,7 +143,7 @@ describe('o download.file', () => {
     expect(tela(res)).toBe([
       'Warning message:',
       'In download.file("http://nao-existe.invalid/x", "c.json", quiet = TRUE) :',
-      "  URL 'http://nao-existe.invalid/x': status was 'Couldn't resolve host name'",
+      "  URL 'http://nao-existe.invalid/x': status was 'Could not resolve hostname'",
       '[1] "cannot open URL \'http://nao-existe.invalid/x\'"',
     ].join('\n'));
   });
