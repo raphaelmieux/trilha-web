@@ -50,6 +50,8 @@ export interface ExecucaoDoFluxo {
 export interface ResultadoDoFluxo {
   saida: string;
   erro: string;
+  /** As duas correntes na ordem em que saíram, quando o motor sabe: o R sabe, e o terminal as mostra misturadas. */
+  linhas?: { tipo: 'saida' | 'erro'; texto: string }[];
   codigo: number;
   /** Os arquivos de texto da pasta depois de rodar, os do projeto inclusive. */
   arquivos: Record<string, string>;

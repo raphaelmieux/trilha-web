@@ -184,6 +184,18 @@ jobs:
           dotnet-version: 8.0.134
       - run: dotnet --list-sdks | tee /dev/stderr | grep -q '^8.0.134 '
 
+      # The R flow of CC-BE006 runs on the real R of webR, but the Rscript
+      # around it -- stopping at the first error with "Execution halted",
+      # quit(status = n), and download.file with libcurl's messages -- is
+      # written for the platform, and rscriptDeVerdade.test.ts compares it
+      # with the real Rscript. Ubuntu's r-base-core is enough: the cases use
+      # base R only.
+      - name: R
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends r-base-core
+      - run: Rscript --version 2>&1 | tee /dev/stderr | grep -q 'version 4\.'
+
       - run: npm run lint
       - run: npm run typecheck
       # EXIGE_DART turns the real-Dart comparison from optional into required:
@@ -194,7 +206,8 @@ jobs:
       # EXIGE_KOTLIN for the real kotlinc, EXIGE_ANDROID for the real
       # Gradle build, EXIGE_SWIFT for the real swiftc, EXIGE_DOTNET for
       # the real .NET SDK, EXIGE_JAVA for the real JDK 21, and EXIGE_MAVEN for
-      # the real Maven 3.9.11 and sqlite-jdbc.
+      # the real Maven 3.9.11 and sqlite-jdbc, and EXIGE_RSCRIPT for the real
+      # Rscript.
       - run: npm test
         env:
           EXIGE_DART: '1'
@@ -205,6 +218,7 @@ jobs:
           EXIGE_DOTNET: '1'
           EXIGE_JAVA: '1'
           EXIGE_MAVEN: '1'
+          EXIGE_RSCRIPT: '1'
       - run: npm run build
 
   # The SwiftUI labs of CC-MB004 run on a SwiftUI written by hand for the

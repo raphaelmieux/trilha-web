@@ -27,3 +27,10 @@ export async function opcoesDoRDeTeste(): Promise<OpcoesDaSessao> {
 export async function sessaoDoRDeTeste(prazoMs?: number): Promise<SessaoDoR> {
   return new SessaoDoR({ ...(await opcoesDoRDeTeste()), prazoMs });
 }
+
+/** O Rscript das travas: o mesmo webR, num R só dele. */
+export async function rscriptDeTeste(prazoMs?: number): Promise<import('./rscript').Rscript> {
+  const { Rscript } = await import('./rscript');
+  const o = await opcoesDoRDeTeste();
+  return new Rscript({ ...o, prazoMs });
+}

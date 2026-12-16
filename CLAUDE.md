@@ -8267,6 +8267,66 @@ nunca acontece não se trata, e o requisito 7 pede provocar uma na
 apresentação. O que o fluxo deixou passa para a execução seguinte, como num
 computador: é assim que rodar duas vezes mostra se a segunda duplica.
 
+**O R do fluxo também é o de verdade, e o Rscript em volta dele é nosso.** Não
+há processo para abrir no navegador, mas há o console do webR, e o Rscript é o
+console lendo o arquivo: `rscript.ts` manda o programa ao console uma expressão
+completa por vez, e quem escreve "Warning message:", "In addition:", "There
+were 12 warnings" e o "Calls: f -> g" (a opção `showErrorCalls`, que o R só
+liga sozinho fora do console) é o próprio R. `sys.nframe()` é 0 no nível de
+cima, e é por isso que o `if (sys.nframe() == 0)` do fluxo — o `if __name__`
+do R — funciona aqui como lá. O que o console não faz e o Rscript faz se faz
+por cima: parar no primeiro erro com "Execution halted", `quit(status = n)`
+(o `quit` do R encerraria o webR) e o "unexpected end of input" do arquivo que
+acaba no meio de uma expressão. `rscriptDeVerdade.test.ts` compara tudo isso,
+e o `download.file`, com o Rscript de verdade (`EXIGE_RSCRIPT`; o CI instala o
+r-base-core do Ubuntu).
+
+O `download.file` é trocado por um que lê da rede guardada, com as mensagens
+do libcurl — "trying URL", a barra de cinquenta sinais de igual, e no 503 um
+aviso com o status seguido do erro "cannot open URL". É essa ordem que faz a
+armadilha do R: quem escreve `tryCatch(..., error = )` não cai, mas o 503 só
+estava no aviso, e o log fica dizendo "cannot open URL" sem o porquê. O R, no
+meio de um comando, não tem como esperar resposta de fora; então o endereço
+que a tabela ainda não tem interrompe a execução (o "abort", que nenhum
+`tryCatch` pega), a resposta entra na tabela, e a execução recomeça do zero
+com a pasta como estava. Só a última volta aparece. A resposta de erro da
+rede guardada vem sem Content-Length: com ele, o libcurl do R 4.3 põe antes um
+aviso "downloaded length 0 != reported length 0", que é defeito daquela versão.
+E o nome que não se resolve sai com a frase do libcurl de hoje, "Could not resolve
+hostname": o R só repete a do libcurl instalado, e o de antes escrevia "Couldn't
+resolve host name". A máquina que confere pode ter qualquer dos dois — o runner do CI
+e a sessão de desenvolvimento, com o mesmo 8.5.0 no número, deram um cada —, e a
+trava traduz a antiga antes de comparar.
+
+Entre execuções o webR continua de pé, porque ligá-lo custa segundos, e o que
+um Rscript novo não teria é limpo antes de cada uma: as variáveis, os pacotes
+que o programa anexou, as opções, o ambiente, as conexões e a pasta. Só as
+conexões que o programa abriu: `closeAllConnections()` fecharia as do webR, e
+o R morre ali com "non-local transfer of control".
+
+**O RSQLite, o bit e o bit64 vêm da pasta do R 4.5 do repositório do webR.**
+Os da pasta 4.6 não carregam no webR que a plataforma usa — o carregador para
+em `bit.so` —, e o "RSQLite" de lá nem é o de sempre: leva o número de versão
+do SQLite e chama o libcurl. Os de 4.5 funcionam no R 4.6. `DA_PASTA`, em
+`pacotesDoR.mjs`, diz quais, e cada pacote da lista guarda de quem depende,
+para o R instalar só o fecho do que o programa pede: o ggplot2 da CC-BE005 não
+arrasta o testthat, e o fluxo não arrasta o ggplot2.
+
+Os testes do R são do testthat, em `tests/test-fluxo.R`, com `source("../fluxo.R")`
+no começo — o `test_dir` roda de dentro da pasta tests —, e o terminal roda
+`Rscript -e 'testthat::test_dir("tests")'`. O resumo do testthat conta
+expectativas, e o requisito fala de testes: a conferência pede ao resultado do
+`test_dir` quantos blocos `test_that` rodaram e quantos falharam. E sem token
+o fluxo de R diz o que falta com `message()` e sai com `quit(status = 1)`: o
+`stop()` sairia como "Error in token()" e "Execution halted", que é o programa
+caindo.
+
+A tela é uma só para as duas linguagens, `LaboratorioDoFluxoDeDados`, e o que
+muda entre elas é `LinguagemDoFluxo`: os comandos, o motor, a conferência, o
+realce e o passo a passo (`passos.pandas` e `passos.r`, que toda tarefa tem).
+O R diz em que ordem a saída e o erro saíram, e o terminal os mostra
+misturados como o Rscript os escreve.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -8940,6 +9000,11 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/junitSimulado.test.ts` | `mvn test` simulado escrevendo outra ordem, outra mensagem do `Assertions` ou outro resumo que o JUnit 5.12.2 e o surefire 3.2.5 de verdade |
 | `src/labs/metasDaCcBe006Dados.test.ts` | tarefa da modalidade Dados que abre verde, que a referência em Python não fecha, ou caminho errado — só a primeira página, o arquivo que acrescenta, a unidade com `title()`, a idade que falta virando zero, o `to_sql` com `append`, o token no código, o `except` só do `HTTPError`, o banco apagado antes de coletar, o log sem hora, o teste que copia a função ou que depende da internet — passando |
 | `src/components/LaboratorioDoFluxoEmPython.test.tsx` | lição da modalidade Dados impossível de vencer pela tela, saída do fluxo que não aparece na pasta ou não passa para a execução seguinte, seletor de rede que não faz a coleta falhar, ou `python -m unittest` que não roda |
+| `src/labs/rscriptDeVerdade.test.ts` | Rscript da CC-BE006 escrevendo outra saída, outro erro, outro aviso ou outro código de saída que o Rscript de verdade, no programa que para no erro, no `quit`, no fim de arquivo no meio da expressão ou no `download.file` |
+| `src/labs/rscript.test.ts` | execução que herda variável, ambiente, opção ou arquivo da anterior, recomeço pela rede que aparece na tela, ou `tryCatch` que pega o recomeço |
+| `src/labs/metasDaCcBe006DadosR.test.ts` | tarefa da modalidade Dados que a referência em R não fecha, tarefa sem passo a passo de R, ou caminho errado — só a primeira página, a coleta simplificada, a unidade com `toTitleCase`, a idade que falta virando zero, o `dbWriteTable` com `append`, o token no código, o `stop()` sem o token, o `tryCatch` que perde o 503 do log, o teste que copia a função ou que depende da internet — passando |
+| `src/components/LaboratorioDoFluxoEmR.test.tsx` | lição da modalidade Dados em R impossível de vencer pela tela, saída e erro fora da ordem em que o R os escreveu, ou botão dos testes que não roda o `test_dir` |
+| `src/labs/pacotesDoR.test.ts` | pacote de R sem a pasta de onde vem quando não carrega da do 4.6, ou fecho do ggplot2 que arrasta o testthat |
 | `src/labs/metasDaCcBe006Java.test.ts` | tarefa da API da CC-BE006 em Java que abre verde, que a referência não fecha, que o Javalin de verdade responderia diferente, ou caminho errado — corpo ligado ao registro, JSON quebrado sem tratador, memória no lugar do banco, chave no código, `catch` que não pega o 503 — passando |
 | `src/components/LaboratorioDoProjetoEmJava.test.tsx` | lição da API da CC-BE006 em Java impossível de vencer pela tela, `mvn exec:java` que não deixa a API de pé até o Ctrl+C, `export` que não chega ao `System.getenv`, ou log da API que não aparece na pasta |
 | `src/components/LaboratorioDoProjetoEmCsharp.test.tsx` | lição da API da CC-BE006 em C# impossível de vencer pela tela, `export` que não chega ao `dotnet run`, `dotnet run` sem `--project` na pasta da solução, ou log da API que não aparece na pasta |
