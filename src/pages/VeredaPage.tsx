@@ -7,7 +7,7 @@ import { EsqueletoDoPercurso } from '../components/ui/Esqueleto';
 import { useAuth } from '../context/AuthContext';
 import { NOME_DO_TIPO, nomeCompleto } from '../types';
 import {
-  getVereda, licoesDaVereda, veredasQueFaltamAntes,
+  getVereda, licoesDaVereda, veredasQueFaltamAntes, alternativasQueFaltam,
   type LicaoDeVereda, textoDaOrigem } from '../curriculum/veredas';
 import { licaoVencida, percursoVazio } from '../lib/veredas';
 import { vencerLicaoDaVereda } from '../lib/vencerLicaoDaVereda';
@@ -34,6 +34,8 @@ import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
 import LaboratorioDeJava from '../components/LaboratorioDeJava';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
+import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
+import { linguagensLiberadas } from '../labs/metasDaCcBe006';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
 import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
@@ -192,7 +194,8 @@ export default function VeredaPage() {
     o cadeado no aro — o prêmio continua sendo a razão de destravá-la.
   */
   const faltamAntes = veredasQueFaltamAntes(vereda, concluida);
-  if (faltamAntes.length > 0) {
+  const umaDestas = alternativasQueFaltam(vereda, concluida);
+  if (faltamAntes.length > 0 || umaDestas.length > 0) {
     return (
       <div className="max-w-2xl mx-auto text-center py-12">
         <div className="flex justify-center mb-4">
@@ -200,14 +203,17 @@ export default function VeredaPage() {
         </div>
         <h1 className="text-2xl font-bold mb-2">{nomeCompleto(vereda)} está bloqueada</h1>
         <p className="mb-6" style={{ color: 'var(--color-text-dim)' }}>
-          Conclua {faltamAntes.map(v => nomeCompleto(v)).join(' e ')} para abrir esta vereda.
-          {faltamAntes.length === 1 && ' Esta aqui continua de onde aquela parou.'}
+          Conclua {[
+            ...faltamAntes.map(v => nomeCompleto(v)),
+            ...(umaDestas.length ? [`uma destas: ${umaDestas.map(v => nomeCompleto(v)).join(', ')}`] : []),
+          ].join(' e ')} para abrir esta vereda.
+          {faltamAntes.length === 1 && umaDestas.length === 0 && ' Esta aqui continua de onde aquela parou.'}
         </p>
         {/* Um botão por vereda que falta: com três exigências, um botão só
             esconderia duas delas atrás do nome da primeira. */}
         <div className="flex flex-wrap gap-2 justify-center">
-          {faltamAntes.map(v => (
-            <Link key={v.id} to={`/vereda/${v.code}`} className="btn-primary">
+          {[...faltamAntes, ...umaDestas].map(v => (
+            <Link key={v.id} to={`/vereda/${v.code}`} className={umaDestas.includes(v) ? 'btn-secondary' : 'btn-primary'}>
               Ir para {nomeCompleto(v)}
             </Link>
           ))}
@@ -637,6 +643,14 @@ export default function VeredaPage() {
     );
   }
 
+  /* A CC-BE006: a pessoa escolhe a linguagem — entre as das veredas que
+     concluiu —, e abre o laboratório dela com a lição da modalidade. */
+  if (licaoAberta?.tipo === 'servidor-projeto' && profile?.id) {
+    return (
+      <LaboratorioDoProjetoDeServidor vereda={vereda} licao={licaoAberta} userId={profile.id}
+        liberadas={linguagensLiberadas(concluida)} aoVencer={vencer} aoSair={fechar} />
+    );
+  }
   /* A CC-BE005: o RStudio, com o R de verdade e os dados do IBGE. */
   if (licaoAberta?.tipo === 'rstudio' && profile?.id) {
     return (

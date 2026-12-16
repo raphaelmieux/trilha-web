@@ -1,7 +1,7 @@
 import { Link } from 'react-router-dom';
 import { Play } from 'lucide-react';
 import { getFamilias } from '../curriculum';
-import { veredasPorFamilia, veredasQueFaltamAntes } from '../curriculum/veredas';
+import { veredasPorFamilia, preRequisitoDaVeredaCumprido } from '../curriculum/veredas';
 import type { AndamentoDeVereda } from '../hooks/useVeredas';
 import type { PercursoDeVereda } from '../lib/veredas';
 import { continueAprendendo, type ParaContinuar } from '../lib/continuar';
@@ -175,7 +175,7 @@ export default function ContinueAprendendo({
     trilhaLiberada: e => liberada(e) && !trilhaTravada(e.code, veredasFeitas),
     /* A vereda bloqueada fica de fora mesmo com lição vencida: ela pode ter
        ganhado uma exigência depois, e o cartão levaria a uma porta trancada. */
-    veredaLiberada: v => veredasQueFaltamAntes(v, concluida).length === 0,
+    veredaLiberada: v => preRequisitoDaVeredaCumprido(v, concluida),
   });
   if (emAndamento.length === 0 && paraComecar.length === 0) return null;
 

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Eraser, FilePlus2, ListChecks, Play, RotateCcw, TestTube2 } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { CSS_IDE, CabecalhoDaIde, LateralDaIde, EditorDeCodigo, StatusDaIde } from '../labs/ide';
@@ -78,7 +78,7 @@ const REDES: { valor: ModoDaRede; rotulo: string }[] = [
   { valor: 'sem-internet', rotulo: 'Sem internet' },
 ];
 
-export default function LaboratorioDoFluxoDeDados({ vereda, licao, userId, aoVencer, aoSair, projeto, linguagem, motor: motorDeFora, carregarSqlite }: {
+export default function LaboratorioDoFluxoDeDados({ vereda, licao, userId, aoVencer, aoSair, projeto, linguagem, motor: motorDeFora, carregarSqlite, extra }: {
   vereda: Vereda;
   licao: { id: string; titulo: string };
   userId: string;
@@ -89,6 +89,8 @@ export default function LaboratorioDoFluxoDeDados({ vereda, licao, userId, aoVen
   /** Quem roda o fluxo: o da linguagem, ou o das travas. */
   motor?: MotorDoFluxo;
   carregarSqlite?: () => Promise<MotorSqlJs>;
+  /** O que o laboratório que o chama põe no fim do painel: na CC-BE006, o botão de trocar de linguagem. */
+  extra?: ReactNode;
 }) {
   const chave = `${vereda.code}-${licao.id}`;
   const montado = useMontado();
@@ -254,6 +256,7 @@ export default function LaboratorioDoFluxoDeDados({ vereda, licao, userId, aoVen
       <button onClick={recomecar} className="btn-ghost w-full text-sm inline-flex items-center justify-center gap-1.5">
         <RotateCcw className="w-3.5 h-3.5" /> Recomeçar do zero
       </button>
+      {extra}
     </div>
   );
 

@@ -1,4 +1,5 @@
 import type { Pasta } from './nodeSimulado';
+import { ignorados } from './gitignore';
 import type { PedidoHttp } from './servidorSimulado';
 import type { ModoDaRede } from './redeExterna';
 import { ehResposta, type Resposta } from './clienteHttp';
@@ -195,15 +196,8 @@ export interface LeituraDaLinguagem {
 
 /* ── O que vai para o repositório ── */
 
-/** As linhas do .gitignore, em expressões: o bastante para pasta, arquivo e `*.ext`. */
-export function ignorados(gitignore: string | undefined): RegExp[] {
-  return (gitignore ?? '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('!')).map(l => {
-    const pasta = l.endsWith('/');
-    const base = l.replace(/^\//, '').replace(/\/$/, '');
-    const re = base.replace(/[.+^${}()|[\]\\]/g, '\\$&').split('**').map(t => t.replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')).join('.*');
-    return new RegExp(`(^|/)${re}${pasta ? '/' : '(/|$)'}`);
-  });
-}
+/* As linhas do .gitignore moram em `gitignore.ts`, que o terminal também lê. */
+export { ignorados };
 
 export const versionados = (arquivos: Pasta): string[] => {
   const ign = ignorados(arquivos['.gitignore']);
