@@ -7,9 +7,10 @@ import { join, dirname } from 'node:path';
  * Os mesmos programas no gcc e no Valgrind de verdade, para as travas
  * compararem.
  *
- * Só existe para os testes, como o `javaDeVerdade.ts`. O `ci.yml` instala o
- * Valgrind ao lado do gcc que a imagem já traz e liga `EXIGE_GCC`; com a
- * variável ligada a conferência é obrigatória, e `gccDisponivel` reprova
+ * Só existe para os testes, como o `javaDeVerdade.ts`. O job `c` do `ci.yml`
+ * roda em `ubuntu-24.04`, cuja imagem traz o gcc 13.3, instala o Valgrind ao
+ * lado e liga `EXIGE_GCC`; com a variável ligada a conferência é
+ * obrigatória, e `gccDisponivel` reprova
  * quando o gcc 13 ou o Valgrind 3.22 não estão lá. Fora do CI ela é pulada, a
  * não ser com `GCC_LOCAL`, para quem tem os dois na máquina.
  *
@@ -23,7 +24,7 @@ export function gccDisponivel(): boolean {
   const v = spawnSync('valgrind', ['--version'], { encoding: 'utf8' });
   const ok = !g.error && / 13\.3\./.test(g.stdout ?? '') && !v.error && /valgrind-3\.22/.test(v.stdout ?? '');
   if (process.env.EXIGE_GCC && !ok) {
-    throw new Error(`O gcc 13.3 e o Valgrind 3.22 de verdade precisam estar no CI: é contra eles que o simulador da CC-SI001 é conferido. Veja o passo "C" do ci.yml. (gcc: ${(g.stdout ?? g.error?.message ?? '').split('\n')[0]}; valgrind: ${(v.stdout ?? v.error?.message ?? '').trim()})`);
+    throw new Error(`O gcc 13.3 e o Valgrind 3.22 de verdade precisam estar no CI: é contra eles que o simulador da CC-SI001 é conferido. Veja o job "c" do ci.yml, em ubuntu-24.04. (gcc: ${(g.stdout ?? g.error?.message ?? '').split('\n')[0]}; valgrind: ${(v.stdout ?? v.error?.message ?? '').trim()})`);
   }
   return ok && !!(process.env.EXIGE_GCC || process.env.GCC_LOCAL);
 }

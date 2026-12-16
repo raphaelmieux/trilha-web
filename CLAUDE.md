@@ -8414,6 +8414,14 @@ casos de `casosDeC.ts` foram tirados do gcc e do Valgrind de verdade, e
 `cSimulado.test.ts` roda cada um nos dois (`EXIGE_GCC`; fora do CI,
 `GCC_LOCAL`).
 
+**A versão do gcc é a da imagem, e a imagem se fixa pelo nome.** A conferência
+mora num job próprio do `ci.yml`, o `c`, em `ubuntu-24.04`, que traz o gcc 13.3
+e o Valgrind 3.22. Ela já esteve dentro do `check`, em `ubuntu-latest`, e a
+imagem trocou de gcc por baixo dele: o PR do simulador ficou vermelho sem ter
+mudado nada de C — o gcc 15 escreve outras mensagens. `ubuntu-latest` é um nome
+que muda de dono, e versão de compilador conferida contra ele é versão que
+ninguém escolheu.
+
 **Cada variável mora num endereço, e a memória é de bytes.** É isso que faz o
 ponteiro existir de verdade: `&x` é um número, `*p` lê os bytes que estão
 lá, o arranjo que passa do fim escreve na variável do lado, e seguir o nulo
