@@ -449,6 +449,27 @@ export function realcarLinhasJava(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_JAVA, EMBUTIDAS_JAVA);
 }
 
+/*
+ * O C da CC-SI001: as palavras reservadas, os tipos da biblioteca e as
+ * funções que as lições chamam. As linhas do pré-processador (`#include`)
+ * saem como texto comum: o realce de JavaScript não conhece o `#`, e a cor
+ * de palavra-chave nelas diria que são C, quando são instrução para o gcc.
+ */
+const CHAVES_C = new Set([
+  'auto', 'break', 'case', 'char', 'const', 'continue', 'default', 'do', 'double', 'else', 'enum', 'extern',
+  'float', 'for', 'goto', 'if', 'int', 'long', 'register', 'return', 'short', 'signed', 'sizeof', 'static',
+  'struct', 'switch', 'typedef', 'union', 'unsigned', 'void', 'volatile', 'while', 'NULL',
+]);
+const EMBUTIDAS_C = new Set([
+  'size_t', 'FILE', 'printf', 'scanf', 'puts', 'putchar', 'getchar', 'fgets', 'fprintf', 'sprintf', 'snprintf',
+  'malloc', 'calloc', 'realloc', 'free', 'exit', 'strlen', 'strcpy', 'strncpy', 'strcat', 'strcmp', 'strncmp',
+  'strchr', 'strcspn', 'strdup', 'memset', 'memcpy', 'stdin', 'stdout', 'stderr',
+]);
+
+export function realcarLinhasC(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_C, EMBUTIDAS_C);
+}
+
 export function realcarLinhasCsharp(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_CSHARP, EMBUTIDAS_CSHARP);
 }

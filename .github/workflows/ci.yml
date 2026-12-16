@@ -241,7 +241,7 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends valgrind
       - run: gcc --version | tee /dev/stderr | grep -q ' 13\.3\.'
       - run: valgrind --version | tee /dev/stderr | grep -q 'valgrind-3\.22'
-      - run: npx vitest run src/labs/cSimulado.test.ts src/labs/cExecucao.test.ts
+      - run: npx vitest run src/labs/cSimulado.test.ts src/labs/cExecucao.test.ts src/labs/referenciasDaCcSi001.test.ts
         env:
           EXIGE_GCC: '1'
 

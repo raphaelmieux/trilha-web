@@ -44,6 +44,8 @@ export interface ResultadoDaExecucao {
   /** A linha que o bash escreve quando o processo morre de sinal. */
   mensagemDoShell?: string;
   limite?: boolean;
+  /** Quantos blocos o próprio programa pediu — sem os da glibc, para o teclado e a tela. */
+  blocosPedidos: number;
 }
 
 /** O texto do `%s` do printf, lido de dentro da glibc. */
@@ -357,7 +359,8 @@ class Processo {
     if (this.op.valgrind && !limite) this.resumoDoValgrind();
     const pedacos = this.pedacos.map(p => ({ canal: p.canal, texto: dec.decode(new Uint8Array(p.bytes)) }));
     const juntar = (c: 'out' | 'err') => pedacos.filter(p => p.canal === c).map(p => p.texto).join('');
-    const res: ResultadoDaExecucao = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite };
+    const blocosPedidos = this.mem.blocos.filter(b => !b.interno).length;
+    const res: ResultadoDaExecucao = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite, blocosPedidos };
     if (sinal) {
       const num = { SIGSEGV: 11, SIGABRT: 6, SIGFPE: 8 }[sinal.nome];
       res.sinal = sinal.nome;
