@@ -57,9 +57,14 @@ export function rodarNoGcc(pasta: Record<string, string>, arquivos: string[], en
     const c = spawnSync('gcc', ['-Wall', '-g', '-o', 'programa', ...arquivos], { cwd: d, encoding: 'utf8', env, timeout: 60000 });
     const compilacao = normalizarCompilacao(`${c.stdout ?? ''}${c.stderr ?? ''}`, d);
     if (!existsSync(join(d, 'programa'))) return { compilacao };
-    const r = spawnSync('./programa', [], { cwd: d, encoding: 'utf8', env, input: entrada, timeout: 60000 });
+    /* A pilha de 8 MB é a de um Linux sem ajuste, e o Valgrind escreve o
+       tamanho dela quando o programa cai: o runner do GitHub dá 16 MB, e o
+       relatório mudava de máquina para máquina. O `exec` deixa o processo ser
+       o próprio programa, e o sinal com que ele morre chega igual. */
+    const comPilha = (cmd: string) => ['-c', `ulimit -s 8192 && exec ${cmd}`];
+    const r = spawnSync('bash', comPilha('./programa'), { cwd: d, encoding: 'utf8', env, input: entrada, timeout: 60000 });
     const codigo = r.status ?? 128 + ({ SIGSEGV: 11, SIGABRT: 6, SIGFPE: 8 }[r.signal as string] ?? 0);
-    const v = spawnSync('valgrind', ['--leak-check=full', './programa'], { cwd: d, encoding: 'utf8', env, input: entrada, timeout: 120000 });
+    const v = spawnSync('bash', comPilha('valgrind --leak-check=full ./programa'), { cwd: d, encoding: 'utf8', env, input: entrada, timeout: 120000 });
     return { compilacao, saida: r.stdout ?? '', erro: r.stderr ?? '', codigo, valgrind: normalizarValgrind(v.stderr ?? '') };
   } finally {
     rmSync(d, { recursive: true, force: true });
