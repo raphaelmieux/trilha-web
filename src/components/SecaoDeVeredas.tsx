@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp, HardHat, Lock } from 'lucide-react';
 import {
   VEREDAS, veredasAbertas, veredasPorFamilia, licoesDaVereda,
-  veredasQueFaltamAntes, type Vereda, textoDaOrigem } from '../curriculum/veredas';
+  veredasQueFaltamAntes, alternativasQueFaltam, type Vereda, textoDaOrigem } from '../curriculum/veredas';
 import type { AndamentoDeVereda } from '../hooks/useVeredas';
 import { nomeCompleto } from '../types';
 import { coresDoProgresso, corDoPercentual } from '../lib/coresDoProgresso';
@@ -30,7 +30,7 @@ import type { Certification } from '../types';
  * sem arte cai no ícone de reserva do `Emblema`, e não deixa buraco.
  */
 
-function CardDaVereda({ v, andamento, faltam, cert }: {
+function CardDaVereda({ v, andamento, faltam, umaDestas = [], cert }: {
   v: Vereda;
   andamento?: AndamentoDeVereda;
   /*
@@ -49,6 +49,9 @@ function CardDaVereda({ v, andamento, faltam, cert }: {
      lista que o cartão bloqueado nomeia, em vez de um booleano que obrigaria a
      tela a redescobrir quais são. */
   faltam: Vereda[];
+  /* As de `umaDestas`, quando nenhuma foi concluída: basta uma, e o cartão
+     diz isso com um "ou" — e não um "e", que mandaria fazer as cinco. */
+  umaDestas?: Vereda[];
 }) {
   const identificacao = (
     <div className="min-w-0">
@@ -86,7 +89,7 @@ function CardDaVereda({ v, andamento, faltam, cert }: {
   */
   /* Todas as que faltam, e não a primeira: com três exigências, nomear uma só
      manda a pessoa concluir aquela e voltar para descobrir que falta outra. */
-  if (faltam.length > 0) {
+  if (faltam.length > 0 || umaDestas.length > 0) {
     return (
       <div className="card p-6 opacity-60" style={{ border: '2px dashed var(--color-border)' }}>
         <div className="flex items-center gap-4 mb-3">
@@ -96,7 +99,10 @@ function CardDaVereda({ v, andamento, faltam, cert }: {
         <span className="text-xs px-2 py-1 rounded inline-flex items-center gap-1 mb-2"
           style={{ backgroundColor: 'var(--color-secondary-a08)', color: 'var(--color-secondary)' }}>
           <Lock className="w-3.5 h-3.5" />
-          Conclua {faltam.map(o => nomeCompleto(o)).join(' e ')}
+          Conclua {[
+            ...faltam.map(o => nomeCompleto(o)),
+            ...(umaDestas.length ? [`uma destas: ${umaDestas.map(o => nomeCompleto(o)).join(', ')}`] : []),
+          ].join(' e ')}
         </span>
         <p className="text-sm" style={{ color: 'var(--color-text-faint)' }}>{v.description}</p>
       </div>
@@ -196,7 +202,7 @@ export default function SecaoDeVeredas({ andamento, concluida, getByCurriculum }
 
   const cartao = (v: Vereda) => (
     <CardDaVereda key={v.id} v={v} andamento={andamento.find(a => a.id === v.id)}
-      faltam={veredasQueFaltamAntes(v, concluida)} cert={getByCurriculum(v.code)} />
+      faltam={veredasQueFaltamAntes(v, concluida)} umaDestas={alternativasQueFaltam(v, concluida)} cert={getByCurriculum(v.code)} />
   );
 
   return (

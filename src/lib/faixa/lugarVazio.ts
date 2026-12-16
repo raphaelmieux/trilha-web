@@ -1,5 +1,5 @@
 import { getSpecialty, preRequisitoCumprido } from '../../curriculum';
-import { VEREDAS, getVereda, codigoDaInsigniaDaVereda, licoesDaVereda, veredasQueFaltamAntes, type Vereda } from '../../curriculum/veredas';
+import { VEREDAS, getVereda, codigoDaInsigniaDaVereda, licoesDaVereda, veredasQueFaltamAntes, alternativasQueFaltam, type Vereda } from '../../curriculum/veredas';
 import { ESCADAS } from '../escadasDeInsignia';
 import { codigoDaInsigniaDaTrilha, insigniasDosLaboratoriosDeVereda, type ResumoDoDesbravador } from '../insignias';
 import { mestrados } from '../mestrados';
@@ -51,6 +51,18 @@ import type { PecaPosta } from './empacotarFaixa';
   (`contagensDasCuriosidades`) e a janela de calendário sai da mesma `DATAS`.
   Duas cópias diriam "falta um" a quem a regra já premiou.
 */
+
+
+/**
+ * As veredas de `umaDestas`, numa linha só: basta uma, e uma linha por vereda
+ * leria como cinco exigências. Ela leva à primeira aberta.
+ */
+function umaDasAlternativas(v: Vereda, concluida: (id: string) => boolean) {
+  const faltam = alternativasQueFaltam(v, concluida);
+  if (faltam.length === 0) return [];
+  const aberta = faltam.find(x => !x.emConstrucao);
+  return [{ nome: `Uma destas: ${faltam.map(x => nomeCompleto(x)).join(', ')}`, feito: false, para: aberta ? `/vereda/${aberta.code}` : undefined }];
+}
 
 export interface ItemDaLista {
   nome: string;
@@ -210,8 +222,11 @@ function oQueFaltaNaVereda(v: Vereda, pr: ProgressoDaPessoa): Partial<LugarVazio
     const total = licoesDaVereda(outra).length;
     return total > 0 && licoesVencidas(outra, pr.percursoDe!(id)) === total;
   };
-  const antes = veredasQueFaltamAntes(v, concluida)
-    .map(x => ({ nome: nomeCompleto(x), feito: false, para: x.emConstrucao ? undefined : `/vereda/${x.code}` }));
+  const antes = [
+    ...veredasQueFaltamAntes(v, concluida)
+      .map(x => ({ nome: nomeCompleto(x), feito: false, para: x.emConstrucao ? undefined : `/vereda/${x.code}` })),
+    ...umaDasAlternativas(v, concluida),
+  ];
   const seguir = veredaParaContinuar(v, feito) ?? veredaParaComecar(v, feito);
   return {
     falta: {
@@ -408,7 +423,10 @@ function oQueFaltaNoLaboratorio(insignia: string, unidade: string, pr: Progresso
       return !!outra && !!pr.percursoDe && total > 0 && licoesVencidas(outra, pr.percursoDe(id)) === total;
     };
     const antes = pr.percursoDe
-      ? veredasQueFaltamAntes(v, concluida).map(x => ({ nome: nomeCompleto(x), feito: false, para: x.emConstrucao ? undefined : `/vereda/${x.code}` }))
+      ? [
+        ...veredasQueFaltamAntes(v, concluida).map(x => ({ nome: nomeCompleto(x), feito: false, para: x.emConstrucao ? undefined : `/vereda/${x.code}` })),
+        ...umaDasAlternativas(v, concluida),
+      ]
       : [];
     const feito = pr.percursoDe ? licaoVencida(l, pr.percursoDe(v.id)) : false;
     return {

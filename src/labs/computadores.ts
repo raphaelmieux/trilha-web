@@ -12,10 +12,12 @@ import { maquinaInicial, type Maquina } from './terminal';
 import { computadorDoReadme, computadorDoVersionamento } from './repositorioDoAlmoxarifado';
 import { computadorDaAgendaReadme, computadorDaAgendaVersionamento } from './repositorioDaAgenda';
 import { computadorDasSaidas } from './repositorioDasSaidas';
+import { computadorDoProjetoDeServidor } from './repositorioDoServidor';
 
 export type ComputadorDoTerminal = 'clube' | 'almoxarifado-versionamento' | 'almoxarifado-readme'
   | 'agenda-versionamento' | 'agenda-readme'
-  | 'saidas-flutter' | 'saidas-android' | 'saidas-ios';
+  | 'saidas-flutter' | 'saidas-android' | 'saidas-ios'
+  | 'servidor-node' | 'servidor-csharp' | 'servidor-java' | 'servidor-pandas' | 'servidor-r';
 
 export const COMPUTADORES: Record<ComputadorDoTerminal, () => Maquina> = {
   clube: maquinaInicial,
@@ -26,6 +28,11 @@ export const COMPUTADORES: Record<ComputadorDoTerminal, () => Maquina> = {
   'saidas-flutter': () => computadorDasSaidas('flutter'),
   'saidas-android': () => computadorDasSaidas('android'),
   'saidas-ios': () => computadorDasSaidas('ios'),
+  'servidor-node': () => computadorDoProjetoDeServidor('node'),
+  'servidor-csharp': () => computadorDoProjetoDeServidor('csharp'),
+  'servidor-java': () => computadorDoProjetoDeServidor('java'),
+  'servidor-pandas': () => computadorDoProjetoDeServidor('pandas'),
+  'servidor-r': () => computadorDoProjetoDeServidor('r'),
 };
 
 export const computadorDaLicao = (licao: { computador?: ComputadorDoTerminal }): Maquina =>

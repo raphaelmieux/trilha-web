@@ -3,6 +3,10 @@ import {
   type Maquina,
 } from '../labs/terminal';
 import { LINK_DO_SITE, decisaoCompleta, decisoesDoRegistro } from '../labs/repositorioDaAgenda';
+import {
+  COMANDOS_DA_LINGUAGEM, ETAPAS_DO_FLUXO, ehArquivoDeSegredo, linguagemDoRepositorio, linhaDaRota,
+  rotasDeclaradas, valoresSecretos, variaveisLidas,
+} from './leituraDoRepositorioDeServidor';
 
 /**
  * O que cada laboratório da CC003 cobra, e como se confere.
@@ -894,9 +898,133 @@ const APP: Spec[] = [
   },
 ];
 
+/* ── O projeto de servidor (requisitos 4.1, 5 e 6 da CC-BE006) ─────────────── */
+
+/*
+  As contas de versionar são as da agenda — vinte commits em cinco dias —, e
+  o README é o de quem vai rodar o projeto do zero: o que instalar, que
+  variável pôr no ambiente, como subir, e cada rota ou cada etapa do fluxo.
+  As rotas e as variáveis saem do próprio código, como as permissões do
+  README de um aplicativo, pelo motivo escrito lá.
+
+  E a árvore limpa daqui pede também que o segredo nunca tenha entrado num
+  commit. Como tarefa própria, ela abriria verde — a história chega limpa —, e
+  por isso viaja junto da árvore limpa: é ao guardar tudo que o `.env` entra,
+  pelo `git add -f` ou por um `.gitignore` que esqueceu dele.
+*/
+
+/** Todo commit de todo ramo: segredo commitado num ramo esquecido continua no repositório. */
+const todosOsCommits = (c: ContextoDoTerminal) => c.maquina.repo?.commits ?? [];
+
+/** O primeiro segredo que entrou num commit: o arquivo dele, ou o valor dentro de outro arquivo. */
+function segredoNaHistoria(c: ContextoDoTerminal): string | null {
+  const repo = c.maquina.repo;
+  if (!repo) return null;
+  const valores = valoresSecretos(arquivosSob(c.maquina.disco, repo.raiz));
+  for (const commit of todosOsCommits(c)) {
+    for (const [caminho, texto] of Object.entries(commit.arvore)) {
+      const nome = caminho.slice(repo.raiz.length + 1);
+      if (ehArquivoDeSegredo(nome)) return `O commit "${commit.mensagem}" guarda o ${nome}.`;
+      if (valores.some(v => texto.includes(v))) return `O commit "${commit.mensagem}" guarda o valor do segredo em ${nome}.`;
+    }
+  }
+  return null;
+}
+
+const SERVIDOR: Spec[] = [
+  {
+    id: 'arvoreLimpaSemSegredo',
+    label: 'Guardar tudo, menos o segredo',
+    hint: 'git status tem de dizer que a árvore está limpa — e o .env, ou o .Renviron, não pode estar em commit nenhum.',
+    run: c => {
+      const { modificados, novos, apagados } = mudancas(c.maquina);
+      const n = modificados.length + novos.length + apagados.length;
+      const vazou = segredoNaHistoria(c);
+      if (vazou) return { passed: false, detail: `${vazou} Apagar agora não tira da história: troque o segredo, que ele já vazou.` };
+      return { passed: !!c.maquina.repo && n === 0, detail: n ? `Ainda há ${n} arquivo${n === 1 ? '' : 's'} sem commit.` : undefined };
+    },
+  },
+  {
+    id: 'leiameDoServidorDoZero',
+    label: 'O README diz como instalar e como rodar',
+    hint: 'Uma seção "Instalação" com o que instalar e o comando que baixa as dependências, e uma seção "Uso" com o comando que sobe o projeto.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      const l = linguagemDoRepositorio(arquivosDoRepo(c));
+      if (t === null || !l) return { passed: false };
+      const cmd = COMANDOS_DA_LINGUAGEM[l];
+      const instala = secao(t, /instala/i);
+      const uso = secao(t, /\buso\b|usar|rodar|executar/i);
+      if (!instala || !cmd.instala.test(instala)) return { passed: false, detail: `A instalação não traz o comando que baixa as dependências, como ${cmd.nomeInstala}.` };
+      if (!uso || !cmd.roda.test(uso)) return { passed: false, detail: `O uso não traz o comando que sobe o projeto, como ${cmd.nomeRoda}.` };
+      return { passed: true };
+    },
+  },
+  {
+    /* O nome sem o valor: o README vai para o repositório, e o valor escrito
+       ali é o segredo commitado por outra porta. */
+    id: 'leiameDoServidorVariaveis',
+    label: 'O README diz cada variável de ambiente, sem o valor',
+    hint: 'Uma seção "Variáveis de ambiente" com uma linha para cada variável que o código lê, dizendo para que serve e onde pôr o valor.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      const corpo = t === null ? null : secao(t, /^#+\s*(vari[aá]ve|ambiente|configura)/i);
+      if (corpo === null) return { passed: false };
+      const lidas = variaveisLidas(arquivosDoRepo(c));
+      if (lidas.length === 0) return { passed: false, detail: 'O código não lê nenhuma variável de ambiente.' };
+      const linhas = corpo.split('\n').filter(l => l.trim());
+      for (const v of lidas) {
+        const linha = linhas.find(l => l.includes(v));
+        if (!linha) return { passed: false, detail: `O código lê ${v}, e o README não fala dela.` };
+        if (palavras(linha).length < 8) return { passed: false, detail: `A linha de ${v} não diz para que ela serve.` };
+      }
+      const repo = c.maquina.repo!;
+      const valor = valoresSecretos(arquivosSob(c.maquina.disco, repo.raiz)).find(v => t!.includes(v));
+      return valor ? { passed: false, detail: 'O README traz o valor do segredo: ele vai para o repositório junto.' } : { passed: true };
+    },
+  },
+  {
+    id: 'leiameDoServidorRotas',
+    label: 'O README descreve cada rota, ou cada etapa do fluxo',
+    hint: 'Uma linha por rota, com o método, o caminho e o que ela faz — ou, num fluxo, uma linha por etapa: a coleta, o tratamento, o banco e o relatório.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      if (t === null) return { passed: false };
+      const rotas = rotasDeclaradas(arquivosDoRepo(c));
+      if (rotas.length > 0) {
+        for (const r of rotas) {
+          const linha = linhaDaRota(t, r);
+          if (!linha) return { passed: false, detail: `O código declara ${r.metodo} ${r.caminho}, e o README não a descreve.` };
+          if (palavras(linha).length < 6) return { passed: false, detail: `A linha de ${r.metodo} ${r.caminho} não diz o que a rota faz.` };
+        }
+        return { passed: true };
+      }
+      const corpo = secao(t, /^#+\s*(etapas|o fluxo|como funciona)/i);
+      if (corpo === null) return { passed: false };
+      const linhas = corpo.split('\n').filter(l => l.trim());
+      const falta = ETAPAS_DO_FLUXO.find(e => !linhas.some(l => e.reconhece.test(l) && palavras(l).length >= 6));
+      return falta ? { passed: false, detail: `O README não descreve ${falta.nome}.` } : { passed: true };
+    },
+  },
+  {
+    id: 'leiameDoServidorVersionado',
+    label: 'O README escrito está no último commit',
+    hint: 'git add README.md e git commit, depois de escrever. Mexeu depois? Commit de novo.',
+    run: c => {
+      const repo = c.maquina.repo;
+      const t = leiaMeDoProjeto(c);
+      const ultimo = historicoDoRamo(c).slice(-1)[0];
+      if (!repo || !ultimo || t === null || !secao(t, /instala/i)) return { passed: false };
+      return ultimo.arvore[`${repo.raiz}/README.md`] === t
+        ? { passed: true }
+        : { passed: false, detail: 'O README do disco não é o que está no último commit.' };
+    },
+  },
+];
+
 /* ── O catálogo ────────────────────────────────────────────────────────────── */
 
-const TODAS: Spec[] = [...ANDAR, ...MEXER, ...REPOSITORIO, ...RAMOS, ...REMOTO, ...README, ...PACOTES, ...PROJETO, ...SITE, ...APP];
+const TODAS: Spec[] = [...ANDAR, ...MEXER, ...REPOSITORIO, ...RAMOS, ...REMOTO, ...README, ...PACOTES, ...PROJETO, ...SITE, ...APP, ...SERVIDOR];
 
 /** Os ids que existem, para o teste da vereda conferir o que a lição pede. */
 export const IDS_DO_TERMINAL = TODAS.map(s => s.id);

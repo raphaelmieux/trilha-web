@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import LaboratorioDoFluxoDeDados, { type LinguagemDoFluxo } from './LaboratorioDoFluxoDeDados';
 import { motorNoNavegador, type MotorDoFluxo } from '../labs/fluxoRuntime';
 import { conferirComMotor, LEITURA_PANDAS, type DefinicaoDosDadosNoPython } from '../labs/fluxoNoPython';
@@ -32,6 +33,7 @@ export default function LaboratorioDoFluxoEmPython(props: {
   /** Quem roda o Python: o worker no navegador, o Pyodide de teste nas travas. */
   motor?: MotorDoFluxo;
   carregarSqlite?: () => Promise<MotorSqlJs>;
+  extra?: ReactNode;
 }) {
   return <LaboratorioDoFluxoDeDados {...props} linguagem={PYTHON_DO_FLUXO} />;
 }

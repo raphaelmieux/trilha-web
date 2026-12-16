@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Eraser, FilePlus2, Hammer, ListChecks, Play, RotateCcw, Square, TestTube2 } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import ClienteDeTestes from './ClienteDeTestes';
@@ -56,7 +56,7 @@ import type { Vereda } from '../curriculum/veredas';
 
 interface Guardado { arquivos: PastaCs; entrada: string; colecao: ItemDaColecao[]; ambiente?: Record<string, string> }
 
-export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, aoSair, carregarSqlite, projeto }: {
+export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, aoSair, carregarSqlite, projeto, extra }: {
   vereda: Vereda;
   /** A lição da CC-BE002, ou só o id e o título quando quem a monta é o projeto da CC-BE006. */
   licao: { id: string; titulo: string; licao?: string };
@@ -67,6 +67,8 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
   carregarSqlite?: () => Promise<MotorSqlJs>;
   /** O projeto da CC-BE006 em C#: a solução de partida, o ambiente e as tarefas do Serviço. */
   projeto?: DefinicaoDoProjetoCsharp;
+  /** O que o laboratório que o chama põe no fim do painel: na CC-BE006, o botão de trocar de linguagem. */
+  extra?: ReactNode;
 }) {
   const definicao: DefinicaoDaLicao = projeto
     ? { modo: 'solucao', arquivos: projeto.arquivos, editaveis: projeto.editaveis, abre: projeto.abre, metas: [] }
@@ -319,6 +321,7 @@ export default function LaboratorioDeDotnet({ vereda, licao, userId, aoVencer, a
       <button onClick={recomecar} className="btn-ghost w-full text-sm inline-flex items-center justify-center gap-1.5">
         <RotateCcw className="w-3.5 h-3.5" /> Recomeçar do zero
       </button>
+      {extra}
     </div>
   );
 

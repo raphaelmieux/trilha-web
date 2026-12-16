@@ -1,4 +1,6 @@
 // @vitest-environment jsdom
+import { passosDaLicao, VEREDAS_DE_UMA_DAS_MODALIDADES } from '../labs/metasDaCcBe006';
+import { metasDoCadernoDaCcBe006 } from '../labs/propostaDoServidor';
 import { METAS_DO_INSTALAVEL } from '../labs/instalavelDoApp';
 import { LICOES_DA_CC_MB002 } from '../labs/metasDaCcMb002';
 import { LICOES_DA_CC_MB003 } from '../labs/metasDaCcMb003';
@@ -14,7 +16,7 @@ import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { VEREDAS, veredasAbertas, veredasComConteudo, licoesDaVereda, topicosDaVereda,
-  textoDaOrigem, preRequisitoDaVeredaCumprido, veredasQueFaltamAntes,
+  textoDaOrigem, preRequisitoDaVeredaCumprido, veredasQueFaltamAntes, alternativasQueFaltam,
   codigoDaInsigniaDoLaboratorioDeVereda, type LicaoDeVereda, type Vereda } from '../curriculum/veredas';
 import { getAllSpecialties } from '../curriculum';
 import {
@@ -637,6 +639,9 @@ describe('os modelos dos laboratórios da vereda', () => {
           LICOES_DA_CC_BE004[l.licao].metas.map(m => [m.id, m.passos]));
         case 'rstudio': return Object.fromEntries(
           LICOES_DA_CC_BE005[l.licao].metas.map(m => [m.id, m.passos]));
+        /* A CC-BE006 escreve cada passo uma vez por linguagem: as cinco precisam existir. */
+        case 'servidor-projeto': return passosDaLicao(l.licao)
+          ?? (l.licao === 'versoes' ? PASSOS_DO_TERMINAL : Object.fromEntries(metasDoCadernoDaCcBe006(l.licao as 'proposta' | 'apresentacao').map(m => [m.id, m.passos])));
         case 'laboratorio': return passosDe(l.linguagem);
         /* Teoria e redação não têm verificação com passo a passo. */
         case 'teoria': case 'redacao': return null;
@@ -760,7 +765,8 @@ describe('a origem de cada vereda', () => {
   vai tentar concluir uma coisa que já concluiu.
 */
 describe('o pré-requisito de cada vereda', () => {
-  const exigencias = () => VEREDAS.flatMap(v => (v.preRequisitos ?? []).map(id => ({ v, id })));
+  /* As de `umaDestas` entram junto: o id errado ali tranca igual, e o ciclo também. */
+  const exigencias = () => VEREDAS.flatMap(v => [...(v.preRequisitos ?? []), ...(v.umaDestas ?? [])].map(id => ({ v, id })));
 
   it('todo pré-requisito é o id de uma vereda que existe', () => {
     const ids = new Set(VEREDAS.map(v => v.id));
@@ -817,7 +823,8 @@ describe('o pré-requisito de cada vereda', () => {
         return;
       }
       estado.set(id, 'visitando');
-      for (const proximo of porId.get(id)?.preRequisitos ?? []) descer(proximo, [...caminho, id]);
+      const v = porId.get(id);
+      for (const proximo of [...(v?.preRequisitos ?? []), ...(v?.umaDestas ?? [])]) descer(proximo, [...caminho, id]);
       estado.set(id, 'pronto');
     };
 
@@ -840,6 +847,26 @@ describe('o pré-requisito de cada vereda', () => {
     expect(preRequisitoDaVeredaCumprido(presa!, id => id === primeira)).toBe(false);
     expect(veredasQueFaltamAntes(presa!, id => id === primeira).map(v => v.id)).toEqual(resto);
     expect(preRequisitoDaVeredaCumprido(presa!, () => true)).toBe(true);
+  });
+
+  /*
+    A CC-BE006 pede a CC006 e uma de cinco. Com as cinco em `preRequisitos`
+    ela exigiria as cinco; com nenhuma, abriria para quem não fez nenhuma.
+  */
+  it('de "uma destas", basta uma — e a obrigatória continua obrigatória', () => {
+    const v = VEREDAS.find(x => x.umaDestas?.length)!;
+    expect(v, 'nenhuma vereda declara "uma destas"').toBeDefined();
+    const [obrigatoria] = v.preRequisitos!;
+    const [, segunda] = v.umaDestas!;
+    expect(preRequisitoDaVeredaCumprido(v, id => id === obrigatoria)).toBe(false);
+    expect(alternativasQueFaltam(v, id => id === obrigatoria).map(x => x.id)).toEqual(v.umaDestas);
+    expect(preRequisitoDaVeredaCumprido(v, id => id === obrigatoria || id === segunda)).toBe(true);
+    expect(alternativasQueFaltam(v, id => id === segunda)).toEqual([]);
+    expect(preRequisitoDaVeredaCumprido(v, id => id === segunda)).toBe(false);
+  });
+
+  it('as cinco da CC-BE006 são as que o laboratório oferece, na mesma ordem', () => {
+    expect(VEREDAS.find(x => x.code === 'CC-BE006')!.umaDestas).toEqual(VEREDAS_DE_UMA_DAS_MODALIDADES);
   });
 });
 

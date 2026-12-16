@@ -33,6 +33,8 @@
  * é um trilho, e ele não é.
  */
 
+import { estaIgnorado, ignorados } from './gitignore';
+
 /* ── O disco ───────────────────────────────────────────────────────────────── */
 
 export interface No {
@@ -446,15 +448,32 @@ function arvoreDoRamo(repo: Repositorio): Record<string, string> {
   return commitDe(repo, repo.destacado ?? repo.ramos[repo.ramoAtual])?.arvore ?? {};
 }
 
-/** O que mudou no disco em relação ao último commit. */
+/**
+ * Os arquivos que ninguém rastreia e que o `.gitignore` da raiz esconde.
+ *
+ * Só o arquivo novo é ignorado: o que já está num commit continua sendo
+ * acompanhado, como no Git — pôr o `.env` no `.gitignore` depois de
+ * commitá-lo não o tira da história, e é a armadilha que a CC-BE006 ensina.
+ */
+function ignoradosNoDisco(m: Maquina, agora: Record<string, string>, antes: Record<string, string>): Set<string> {
+  const repo = m.repo;
+  if (!repo) return new Set();
+  const regras = ignorados(agora[`${repo.raiz}/.gitignore`]);
+  if (regras.length === 0) return new Set();
+  return new Set(Object.keys(agora).filter(c => !(c in antes) && estaIgnorado(regras, relativo(repo, c))));
+}
+
+/** O que mudou no disco em relação ao último commit. O que o `.gitignore` esconde fica de fora. */
 export function mudancas(m: Maquina): { modificados: string[]; novos: string[]; apagados: string[] } {
   const repo = m.repo;
   if (!repo) return { modificados: [], novos: [], apagados: [] };
   const agora = arquivosSob(m.disco, repo.raiz);
   const antes = arvoreDoRamo(repo);
+  const escondidos = ignoradosNoDisco(m, agora, antes);
   const modificados: string[] = [];
   const novos: string[] = [];
   for (const [caminho, texto] of Object.entries(agora)) {
+    if (escondidos.has(caminho)) continue;
     if (!(caminho in antes)) novos.push(caminho);
     else if (antes[caminho] !== texto) modificados.push(caminho);
   }
@@ -513,12 +532,25 @@ function git(m: Maquina, args: string[]): Resposta {
     if (resto.length === 0) return erro(m, 'Nada especificado, nada adicionado.');
     const { modificados, novos, apagados } = mudancas(m);
     const candidatos = [...modificados, ...novos, ...apagados];
+    const forcar = resto.includes('-f') || resto.includes('--force');
+    const nomes = resto.filter(r => !r.startsWith('-') || r === '-A').filter(r => r !== '-A');
+    /* O arquivo ignorado não entra pelo nome: o Git recusa e diz como forçar.
+       Forçar entra — e é por onde o segredo vai parar no repositório de
+       alguém que leu a dica sem ler o arquivo. */
+    const agora = arquivosSob(m.disco, repo.raiz);
+    const escondidos = ignoradosNoDisco(m, agora, arvoreDoRamo(repo));
+    const pedidosIgnorados = nomes.map(r => resolver(m.cwd, r)).filter(c => escondidos.has(c));
+    if (pedidosIgnorados.length > 0 && !forcar) {
+      return erro(m, ['Os caminhos a seguir são ignorados por um dos seus arquivos .gitignore:',
+        ...pedidosIgnorados.map(c => relativo(repo, c)),
+        'dica: Use -f se você realmente quiser adicioná-los.'].join('\n'));
+    }
     /* `git add .` prepara tudo o que mudou; um nome prepara aquele arquivo. */
     const escolhidos = resto.includes('.') || resto.includes('-A')
       ? candidatos
-      : resto.map(r => resolver(m.cwd, r)).filter(c => candidatos.includes(c));
+      : nomes.map(r => resolver(m.cwd, r)).filter(c => candidatos.includes(c) || (forcar && escondidos.has(c)));
     if (escolhidos.length === 0) {
-      return erro(m, `fatal: caminho '${resto[0]}' não corresponde a nenhum arquivo alterado`);
+      return erro(m, `fatal: caminho '${nomes[0] ?? resto[0]}' não corresponde a nenhum arquivo alterado`);
     }
     return ok({ ...m, repo: { ...repo, preparados: [...new Set([...repo.preparados, ...escolhidos])] } });
   }
