@@ -8401,6 +8401,103 @@ valor: o README vai para o repositório. E a seção se acha pelo título dela, 
 não pelo primeiro título que casa: "# Fluxo das inscrições do campori" casava
 com "fluxo", e a trava lia a descrição como se fosse a seção das etapas.
 
+**A CC-SI001 roda num simulador de C, e o CI o confere contra o gcc 13.3 e o
+Valgrind 3.22.** É o caminho das veredas de Dart, de Kotlin, de Swift, de C#
+e de Java, pela escolha do dono da plataforma: um interpretador do pedaço da
+linguagem que a vereda ensina, em TypeScript (`cLexico.ts` com o
+pré-processador, `cSintaxe.ts`, `cTipos.ts`, `cAnalisador.ts`,
+`cDiagnosticos.ts`, `cMemoria.ts`, `cExecucao.ts`, `cFormatos.ts`, juntados em
+`cSimulado.ts`). O comando é `gcc -Wall -g`, e as mensagens são as dele num
+terminal em `C.UTF-8`, com as aspas curvas, a calha de cinco colunas, o til
+embaixo do resto e os rótulos do aviso de formato descendo em escada. Os
+casos de `casosDeC.ts` foram tirados do gcc e do Valgrind de verdade, e
+`cSimulado.test.ts` roda cada um nos dois (`EXIGE_GCC`; fora do CI,
+`GCC_LOCAL`).
+
+**A versão do gcc é a da imagem, e a imagem se fixa pelo nome.** A conferência
+mora num job próprio do `ci.yml`, o `c`, em `ubuntu-24.04`, que traz o gcc 13.3
+e o Valgrind 3.22. Ela já esteve dentro do `check`, em `ubuntu-latest`, e a
+imagem trocou de gcc por baixo dele: o PR do simulador ficou vermelho sem ter
+mudado nada de C — o gcc 15 escreve outras mensagens. `ubuntu-latest` é um nome
+que muda de dono, e versão de compilador conferida contra ele é versão que
+ninguém escolheu.
+
+**Cada variável mora num endereço, e a memória é de bytes.** É isso que faz o
+ponteiro existir de verdade: `&x` é um número, `*p` lê os bytes que estão
+lá, o arranjo que passa do fim escreve na variável do lado, e seguir o nulo
+derruba o programa com "Segmentation fault (core dumped)" — porque o
+endereço 0 não pertence a região nenhuma, e não porque alguém escreveu um
+`if`. Os endereços são os de um executável PIE no Linux (0x5555… e 0x7fff…),
+e o heap é o da glibc: o pedaço do `malloc`, o tcache que devolve o mesmo
+endereço ao próximo do mesmo tamanho, e o bloco liberado com o próximo da
+lista embaralhado pelo safe-linking — é por isso que ler depois do `free`
+devolve 5, e não o que estava lá.
+
+**A saída tem o buffer da glibc, e o buffer morre com o processo.** No
+terminal ela sai a cada linha; num cano, só quando enche ou quando o
+programa termina. O programa que escreve "antes" e cai mostra "antes" no
+terminal do laboratório e não mostra nada no cano das travas, que é o que
+acontece no computador do clube. O mesmo buffer entra na conta do Valgrind:
+são os 1.024 ou 4.096 bytes a mais do "total heap usage", devolvidos quando
+o processo termina direito e "still reachable" quando ele cai.
+
+**O Valgrind é o heap dele.** Debaixo dele os blocos moram em 0x4a7c…, com
+uma faixa vigiada de cada lado, e o acesso que cai fora de um bloco vivo vira
+"Invalid read" ou "Invalid write", com onde o bloco foi alocado e onde foi
+liberado; o erro repetido no mesmo lugar conta uma vez por contexto. O
+vazamento se classifica como ele classifica: alcançável pelas globais é
+"still reachable", alcançável só por um perdido é "indirectly lost", e o
+resto é "definitely lost", agrupado pela pilha da alocação, do menor para o
+maior. Duas coisas não se imitam e os casos dizem: o valor sem iniciar lido
+dentro da glibc ("Conditional jump or move depends on uninitialised
+value(s)", com os quadros de `__printf_buffer`), e a linha do estouro de
+pilha, que varia de uma execução para outra no Valgrind de verdade.
+
+**Os avisos saem na ordem do gcc, que são duas passadas.** Primeiro os da
+leitura, função por função, com as variáveis sem uso no fim de cada uma, da
+última declarada para a primeira. Depois os que vêm da otimização mesmo em
+`-O0`, na unidade inteira: o valor usado sem ter recebido nenhum, o
+ponteiro usado depois do `free`, a recursão infinita e o fim de função sem
+`return`. E "unused" e "set but not used" são regras diferentes: a variável
+iniciada e nunca lida é "unused"; a que recebeu valor depois — ela, um
+elemento ou um campo — é "set but not used"; o valor de uma atribuição
+usado numa condição conta como leitura.
+
+**O analisador avisa só quando sabe.** A nota do gcc que aponta a linha do
+cabeçalho do sistema (`/usr/include/string.h:407`) não sai, porque o
+simulador não tem o cabeçalho; o aviso sai. E depois de um erro de sintaxe a
+leitura pula até o próximo ponto e vírgula, como o gcc: o `int n = 3` sem
+ponto e vírgula engole o `printf` seguinte, e o `n` sai como "unused".
+
+**Esquecer o arquivo na linha do gcc é erro do ligador.** Cada `.c` é uma
+unidade, com os próprios `#include`: o `main.c` compila sozinho com o
+protótipo que o `lista.h` prometeu, e só ao juntar se descobre que ninguém
+escreveu a função — "undefined reference to `soma'", com o caminho inteiro
+que o `-g` grava e o `collect2` no fim.
+
+**Acima do quadro do main há pilha, e o `%s` cai dentro do printf.** Duas
+coisas que as primeiras lições acharam rodando contra o gcc de verdade. O main
+começava colado no topo da pilha, e o primeiro índice além de um vetor local
+derrubava o programa — no Linux ele lê o que o sistema empilhou antes do main
+(o endereço de volta, os argumentos, o ambiente) e segue: o laço que passa um
+do fim é o erro mais comum de C, e não costuma cair. E o texto ruim no `%s`
+cai no `strlen` que o Valgrind põe no lugar do da glibc, de dentro dos quadros
+do printf, e é esse o rastro que ele escreve.
+
+E o `-fstack-protector` não se imita. O gcc do Ubuntu o liga sem ninguém
+pedir: escrever além de um vetor local mata o programa na volta da função
+com `*** stack smashing detected ***`. O simulador não tem o canário, e por
+isso nenhuma lição escreve além de um vetor da pilha — a escrita além do
+bloco se ensina no heap, onde o Valgrind a acusa igual nos dois.
+
+O que o simulador não faz, e diz: o `long` mora num número do JavaScript, que
+guarda 53 bits; a memória sem iniciar começa zerada; e a pilha comporta
+`PROFUNDIDADE_MAXIMA` chamadas encaixadas — a de verdade comporta muito
+mais, mas cada chamada de C gasta vários quadros do JavaScript, e o limite
+fica abaixo do de qualquer navegador para a queda ser a mesma em todo lugar.
+O que a linguagem tem e o simulador não (`goto`, inicializador com nome de
+campo, literal composto) sai como `[simulador]`, em português.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9088,6 +9185,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDoProjetoEmJava.test.tsx` | lição da API da CC-BE006 em Java impossível de vencer pela tela, `mvn exec:java` que não deixa a API de pé até o Ctrl+C, `export` que não chega ao `System.getenv`, ou log da API que não aparece na pasta |
 | `src/components/LaboratorioDoProjetoEmCsharp.test.tsx` | lição da API da CC-BE006 em C# impossível de vencer pela tela, `export` que não chega ao `dotnet run`, `dotnet run` sem `--project` na pasta da solução, ou log da API que não aparece na pasta |
 | `src/components/LaboratorioDeServidorDoProjeto.test.tsx` | lição da API da CC-BE006 em Node impossível de vencer pela tela, `npm test` que não roda no terminal, ou log do servidor que não aparece na pasta |
+| `src/labs/cSimulado.test.ts` | simulador de C escrevendo outra mensagem do gcc 13.3, outra saída, outro código de saída ou outro relatório do Valgrind 3.22 que os de verdade, ou um dos dois de verdade deixando de escrever o que o caso diz |
+| `src/labs/cExecucao.test.ts` | linha escrita antes da queda que some no terminal, erro do Valgrind fora da ordem da saída, ou arquivo esquecido na linha do gcc dando erro de compilação em vez do ligador |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |
