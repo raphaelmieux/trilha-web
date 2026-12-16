@@ -32,6 +32,7 @@ import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
 import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
 import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
 import LaboratorioDeJava from '../components/LaboratorioDeJava';
+import LaboratorioDeC from '../components/LaboratorioDeC';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
@@ -631,6 +632,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'java' && profile?.id) {
     return (
       <LaboratorioDeJava vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-SI001: o editor e o terminal do gcc, do ./clube e do Valgrind. */
+  if (licaoAberta?.tipo === 'c' && profile?.id) {
+    return (
+      <LaboratorioDeC vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

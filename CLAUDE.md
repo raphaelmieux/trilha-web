@@ -8498,6 +8498,50 @@ fica abaixo do de qualquer navegador para a queda ser a mesma em todo lugar.
 O que a linguagem tem e o simulador não (`goto`, inicializador com nome de
 campo, literal composto) sai como `[simulador]`, em português.
 
+**Os nove laboratórios da CC-SI001 são um terminal de Linux com o gcc e o
+Valgrind.** `LaboratorioDeC` é o editor com a pasta e o terminal
+(`terminalDoC.ts`): `gcc -Wall -g -o clube clube.c` deixa o executável na
+pasta — ele aparece na lateral —, e `./clube` roda **o executável**, e não o
+código do editor. Mudar e rodar sem compilar roda a versão de antes, e a
+primeira lição cobra esse gesto (`velho`): é a diferença entre compilado e
+interpretado, que a vereda existe para mostrar. Os botões digitam o comando,
+pela razão do Executar da CC-FE005.
+
+O gcc do terminal é sempre o `gcc -Wall -g`: a linha sem os dois é recusada
+com `[simulador]`, e não compilada calada com os avisos de um gcc que a pessoa
+não pediu. As mensagens do bash ficam em inglês, porque o terminal é um Linux
+em `C.UTF-8` — é a língua das mensagens do gcc que o simulador imita.
+
+**Cada modelo carrega o defeito da lição, e o defeito é o que o gcc de
+verdade faz igual.** O laço das notas começa no 1 em vez de passar do fim, e o
+vetor das idades recusa mais de cinco em vez de transbordar: escrever além de
+um vetor da pilha encontra o `-fstack-protector`, que o simulador não imita, e
+ler além dele lê o que o sistema pôs ali — no laboratório que nasceu com o
+`<=`, o total saía certo no gcc de verdade, e a lição prometia um defeito que
+não acontecia. `referenciasDaCcSi001.test.ts` roda cada modelo e cada
+referência no gcc e no Valgrind de verdade, com toda entrada que as tarefas
+usam, no job `c` do `ci.yml`.
+
+As tarefas (`metasDaCcSi001.ts`) leem o código de agora, compilando e rodando
+por baixo com entradas que a pessoa não escolheu, e o Valgrind por baixo
+também: o programa que escreve as linhas certas vazando, ou escrevendo fora do
+bloco, não fecha. Toda tarefa que confere o código cobra que ele compile sem
+aviso. E "o programa pediu memória" se conta pelos blocos do próprio programa
+(`blocosPedidos`, do executor), e não pelo resumo do Valgrind menos dois: os
+dois blocos da glibc só existem se o programa leu do teclado e escreveu na
+tela.
+
+**O exemplo da teoria da CC-SI001 é o terminal dos dois comandos.**
+`exemploComo: 'c'` mostra o gcc e o `./cantina` — ou o `valgrind
+--leak-check=full ./cantina`, com `exemploValgrind` —, montados por
+`exemploDeC.ts` do simulador com a saída na tela. `exemplosDeC.test.ts` cobra
+o texto da lição, e roda cada programa no gcc e no Valgrind de verdade. Ela
+achou três coisas: o `-Warray-compare` de dois vetores comparados com `==`, o
+`p[0]` usado depois do `free` que o gcc aponta na chamada inteira, e a leitura
+de um bloco devolvido que dá número sorteado — a glibc escreve nos primeiros
+dezesseis bytes um ponteiro embaralhado e uma chave, e o exemplo lê depois
+deles.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9187,6 +9231,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeServidorDoProjeto.test.tsx` | lição da API da CC-BE006 em Node impossível de vencer pela tela, `npm test` que não roda no terminal, ou log do servidor que não aparece na pasta |
 | `src/labs/cSimulado.test.ts` | simulador de C escrevendo outra mensagem do gcc 13.3, outra saída, outro código de saída ou outro relatório do Valgrind 3.22 que os de verdade, ou um dos dois de verdade deixando de escrever o que o caso diz |
 | `src/labs/cExecucao.test.ts` | linha escrita antes da queda que some no terminal, erro do Valgrind fora da ordem da saída, ou arquivo esquecido na linha do gcc dando erro de compilação em vez do ligador |
+| `src/labs/metasDaCcSi001.test.ts` | tarefa da CC-SI001 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — troca feita no main, laço que começa no 1, fgets sem tirar o Enter, malloc sem sizeof, vetor fixo grande, função escrita no main.c, free do vetor antes dos nomes, remover que esquece o primeiro — passando |
+| `src/labs/referenciasDaCcSi001.test.ts` | modelo ou referência da CC-SI001 que o gcc e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
+| `src/components/LaboratorioDeC.test.tsx` | lição da CC-SI001 impossível de vencer pelos botões, executável que não aparece na pasta, ou ./clube rodando o código do editor em vez do compilado |
+| `src/curriculum/exemplosDeC.test.ts` | exemplo de C da teoria cujo terminal não é o que a lição mostra, ou que o gcc e o Valgrind de verdade escrevem diferente |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

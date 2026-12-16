@@ -4,6 +4,7 @@ import { MODULOS_DE_JAVASCRIPT } from './javascript';
 import { MODULOS_DE_NODE } from './node';
 import { MODULOS_DE_CSHARP } from './csharp';
 import { MODULOS_DE_JAVA } from './java';
+import { MODULOS_DE_C } from './c';
 import { MODULOS_DE_PANDAS } from './pandas';
 import { MODULOS_DE_R } from './linguagemR';
 import { MODULOS_DE_DART } from './dart';
@@ -134,7 +135,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -188,7 +189,13 @@ export interface TopicoDeVereda {
    * `exemploPedidos`, um por linha.
    */
   exemploArquivo?: 'pom.xml' | 'App.java';
-  /** Só para `'python'`, `'dart'`, `'kotlin'`, `'csharp'` e `'java'`: as linhas que o `input()`, o `readLineSync()`, o `readlnOrNull()`, o `Console.ReadLine()` ou o `Scanner` do exemplo vão ler. */
+  /**
+   * Só para `'c'`: o exemplo roda pelo `valgrind --leak-check=full`, e o
+   * terminal mostra o relatório de memória — é como os tópicos de memória
+   * mostram o que o programa fez com ela, que a saída sozinha não diz.
+   */
+  exemploValgrind?: boolean;
+  /** Só para `'python'`, `'dart'`, `'kotlin'`, `'csharp'`, `'java'` e `'c'`: as linhas que o `input()`, o `readLineSync()`, o `readlnOrNull()`, o `Console.ReadLine()` ou o `Scanner` do exemplo vão ler. */
   exemploEntrada?: string[];
   /** O engano que este tópico costuma produzir. Aparece em destaque. */
   atencao?: string;
@@ -1077,6 +1084,20 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/metasDaCcBe003').LicaoDaCcBe003;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O Linux da CC-SI001: o editor com a pasta e o terminal do gcc, do
+      ./clube e do Valgrind. Quem diz de que programa se parte e o que se
+      cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'c';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcSi001').LicaoDaCcSi001;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }
@@ -2191,8 +2212,24 @@ export const VEREDAS: Vereda[] = [
   },
 
   /* ── Sistemas ── */
-  anunciada('CC-SI001', 'C', 'Sistemas',
-    'A linguagem que fala perto da máquina: memória, ponteiro e o que o computador faz de fato.'),
+  {
+    id: 'cc-si001',
+    code: 'CC-SI001',
+    name: 'C',
+    familia: 'Sistemas',
+    description: 'A linguagem que fala perto da máquina: memória, ponteiro e o que o computador faz de fato.',
+    /*
+      O requisito 1 pede a CC004 Python Avançado: o C é comparado o tempo todo
+      com o Python que a pessoa já escreve — o compilador que lê tudo antes, a
+      lista que por dentro é um bloco de endereços, o coletor de lixo que o C
+      não tem. A origem é a de Python, de onde a vereda continua. O id é o
+      que o cartão anunciado já tinha.
+    */
+    origem: 'CC004',
+    preRequisitos: ['cc004'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_C,
+  },
   anunciada('CC-SI002', 'C++', 'Sistemas',
     'Programa rápido e organizado ao mesmo tempo — é com ela que se fazem jogos e motores.'),
   anunciada('CC-SI003', 'Go', 'Sistemas',

@@ -2,7 +2,7 @@ import {
   Files, Search, GitBranch, Blocks, Play, RotateCw, Lock,
   FileCode, ChevronDown, CircleAlert, TriangleAlert, Code2, Eye, BookOpen,
 } from 'lucide-react';
-import { escapar, realcarLinhasCss, realcarLinhas, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasSwift, realcarLinhasCsharp, realcarLinhasJava, realcarLinhasJavascript, realcarLinhasTypescript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql } from './realce';
+import { escapar, realcarLinhasCss, realcarLinhas, realcarLinhasDart, realcarLinhasKotlin, realcarLinhasSwift, realcarLinhasCsharp, realcarLinhasJava, realcarLinhasC, realcarLinhasJavascript, realcarLinhasTypescript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql } from './realce';
 
 /*
  * A moldura do editor de código, compartilhada pelos laboratórios de HTML.
@@ -381,7 +381,7 @@ function escrever(
 export function EditorDeCodigo({ codigo, aoMudar, rotulo, somenteLeitura = false, linguagem = 'html' }: {
   codigo: string; aoMudar: (c: string) => void; rotulo: string;
   /** Decide o realce. O arranjo do editor é o mesmo; a coloração, não. */
-  linguagem?: 'html' | 'css' | 'python' | 'r' | 'sql' | 'javascript' | 'typescript' | 'json' | 'dart' | 'kotlin' | 'swift' | 'csharp' | 'java' | 'texto';
+  linguagem?: 'html' | 'css' | 'python' | 'r' | 'sql' | 'javascript' | 'typescript' | 'json' | 'dart' | 'kotlin' | 'swift' | 'csharp' | 'java' | 'c' | 'texto';
   /**
    * Arquivo de referência, aberto e não editável.
    *
@@ -405,6 +405,7 @@ export function EditorDeCodigo({ codigo, aoMudar, rotulo, somenteLeitura = false
                 : linguagem === 'swift' ? realcarLinhasSwift
                 : linguagem === 'csharp' ? realcarLinhasCsharp
                 : linguagem === 'java' ? realcarLinhasJava
+                : linguagem === 'c' ? realcarLinhasC
                   /* O .env, o .gitignore e o Markdown: sem realce, porque
                      colorir como HTML acenderia o que não é tag. */
                   : linguagem === 'texto' ? (c: string) => c.split('\n').map(escapar)

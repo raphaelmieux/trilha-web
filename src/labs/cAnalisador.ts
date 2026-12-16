@@ -519,9 +519,19 @@ class Analisador {
         return s.tipo;
       }
       case 'bin': {
-        const a = decair(this.expr(e.a)), b = decair(this.expr(e.b));
+        const ta = this.expr(e.a), tb = this.expr(e.b);
+        const a = decair(ta), b = decair(tb);
         const op = e.op;
         if (op === '&&' || op === '||') return INT;
+        /* Dois vetores comparados: o gcc 13 avisa com -Wall, e a nota diz o que
+           a comparação de fato faz — comparar os endereços do começo. */
+        if (['==', '!=', '<', '>', '<=', '>='].includes(op) && ta.k === 'array' && tb.k === 'array') {
+          this.diag(e.opP, 'warning', 'comparison between two arrays [-Warray-compare]');
+          if (e.a.k === 'id' && e.b.k === 'id') {
+            this.diag(e.opP, 'note', `use ‘&${e.a.nome}[0] ${op} &${e.b.nome}[0]’ to compare the addresses`, { semLinha: true });
+          }
+          return INT;
+        }
         if ((op === '==' || op === '!=') && (e.a.k === 'str' || e.b.k === 'str')) {
           this.diag(e.opP, 'warning', 'comparison with string literal results in unspecified behavior [-Waddress]');
           return INT;
@@ -823,6 +833,9 @@ function acharUso(s: Stmt, alvo: Simbolo): Uso {
       case 'un': if (e.op === '*' && eh(e.a)) return { p: e.opP, larg: 1 }; return expr(e.a);
       case 'membro': if (e.seta && eh(e.a)) return { p: e.opP, larg: e.opP.larg }; return expr(e.a);
       case 'call': {
+        /* O p[0] passado direto a uma função não tem lugar próprio: o índice
+           zero some na tradução, e o gcc aponta a chamada inteira. */
+        if (e.args.some(x => x.k === 'idx' && eh(x.a) && x.i.k === 'num' && x.i.v === 0)) return { p: e.ini, larg: larg(e) };
         for (let i = e.args.length - 1; i >= 0; i--) { const r = expr(e.args[i]); if (r) return r; }
         if (e.args.some(eh)) return { p: e.ini, larg: larg(e) };
         return null;
