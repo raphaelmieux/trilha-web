@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import LaboratorioDoFluxoDeDados, { type LinguagemDoFluxo } from './LaboratorioDoFluxoDeDados';
 import type { MotorDoFluxo } from '../labs/fluxoRuntime';
 import { conferirComMotorR, LEITURA_R, motorDoR, type DefinicaoDosDadosNoR } from '../labs/fluxoNoR';
@@ -34,6 +35,7 @@ export default function LaboratorioDoFluxoEmR(props: {
   /** Quem roda o R: o do navegador, ou o webR de teste nas travas. */
   motor?: MotorDoFluxo;
   carregarSqlite?: () => Promise<MotorSqlJs>;
+  extra?: ReactNode;
 }) {
   return <LaboratorioDoFluxoDeDados {...props} linguagem={R_DO_FLUXO} />;
 }

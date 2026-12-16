@@ -324,4 +324,29 @@ export const PASSOS_DO_TERMINAL: Record<string, string[]> = {
     'Depois: git commit -m "Escreve a instalação e as permissões no README"',
     'Mexeu de novo depois? git add e git commit outra vez.',
   ],
+  arvoreLimpaSemSegredo: [
+    'Depois dos commits, digite: git status. Ele tem de dizer que a árvore está limpa.',
+    'O .env (ou o .Renviron) não aparece no git status porque o .gitignore o esconde: é assim que tem de ficar.',
+    'Nunca use git add -f no arquivo do segredo. Se ele entrou num commit, apagar depois não o tira da história.',
+  ],
+  leiameDoServidorDoZero: [
+    'Digite: editar README.md — ele abre ao lado do terminal.',
+    'Abra a seção ## Instalação: o que instalar (o Node, o .NET, o JDK com o Maven, o Python ou o R) e o comando que baixa as dependências.',
+    'Abra a seção ## Uso: o comando que sobe o projeto — npm start, dotnet run --project Clube, mvn compile exec:java, python fluxo.py ou Rscript fluxo.R.',
+  ],
+  leiameDoServidorVariaveis: [
+    'Veja o que o código lê do ambiente: cat no arquivo principal mostra o nome da variável.',
+    'Abra a seção ## Variáveis de ambiente, com uma linha por variável: o nome, para que serve e onde pôr o valor.',
+    'Escreva o nome, e nunca o valor: o README vai para o repositório.',
+  ],
+  leiameDoServidorRotas: [
+    'Numa API, abra a seção ## Rotas com uma linha por rota: o método, o caminho e o que ela faz — por exemplo, GET /saidas: lista as saídas do clube.',
+    'Num fluxo de dados, abra a seção ## Etapas do fluxo com uma linha para a coleta, o tratamento, o banco e o relatório.',
+    'Confira contra o código: toda rota que ele declara precisa estar no README.',
+  ],
+  leiameDoServidorVersionado: [
+    'Depois de escrever o README inteiro: git add README.md.',
+    'git commit -m "Escreve a instalação, as variáveis e as rotas no README".',
+    'Mexeu no README depois? Faça outro commit.',
+  ],
 };

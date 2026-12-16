@@ -8327,6 +8327,80 @@ realce e o passo a passo (`passos.pandas` e `passos.r`, que toda tarefa tem).
 O R diz em que ordem a saída e o erro saíram, e o terminal os mostra
 misturados como o Rscript os escreve.
 
+**A CC-BE006 pede a CC006 e uma de cinco, e "uma destas" é campo próprio.**
+O requisito 1 pede a CC006 **e**, conforme a modalidade, uma das cinco veredas
+de Back-end. Em `preRequisitos` as cinco seriam exigidas juntas; sem elas, a
+vereda abriria para quem não fez nenhuma. `umaDestas` guarda as alternativas,
+e `alternativasQueFaltam` devolve as cinco quando nenhuma está concluída, e
+nada quando uma está. A tela as nomeia ligadas por "uma destas", e nunca por
+"e": com "e", a pessoa iria fazer as cinco. Não é uma lista de listas em
+`preRequisitos`, pela razão escrita lá: duas formas para a mesma coisa.
+
+Qual das cinco vale para qual modalidade quem decide é o laboratório
+(`LaboratorioDoProjetoDeServidor`): ele só oferece a linguagem cuja vereda está
+concluída, e mostra as outras trancadas com o nome da vereda que as abre.
+Escondê-las faria a pessoa achar que a vereda tem uma linguagem só. A escolha
+fica no navegador, por conta, como a plataforma da CC-MB005, e a escolha
+guardada de uma linguagem que deixou de estar liberada volta à pergunta.
+
+**Nove lugares, e as duas modalidades nos mesmos seis.** As seis lições de
+construção de cada modalidade ocupam seis lugares, um assunto cada
+(`LICAO_DO_LUGAR`, em `metasDaCcBe006.ts`): os dados chegando, conferir o que
+chega, o banco, o segredo, a falha de fora e os testes. A teoria de cada lugar
+fala das duas, e o laboratório abre a da pessoa. A insígnia é do laboratório,
+e não da linguagem: fazer em Node ou em R rende a mesma. As outras três lições
+são de todo mundo: a proposta e a apresentação são caderno
+(`propostaDoServidor.ts`), e as versões são o terminal no repositório da
+linguagem.
+
+**A proposta só aceita a modalidade liberada, e a origem decide a
+modalidade.** O caderno recebe as modalidades cujas veredas estão concluídas, e
+o examinador devolve a proposta que escolhe outra, com o nome das veredas que
+faltam. A origem dos dados é uma escolha, e não só um texto: um serviço recebe
+de quem o usa, pelas rotas, e um fluxo busca numa fonte de fora. A planilha que
+alguém do clube digita não é nenhuma das duas, e é a primeira em que todo mundo
+pensa. Na apresentação, desligar o servidor e o vídeo gravado não valem como
+falha provocada: o primeiro não tem reação para explicar, o segundo não é
+provocado durante nada. E a reação explicada diz o que quem usava viu **e** a
+linha do log — sem o log, é uma afirmação que ninguém na sala confere.
+
+**O terminal obedece ao `.gitignore`, porque o requisito 4.1 é sobre ele.** O
+terminal da CC003 não lia `.gitignore`, e o `git add .` levaria o `.env` de
+todo mundo. Hoje o arquivo novo que o `.gitignore` da raiz esconde some do
+`git status` e do `git add .`; pelo nome, o Git recusa e diz como forçar, e o
+`git add -f` força. O que já está num commit continua acompanhado, como no Git:
+pôr o `.env` no `.gitignore` depois de commitá-lo não o tira da história. As
+regras moram em `gitignore.ts`, sem importar nada, porque o terminal e as
+tarefas da CC-BE006 leem o mesmo arquivo.
+
+**O repositório das versões é o projeto da pessoa, na linguagem dela, e o
+segredo nunca esteve nele.** `repositorioDoServidor.ts` monta cinco histórias
+com o texto de cada etapa das lições de construção, quinze commits em quatro
+dias e cinco mudanças sem commit em cinco arquivos — a conta da CC-MB005. O
+fluxo de dados tem menos arquivos que a API, e os cinco testes entram um por
+commit. As lições de coleta começam com o token escrito no código; na história,
+as versões de antes trazem um lugar marcado no lugar dele, porque um commit com
+o token o deixaria no repositório para sempre e a tarefa do segredo nunca
+fecharia. O `.env` do Node está no disco, como estaria na máquina de quem
+escreveu, e o `.gitignore` o esconde.
+
+**A árvore limpa daqui pede também o segredo fora de todo commit.** Como tarefa
+própria ela abriria verde — a história chega limpa —, e por isso viaja junto da
+árvore limpa (`arvoreLimpaSemSegredo`). Ela confere todo commit de todo ramo, o
+arquivo `.env` ou `.Renviron` e o valor dele dentro de qualquer outro arquivo:
+o token copiado para o `.Renviron.example` vaza por outra porta. E diz o
+conserto que existe: apagar não tira da história, e o certo é trocar o segredo.
+
+**O README da API é cobrado contra o código.** As rotas que ele descreve são as
+que o código declara (Express, Minimal API e Javalin, cada um do seu jeito, com
+`:id`, `{id}` e `{id:int}` comparados como a mesma coisa), e as variáveis de
+ambiente são as que o código lê — `leituraDoRepositorioDeServidor.ts`. É a
+decisão das permissões do README da CC-MB005. Num fluxo, que não declara rota,
+o README descreve as quatro etapas. A variável vai pelo nome, e nunca pelo
+valor: o README vai para o repositório. E a seção se acha pelo título dela, e
+não pelo primeiro título que casa: "# Fluxo das inscrições do campori" casava
+com "fluxo", e a trava lia a descrição como se fosse a seção das etapas.
+
 **A CC-SI001 roda num simulador de C, e o CI o confere contra o gcc 13.3 e o
 Valgrind 3.22.** É o caminho das veredas de Dart, de Kotlin, de Swift, de C#
 e de Java, pela escolha do dono da plataforma: um interpretador do pedaço da
@@ -9078,6 +9152,11 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/rscript.test.ts` | execução que herda variável, ambiente, opção ou arquivo da anterior, recomeço pela rede que aparece na tela, ou `tryCatch` que pega o recomeço |
 | `src/labs/metasDaCcBe006DadosR.test.ts` | tarefa da modalidade Dados que a referência em R não fecha, tarefa sem passo a passo de R, ou caminho errado — só a primeira página, a coleta simplificada, a unidade com `toTitleCase`, a idade que falta virando zero, o `dbWriteTable` com `append`, o token no código, o `stop()` sem o token, o `tryCatch` que perde o 503 do log, o teste que copia a função ou que depende da internet — passando |
 | `src/components/LaboratorioDoFluxoEmR.test.tsx` | lição da modalidade Dados em R impossível de vencer pela tela, saída e erro fora da ordem em que o R os escreveu, ou botão dos testes que não roda o `test_dir` |
+| `src/labs/repositorioDoServidor.test.ts` | git add . das cinco mudanças chegando a vinte commits, README sem o comando que sobe o projeto, variável ou rota do código fora do README, ou o segredo entrando em commit pelo git add -f ou por outro arquivo |
+| `src/labs/terminal.test.ts` | git add . levando o arquivo que o .gitignore esconde, git add pelo nome sem a recusa, ou arquivo já commitado deixando de ser acompanhado depois de ignorado |
+| `src/labs/propostaDoServidor.test.ts` | proposta aprovada com a modalidade cuja vereda falta, com a planilha digitada como origem, ou programar antes da aprovação; desligar o servidor ou o vídeo valendo como falha provocada; reação explicada sem o log |
+| `src/components/LaboratorioDoProjetoDeServidor.test.tsx` | linguagem oferecida sem a vereda dela concluída, escolha guardada de linguagem trancada abrindo o laboratório, ou versões no repositório de outra linguagem |
+| `src/lib/veredas.test.ts` | "uma destas" exigindo as cinco, ou deixando de exigir a obrigatória; as cinco da CC-BE006 divergindo das que o laboratório oferece |
 | `src/labs/pacotesDoR.test.ts` | pacote de R sem a pasta de onde vem quando não carrega da do 4.6, ou fecho do ggplot2 que arrasta o testthat |
 | `src/labs/metasDaCcBe006Java.test.ts` | tarefa da API da CC-BE006 em Java que abre verde, que a referência não fecha, que o Javalin de verdade responderia diferente, ou caminho errado — corpo ligado ao registro, JSON quebrado sem tratador, memória no lugar do banco, chave no código, `catch` que não pega o 503 — passando |
 | `src/components/LaboratorioDoProjetoEmJava.test.tsx` | lição da API da CC-BE006 em Java impossível de vencer pela tela, `mvn exec:java` que não deixa a API de pé até o Ctrl+C, `export` que não chega ao `System.getenv`, ou log da API que não aparece na pasta |

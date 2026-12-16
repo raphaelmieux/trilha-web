@@ -257,6 +257,52 @@ describe('o git', () => {
     ]);
     expect(rodar(m, 'git pull').saida).toContain('Already up to date');
   });
+
+  /*
+    O .gitignore, que a CC-BE006 precisa: o segredo fica no disco e não vai
+    para o repositório. Sem ele, `git add .` levaria o .env de todo mundo.
+  */
+  describe('o .gitignore', () => {
+    const raiz = '/home/desbravador/projeto-do-clube';
+    const comSegredo = (m: Maquina) => escreverArquivo(escreverArquivo(m, `${raiz}/.env`, 'CHAVE=segredo\n'), `${raiz}/.gitignore`, '.env\n');
+
+    it('esconde do status e do add . o arquivo ignorado', () => {
+      let { m } = noProjeto();
+      m = comSegredo(m);
+      expect(rodar(m, 'git status').saida).not.toContain('.env\n');
+      expect(mudancas(m).novos.map(c => c.slice(raiz.length + 1))).not.toContain('.env');
+      ({ m } = sequencia(['git add .', 'git commit -m "base"'], m));
+      expect(Object.keys(m.repo!.commits[0].arvore)).not.toContain(`${raiz}/.env`);
+      expect(Object.keys(m.repo!.commits[0].arvore)).toContain(`${raiz}/.gitignore`);
+      expect(rodar(m, 'git status').saida).toContain('árvore de trabalho limpa');
+    });
+
+    it('recusa o ignorado pelo nome, e o -f força', () => {
+      let { m } = noProjeto();
+      m = comSegredo(m);
+      expect(rodar(m, 'git add .env').saida).toContain('ignorados por um dos seus arquivos .gitignore');
+      ({ m } = sequencia(['git add -f .env', 'git commit -m "leva o segredo"'], m));
+      expect(m.repo!.commits[0].arvore[`${raiz}/.env`]).toBe('CHAVE=segredo\n');
+    });
+
+    it('o que já está num commit continua acompanhado, mesmo ignorado depois', () => {
+      let { m } = noProjeto();
+      m = escreverArquivo(m, `${raiz}/.env`, 'CHAVE=segredo\n');
+      ({ m } = sequencia(['git add .', 'git commit -m "base"'], m));
+      m = escreverArquivo(escreverArquivo(m, `${raiz}/.gitignore`, '.env\n'), `${raiz}/.env`, 'CHAVE=outra\n');
+      expect(mudancas(m).modificados).toContain(`${raiz}/.env`);
+    });
+
+    it('pasta, extensão e barra no começo', async () => {
+      const { ignorados, estaIgnorado } = await import('./gitignore');
+      const r = ignorados('dados/\n*.log\n/build\n# comentário\n');
+      expect(estaIgnorado(r, 'dados/inscricoes.json')).toBe(true);
+      expect(estaIgnorado(r, 'logs/fluxo.log')).toBe(true);
+      expect(estaIgnorado(r, 'build/saida.txt')).toBe(true);
+      expect(estaIgnorado(r, 'src/build/x')).toBe(false);
+      expect(estaIgnorado(r, 'fluxo.py')).toBe(false);
+    });
+  });
 });
 
 describe('o terminal aguenta curiosidade', () => {

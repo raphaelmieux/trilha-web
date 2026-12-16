@@ -11,6 +11,7 @@ import { MODULOS_DE_FLUTTER } from './flutter';
 import { MODULOS_DE_KOTLIN } from './kotlin';
 import { MODULOS_DE_SWIFT } from './swift';
 import { MODULOS_DO_PROJETO_MOBILE } from './projetoMobile';
+import { MODULOS_DO_PROJETO_DE_SERVIDOR } from './projetoDeServidor';
 import { MODULOS_DE_DOM } from './dom';
 import { MODULOS_DE_TYPESCRIPT } from './typescript';
 import { MODULOS_DE_REACT } from './react';
@@ -1005,6 +1006,22 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O laboratório do projeto da CC-BE006. Nos seis lugares de construção a
+      pessoa escolhe a linguagem — Node, C# ou Java no Serviço, pandas ou R
+      nos Dados — e abre o laboratório dela com a lição daquela modalidade
+      (`metasDaCcBe006.ts`); a proposta e a apresentação são caderno, e as
+      versões são o terminal no repositório da linguagem.
+    */
+    id: string;
+    tipo: 'servidor-projeto';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcBe006').LicaoDaCcBe006;
+    /** Os ids das metas das duas modalidades, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       A publicação da CC-FE007: o site do repositório e o site publicado. É
       uma lição só, e não um programa com variantes — por isso não tem
       `licao`; as metas são as de `hospedagem.ts`.
@@ -1178,6 +1195,20 @@ export interface Vereda {
    * formas para a mesma coisa, e todo leitor precisa lembrar qual delas veio.
    */
   preRequisitos?: string[];
+  /**
+   * Veredas das quais basta uma, além das de `preRequisitos`.
+   *
+   * O requisito 1 da CC-BE006 pede a CC006 **e**, conforme a modalidade,
+   * uma de cinco: a CC-BE001, a CC-BE002 ou a CC-BE003 para o Serviço, a
+   * CC-BE004 ou a CC-BE005 para os Dados. Pôr as cinco em `preRequisitos`
+   * exigiria as cinco; pôr só a CC006 abriria a vereda para quem não fez
+   * nenhuma. É um campo à parte, e não uma lista de listas em
+   * `preRequisitos`, pela razão escrita ali: duas formas para a mesma coisa
+   * fazem todo leitor lembrar qual veio. Qual das cinco vale para qual
+   * modalidade quem decide é o laboratório, que só oferece a linguagem cuja
+   * vereda está concluída.
+   */
+  umaDestas?: string[];
   /**
    * A vereda mostra, ao lado do código, o que ele produz?
    *
@@ -2139,8 +2170,25 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_R,
   },
-  anunciada('CC-BE006', 'Projeto de Servidor', 'Back-end',
-    'Um serviço que guarda dados e responde a pedidos, publicado e funcionando.'),
+  {
+    id: 'cc-be006',
+    code: 'CC-BE006',
+    name: 'Projeto de Servidor',
+    familia: 'Back-end',
+    description: 'Um serviço que guarda dados e responde a pedidos, publicado e funcionando.',
+    /*
+      O requisito 1 pede a CC006 e, conforme a modalidade, uma das cinco
+      veredas de Back-end: a CC-BE001, a CC-BE002 ou a CC-BE003 para o
+      Serviço, a CC-BE004 ou a CC-BE005 para os Dados. A CC006 vai em
+      `preRequisitos`; as cinco, em `umaDestas`. A origem é a CC006, que é a
+      única exigida de todo mundo. O id é o que o cartão anunciado já tinha.
+    */
+    origem: 'CC006',
+    preRequisitos: ['cc006'],
+    umaDestas: ['cc-be001', 'cc-be002', 'cc-be003', 'cc-be004', 'cc-be005'],
+    mostraResultado: false,
+    modulos: MODULOS_DO_PROJETO_DE_SERVIDOR,
+  },
 
   /* ── Sistemas ── */
   anunciada('CC-SI001', 'C', 'Sistemas',
@@ -2199,7 +2247,21 @@ export function preRequisitoDaVeredaCumprido(
   vereda: Vereda,
   concluida: (id: string) => boolean,
 ): boolean {
-  return veredasQueFaltamAntes(vereda, concluida).length === 0;
+  return veredasQueFaltamAntes(vereda, concluida).length === 0 && alternativasQueFaltam(vereda, concluida).length === 0;
+}
+
+/**
+ * As veredas de `umaDestas`, quando nenhuma delas foi concluída — e nada
+ * quando uma foi. A tela as nomeia todas, ligadas por "ou": dizer só que
+ * falta uma mandaria a pessoa adivinhar quais servem.
+ */
+export function alternativasQueFaltam(
+  vereda: Vereda,
+  concluida: (id: string) => boolean,
+): Vereda[] {
+  const ids = vereda.umaDestas ?? [];
+  if (ids.length === 0 || ids.some(id => concluida(id))) return [];
+  return ids.map(id => VEREDAS.find(v => v.id === id)).filter((v): v is Vereda => v !== undefined);
 }
 
 /**
