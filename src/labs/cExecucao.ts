@@ -46,6 +46,18 @@ export interface ResultadoDaExecucao {
   limite?: boolean;
 }
 
+/** O texto do `%s` do printf, lido de dentro da glibc. */
+const PRINTF_S = 'printf %s';
+const QUADROS_DO_PRINTF_S = [
+  'strlen (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)',
+  '__printf_buffer (vfprintf-process-arg.c:435)',
+  '__vfprintf_internal (vfprintf-internal.c:1544)',
+  'printf (printf.c:33)',
+];
+
+/** Os bytes da pilha acima do quadro do main: o que o sistema empilhou antes dele. */
+const ACIMA_DO_MAIN = 0x200;
+
 export class LimiteDePassos extends Error {}
 
 /**
@@ -106,7 +118,13 @@ class Processo {
 
   constructor(public prog: ProgramaC, public op: OpcoesDaExecucao) {
     this.mem = new Memoria(!!op.valgrind);
-    this.sp = this.mem.pilha.base + this.mem.pilha.bytes.length;
+    /* Acima do quadro do main mora o que o sistema pôs antes dele — o
+       endereço de volta, os quadros do __libc_start_main, os argumentos e o
+       ambiente. Começar o main colado no topo faria o primeiro índice além
+       de um vetor local derrubar o programa, que no Linux de verdade lê lixo
+       e segue: o laço que passa um do fim é o erro mais comum de C, e ele
+       não costuma cair. */
+    this.sp = this.mem.pilha.base + this.mem.pilha.bytes.length - ACIMA_DO_MAIN;
     this.temp = this.mem.pilha.base + 1024 * 1024;
     this.limite = op.limiteDePassos ?? 5_000_000;
     this.entrada = new TextEncoder().encode(op.entrada ?? '');
@@ -137,9 +155,9 @@ class Processo {
   }
 
   /** A falha, com a pilha de agora, que o Valgrind escreve depois que tudo desmontou. */
-  sinal(nome: Sinal['nome'], end = 0, msg = ''): Sinal {
+  sinal(nome: Sinal['nome'], end = 0, msg = '', nativa?: string): Sinal {
     const s = new Sinal(nome, end, msg);
-    s.pilha = this.pilhaDoValgrind();
+    s.pilha = this.pilhaDoValgrind(nativa);
     return s;
   }
 
@@ -156,13 +174,13 @@ class Processo {
       const ok = r && this.mem.blocos.some(b => !b.livre && end >= b.endereco && end + tam <= b.endereco + b.tamanho);
       if (!ok) {
         this.erroDeAcesso(end, tam, escrita, nativa);
-        if (!r) throw this.sinal('SIGSEGV', end);
+        if (!r) throw this.sinal('SIGSEGV', end, '', nativa);
       }
     }
-    if (!r) throw this.sinal('SIGSEGV', end);
+    if (!r) throw this.sinal('SIGSEGV', end, '', nativa);
     if (escrita && r.somenteLeitura) {
       if (this.op.valgrind) this.erroDeAcessoEmTexto(end, tam, nativa);
-      throw this.sinal('SIGSEGV', end, 'Bad permissions for mapped region');
+      throw this.sinal('SIGSEGV', end, 'Bad permissions for mapped region', nativa);
     }
     return { r, o: end - r.base };
   }
@@ -233,7 +251,10 @@ class Processo {
   // ---------- Valgrind ----------
   pilhaDoValgrind(nativa?: string): string[] {
     const r: string[] = [];
-    if (nativa) r.push(`${nativa} (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)`);
+    /* O %s do printf mede o texto com o strlen que o Valgrind põe no lugar do
+       da glibc, de dentro dos quadros do printf: é onde o texto ruim cai. */
+    if (nativa === PRINTF_S) r.push(...QUADROS_DO_PRINTF_S);
+    else if (nativa) r.push(`${nativa} (in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)`);
     for (let i = this.pilha.length - 1; i >= 0; i--) {
       const q = this.pilha[i];
       r.push(`${q.funcao.nome} (${q.lugar.arq}:${q.lugar.lin})`);
@@ -945,7 +966,7 @@ class Processo {
     switch (nome) {
       case 'printf': {
         const fmt = this.textoC(vals[0]);
-        const r = formatar(fmt, this.argumentosDoFormato(fmt, e.args.slice(1), vals.slice(1)));
+        const r = formatar(fmt, this.argumentosDoFormato(fmt, e.args.slice(1), vals.slice(1), 'printf'));
         this.escreverSaida(bytesDe(r));
         return r.length;
       }
@@ -1152,7 +1173,7 @@ class Processo {
     return n;
   }
 
-  argumentosDoFormato(fmt: string, args: Expr[], vals: number[]): Argumento[] {
+  argumentosDoFormato(fmt: string, args: Expr[], vals: number[], quem?: string): Argumento[] {
     const r: Argumento[] = [];
     let k = 0;
     for (const p of lerFormato(fmt)) {
@@ -1162,7 +1183,7 @@ class Processo {
       if (p.precisao === -1) r.push({ valor: pega().v });
       const { v, e } = pega();
       const t = e ? decair(e.tipo!) : INT;
-      if (p.conv === 's') r.push({ valor: v, texto: () => (v === 0 ? '(null)' : this.textoC(v)) });
+      if (p.conv === 's') r.push({ valor: v, texto: () => (v === 0 ? '(null)' : this.textoC(v, quem === 'printf' ? PRINTF_S : undefined)) });
       else if ('fFeEgG'.includes(p.conv)) r.push({ valor: ehReal(t) ? v : 0 });
       else if ('dic'.includes(p.conv)) r.push({ valor: p.mod.startsWith('l') || p.mod === 'z' ? Math.trunc(v) : converter(Math.trunc(ehReal(t) ? 0 : v), INT) });
       else if ('uxXo'.includes(p.conv)) r.push({ valor: p.mod.startsWith('l') || p.mod === 'z' ? (v < 0 ? Number(BigInt.asUintN(64, BigInt(Math.trunc(v)))) : v) : (Math.trunc(v) >>> 0) });

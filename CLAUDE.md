@@ -8475,6 +8475,21 @@ protótipo que o `lista.h` prometeu, e só ao juntar se descobre que ninguém
 escreveu a função — "undefined reference to `soma'", com o caminho inteiro
 que o `-g` grava e o `collect2` no fim.
 
+**Acima do quadro do main há pilha, e o `%s` cai dentro do printf.** Duas
+coisas que as primeiras lições acharam rodando contra o gcc de verdade. O main
+começava colado no topo da pilha, e o primeiro índice além de um vetor local
+derrubava o programa — no Linux ele lê o que o sistema empilhou antes do main
+(o endereço de volta, os argumentos, o ambiente) e segue: o laço que passa um
+do fim é o erro mais comum de C, e não costuma cair. E o texto ruim no `%s`
+cai no `strlen` que o Valgrind põe no lugar do da glibc, de dentro dos quadros
+do printf, e é esse o rastro que ele escreve.
+
+E o `-fstack-protector` não se imita. O gcc do Ubuntu o liga sem ninguém
+pedir: escrever além de um vetor local mata o programa na volta da função
+com `*** stack smashing detected ***`. O simulador não tem o canário, e por
+isso nenhuma lição escreve além de um vetor da pilha — a escrita além do
+bloco se ensina no heap, onde o Valgrind a acusa igual nos dois.
+
 O que o simulador não faz, e diz: o `long` mora num número do JavaScript, que
 guarda 53 bits; a memória sem iniciar começa zerada; e a pilha comporta
 `PROFUNDIDADE_MAXIMA` chamadas encaixadas — a de verdade comporta muito

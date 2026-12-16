@@ -96,7 +96,9 @@ export function compilarC(pasta: PastaC, arquivos: string[], op: OpcoesDoGcc = {
     linhas.push(`${dir}/${p.p.arq}:${p.p.lin}:(.text+0x${(0x13 + 0x1e * linhas.length).toString(16)}): undefined reference to \`${p.nome}'`);
     porObjeto.set(cab, linhas);
   }
-  for (const [cab, linhas] of porObjeto) ld.push(`${cab}\n${linhas.join('\n')}`);
+  /* O ld escreve "in function" uma vez por função, e cada referência a mais
+     dentro dela volta a começar pelo nome dele. */
+  for (const [cab, linhas] of porObjeto) ld.push(`${cab}\n${linhas.map((l, i) => (i ? `/usr/bin/ld: ${l}` : l)).join('\n')}`);
   if (!funcoes.has('main')) ld.push("/usr/bin/ld: /usr/lib/gcc/x86_64-linux-gnu/13/../../../x86_64-linux-gnu/Scrt1.o: in function `_start':\n(.text+0x1b): undefined reference to `main'");
   if (ld.length) {
     texto += ld.join('\n') + '\ncollect2: error: ld returned 1 exit status\n';

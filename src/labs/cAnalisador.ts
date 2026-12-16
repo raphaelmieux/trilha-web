@@ -759,6 +759,9 @@ class Analisador {
       while ('-+ #0'.includes(texto[i] ?? 'x')) i++;
       while (/[0-9*]/.test(texto[i] ?? '')) i++;
       if (texto[i] === '.') { i++; while (/[0-9*]/.test(texto[i] ?? '')) i++; }
+      /* O conserto do gcc troca só o modificador e a conversão: as flags, a
+         largura e a precisão ficam — o %.1f de um int vira %.1d. */
+      const meio = texto.slice(ini + 1, i);
       let mod = '';
       while ('hlLzjt'.includes(texto[i] ?? 'x')) mod += texto[i++];
       const conv = texto[i];
@@ -778,7 +781,8 @@ class Analisador {
       }
       const at = promoverArgumento(decair(arg.tipo ?? INT));
       if (!formatoAceita(esperado, at, tipo)) {
-        const conserto = tipo === 'printf' ? especParaTipo(at, mod, conv) : null;
+        const novo = tipo === 'printf' ? especParaTipo(at, mod, conv) : null;
+        const conserto = novo ? `%${meio}${novo.slice(1)}` : null;
         this.diag({ ...f.ini, col: colConv, larg: 1 }, 'warning', `format ‘${espec}’ expects argument of type ${aka(esperado)}, but argument ${argN + 1} has type ${aka(at)} [-Wformat=]`, {
           faixas: [{ col: colPct, larg: larguraEspec }, { col: arg.ini.col, larg: this.faixa(arg) }],
           rotulos: [{ col: colConv, texto: nomeDoTipo(esperado) }, { col: arg.ini.col, texto: nomeDoTipo(at) }],
