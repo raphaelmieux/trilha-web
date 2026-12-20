@@ -148,7 +148,7 @@ export function nomeDoTipoRuntime(t: Tipo): string {
   }
 }
 
-/** O número de ponto flutuante como o `%v` do Go: o mais curto, com expoente fora de -4..21... de 6 casas. */
+/** O número de ponto flutuante como o `%v` do Go: o mais curto, com expoente abaixo de 0.0001 e a partir de 1e+06. */
 export function textoDoFloat(x: number, bits = 64, verbo = 'g', prec = -1): string {
   if (Number.isNaN(x)) return 'NaN';
   if (x === Infinity) return '+Inf';

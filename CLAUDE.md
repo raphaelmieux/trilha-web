@@ -8702,6 +8702,82 @@ valor lido é lixo que muda de execução para execução), e o inteiro de 64 bi
 sem sinal perto de 2^64, onde o número do JavaScript colapsa os valores no
 `npos`.
 
+**A CC-SI003 roda num simulador de Go, e o CI o confere contra o Go 1.24.7.**
+É o caminho das veredas de C, de C++, de C# e de Java, pela escolha do dono
+da plataforma: um interpretador do pedaço da linguagem que a vereda ensina
+(`goLexico.ts`, `goSintaxe.ts`, `goTipos.ts`, `goAnalisador.ts` com
+`goAnalisadorExpr.ts`, `goValores.ts`, `goExecucao.ts`, juntados em
+`goSimulado.ts`), e a biblioteca escrita em Go por cima (`goBiblioteca.ts`):
+as funções sem corpo são as que o Go escreve em assembly ou no runtime, e o
+executor as atende pelo nome, em `goNativos.ts`. É por ser Go de verdade que
+`fmt.Println` "returns 2 values" na mensagem e `time.Duration` sai "int64 type
+time.Duration": são as declarações, e não uma tabela ao lado. `casosDeGo.ts`
+foi tirado do Go de verdade (`goDeVerdade.ts`, com o gerador fora do
+repositório), e `goSimulado.test.ts` roda cada caso nos dois — no job `c` do
+`ci.yml`, com `EXIGE_GO` (fora do CI, `GO_LOCAL`).
+
+O que muda de máquina para máquina sai normalizado dos dois lados
+(`normalizarGo`): a pasta, o `+0x…` de cada quadro, os argumentos em
+hexadecimal, os quadros de dentro do próprio Go e o número das rotinas que não
+são a main, que depende de quantas o runtime criou antes. O detector de
+corrida de verdade escolhe qual acesso relata primeiro pela ordem em que as
+rotinas rodaram; contra ele, os casos de corrida conferem só os avisos, as
+linhas e o código de saída.
+
+Quatro regras do Go que erram calado se escritas do jeito óbvio:
+
+- **variável sem uso é erro, e só se acha no fim da função.** O compilador
+  guarda os dez primeiros erros na ordem em que acha, ordena por linha e
+  escreve "too many errors" com a posição do décimo; numa função cheia de
+  erros, o "declared and not used" pode ficar de fora. E atribuir não é usar:
+  `y = 2` deixa `y` sem uso, e `x++` conta como uso;
+- **a constante é exata.** `0.1 + 0.2` é uma conta entre constantes, feita
+  em fração (`racionalDe`), e vira 0.3 de float64: `x := 0.1 + 0.2` imprime
+  0.3 e `x == 0.3` é verdade. Somar dois `float64` guardados em variáveis
+  dá 0.30000000000000004, como em qualquer linguagem;
+- **o `%v` de um float é o `%g` mais curto, com expoente a partir da sexta
+  casa**, e não da vigésima primeira, como no JavaScript: `1e6` sai `1e+06` e
+  `123456.0` sai `123456`. O `float32` sai pelo mais curto que volta ao mesmo
+  float32 (0.33333334);
+- **o `int` mora num número do JavaScript.** A conta que passa de 2^53 dá a
+  volta pelos 64 bits em BigInt, e o `MaxInt64` se escreve certo, mas o número
+  guardado perde os últimos bits — é limite do simulador.
+
+**O escalonador tem quatro núcleos e um relógio por rotina.** Anda sempre a
+rotina pronta que está mais atrás no tempo, no núcleo que se livra primeiro:
+com até quatro rotinas, cada uma corre no seu núcleo e o tempo total é o da
+mais lenta; com mais, elas disputam os quatro. Dormir é adiantar o próprio
+relógio, e as esperas de rotinas diferentes se sobrepõem — três `Sleep` de
+100 ms em fila dão 300 ms, em três rotinas dão 100. O custo de cada instrução
+(`CUSTO_DA_INSTRUCAO_NS`) foi medido contra o Go num laço de primos: o
+sequencial deu 1,07 ms aqui e 0,84 ms lá, e o ganho do concorrente, 2,4× nos
+dois. O número absoluto é da máquina do simulador; o que o requisito 5 compara
+é a razão.
+
+A primeira versão andava em rodadas, um passo de cada rotina por vez, e a
+rodada custava o passo mais caro dos quatro: as rotinas se dessincronizam, e
+quatro rotinas de trabalho igual davam 2,8× em vez de quase 4.
+
+**A corrida acontece de verdade, e é por onde a pausa cai.** Com mais de uma
+rotina viva, toda instrução pausa, e o `total++` lê, pausa e escreve. A pausa
+vem **antes** do custo da instrução: o trecho entre duas pausas paga o que ele
+executa. Cobrada antes da pausa, a leitura ficava de graça, a rotina que
+acabou de ler continuava sendo a mais atrasada e escrevia antes de qualquer
+outra ler — e nenhum incremento se perdia, sem erro nenhum. Com `-race`, cada
+célula guarda quem a escreveu e leu por último, com o relógio vetorial de cada
+rotina; o canal, o `Mutex` e o `WaitGroup` sincronizam os relógios, e o
+acesso sem ordem garantida com o anterior vira o "WARNING: DATA RACE", uma vez
+por par de linhas, com "Found N data race(s)" e código 66 no fim.
+
+**A rotina nova leva um microssegundo para entrar num núcleo**
+(`PARTIDA_DA_ROTINA_NS`). Sem isso, `go fmt.Println("talvez nunca")` seguido
+do fim da main imprimia as duas linhas, e o Go de verdade quase nunca imprime
+a primeira: a main segue e termina antes. É a lição de o programa não esperar
+quem ele criou.
+
+E a ordem do `range` num mapa é sorteada a cada laço, como no Go, com
+semente fixa: imprimir um mapa pelo `fmt` ordena as chaves, percorrer não.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9396,6 +9472,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeC.test.tsx` | lição da CC-SI001 impossível de vencer pelos botões, executável que não aparece na pasta, ou ./clube rodando o código do editor em vez do compilado |
 | `src/curriculum/exemplosDeC.test.ts` | exemplo de C da teoria cujo terminal não é o que a lição mostra, ou que o gcc e o Valgrind de verdade escrevem diferente |
 | `src/labs/cppSimulado.test.ts` | simulador de C++ escrevendo outra mensagem do g++ 13.3, outra saída, outro código de saída ou outro relatório do Valgrind 3.22 que os de verdade, ou um dos dois de verdade deixando de escrever o que o caso diz |
+| `src/labs/goSimulado.test.ts` | simulador de Go escrevendo outra mensagem do compilador, outra saída, outro pânico, outro impasse ou outro relatório de corrida que o Go 1.24.7 de verdade, ou o Go de verdade deixando de escrever o que o caso diz |
+| `src/labs/goExecucao.test.ts` | quatro rotinas de trabalho igual sem ganho perto de 4×, esperas que não se sobrepõem, incremento sem mutex que nunca se perde, ou laço sem fim que não para no limite |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |

@@ -292,7 +292,13 @@ function inteiroDoTexto(s: string, base: number): number | null {
 }
 
 function textoDoFloatFormatado(f: number, verbo: string, prec: number, bits: number): string {
-  if (verbo === 'f') return textoDoFloat(f, bits, 'f', prec < 0 ? 6 : prec).replace(/^(-?\d+)\.(\d*?)$/, prec < 0 ? '$1.$2' : '$1.$2').replace(/\.$/, '');
+  if (prec < 0 && (verbo === 'f' || verbo === 'e')) {
+    // a precisão -1 é a mais curta que volta ao mesmo número
+    const curto = bits === 32 ? Number(Math.fround(f).toPrecision(9)) : f;
+    if (verbo === 'e') return textoDoFloat(curto, bits, 'e', Math.max(0, curto.toExponential().replace(/e.*$/, '').replace('.', '').length - 1));
+    if (Number.isInteger(curto) || !/e/.test(String(curto))) return String(curto).replace(/^-0$/, '0');
+    return curto.toFixed(20).replace(/0+$/, '').replace(/\.$/, '');
+  }
   return textoDoFloat(f, bits, verbo, prec);
 }
 

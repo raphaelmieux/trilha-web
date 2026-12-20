@@ -157,10 +157,11 @@ export function lerArquivoGo(arq: string, texto: string): ArquivoGo {
     i++;
     const umImport = () => {
       let alias: string | null = null;
-      if (atual().t === 'id' || eh('.')) alias = ps[i++].v;
+      let pAlias: Lugar | null = null;
+      if (atual().t === 'id' || eh('.')) { pAlias = lugar(); alias = ps[i++].v; }
       if (atual().t !== 'str') inesperado(', expected import path');
       const t = ps[i++];
-      imports.push({ caminho: String(t.valor), nome: alias, p: lugar(t) });
+      imports.push({ caminho: String(t.valor), nome: alias, p: pAlias ?? lugar(t) });
     };
     if (eh('(')) {
       i++;
@@ -660,7 +661,7 @@ export function lerArquivoGo(arq: string, texto: string): ArquivoGo {
       if (!pr || pr < min) return a;
       i++;
       const b = expr(pr + 1);
-      a = { k: 'bin', op: t.v, a, b, p: lugar(t) };
+      a = { k: 'bin', op: t.v, a, b, p: a.p };
     }
   }
 

@@ -112,6 +112,8 @@ export class Rotina {
   motivo = '';
   acordaEm = 0;
   gasto = 0;
+  /** O relógio desta rotina: até onde ela já andou no tempo. */
+  t = 0;
   emDefer = 0;
   panico: PanicoGo | null = null;
   gen!: Ger<void>;
@@ -271,70 +273,56 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     for (const f of p.init) yield* this.chamar({ k: 'func', info: f, capt: new Map() }, []);
   }
 
-  /** O laço do escalonador: rodadas de até quatro rotinas, e o relógio. */
+  /**
+   * O laço do escalonador. Cada rotina tem o próprio relógio, e cada núcleo
+   * o momento em que fica livre. Anda sempre a rotina pronta que está mais
+   * atrás no tempo, no núcleo que se livra primeiro: com até quatro rotinas,
+   * cada uma corre no seu núcleo e o tempo total é o da mais lenta; com mais,
+   * elas disputam os quatro. As que dormem só voltam a ser escolhidas quando
+   * o relógio delas é o menor.
+   */
   private escalonar(g0: Rotina): number {
-    let inicio = 0;
+    const nucleos = Array.from({ length: NUCLEOS }, () => 0);
     for (;;) {
-      if (g0.estado === 'fim') return 0;
-      this.acordarDormentes();
-      const prontas = this.rotinas.filter(r => r.estado === 'pronta');
-      if (!prontas.length) {
-        const proximo = this.proximoDespertar();
-        if (proximo === null) throw new FatalGo(this.textoDeImpasse());
-        this.relogio = Math.max(this.relogio, proximo);
-        continue;
+      if (g0.estado === 'fim') { this.relogio = g0.t; return 0; }
+      const vivas = this.rotinas.filter(r => r.estado !== 'fim');
+      this.concorrente = vivas.length > 1;
+      let r: Rotina | null = null;
+      for (const x of vivas) if (x.estado === 'pronta' && (!r || x.t < r.t)) r = x;
+      // um temporizador do time.After que dispara antes da próxima rotina
+      const timer = this.timers.reduce<{ em: number } | null>((m, t) => (!m || t.em < m.em ? t : m), null);
+      if (timer && (!r || timer.em <= r.t)) { this.dispararTimers(timer.em); continue; }
+      if (!r) throw new FatalGo(this.textoDeImpasse());
+      let c = 0;
+      for (let i = 1; i < NUCLEOS; i++) if (nucleos[i] < nucleos[c]) c = i;
+      const inicio = Math.max(r.t, nucleos[c]);
+      this.relogio = inicio;
+      this.atual = r;
+      r.gasto = 0;
+      const valor = r.retomada;
+      r.retomada = undefined;
+      let res: IteratorResult<Cmd, void>;
+      try {
+        res = r.gen.next(valor);
+      } catch (e) {
+        r.t = inicio + r.gasto;
+        if (e instanceof PanicoGo && r !== g0) { r.estado = 'fim'; throw e; }
+        throw e;
       }
-      this.concorrente = this.rotinas.filter(r => r.estado !== 'fim').length > 1;
-      const n = Math.min(NUCLEOS, prontas.length);
-      const escolhidas: Rotina[] = [];
-      if (prontas.length <= NUCLEOS) escolhidas.push(...prontas);
-      else {
-        // mais rotinas que núcleos: um rodízio, para nenhuma ficar parada
-        inicio = inicio % prontas.length;
-        for (let i = 0; i < n; i++) escolhidas.push(prontas[(inicio + i) % prontas.length]);
-        inicio += n;
-      }
-      let maior = 0;
-      for (const r of escolhidas) {
-        if (r.estado !== 'pronta') continue;
-        this.atual = r;
-        r.gasto = 0;
-        const valor = r.retomada;
-        r.retomada = undefined;
-        let res: IteratorResult<Cmd, void>;
-        try {
-          res = r.gen.next(valor);
-        } catch (e) {
-          if (e instanceof PanicoGo && r !== g0) { r.estado = 'fim'; throw e; }
-          throw e;
-        }
-        if (res.done) r.estado = 'fim';
-        maior = Math.max(maior, r.gasto);
-        if ((g0.estado as string) === 'fim') break;
-      }
-      this.relogio += maior;
-      if ((g0.estado as string) === 'fim') return 0;
+      nucleos[c] = inicio + r.gasto;
+      r.t = inicio + r.gasto;
+      if (res.done) r.estado = 'fim';
+      else if (r.estado === 'dormindo') { r.t = Math.max(r.t, r.acordaEm); r.estado = 'pronta'; }
     }
   }
 
-  private acordarDormentes() {
-    for (const r of this.rotinas) {
-      if (r.estado === 'dormindo' && r.acordaEm <= this.relogio) { r.estado = 'pronta'; r.retomada = undefined; }
+  private dispararTimers(ate: number) {
+    const prontos = this.timers.filter(t => t.em <= ate);
+    for (const t of prontos) {
+      this.relogio = t.em;
+      this.enviarSemEsperar(t.canal, this.agora(t.em), t.em);
+      if (t.repete) t.em += t.repete; else this.timers.splice(this.timers.indexOf(t), 1);
     }
-    if (this.timers.length) {
-      const prontos = this.timers.filter(t => t.em <= this.relogio);
-      for (const t of prontos) {
-        this.enviarSemEsperar(t.canal, this.agora(t.em));
-        if (t.repete) t.em += t.repete; else this.timers.splice(this.timers.indexOf(t), 1);
-      }
-    }
-  }
-
-  private proximoDespertar(): number | null {
-    let m: number | null = null;
-    for (const r of this.rotinas) if (r.estado === 'dormindo') m = m === null ? r.acordaEm : Math.min(m, r.acordaEm);
-    for (const t of this.timers) if (this.rotinas.some(r => r.estado === 'bloqueada')) m = m === null ? t.em : Math.min(m, t.em);
-    return m;
   }
 
   agora(ns = this.relogio): Valor {
@@ -357,10 +345,12 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     const r = this.atual;
     const q = r.pilha[r.pilha.length - 1];
     if (q) q.lin = lin;
+    // pausa antes de cobrar: o trecho entre duas pausas leva o custo da instrução que ele executa,
+    // e é por isso que a leitura do total++ tem custo, e as outras rotinas andam antes da escrita
+    if (this.concorrente) yield 'pausa';
     this.passos++;
     r.gasto += CUSTO_DA_INSTRUCAO_NS;
     if (this.passos > this.limitePassos) throw new LimiteGo();
-    if (this.concorrente) yield 'pausa';
   }
 
   // ---------- funções ----------
@@ -531,9 +521,12 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     return v;
   }
 
-  acordar(r: Rotina, valor?: unknown) {
+  /** Acorda a rotina, que passa a estar no tempo de quem a acordou (ou no `em` do temporizador). */
+  acordar(r: Rotina, valor?: unknown, em?: number) {
     r.estado = 'pronta';
     r.retomada = valor;
+    const agora = em ?? this.relogio + (this.atual?.gasto ?? 0);
+    if (r.t < agora) r.t = agora;
   }
 
   *dormir(ns: number): Ger<void> {
@@ -557,8 +550,7 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     r.criadaPor = { quadros: this.quadrosDe(pai), nome: q?.nome ?? 'main.main', rotina: pai.id };
     r.gen = this.rodarRotina(f, args);
     // a rotina nova leva um instante para entrar num núcleo: a que a criou segue antes
-    r.estado = 'dormindo';
-    r.acordaEm = this.relogio + pai.gasto + PARTIDA_DA_ROTINA_NS;
+    r.t = this.relogio + pai.gasto + PARTIDA_DA_ROTINA_NS;
     this.rotinas.push(r);
     this.concorrente = true;
     return r;
@@ -604,12 +596,12 @@ export class ExecutorGo implements ContextoNativo, Formatador {
   }
 
   /** Para o temporizador do time.After: entrega sem esperar, ou descarta se o buffer encheu. */
-  enviarSemEsperar(c: Canal, v: Valor) {
+  enviarSemEsperar(c: Canal, v: Valor, em?: number) {
     while (c.recebedores.length) {
       const w = c.recebedores.shift()!;
       if (w.sel && (w.sel as Selecao).feita) continue;
-      if (w.sel) { const s = w.sel as Selecao; s.feita = true; s.valor = v; s.ok = true; this.acordar(w.g as Rotina, s); }
-      else this.acordar(w.g as Rotina, { v, ok: true });
+      if (w.sel) { const s = w.sel as Selecao; s.feita = true; s.valor = v; s.ok = true; this.acordar(w.g as Rotina, s, em); }
+      else this.acordar(w.g as Rotina, { v, ok: true }, em);
       return;
     }
     if (c.fila.length < c.cap) c.fila.push(v);
@@ -769,8 +761,15 @@ export class ExecutorGo implements ContextoNativo, Formatador {
 
   private valorDaConst(c: ValorConst, t: Tipo): Valor {
     switch (c.k) {
-      case 'int': return ehFlutuante(t) ? Number(c.v) : Number(c.v);
-      case 'float': return ehInteiro(t) ? Math.trunc(c.v) : c.v;
+      case 'int': {
+        const s = subjacente(t);
+        return s.k === 'basico' && s.nome === 'float32' ? Math.fround(Number(c.v)) : Number(c.v);
+      }
+      case 'float': {
+        if (ehInteiro(t)) return Math.trunc(c.v);
+        const s = subjacente(t);
+        return s.k === 'basico' && s.nome === 'float32' ? Math.fround(c.v) : c.v;
+      }
       case 'str': return c.v;
       case 'bool': return c.v;
     }
@@ -1707,10 +1706,9 @@ export class ExecutorGo implements ContextoNativo, Formatador {
         if (s.post) yield* this.instr(s.post);
       }
       primeira = false;
-      if (s.cond) {
-        yield* this.passo(s.cond.p.lin);
-        if (!((yield* this.avG(s.cond)) as boolean)) break;
-      }
+      // toda volta conta um passo, mesmo a do for {} vazio: é por ele que o laço sem fim para no limite
+      yield* this.passo(s.cond ? s.cond.p.lin : s.p.lin);
+      if (s.cond && !((yield* this.avG(s.cond)) as boolean)) break;
       const sinal = yield* this.lista_(s.corpo.corpo);
       if (sinal) {
         if (sinal.k === 'break' && (!sinal.rotulo || sinal.rotulo === rotulo)) break;
