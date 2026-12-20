@@ -8,7 +8,7 @@ import {
   NULO, ehPtr, ehObj, ehStr, ehVec, ehArv,
 } from './cppValores';
 import type { ProcessoCpp } from './cppExecucao';
-import { converterNumero, precisaDestruir, valorVazio, Lancada, tipoDemangled } from './cppExecucao';
+import { converterNumero, precisaDestruir, valorVazio, Lancada, tipoDemangled, CUSTO_DA_PROCURA_NA_ARVORE_NS, CUSTO_DA_COMPARACAO_NA_ARVORE_NS, CUSTO_DO_NO_NOVO_NS, CUSTO_DO_PUSH_BACK_NS } from './cppExecucao';
 
 /**
  * A biblioteca padrão do lado do executor, com as contas de memória da
@@ -595,9 +595,11 @@ export class Biblioteca {
   /** A posição da chave, pela ordem do `operator<` do tipo. */
   posicao(a: Arv, chave: Val): { i: number; achou: boolean } {
     let lo = 0, hi = a.nos.length;
+    this.p.gastar(CUSTO_DA_PROCURA_NA_ARVORE_NS);
     while (lo < hi) {
       const m = (lo + hi) >> 1;
       this.p.passo();
+      this.p.gastar(CUSTO_DA_COMPARACAO_NA_ARVORE_NS);
       if (this.menor(a.nos[m].chave.v, chave, a.tChave)) lo = m + 1; else hi = m;
     }
     const achou = lo < a.nos.length && !this.menor(chave, a.nos[lo].chave.v, a.tChave);
@@ -630,6 +632,7 @@ export class Biblioteca {
   inserirNo(a: Arv, chave: Cel, valor: Cel | null, moverChave: boolean, copiaInteira = false): { no: No; novo: boolean } {
     const { i, achou } = this.posicao(a, chave.v);
     if (achou) return { no: a.nos[i], novo: false };
+    this.p.gastar(CUSTO_DO_NO_NOVO_NS);
     const bloco = this.mem.vivo(this.alocar(this.tamanhoDoNo(a)))!;
     const ck: Cel = { v: undefined, end: bloco.endereco + 32, bloco };
     this.p.construirDe(ck, a.tChave, chave, moverChave);
@@ -966,6 +969,11 @@ export class Biblioteca {
   ler(_s: Cel, e: E): void {
     const p = this.p;
     p.usarEntrada();
+    /* O std::ws pula os brancos e para: é o que come o Enter que o cin >> deixou antes do getline. */
+    if ((e.r as { k?: string; nome?: string } | undefined)?.k === 'manip') {
+      if (!p.cinFalhou) { this.pularEspacos(); if (p.espiar() < 0) p.cinFim = true; }
+      return;
+    }
     const t = tirarRef(e.tipo!);
     const c = p.lugar(e);
     if (p.cinFalhou) { if (ehInteiro(t) || ehReal(t)) c.v = c.v ?? 0; return; }
@@ -985,6 +993,7 @@ export class Biblioteca {
     if (ehReal(t)) {
       while (/[0-9.]/.test(String.fromCharCode(p.espiar()))) txt += String.fromCharCode(p.lerByte());
       if (/[eE]/.test(String.fromCharCode(p.espiar()))) { txt += String.fromCharCode(p.lerByte()); if (/[-+]/.test(String.fromCharCode(p.espiar()))) txt += String.fromCharCode(p.lerByte()); while (/[0-9]/.test(String.fromCharCode(p.espiar()))) txt += String.fromCharCode(p.lerByte()); }
+      this.textoDoNumGet(txt.length);
     } else {
       while (/[0-9]/.test(String.fromCharCode(p.espiar()))) txt += String.fromCharCode(p.lerByte());
     }
@@ -996,6 +1005,25 @@ export class Biblioteca {
       if (Math.abs(n) > max) { p.cinFalhou = true; c.v = n < 0 ? -max - 1 : max; return; }
       c.v = converterNumero(n, t, t);
     } else c.v = n;
+  }
+
+  /**
+   * Ler um double pelo cin pede memória: o num_get da libstdc++ junta os
+   * caracteres num texto do ABI antigo, com reserve(32), e o devolve no fim.
+   * É um bloco de 57 bytes (o cabeçalho de 24, a capacidade e o zero) a cada
+   * leitura que passa da sentinela, e o Valgrind conta cada um. Passando de
+   * 32 caracteres, o texto dobra, como todo texto do ABI antigo.
+   */
+  textoDoNumGet(tamanho: number): void {
+    let cap = 32;
+    let b = this.mem.vivo(this.alocar(cap + 25));
+    while (tamanho > cap) {
+      cap *= 2;
+      const novo = this.mem.vivo(this.alocar(cap + 25));
+      this.devolver(b);
+      b = novo;
+    }
+    this.devolver(b);
   }
 
   getline(alvo: Cel): boolean {
@@ -1110,7 +1138,13 @@ export class Biblioteca {
         if (i0.i >= i1.i) return { v: this.iteradorEm(args[0], i1.i), end: 0 };
         let m = i0.i;
         const cmp = args[2] ? p.valor(args[2]) : null;
-        const menor = (x: Cel, y: Cel) => (cmp ? !!p.chamarValor(cmp, [x, y], (args[2] as unknown as { funcao?: FuncInfo }).funcao) : this.compararValores(x.v, y.v, t) < 0);
+        /* Sem comparador, o operator< do tipo: o do programa, se ele escreveu um. */
+        const menorDoTipo = (e as unknown as { menor?: FuncInfo }).menor;
+        const menor = (x: Cel, y: Cel) => {
+          if (cmp) return !!p.chamarValor(cmp, [x, y], (args[2] as unknown as { funcao?: FuncInfo }).funcao);
+          if (menorDoTipo) return menorDoTipo.classe ? !!p.chamar(menorDoTipo, [y], x, null)?.v : !!p.chamar(menorDoTipo, [x, y], null, null)?.v;
+          return this.compararValores(x.v, y.v, t) < 0;
+        };
         for (let k = i0.i + 1; k < i1.i; k++) {
           p.passo();
           if (nome === 'max_element' ? menor(i0.lista[m], i0.lista[k]) : menor(i0.lista[k], i0.lista[m])) m = k;
@@ -1344,6 +1378,7 @@ export class Biblioteca {
             const a = args[0];
             const src = p.lugar(a);
             const mover = a.cat === 'x' || p.ehTemp(src);
+            p.gastar(CUSTO_DO_PUSH_BACK_NS);
             this.acrescentarElemento(vec, c => {
               if (el.k === 'classe' || el.k === 'std') {
                 if (p.ehTemp(src) && el.k === 'std') p.construirDe(c, el, src, true);

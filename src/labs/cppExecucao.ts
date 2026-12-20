@@ -63,6 +63,19 @@ export interface ResultadoCpp {
  * que a lição mede é a razão entre duas soluções, e essa o relógio guarda.
  */
 export const CUSTO_DO_PASSO_NS = 0.14;
+
+/*
+ * O que a biblioteca custa além dos passos, medido no g++ 13.3 -O0 contra o
+ * simulador (por elemento, num conjunto de mil): procurar num std::set ou
+ * std::map custa 30 ns mais 15 por comparação — 180 com mil chaves —, pôr
+ * um nó novo custa mais 60, o push_back mais 7 e cada volta do for de
+ * intervalo num contêiner mais 3.
+ */
+export const CUSTO_DA_PROCURA_NA_ARVORE_NS = 30;
+export const CUSTO_DA_COMPARACAO_NA_ARVORE_NS = 15;
+export const CUSTO_DO_NO_NOVO_NS = 60;
+export const CUSTO_DO_PUSH_BACK_NS = 7;
+export const CUSTO_DA_VOLTA_NO_ITERADOR_NS = 3;
 /** O relógio começa num instante qualquer: só a diferença entre dois `now()` significa alguma coisa. */
 const RELOGIO_INICIAL = 1_734_000_000_000_000;
 export const PROFUNDIDADE_MAXIMA_CPP = 200;
@@ -173,7 +186,19 @@ export class ProcessoCpp {
     if (this.passos > this.limite) throw new LimiteDePassos();
   }
 
-  agoraNs(): number { return RELOGIO_INICIAL + Math.round(this.passos * CUSTO_DO_PASSO_NS); }
+  /**
+   * O tempo que a biblioteca gasta e que os passos não contam. Um passo é
+   * uma instrução do programa; dentro do std::set há alocação, comparação e
+   * rebalanceamento, que no g++ -O0 custam centenas de nanossegundos e aqui
+   * seriam um passo só. Sem isso, o conjunto sairia mil vezes mais rápido
+   * que a lista, quando no computador do clube sai dez — e a razão entre
+   * duas soluções é o que o requisito 5 mede. Fica fora do limite de passos,
+   * que existe para o laço sem fim e não para o relógio.
+   */
+  extraNs = 0;
+  gastar(ns: number): void { this.extraNs += ns; }
+
+  agoraNs(): number { return RELOGIO_INICIAL + Math.round(this.passos * CUSTO_DO_PASSO_NS + this.extraNs); }
 
   // ---------- pilha e endereços ----------
 
@@ -238,7 +263,7 @@ export class ProcessoCpp {
     if (this.op.valgrind && !limite) this.bib.resumoDoValgrind();
     const pedacos = this.pedacos.map(p => ({ canal: p.canal, texto: dec.decode(new Uint8Array(p.bytes)) }));
     const juntar = (c: 'out' | 'err') => pedacos.filter(p => p.canal === c).map(p => p.texto).join('');
-    const res: ResultadoCpp = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite, blocosPedidos: this.mem.blocos.filter(b => !b.interno).length, tempoNs: Math.round(this.passos * CUSTO_DO_PASSO_NS) };
+    const res: ResultadoCpp = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite, blocosPedidos: this.mem.blocos.filter(b => !b.interno).length, tempoNs: Math.round(this.passos * CUSTO_DO_PASSO_NS + this.extraNs) };
     if (sinal) {
       const num = { SIGSEGV: 11, SIGABRT: 6, SIGFPE: 8 }[sinal.nome];
       res.sinal = sinal.nome;
@@ -804,8 +829,11 @@ export class ProcessoCpp {
       const v = s.v as VarDecl & { slot?: number; slots?: number[]; tipoFinal?: TipoCpp };
       const t = v.tipoFinal!;
       const q = this.quadro();
+      /* No -O0 cada volta chama o operator!=, o operator++ e o operator* do iterador. */
+      const doStd = tirarRef((s.colecao as E).tipo!).k === 'std';
       for (let i = 0; i < elems.length; i++) {
         this.quadro().lugar.lin = s.p.lin;
+        if (doStd) this.gastar(CUSTO_DA_VOLTA_NO_ITERADOR_NS);
         const el = elems[i]();
         this.escopos.push([]);
         let ok2 = false;

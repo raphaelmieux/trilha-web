@@ -345,7 +345,7 @@ export class Analisador extends AnalisadorBase {
     this.diag(p, 'error', `use of deleted function ‘std::unique_ptr<_Tp, _Dp>::unique_ptr(const std::unique_ptr<_Tp, _Dp>&) [with _Tp = ${nomeDoTipo(a)}; _Dp = std::default_delete<${nomeDoTipo(a)}${nomeDoTipo(a).endsWith('>') ? ' ' : ''}>]’`);
     this.diags.push({
       arq: '/usr/include/c++/13/bits/unique_ptr.h', lin: 522, col: 7, larg: 10, tipo: 'note', msg: 'declared here', contexto: this.contexto(),
-      antes: `In file included from /usr/include/c++/13/memory:78,\n                 from ${p.arq}:1:\n`, linhaDoCabecalho: '      unique_ptr(const unique_ptr&) = delete;',
+      antes: `In file included from /usr/include/c++/13/memory:78,\n                 from ${this.deOnde('memory')}:\n`, linhaDoCabecalho: '      unique_ptr(const unique_ptr&) = delete;',
     } as Diagnostico);
     throw new ErroSemantico();
   }
@@ -813,7 +813,7 @@ export class Analisador extends AnalisadorBase {
    */
   resolverSobrecarga(cands: FuncInfo[], args: E[], obj: Info | null, lugar: Pedaco, nomeParaErro: string, faixaDe: Pedaco, silencioso = false, faixa?: { col: number; larg: number }): FuncInfo {
     const infos = args.map(a => ({ tipo: a.tipo ?? this.expr(a).tipo, cat: a.cat ?? 'pr' } as Info));
-    type Viavel = { f: FuncInfo; custos: number[]; modelo: boolean };
+    type Viavel = { f: FuncInfo; custos: number[]; modelo: boolean; refs?: (number | null)[] };
     const viaveis: Viavel[] = [];
     const motivos = new Map<FuncInfo, () => void>();
     for (const f0 of cands) {
@@ -835,6 +835,7 @@ export class Analisador extends AnalisadorBase {
         continue;
       }
       const custos: number[] = [];
+      const refs: (number | null)[] = [];
       let ok = true;
       for (let k = 0; k < args.length; k++) {
         const c = this.custo(infos[k], args[k], f.params[k].tipo);
@@ -847,8 +848,9 @@ export class Analisador extends AnalisadorBase {
           break;
         }
         custos.push(c);
+        refs.push(rankDaReferencia(infos[k], f.params[k].tipo));
       }
-      if (ok) viaveis.push({ f, custos, modelo: !!f0.modelo });
+      if (ok) viaveis.push({ f, custos, modelo: !!f0.modelo, refs });
     }
     if (!viaveis.length) {
       if (silencioso) throw new ErroSemantico();
@@ -1129,7 +1131,7 @@ export class Analisador extends AnalisadorBase {
       const nota = NOTAS_STD[n];
       this.diag(p, 'error', `‘${n}’ was not declared in this scope; did you mean ‘std::${n}’?`, { conserto: { col: p.col, texto: `std::${n}` } });
       if (nota) {
-        this.diags.push({ arq: nota.arq, lin: nota.lin, col: nota.col, larg: n.length, tipo: 'note', msg: `‘std::${n}’ declared here`, contexto: this.contexto(), linhaDoCabecalho: nota.linha, antes: nota.antes.replace('$ARQ', p.arq) } as Diagnostico);
+        this.diags.push({ arq: nota.arq, lin: nota.lin, col: nota.col, larg: n.length, tipo: 'note', msg: `‘std::${n}’ declared here`, contexto: this.contexto(), linhaDoCabecalho: nota.linha, antes: nota.antes.replace('$ARQ:1', this.deOnde('iostream')) } as Diagnostico);
       }
       throw new ErroSemantico();
     }
@@ -1412,6 +1414,9 @@ export class Analisador extends AnalisadorBase {
       const ok = ehAritmetico(tb) || tb.k === 'ptr' || tb.k === 'array' || tb.k === 'nullptr' || (tb.k === 'std' && (tb.nome === 'string' || (tb.nome === 'ostream' && tb.sub === 'manip')));
       if (!ok) this.semOperador(e, [a, b]);
     } else {
+      /* O std::ws é o único manipulador de entrada: cin >> std::ws pula os brancos. */
+      const r = (e.b as E).r as { k?: string; nome?: string } | undefined;
+      if (r?.k === 'manip' && r.nome === 'ws') { e.r = { k: 'opStd', op: e.op }; return { tipo: a.tipo, cat: 'l' }; }
       if (b.cat !== 'l') this.semOperador(e, [a, b]);
       const ok = ehAritmetico(tb) || (tb.k === 'std' && tb.nome === 'string') || (tb.k === 'array' && tb.elem.k === 'int');
       if (!ok) this.semOperador(e, [a, b]);
@@ -2043,11 +2048,30 @@ function argsFim(args: Expr[]): Pedaco {
   return { ...f, col: f.col + f.larg, larg: 1 };
 }
 
-function comparar(a: { custos: number[]; modelo: boolean }, b: { custos: number[]; modelo: boolean }): number {
+/**
+ * O desempate entre duas ligações de referência ao mesmo tipo: a `&&` ligada a
+ * um temporário ganha da `const&`, e a `&` ligada a um lugar não constante
+ * ganha da `const&`. É por ela que `total = total + v` escolhe a atribuição
+ * por movimento, e não fica ambígua. Parâmetro por valor não entra: `f(T)` e
+ * `f(const T&)` continuam empatados, como no C++.
+ */
+function rankDaReferencia(de: Info, para: TipoCpp): number | null {
+  if (para.k !== 'ref') return null;
+  if (para.rv) return 0;
+  if (!para.alvo.constante) return 0;
+  return de.cat === 'l' && !de.tipo.constante ? 1 : de.cat !== 'l' ? 1 : 0;
+}
+
+function comparar(a: { custos: number[]; modelo: boolean; refs?: (number | null)[] }, b: { custos: number[]; modelo: boolean; refs?: (number | null)[] }): number {
   let melhor = false, pior = false;
   for (let k = 0; k < a.custos.length; k++) {
     if (a.custos[k] < b.custos[k]) melhor = true;
     if (a.custos[k] > b.custos[k]) pior = true;
+    const ra = a.refs?.[k], rb = b.refs?.[k];
+    if (a.custos[k] === b.custos[k] && ra != null && rb != null) {
+      if (ra < rb) melhor = true;
+      if (ra > rb) pior = true;
+    }
   }
   if (melhor && !pior) return -1;
   if (pior && !melhor) return 1;

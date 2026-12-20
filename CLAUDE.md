@@ -8615,6 +8615,75 @@ o número sair da mesma ordem de grandeza. O absoluto é da máquina; o que os
 requisitos 5 e 6 pedem é a razão entre duas soluções, e o relógio guarda essa
 razão sem depender de quem está rodando o navegador ao lado.
 
+**E a biblioteca soma ao relógio o que os passos não contam.** Dentro de um
+`std::set` há alocação, comparação e rebalanceamento, que no g++ -O0 custam
+uns duzentos nanossegundos por elemento, e aqui seriam um passo só: a
+primeira versão da lição de medir saía com o conjunto quatrocentas vezes mais
+rápido que a lista, onde o computador do clube mostra sete. Os custos foram
+medidos contra o g++ — procurar na árvore, pôr um nó novo, o `push_back`, a
+volta do for de intervalo, que no -O0 são três chamadas ao iterador — e
+entram em `gastar`, fora do limite de passos: o limite existe para o laço sem
+fim, e não para o relógio. Com eles, a lista e o conjunto da lição saem a
+1.840 e 312 µs, contra 1.756 e 263 no g++.
+
+**Três defeitos do simulador que só os laboratórios acharam**, todos hoje com
+caso em `casosDeCpp.ts`. O `std::ws` não existia, e é o que come o Enter que
+o `cin >>` deixa antes do `getline`. Atribuir um temporário a uma struct
+(`total = total + v`) saía ambíguo entre a atribuição por cópia e a por
+movimento: o desempate da ligação de referência — a `&&` no temporário ganha
+da `const&` — faltava (`rankDaReferencia`). E o `min_element` ignorava o
+`operator<` que o programa escreveu, e comparava como se fosse número.
+
+**Ler um double pelo `cin` pede memória, e o Valgrind conta.** O `num_get`
+da libstdc++ junta os caracteres num texto do ABI antigo, com `reserve(32)`:
+um bloco de 57 bytes por leitura que passa da sentinela, devolvido no fim, e
+que dobra além de 32 caracteres. Sem isso, o "total heap usage" de qualquer
+programa que lê nota saía com três blocos a menos que o do g++.
+
+**A nota do `cout` cita a linha do `#include`.** "In file included from
+main.cpp:2" é a linha onde o `<iostream>` entrou, e não a primeira do
+arquivo: o modelo que abre com o enunciado num comentário mostrava o número
+errado. O pré-processador guarda onde cada cabeçalho da biblioteca entrou
+(`incluidoEm`).
+
+**Os laboratórios da CC-SI002 são a tela da CC-SI001 com outro compilador.**
+`LaboratorioDeC` virou `LaboratorioDeCompilador`, e o que muda de uma vereda
+para a outra é a `Linguagem` — o comando, o realce, as extensões — e o
+`Compilador` do terminal (`terminalDoC.ts`, com o `GPP` em
+`terminalDoCpp.ts`). O executável velho, o ./ esquecido e o Valgrind são o
+mesmo bash, e escritos duas vezes divergiriam no primeiro ajuste. Do mesmo
+trabalho: o terminal escrevia as mensagens do driver com as do gcc antigo; o
+de verdade diz `cc1plus: fatal error: x.cpp: No such file or directory`
+(`cc1` no C), e as aspas do "missing filename after ‘-o’" são curvas.
+
+As tarefas são o arranjo da CC-SI001: compilam e rodam o código de agora,
+com uma **variante** de entrada, e o Valgrind por baixo onde a lição é de
+memória. O que é do C++ se confere no código só onde a saída não responde,
+porque a saída certa pelo jeito do C passaria em todas: a troca por
+referência e não por ponteiro, a classe, o contêiner e não o vetor de
+tamanho chutado, o modelo e não as três cópias, nenhum `new` nem `delete`.
+
+**Privado é o que o g++ protege, e quem confere é ele.** A lição de classes
+cola no fim do arquivo uma função que tenta mexer em `nome` e em `membros` de
+fora (`ESPIA`) e cobra que o g++ recuse duas vezes, com "is private within
+this context". Procurar `private:` no texto aprovaria a classe com os campos
+depois do `public:`.
+
+**O tempo medido se confere sem saber quanto ele vale.** A lição de medir
+cobra que a lista maior leve mais tempo que a menor, e que o conjunto saia
+mais rápido que a lista; a de desempenho, que dez mil passagens fiquem abaixo
+de 10 ms e levem mais que cinco mil. O número escrito à mão passa na primeira
+conta e cai na segunda. A justificativa mora num arquivo de texto ao lado do
+código e tem de citar os tempos que o programa de agora mede.
+
+**A lição pesada espera a pessoa parar de digitar.** Conferir roda o
+programa com milhares de dados, e conferir a cada tecla travaria o editor:
+`conferirDepoisDe` atrasa as tarefas, e `limiteDePassos` dá ao terminal o
+teto da lição em que o programa demora de propósito — a conta de laço dentro
+de laço com quinhentas passagens. Com dez mil, o terminal desiste e diz que o
+laço "não termina, ou demora demais", que é a frase do simulador para os
+dois casos.
+
 O que o simulador não faz, e diz: herança e função virtual (a vereda trabalha
 com classes que não herdam), as funções de entrada e saída do C (escreve-se
 pelos fluxos), o `-Wuninitialized` (cuja posição sai da otimização, e cujo
@@ -9316,6 +9385,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeC.test.tsx` | lição da CC-SI001 impossível de vencer pelos botões, executável que não aparece na pasta, ou ./clube rodando o código do editor em vez do compilado |
 | `src/curriculum/exemplosDeC.test.ts` | exemplo de C da teoria cujo terminal não é o que a lição mostra, ou que o gcc e o Valgrind de verdade escrevem diferente |
 | `src/labs/cppSimulado.test.ts` | simulador de C++ escrevendo outra mensagem do g++ 13.3, outra saída, outro código de saída ou outro relatório do Valgrind 3.22 que os de verdade, ou um dos dois de verdade deixando de escrever o que o caso diz |
+| `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
+| `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
+| `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

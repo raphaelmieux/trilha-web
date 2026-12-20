@@ -199,6 +199,8 @@ export interface Preprocessado {
   pedacos: Pedaco[];
   /** Os cabeçalhos da biblioteca incluídos, de onde o analisador tira o que está declarado. */
   bibliotecas: Set<string>;
+  /** Onde cada cabeçalho da biblioteca foi incluído pela primeira vez: é a linha que o "In file included from" cita. */
+  incluidoEm: Map<string, { arq: string; lin: number }>;
 }
 
 /**
@@ -209,6 +211,7 @@ export interface Preprocessado {
 export function preprocessar(arq: string, pasta: Record<string, string>, cpp = false): Preprocessado {
   const cabecalhos = cpp ? CABECALHOS_CPP : CABECALHOS_DA_BIBLIOTECA;
   const bibliotecas = new Set<string>();
+  const incluidoEm = new Map<string, { arq: string; lin: number }>();
   const macros = new Map<string, Macro>();
   const umaVez = new Set<string>();
   const saida: Pedaco[] = [];
@@ -271,6 +274,7 @@ export function preprocessar(arq: string, pasta: Record<string, string>, cpp = f
               throw new ErroDeCompilacao({ arq: alvo.arq, lin: alvo.lin, col: alvo.col, larg: resto.slice(0, k + 1).reduce((s, x) => s + x.larg, 0), tipo: 'fatal error', msg: `${h}: No such file or directory`, funcao: null });
             }
             bibliotecas.add(h);
+            if (!incluidoEm.has(h)) incluidoEm.set(h, { arq: dir.arq, lin: dir.lin });
             for (const [m, v] of Object.entries((cpp ? MACROS_CPP[h] ?? (h.endsWith('.h') ? MACROS_DA_BIBLIOTECA[h] : undefined) : MACROS_DA_BIBLIOTECA[h]) ?? {})) {
               macros.set(m, { corpo: picotar(h, v, cpp).filter(x => x.t !== 'fim') });
             }
@@ -286,7 +290,7 @@ export function preprocessar(arq: string, pasta: Record<string, string>, cpp = f
   };
   incluir(arq, []);
   saida.push({ t: 'fim', v: '', arq, lin: 1, col: 1, larg: 0 });
-  return { pedacos: saida, bibliotecas };
+  return { pedacos: saida, bibliotecas, incluidoEm };
 }
 
 /** Troca a macro pelo corpo dela, com o lugar de quem a usou. */
