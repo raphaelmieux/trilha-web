@@ -11,22 +11,42 @@ import type { Diagnostico } from './cLexico';
  * fileira em que cabe sem encostar no vizinho, como o gcc os arruma.
  */
 
-export function textoDosDiagnosticos(diags: Diagnostico[], pasta: Record<string, string>): string {
+/**
+ * Com `cpp`, vale a regra que o g++ segue e que o simulador de C não
+ * precisou: o diagnóstico no mesmo lugar do anterior não repete a linha do
+ * código — é o "candidate expects 1 argument" logo abaixo do candidato.
+ */
+export function textoDosDiagnosticos(diags: Diagnostico[], pasta: Record<string, string>, cpp = false): string {
   const linhasDe = (arq: string) => (pasta[arq] ?? '').split('\n');
   let contexto: string | undefined;
   let out = '';
+  let ultimo = '';
   for (const d of diags) {
     if (d.tipo !== 'note') {
-      const novo = d.funcao === undefined ? undefined : `${d.arq}\u0000${d.funcao ?? ''}`;
-      if (novo !== undefined && novo !== contexto) {
-        if (d.funcao) out += `${d.arq}: In function ‘${d.funcao}’:\n`;
-        else if (contexto !== undefined && contexto.split('\u0000')[1] !== '' && d.tipo !== 'fatal error') out += `${d.arq}: At top level:\n`;
-        contexto = novo;
+      if (d.contexto !== undefined) {
+        // C++: o cabeçalho vem pronto, e o do nível de fora é "At global scope".
+        const novo = `${d.arq}\u0000${d.contexto}`;
+        if (novo !== contexto) {
+          if (d.contexto) out += `${d.arq}: ${d.contexto}:\n${d.depoisDoContexto ?? ''}`;
+          else if (contexto !== undefined && contexto.split('\u0000')[1] !== '' && d.tipo !== 'fatal error') out += `${d.arq}: At global scope:\n`;
+          contexto = novo;
+        }
+      } else {
+        const novo = d.funcao === undefined ? undefined : `${d.arq}\u0000${d.funcao ?? ''}`;
+        if (novo !== undefined && novo !== contexto) {
+          if (d.funcao) out += `${d.arq}: In function ‘${d.funcao}’:\n`;
+          else if (contexto !== undefined && contexto.split('\u0000')[1] !== '' && d.tipo !== 'fatal error') out += `${d.arq}: At top level:\n`;
+          contexto = novo;
+        }
       }
     }
+    if (d.antes) out += d.antes;
     out += `${d.arq}:${d.lin}:${d.col}: ${d.tipo}: ${d.msg}\n`;
     if (d.semLinha) continue;
-    const linhas = linhasDe(d.arq);
+    const lugar = `${d.arq}:${d.lin}:${d.col}`;
+    if (cpp && lugar === ultimo) continue;
+    ultimo = lugar;
+    const linhas = d.linhaDoCabecalho !== undefined ? Object.assign([] as string[], { [d.lin - 1]: d.linhaDoCabecalho }) : linhasDe(d.arq);
     if (d.incluirNoTopo) {
       out += `  +++ |+${d.incluirNoTopo}\n`;
       out += `${calha(1)}${linhas[0] ?? ''}\n`;
