@@ -52,6 +52,14 @@ export interface DefinicaoDaLicaoC {
   compilar: string[];
   /** O que o programa lê do teclado — a caixa de entrada em cima do terminal. */
   entrada?: string;
+  /** O teto de passos do terminal, onde o programa da lição demora de propósito. */
+  limiteDePassos?: number;
+  /**
+   * Quanto esperar, depois da última tecla, para conferir as tarefas de novo.
+   * Nas lições que rodam o programa com milhares de dados, conferir a cada
+   * tecla travaria o editor.
+   */
+  conferirDepoisDe?: number;
   metas: MetaDoC[];
 }
 

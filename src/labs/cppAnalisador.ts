@@ -151,6 +151,8 @@ export abstract class AnalisadorBase {
   /** Avisos de variável sem uso de cada escopo, guardados até o fim da função. */
   pendentes: Diagnostico[] = [];
 
+  /** Onde cada cabeçalho da biblioteca entrou: o "In file included from" das notas cita essa linha. */
+  incluidoEm = new Map<string, { arq: string; lin: number }>();
   constructor(public arq: string, public bibliotecas: Set<string>, public pasta: Record<string, string>) {
     // todo cabeçalho do C++ acaba trazendo o <new>, que redeclara o `operator new` com `std::size_t`
     this.temNew = [...bibliotecas].some(b => !b.endsWith('.h') && !/^c(stdio|stdlib|math|string|limits|stddef|stdint|ctype|time|assert)$/.test(b));
@@ -694,6 +696,9 @@ export abstract class AnalisadorBase {
   }
 
   // ---------- análise dos corpos ----------
+
+  /** A linha do #include de um cabeçalho da biblioteca, como o g++ a cita. */
+  deOnde(h: string): string { const i = this.incluidoEm.get(h); return i ? `${i.arq}:${i.lin}` : `${this.arq}:1`; }
 
   analisarTudo(u: UnidadeCpp): void {
     // na ordem em que o g++ os encontra: os métodos de dentro da classe no fim dela

@@ -39,6 +39,7 @@ export function compilarCpp(pasta: PastaCpp, arquivos: string[], op: OpcoesDoGpp
       const tab = novaTabela();
       const u = lerUnidadeCpp(arq, pre.pedacos, tab);
       const a = new AnalisadorCpp(arq, pre.bibliotecas, pasta);
+      a.incluidoEm = pre.incluidoEm;
       // os erros de sintaxe ficam no lugar deles, na ordem do arquivo
       const sintaxe = u.erros.map(e => ({ ...e.diag, contexto: contextoDaSintaxe(e.diag) }));
       a.usaStd = tab.usaStd;

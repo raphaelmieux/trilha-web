@@ -470,6 +470,27 @@ export function realcarLinhasC(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_C, EMBUTIDAS_C);
 }
 
+/*
+ * O C++ da CC-SI002: as palavras do C e as que o C++ acrescenta, e os nomes da
+ * biblioteca padrão que as lições usam. O `std::` sai como texto comum e o
+ * nome depois dele ganha a cor de biblioteca.
+ */
+const CHAVES_CPP = new Set([
+  ...CHAVES_C, 'bool', 'true', 'false', 'class', 'public', 'private', 'protected', 'new', 'delete', 'this',
+  'template', 'typename', 'namespace', 'using', 'operator', 'friend', 'virtual', 'override', 'nullptr',
+  'try', 'catch', 'throw', 'explicit', 'constexpr', 'noexcept', 'mutable',
+]);
+const EMBUTIDAS_CPP = new Set([
+  'std', 'cout', 'cin', 'cerr', 'endl', 'string', 'vector', 'map', 'set', 'pair', 'unique_ptr', 'shared_ptr',
+  'make_unique', 'make_shared', 'getline', 'sort', 'find', 'size_t', 'ostream', 'istream', 'chrono',
+  'steady_clock', 'duration_cast', 'microseconds', 'milliseconds', 'nanoseconds', 'runtime_error', 'exception',
+  'out_of_range', 'to_string', 'stoi', 'swap', 'move', 'max', 'min',
+]);
+
+export function realcarLinhasCpp(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_CPP, EMBUTIDAS_CPP);
+}
+
 export function realcarLinhasCsharp(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_CSHARP, EMBUTIDAS_CSHARP);
 }
