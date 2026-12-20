@@ -887,7 +887,7 @@ const funcoes: Record<string, Nativo> = {
 
   // runtime
   'runtime.NumCPU': () => [4],
-  'runtime.GOMAXPROCS': () => [4],
+  'runtime.GOMAXPROCS': (x, a) => [x.mudarNucleos(Number(a[0]))],
   'runtime.NumGoroutine': x => [x.rotinas.filter(r => r.estado !== 'fim').length],
   'runtime.Gosched': function* (x): Ger<Valor[]> { if (x.concorrente) yield 'pausa'; return []; },
 };

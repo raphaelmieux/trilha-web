@@ -8778,6 +8778,45 @@ quem ele criou.
 E a ordem do `range` num mapa é sorteada a cada laço, como no Go, com
 semente fixa: imprimir um mapa pelo `fmt` ordena as chaves, percorrer não.
 
+**O `GOMAXPROCS` muda os núcleos do escalonador, e é o requisito 3 rodando.**
+A função e a variável de ambiente (`GOMAXPROCS=1 ./clube`) mudam quantos dos
+quatro núcleos as rotinas usam. Com um só, elas continuam existindo e se
+revezando — concorrência —, e o tempo da versão concorrente volta a ser o da
+sequencial, porque só uma anda de cada vez. É a diferença entre concorrência e
+paralelismo medida no relógio, e não só dita numa frase.
+
+**Os laboratórios da CC-SI003 são o Linux da CC-SI001 com o `go`.**
+`terminalDoGo.ts` imita o `go mod init`, que escreve o `go.mod` na pasta, o
+`go build`, que deixa ali um arquivo só com o nome do módulo, o `go run` e o
+`./clube` — com as mensagens copiadas de uma execução do `go` de verdade: o
+`go.mod` que falta, o "no go files listed", o "unknown command", e o
+"exit status N" que só o `go run` escreve. O `./clube` roda o binário do
+último `go build`, e não o código do editor. A variável na frente do comando
+vale para aquela execução, e o `GOOS=windows go build` deixa um `clube.exe`
+que o Linux recusa com "Exec format error" — é o binário único do requisito
+2.5, um arquivo com tudo dentro, para outro sistema.
+
+O que o programa escreve em arquivo volta para a pasta, e o terminal devolve a
+pasta nova com o `go.mod` também: é a primeira tela de compilador em que o
+comando muda os arquivos, e não só o estado.
+
+As tarefas (`metasDaCcSi003.ts`) seguem o arranjo da CC-SI001, com três
+diferenças. **A ordem das rotinas não se confere**: quatro avisos que chegam
+juntos saem em qualquer ordem no Go de verdade, e a tarefa compara o conjunto.
+**O tempo é medido, e a variante prova que é**: a mesma conta com um limite
+maior tem de levar mais tempo, e o número escrito à mão não cresce. E **o texto
+sobre o tempo cita o tempo de agora** — a comparação e a explicação têm de
+trazer os números que o programa de agora mede, e não os do exemplo do
+comentário, que são outros de propósito.
+
+**A corrida nem sempre aparece no total do Go de verdade.** Dez mil
+incrementos por rotina perdem somas no simulador, que pausa entre ler e
+escrever; no computador do clube, quatro rotinas curtas muitas vezes terminam
+uma antes de a outra começar, e o total sai 40000. A lição não promete o total
+errado: ela manda procurar com o `-race`, que acusa a corrida pelo que o
+programa pode fazer, e o passo a passo diz isso. A trava contra o Go de
+verdade compara o relatório do detector, e não o total do modelo.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9473,7 +9512,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/exemplosDeC.test.ts` | exemplo de C da teoria cujo terminal não é o que a lição mostra, ou que o gcc e o Valgrind de verdade escrevem diferente |
 | `src/labs/cppSimulado.test.ts` | simulador de C++ escrevendo outra mensagem do g++ 13.3, outra saída, outro código de saída ou outro relatório do Valgrind 3.22 que os de verdade, ou um dos dois de verdade deixando de escrever o que o caso diz |
 | `src/labs/goSimulado.test.ts` | simulador de Go escrevendo outra mensagem do compilador, outra saída, outro pânico, outro impasse ou outro relatório de corrida que o Go 1.24.7 de verdade, ou o Go de verdade deixando de escrever o que o caso diz |
-| `src/labs/goExecucao.test.ts` | quatro rotinas de trabalho igual sem ganho perto de 4×, esperas que não se sobrepõem, incremento sem mutex que nunca se perde, ou laço sem fim que não para no limite |
+| `src/labs/goExecucao.test.ts` | quatro rotinas de trabalho igual sem ganho perto de 4×, esperas que não se sobrepõem, incremento sem mutex que nunca se perde, GOMAXPROCS=1 que não tira o ganho, ou laço sem fim que não para no limite |
+| `src/labs/metasDaCcSi003.test.ts` | tarefa da CC-SI003 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — o Atoi com o erro no _, a main que espera com time.Sleep, o placar para quatro unidades, a corrida "consertada" tirando as rotinas, o tempo escrito à mão ou copiado do comentário — passando |
+| `src/labs/referenciasDaCcSi003.test.ts` | modelo ou referência da CC-SI003 que o Go 1.24.7 de verdade escreve diferente do simulador, com alguma entrada ou dados.go que as tarefas usam |
+| `src/components/LaboratorioDeGo.test.tsx` | lição da CC-SI003 impossível de vencer pelos botões, go.mod ou binário que não aparecem na pasta, ou ./clube rodando o código do editor em vez do compilado |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |

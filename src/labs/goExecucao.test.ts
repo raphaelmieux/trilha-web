@@ -75,6 +75,49 @@ func main() {
     expect(seq / con).toBeLessThan(4.1);
   });
 
+  it('com GOMAXPROCS=1 as rotinas se revezam e o ganho some: concorrência sem paralelismo', () => {
+    const programa = (procs: string) => `package main
+
+import (
+	"runtime"
+	"sync"
+)
+${CONTAR}
+func main() {
+	${procs}
+	var wg sync.WaitGroup
+	for i := 0; i < 4; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			contar(2000, 6000)
+		}()
+	}
+	wg.Wait()
+	_ = runtime.NumCPU()
+}
+`;
+    const quatro = tempoDe(programa(''));
+    const um = tempoDe(programa('runtime.GOMAXPROCS(1)'));
+    expect(um / quatro).toBeGreaterThan(3.2);
+    // pela variável de ambiente, como em GOMAXPROCS=1 ./clube
+    const c = compilarGo(pasta(programa('')));
+    const r = executarGo(c.programa!, { limitePassos: 20_000_000, ambiente: { GOMAXPROCS: '1' } });
+    expect(r.tempoNs / quatro).toBeGreaterThan(3.2);
+    const r2 = goRun(pasta(`package main
+
+import (
+	"fmt"
+	"runtime"
+)
+
+func main() {
+	fmt.Println(runtime.GOMAXPROCS(2), runtime.GOMAXPROCS(0))
+}
+`));
+    expect(r2.terminal).toBe('4 2\n');
+  });
+
   it('com mais rotinas que núcleos, o ganho para em quatro', () => {
     const seq = tempoDe(`package main
 ${CONTAR}

@@ -34,6 +34,7 @@ import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
 import LaboratorioDeJava from '../components/LaboratorioDeJava';
 import LaboratorioDeC from '../components/LaboratorioDeC';
 import LaboratorioDeCpp from '../components/LaboratorioDeCpp';
+import LaboratorioDeGo from '../components/LaboratorioDeGo';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
@@ -649,6 +650,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'cpp' && profile?.id) {
     return (
       <LaboratorioDeCpp vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-SI003: o editor e o terminal do Go — go mod init, go build, go run e o binário. */
+  if (licaoAberta?.tipo === 'go' && profile?.id) {
+    return (
+      <LaboratorioDeGo vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }
