@@ -51,6 +51,20 @@ export interface Diagnostico {
   incluirNoTopo?: string;
   /** Sem a linha do código embaixo: o "each undeclared identifier" não a mostra. */
   semLinha?: boolean;
+  /** A linha do código sem o acento embaixo: o g++ faz isso quando não sabe onde a expressão está. */
+  semMarca?: boolean;
+  /**
+   * O cabeçalho que o g++ escreve antes, por inteiro: "In member function
+   * ‘void Unidade::mostrar()’", "In instantiation of …". Em C é só o nome
+   * da função, em `funcao`; em C++ ele carrega o tipo e a classe.
+   */
+  contexto?: string;
+  /** Linhas que o g++ escreve antes do diagnóstico, como o "In file included from". */
+  antes?: string;
+  /** A linha que vem logo depois do cabeçalho de contexto: o "required from here" de um modelo. */
+  depoisDoContexto?: string;
+  /** O lugar é dentro de um cabeçalho da biblioteca: o texto da linha vem aqui, porque a pasta não o tem. */
+  linhaDoCabecalho?: string;
 }
 
 export class ErroDeCompilacao extends Error {
@@ -67,8 +81,16 @@ const OPS = [
   '(', ')', '[', ']', '{', '}', '#',
 ];
 
-/** Os pedaços de um arquivo, sem pré-processar. */
-export function picotar(arq: string, fonte: string): Pedaco[] {
+/** Em C++ o `::` é um pedaço só; em C, dois-pontos seguidos são dois. */
+const OPS_CPP = ['::', ...OPS];
+
+/**
+ * Os pedaços de um arquivo, sem pré-processar. Com `cpp`, é o léxico do g++:
+ * o `::` é um pedaço, e o apóstrofo entre dígitos (`100'000`) separa casas
+ * do número em vez de abrir um caractere.
+ */
+export function picotar(arq: string, fonte: string, cpp = false): Pedaco[] {
+  const ops = cpp ? OPS_CPP : OPS;
   const r: Pedaco[] = [];
   let i = 0, lin = 1, col = 1, inicio = true;
   const n = fonte.length;
@@ -106,7 +128,7 @@ export function picotar(arq: string, fonte: string): Pedaco[] {
       let j = i;
       if (c === '0' && /[xX]/.test(fonte[i + 1] ?? '')) { j += 2; while (j < n && /[0-9a-fA-F]/.test(fonte[j])) j++; }
       else {
-        while (j < n && /[0-9.]/.test(fonte[j])) j++;
+        while (j < n && (/[0-9.]/.test(fonte[j]) || (cpp && fonte[j] === '\'' && /[0-9]/.test(fonte[j - 1]) && /[0-9]/.test(fonte[j + 1] ?? '')))) j++;
         if (/[eE]/.test(fonte[j] ?? '') && /[-+0-9]/.test(fonte[j + 1] ?? '')) { j += 2; while (j < n && /[0-9]/.test(fonte[j])) j++; }
       }
       while (j < n && /[uUlLfF]/.test(fonte[j])) j++;
@@ -127,7 +149,7 @@ export function picotar(arq: string, fonte: string): Pedaco[] {
       avanca(j + 1 - i);
       continue;
     }
-    const op = OPS.find(o => fonte.startsWith(o, i));
+    const op = ops.find(o => fonte.startsWith(o, i));
     if (!op) throw new ErroDeCompilacao({ arq, lin, col, larg: 1, tipo: 'error', msg: `stray ‘${c}’ in program` });
     r.push({ t: 'op', v: op, ...p0, larg: op.length });
     avanca(op.length);
@@ -148,6 +170,29 @@ const MACROS_DA_BIBLIOTECA: Record<string, Record<string, string>> = {
 
 export const CABECALHOS_DA_BIBLIOTECA = ['stdio.h', 'stdlib.h', 'string.h', 'stddef.h', 'stdbool.h', 'limits.h', 'ctype.h', 'math.h', 'stdint.h'];
 
+/**
+ * Os cabeçalhos do g++ que o simulador de C++ da CC-SI002 conhece. Os de C
+ * continuam valendo em C++, com e sem o `c` na frente, e o `NULL` deles é o
+ * `__null` do g++, que é o zero que vira ponteiro.
+ */
+export const CABECALHOS_CPP = [
+  'iostream', 'string', 'vector', 'map', 'set', 'memory', 'algorithm', 'numeric', 'chrono', 'iomanip',
+  'utility', 'stdexcept', 'cmath', 'cstdlib', 'cstdio', 'climits', 'cstddef', 'cstdint', 'cctype', 'cstring',
+  ...CABECALHOS_DA_BIBLIOTECA,
+];
+
+const MACROS_CPP: Record<string, Record<string, string>> = {
+  cstdlib: { EXIT_SUCCESS: '0', EXIT_FAILURE: '1', RAND_MAX: '2147483647', NULL: '__null' },
+  cstdio: { EOF: '(-1)', NULL: '__null' },
+  cstddef: { NULL: '__null' },
+  cstring: { NULL: '__null' },
+  climits: MACROS_DA_BIBLIOTECA['limits.h'],
+  cmath: { M_PI: '3.14159265358979323846' },
+  'math.h': { M_PI: '3.14159265358979323846' },
+  'stdlib.h': { ...MACROS_DA_BIBLIOTECA['stdlib.h'], NULL: '__null' },
+  'stdio.h': { ...MACROS_DA_BIBLIOTECA['stdio.h'], NULL: '__null' },
+};
+
 interface Macro { params?: string[]; corpo: Pedaco[] }
 
 export interface Preprocessado {
@@ -161,7 +206,8 @@ export interface Preprocessado {
  * lugar do `#include`, as macros trocadas, e as linhas que um `#ifndef` pulou
  * fora. `pasta` é o projeto inteiro, porque o `#include "lista.h"` vem dela.
  */
-export function preprocessar(arq: string, pasta: Record<string, string>): Preprocessado {
+export function preprocessar(arq: string, pasta: Record<string, string>, cpp = false): Preprocessado {
+  const cabecalhos = cpp ? CABECALHOS_CPP : CABECALHOS_DA_BIBLIOTECA;
   const bibliotecas = new Set<string>();
   const macros = new Map<string, Macro>();
   const umaVez = new Set<string>();
@@ -170,7 +216,7 @@ export function preprocessar(arq: string, pasta: Record<string, string>): Prepro
   const incluir = (nome: string, pilha: string[]) => {
     if (umaVez.has(nome)) return;
     if (pilha.includes(nome)) throw new ForaDoSimulador(`O cabeçalho ${nome} se inclui de volta pelo caminho ${[...pilha, nome].join(' → ')}.`);
-    const ps = picotar(nome, pasta[nome]);
+    const ps = picotar(nome, pasta[nome], cpp);
     const pulando: boolean[] = [];
     const ativo = () => pulando.every(p => !p);
     let i = 0;
@@ -221,12 +267,12 @@ export function preprocessar(arq: string, pasta: Record<string, string>): Prepro
           if (alvo?.v === '<') {
             let k = 1, h = '';
             while (resto[k] && resto[k].v !== '>') h += resto[k++].v;
-            if (!CABECALHOS_DA_BIBLIOTECA.includes(h)) {
+            if (!cabecalhos.includes(h)) {
               throw new ErroDeCompilacao({ arq: alvo.arq, lin: alvo.lin, col: alvo.col, larg: resto.slice(0, k + 1).reduce((s, x) => s + x.larg, 0), tipo: 'fatal error', msg: `${h}: No such file or directory`, funcao: null });
             }
             bibliotecas.add(h);
-            for (const [m, v] of Object.entries(MACROS_DA_BIBLIOTECA[h] ?? {})) {
-              macros.set(m, { corpo: picotar(h, v).filter(x => x.t !== 'fim') });
+            for (const [m, v] of Object.entries((cpp ? MACROS_CPP[h] ?? (h.endsWith('.h') ? MACROS_DA_BIBLIOTECA[h] : undefined) : MACROS_DA_BIBLIOTECA[h]) ?? {})) {
+              macros.set(m, { corpo: picotar(h, v, cpp).filter(x => x.t !== 'fim') });
             }
             continue;
           }
