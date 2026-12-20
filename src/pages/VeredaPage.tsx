@@ -33,6 +33,7 @@ import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
 import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
 import LaboratorioDeJava from '../components/LaboratorioDeJava';
 import LaboratorioDeC from '../components/LaboratorioDeC';
+import LaboratorioDeCpp from '../components/LaboratorioDeCpp';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
@@ -640,6 +641,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'c' && profile?.id) {
     return (
       <LaboratorioDeC vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-SI002: a mesma tela, com o g++. */
+  if (licaoAberta?.tipo === 'cpp' && profile?.id) {
+    return (
+      <LaboratorioDeCpp vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

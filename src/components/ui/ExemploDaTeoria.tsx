@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasC, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
+import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasC, realcarLinhasCpp, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
 import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch';
@@ -430,13 +430,14 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
     );
   }
 
-  if (como === 'c') {
+  if (como === 'c' || como === 'cpp') {
     /*
-      O C da CC-SI001: o código e o terminal dos dois comandos, o gcc e o
-      ./cantina — ou o Valgrind, nos tópicos de memória. Com erro de
-      compilação, o segundo comando nem aparece, que é a lição da vereda.
-      exemplosDeC.test.ts confere o terminal no simulador, e o programa no
-      gcc e no Valgrind de verdade.
+      O C da CC-SI001 e o C++ da CC-SI002: o código e o terminal dos dois
+      comandos, o compilador e o ./cantina — ou o Valgrind, nos tópicos de
+      memória. Com erro de compilação, o segundo comando nem aparece, que é a
+      lição das duas veredas. exemplosDeC.test.ts e exemplosDeCpp.test.ts
+      conferem o terminal no simulador, e o programa no gcc, no g++ e no
+      Valgrind de verdade.
     */
     const comSaida = mostraResultado && topico.exemploSaida !== undefined;
     return (
@@ -444,8 +445,8 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
         <style>{CSS_EXEMPLO}</style>
         <div className={comSaida ? 'ex-dupla' : ''}>
           <div className="ex-caixa">
-            <p className="ex-caixa-topo">Você escreve, no cantina.c</p>
-            <Codigo linhas={realcarLinhasC(exemplo)} />
+            <p className="ex-caixa-topo">Você escreve, no {como === 'cpp' ? 'cantina.cpp' : 'cantina.c'}</p>
+            <Codigo linhas={(como === 'cpp' ? realcarLinhasCpp : realcarLinhasC)(exemplo)} />
           </div>
           {comSaida && (
             <div className="ex-caixa">
