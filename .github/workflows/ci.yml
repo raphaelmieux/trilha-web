@@ -243,7 +243,7 @@ jobs:
       - run: gcc --version | tee /dev/stderr | grep -q ' 13\.3\.'
       - run: g++ --version | tee /dev/stderr | grep -q ' 13\.3\.'
       - run: valgrind --version | tee /dev/stderr | grep -q 'valgrind-3\.22'
-      - run: npx vitest run src/labs/cSimulado.test.ts src/labs/cExecucao.test.ts src/labs/referenciasDaCcSi001.test.ts src/curriculum/exemplosDeC.test.ts src/labs/cppSimulado.test.ts src/labs/referenciasDaCcSi002.test.ts
+      - run: npx vitest run src/labs/cSimulado.test.ts src/labs/cExecucao.test.ts src/labs/referenciasDaCcSi001.test.ts src/curriculum/exemplosDeC.test.ts src/labs/cppSimulado.test.ts src/labs/referenciasDaCcSi002.test.ts src/curriculum/exemplosDeCpp.test.ts
         env:
           EXIGE_GCC: '1'
 

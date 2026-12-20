@@ -8684,6 +8684,17 @@ de laço com quinhentas passagens. Com dez mil, o terminal desiste e diz que o
 laço "não termina, ou demora demais", que é a frase do simulador para os
 dois casos.
 
+**A teoria da CC-SI002 é a cantina, e cada exemplo roda no g++.** O
+`exemploComo: 'cpp'` é o terminal da CC-SI001 com o g++ (`exemploDeCpp.ts`),
+montado do simulador, e `exemplosDeCpp.test.ts` cobra o texto da lição e roda
+cada programa no g++ e no Valgrind de verdade. O tempo é a exceção: o quadro
+mostra o do relógio do simulador, e a comparação troca os números por N dos
+dois lados. A teoria escreve isso para quem lê, no tópico do `std::chrono`:
+no computador do clube o número muda, e a razão entre as soluções fica.
+Escrever os exemplos achou um limite que ficou: o for de intervalo sobre uma
+lista entre chaves, `for (int n : {100, 200, 400})`, sai como limite do
+simulador.
+
 O que o simulador não faz, e diz: herança e função virtual (a vereda trabalha
 com classes que não herdam), as funções de entrada e saída do C (escreve-se
 pelos fluxos), o `-Wuninitialized` (cuja posição sai da otimização, e cujo
@@ -9388,6 +9399,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |
+| `src/curriculum/exemplosDeCpp.test.ts` | exemplo de C++ da teoria cujo terminal não é o que a lição mostra, ou que o g++ e o Valgrind de verdade escrevem diferente |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

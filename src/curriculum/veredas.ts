@@ -5,6 +5,7 @@ import { MODULOS_DE_NODE } from './node';
 import { MODULOS_DE_CSHARP } from './csharp';
 import { MODULOS_DE_JAVA } from './java';
 import { MODULOS_DE_C } from './c';
+import { MODULOS_DE_CPP } from './cpp';
 import { MODULOS_DE_PANDAS } from './pandas';
 import { MODULOS_DE_R } from './linguagemR';
 import { MODULOS_DE_DART } from './dart';
@@ -135,7 +136,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c' | 'cpp';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -190,12 +191,12 @@ export interface TopicoDeVereda {
    */
   exemploArquivo?: 'pom.xml' | 'App.java';
   /**
-   * Só para `'c'`: o exemplo roda pelo `valgrind --leak-check=full`, e o
+   * Só para `'c'` e `'cpp'`: o exemplo roda pelo `valgrind --leak-check=full`, e o
    * terminal mostra o relatório de memória — é como os tópicos de memória
    * mostram o que o programa fez com ela, que a saída sozinha não diz.
    */
   exemploValgrind?: boolean;
-  /** Só para `'python'`, `'dart'`, `'kotlin'`, `'csharp'`, `'java'` e `'c'`: as linhas que o `input()`, o `readLineSync()`, o `readlnOrNull()`, o `Console.ReadLine()` ou o `Scanner` do exemplo vão ler. */
+  /** Só para `'python'`, `'dart'`, `'kotlin'`, `'csharp'`, `'java'`, `'c'` e `'cpp'`: as linhas que o `input()`, o `readLineSync()`, o `readlnOrNull()`, o `Console.ReadLine()`, o `Scanner` ou o `std::cin` do exemplo vão ler. */
   exemploEntrada?: string[];
   /** O engano que este tópico costuma produzir. Aparece em destaque. */
   atencao?: string;
@@ -1098,6 +1099,20 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/metasDaCcSi001').LicaoDaCcSi001;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O mesmo Linux para a CC-SI002, com o g++ no lugar do gcc: a tela é a
+      da CC-SI001 (LaboratorioDeCompilador), e quem diz de que programa se
+      parte e o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'cpp';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcSi002').LicaoDaCcSi002;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }
@@ -2230,8 +2245,23 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_C,
   },
-  anunciada('CC-SI002', 'C++', 'Sistemas',
-    'Programa rápido e organizado ao mesmo tempo — é com ela que se fazem jogos e motores.'),
+  {
+    id: 'cc-si002',
+    code: 'CC-SI002',
+    name: 'C++',
+    familia: 'Sistemas',
+    description: 'Programa rápido e organizado ao mesmo tempo — é com ela que se fazem jogos e motores.',
+    /*
+      O requisito 1 pede a CC-SI001 C: cada novidade do C++ é apresentada
+      como a resposta a um defeito que a pessoa viu lá — o campo aberto, o
+      vetor de tamanho chutado, o free esquecido. A origem é a de C, de onde
+      a vereda continua. O id é o que o cartão anunciado já tinha.
+    */
+    origem: 'CC-SI001',
+    preRequisitos: ['cc-si001'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_CPP,
+  },
   anunciada('CC-SI003', 'Go', 'Sistemas',
     'Escrever programas que fazem várias coisas ao mesmo tempo sem virar bagunça.'),
   anunciada('CC-SI004', 'Rust', 'Sistemas',
