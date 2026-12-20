@@ -161,6 +161,9 @@ export const TIPOS_STD = new Set([
   'chrono::steady_clock', 'chrono::high_resolution_clock',
 ]);
 
+/** O que `using namespace std::chrono` traz para perto. */
+const NOMES_DO_CHRONO = new Set(['steady_clock', 'high_resolution_clock', 'system_clock', 'duration_cast', 'duration', 'nanoseconds', 'microseconds', 'milliseconds', 'seconds', 'time_point']);
+
 /** Os modelos da biblioteca: depois deles, `<` abre argumentos, e não é comparação. */
 export const MODELOS_STD = new Set([
   'vector', 'map', 'set', 'pair', 'unique_ptr', 'shared_ptr', 'make_unique', 'make_shared', 'make_pair',
@@ -184,6 +187,8 @@ export interface Tabela {
   tipos: Set<string>;
   modelos: Set<string>;
   usaStd: boolean;
+  /** `using namespace std::chrono;`: os relógios e as durações sem o caminho na frente. */
+  usaChrono?: boolean;
 }
 
 export function novaTabela(): Tabela {
@@ -282,6 +287,7 @@ class Leitor {
     if (caminho.length === 1) {
       const n = caminho[0];
       if (this.ehParamDeModelo(n) || this.tab.tipos.has(n) || n === 'size_t') return true;
+      if (this.tab.usaChrono && TIPOS_STD.has(`chrono::${n}`)) return true;
       if (this.tab.usaStd && TIPOS_STD.has(n)) return true;
       return false;
     }
@@ -300,6 +306,7 @@ class Leitor {
   caminhoEhModelo(caminho: string[]): boolean {
     if (caminho.length === 1) {
       if (this.tab.modelos.has(caminho[0])) return true;
+      if (this.tab.usaChrono && MODELOS_STD.has(`chrono::${caminho[0]}`)) return true;
       return this.tab.usaStd && MODELOS_STD.has(caminho[0]);
     }
     if (caminho[0] === 'std') return MODELOS_STD.has(caminho.slice(1).join('::'));
@@ -314,6 +321,8 @@ class Leitor {
       const p = this.atual;
       if (p.t !== 'id') this.erro(p, `expected unqualified-id before ${descrever(p)}`);
       this.pegar();
+      // com `using namespace std::chrono`, `steady_clock` é `std::chrono::steady_clock`
+      if (!partes.length && this.tab.usaChrono && NOMES_DO_CHRONO.has(p.v)) partes.push({ nome: 'std', p }, { nome: 'chrono', p });
       const parte: ParteDoNome = { nome: p.v, p };
       partes.push(parte);
       const caminho = partes.map(x => x.nome);
@@ -436,6 +445,12 @@ class Leitor {
     if (this.e('namespace')) {
       this.pegar();
       const n = this.pegar();
+      if (n.v === 'std' && this.e('::') && this.olhar().v === 'chrono') {
+        this.pegar(); this.pegar();
+        this.tab.usaChrono = true;
+        this.esperarPontoEVirgula();
+        return { k: 'using', namespace: 'std::chrono', p };
+      }
       if (n.v === 'std') this.tab.usaStd = true;
       else this.erro(n, `‘${n.v}’ is not a namespace-name`);
       this.esperarPontoEVirgula();
@@ -807,6 +822,8 @@ class Leitor {
     const p = this.atual;
     if (this.e('{')) return this.bloco();
     if (this.e(';')) { this.pegar(); return { k: 'vazio', p }; }
+    // `using namespace std::chrono;` dentro da função, que é onde os programas de medir tempo o escrevem
+    if (this.e('using')) { this.usando(); return { k: 'vazio', p }; }
     if (this.e('if')) {
       this.pegar();
       this.esperar('(');
