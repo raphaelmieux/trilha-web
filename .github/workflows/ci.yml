@@ -221,12 +221,13 @@ jobs:
           EXIGE_RSCRIPT: '1'
       - run: npm run build
 
-  # The C of CC-SI001 runs on a simulator written for the platform, with
-  # gcc's messages and Valgrind's memory report, and cSimulado.test.ts runs
-  # every case on the real gcc and Valgrind as well. They are pinned the way
+  # The C of CC-SI001 and the C++ of CC-SI002 run on simulators written for
+  # the platform, with gcc's and g++'s messages and Valgrind's memory report,
+  # and cSimulado.test.ts and cppSimulado.test.ts run every case on the real
+  # compilers and Valgrind as well. They are pinned the way
   # the compilers above are -- a message changing should be a deliberate
-  # update -- and the pin is the runner image: ubuntu-24.04 brings gcc 13.3
-  # and Valgrind 3.22. It is a job of its own because ubuntu-latest moved to
+  # update -- and the pin is the runner image: ubuntu-24.04 brings gcc and g++
+  # 13.3 and Valgrind 3.22. It is a job of its own because ubuntu-latest moved to
   # gcc 15 under the check job, which failed the pin on a PR that had not
   # changed anything about C.
   c:
@@ -240,8 +241,9 @@ jobs:
       - run: npm ci
       - run: sudo apt-get update -q && sudo apt-get install -y -q --no-install-recommends valgrind
       - run: gcc --version | tee /dev/stderr | grep -q ' 13\.3\.'
+      - run: g++ --version | tee /dev/stderr | grep -q ' 13\.3\.'
       - run: valgrind --version | tee /dev/stderr | grep -q 'valgrind-3\.22'
-      - run: npx vitest run src/labs/cSimulado.test.ts src/labs/cExecucao.test.ts src/labs/referenciasDaCcSi001.test.ts src/curriculum/exemplosDeC.test.ts
+      - run: npx vitest run src/labs/cSimulado.test.ts src/labs/cExecucao.test.ts src/labs/referenciasDaCcSi001.test.ts src/curriculum/exemplosDeC.test.ts src/labs/cppSimulado.test.ts
         env:
           EXIGE_GCC: '1'
 

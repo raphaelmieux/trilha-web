@@ -281,7 +281,7 @@ class Leitor {
   caminhoEhTipo(caminho: string[]): boolean {
     if (caminho.length === 1) {
       const n = caminho[0];
-      if (this.ehParamDeModelo(n) || this.tab.tipos.has(n)) return true;
+      if (this.ehParamDeModelo(n) || this.tab.tipos.has(n) || n === 'size_t') return true;
       if (this.tab.usaStd && TIPOS_STD.has(n)) return true;
       return false;
     }
@@ -723,6 +723,8 @@ class Leitor {
     }
     const fechaParams = this.pegar();
     const f: FuncaoDecl = { k: 'funcao', nome, dono, ret, params, metodoConst: false, p, arq: this.arq, modelo, fechaParams };
+    // depois do nome de um modelo de função, `<` abre argumentos: `maior<std::string>(a, b)`
+    if (modelo && !dono) this.tab.modelos.add(nome);
     if (this.e('const')) { this.pegar(); f.metodoConst = true; }
     if (this.e('noexcept')) { this.pegar(); }
     if (this.e('override')) this.fora('Função virtual não faz parte do simulador.');

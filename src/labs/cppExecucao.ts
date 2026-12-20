@@ -56,8 +56,13 @@ export interface ResultadoCpp {
   tempoNs: number;
 }
 
-/** Quanto custa um passo do programa no relógio do simulador, em nanossegundos. */
-export const CUSTO_DO_PASSO_NS = 2;
+/**
+ * Quanto custa um passo do programa no relógio do simulador, em nanossegundos.
+ * Medido contra o g++ -O0: o laço de 45 mil voltas de uma comparação leva
+ * cerca de 60 µs lá e 435 mil passos aqui. O número absoluto é da máquina; o
+ * que a lição mede é a razão entre duas soluções, e essa o relógio guarda.
+ */
+export const CUSTO_DO_PASSO_NS = 0.14;
 /** O relógio começa num instante qualquer: só a diferença entre dois `now()` significa alguma coisa. */
 const RELOGIO_INICIAL = 1_734_000_000_000_000;
 export const PROFUNDIDADE_MAXIMA_CPP = 200;
@@ -65,7 +70,13 @@ export const PROFUNDIDADE_MAXIMA_CPP = 200;
 export class LimiteDePassos extends Error {}
 class Saiu extends Error { constructor(public codigo: number) { super('exit'); } }
 /** A exceção do C++ atravessando a pilha. */
-export class Lancada extends Error { constructor(public valor: Cel, public tipo: TipoCpp, public bloco?: Bloco) { super('throw'); } }
+const LIBSTDCXX = '/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33';
+
+export class Lancada extends Error {
+  /** A pilha no momento do throw: sem ninguém para pegar, o terminate acontece ali, antes de desfazer nada. */
+  pilha: string[] = [];
+  constructor(public valor: Cel, public tipo: TipoCpp, public bloco?: Bloco) { super('throw'); }
+}
 
 type Fluxo = 0 | 1 | 2 | 3;
 const NORMAL = 0, BREAK = 1, CONTINUE = 2, RETURN = 3;
@@ -149,7 +160,8 @@ export class ProcessoCpp {
     this.pedacos.push({ canal: 'err', bytes });
   }
   alocarInterno(tam: number): void {
-    const end = this.mem.malloc(tam, [], 'malloc', true);
+    // cada bloco da biblioteca nasce num lugar diferente, e por isso é um registro à parte no Valgrind
+    const end = this.mem.malloc(tam, [`<interno ${this.mem.allocs}>`], 'malloc', true);
     const b = this.mem.vivo(end);
     if (b) b.interno = true;
   }
@@ -161,7 +173,7 @@ export class ProcessoCpp {
     if (this.passos > this.limite) throw new LimiteDePassos();
   }
 
-  agoraNs(): number { return RELOGIO_INICIAL + this.passos * CUSTO_DO_PASSO_NS; }
+  agoraNs(): number { return RELOGIO_INICIAL + Math.round(this.passos * CUSTO_DO_PASSO_NS); }
 
   // ---------- pilha e endereços ----------
 
@@ -181,6 +193,8 @@ export class ProcessoCpp {
   sinal(nome: Sinal['nome'], end = 0, msg = ''): Sinal {
     const s = new Sinal(nome, end, msg);
     s.pilha = this.pilhaDoValgrind();
+    // o processo morre ali: nenhum destrutor roda no caminho de volta
+    this.morrendo = true;
     return s;
   }
 
@@ -224,7 +238,7 @@ export class ProcessoCpp {
     if (this.op.valgrind && !limite) this.bib.resumoDoValgrind();
     const pedacos = this.pedacos.map(p => ({ canal: p.canal, texto: dec.decode(new Uint8Array(p.bytes)) }));
     const juntar = (c: 'out' | 'err') => pedacos.filter(p => p.canal === c).map(p => p.texto).join('');
-    const res: ResultadoCpp = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite, blocosPedidos: this.mem.blocos.filter(b => !b.interno).length, tempoNs: this.passos * CUSTO_DO_PASSO_NS };
+    const res: ResultadoCpp = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite, blocosPedidos: this.mem.blocos.filter(b => !b.interno).length, tempoNs: Math.round(this.passos * CUSTO_DO_PASSO_NS) };
     if (sinal) {
       const num = { SIGSEGV: 11, SIGABRT: 6, SIGFPE: 8 }[sinal.nome];
       res.sinal = sinal.nome;
@@ -246,16 +260,42 @@ export class ProcessoCpp {
   }
 
   /** A exceção que ninguém pegou: o `std::terminate` escreve o tipo e o `what()`, e o processo aborta. */
+  /** Os tipos que cada `try` aberto agora sabe pegar; `null` é o `catch (...)`. */
+  tratadores: (TipoCpp | null)[][] = [];
+
+  /**
+   * A primeira fase da exceção, como no Itanium ABI que o g++ usa: antes de
+   * desfazer a pilha, procura quem pegue. Sem ninguém, o terminate roda ali
+   * mesmo, sem destrutor nenhum e com a pilha inteira para o Valgrind ler.
+   */
+  lancarOuTerminar(x: Lancada, quadros: string[] = []): never {
+    x.pilha = this.pilhaDoValgrind(quadros);
+    const pega = this.tratadores.some(h => h.some(tc => tc === null || casaCaptura(tc, x.tipo)));
+    if (!pega) throw this.terminar(x);
+    throw x;
+  }
+
   terminar(x: Lancada): Sinal {
-    this.descarregar();
+    this.morrendo = true;
+    this.bib.excecaoNoTerminate = x;
+    // o abort não esvazia o buffer da saída: num cano, o que estava nele se perde
     const t = tirarRef(x.tipo);
-    const nome = t.k === 'std' && t.nome === 'excecao' ? `std::${t.sub ?? 'exception'}` : t.k === 'std' && t.nome === 'string' ? 'std::__cxx11::basic_string<char>' : nomeDoTipo(t);
+    const nome = t.k === 'std' && t.nome === 'excecao' ? `std::${t.sub ?? 'exception'}` : t.k === 'std' && t.nome === 'string' ? 'std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >' : nomeDoTipo(t);
     let msg = `terminate called after throwing an instance of '${nome}'\n`;
     const v = x.valor.v;
     if (v && typeof v === 'object' && v.k === 'x') msg += `  what():  ${(v as Excecao).msg}\n`;
     this.escreverErroBytes([...paraBytesArr(msg)]);
+    // o handler do terminate pede o nome demangled ao __cxa_demangle, que aloca e devolve
+    const dem = this.mem.malloc(2 ** Math.ceil(Math.log2(nome.length + 1)), [], 'malloc', true);
+    const bd = this.mem.vivo(dem);
+    if (bd) this.mem.liberar(bd, []);
     const s = new Sinal('SIGABRT');
-    s.pilha = this.pilhaDoValgrind();
+    s.pilha = [
+      '__pthread_kill_implementation (pthread_kill.c:44)', '__pthread_kill_internal (pthread_kill.c:78)',
+      'pthread_kill@@GLIBC_2.34 (pthread_kill.c:89)', 'raise (raise.c:26)', 'abort (abort.c:79)',
+      `??? (in ${LIBSTDCXX})`, `??? (in ${LIBSTDCXX})`, `std::terminate() (in ${LIBSTDCXX})`, `__cxa_throw (in ${LIBSTDCXX})`,
+      ...(x.pilha.length ? x.pilha : this.pilhaDoValgrind()),
+    ];
     return s;
   }
 
@@ -317,8 +357,8 @@ export class ProcessoCpp {
       if (e instanceof Lancada) while (this.escopos.length > escoposAntes) this.sairEscopo();
       throw e;
     } finally {
-      this.pilha.pop();
-      this.sp = q.sp;
+      // morrendo, a pilha fica onde está: é dela que o Valgrind lê o que ainda é alcançável
+      if (!this.morrendo) { this.pilha.pop(); this.sp = q.sp; }
     }
   }
 
@@ -854,9 +894,12 @@ export class ProcessoCpp {
     const pilhaAntes = this.pilha.length;
     const escoposAntes = this.escopos.length;
     const tempsAntes = this.temps.length;
+    this.tratadores.push(s.capturas.map(c => c.todas ? null : (c.v as unknown as { tipoCatch?: TipoCpp } | undefined)?.tipoCatch ?? null));
+    const nivel = this.tratadores.length;
     try {
       return this.bloco(s.corpo.corpo);
     } catch (x) {
+      this.tratadores.length = nivel - 1;
       if (!(x instanceof Lancada)) throw x;
       while (this.escopos.length > escoposAntes) this.sairEscopo();
       this.temps.length = tempsAntes;
@@ -886,6 +929,8 @@ export class ProcessoCpp {
         }
       }
       throw x;
+    } finally {
+      if (this.tratadores.length >= nivel) this.tratadores.length = nivel - 1;
     }
   }
 
@@ -1293,8 +1338,10 @@ export class ProcessoCpp {
     if (e.n) {
       const n = this.valor(e.n as E) as number;
       const passo = tamanho(t);
-      const end = this.bib.alocar(Math.max(0, n) * passo + (t.k === 'classe' && !(t.def.info as ClasseInfo).dtorTrivial ? 8 : 0), 'new[]');
-      const base = t.k === 'classe' && !(t.def.info as ClasseInfo).dtorTrivial ? end + 8 : end;
+      // o contador de 8 bytes antes dos elementos existe quando há destrutor para chamar
+      const cookie = (t.k === 'classe' && !(t.def.info as ClasseInfo).dtorTrivial) || (t.k === 'std' && precisaDestruir(t));
+      const end = this.bib.alocar(Math.max(0, n) * passo + (cookie ? 8 : 0), 'new[]');
+      const base = cookie ? end + 8 : end;
       const arr: Cel[] = [];
       const bloco = this.mem.vivo(end)!;
       for (let i = 0; i < n; i++) {
@@ -1357,7 +1404,7 @@ export class ProcessoCpp {
     if (t.k === 'classe' || t.k === 'std') {
       if (this.ehTemp(src)) this.roubar(src, cel); else this.construirDe(cel, t, src, false);
     } else cel.v = src.v;
-    throw new Lancada(cel, t, bloco);
+    this.lancarOuTerminar(new Lancada(cel, t, bloco));
   }
 
   // ---------- teclado ----------
@@ -1451,7 +1498,8 @@ export function converterNumero(v: number | Val, de: TipoCpp, para: TipoCpp): Va
   if (u.k === 'float') return Math.fround(v);
   if (u.k === 'int') {
     if (!Number.isFinite(v)) return u.nome.includes('long') ? -9223372036854775808 : -2147483648;
-    const x = Math.trunc(v);
+    // 2^64 é como o npos (2^64 − 1) chega aqui, depois de arredondado: é o −1 de 64 bits
+    const x = v >= 2 ** 64 ? -1 : Math.trunc(v);
     switch (tamanho(u)) {
       case 1: return semSinal(u) ? x & 255 : ((x << 24) >> 24);
       case 2: return semSinal(u) ? x & 0xffff : ((x << 16) >> 16);

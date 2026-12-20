@@ -8542,6 +8542,86 @@ de um bloco devolvido que dá número sorteado — a glibc escreve nos primeiros
 dezesseis bytes um ponteiro embaralhado e uma chave, e o exemplo lê depois
 deles.
 
+**A CC-SI002 roda num simulador de C++, e o CI o confere contra o g++ 13.3 e
+o Valgrind 3.22.** É o caminho da CC-SI001, pela escolha do dono da
+plataforma, e reaproveita dela o pré-processador, a memória de bytes e o heap
+da glibc (`cMemoria.ts`): os blocos que o `new` pede são os mesmos pedaços, e
+o resumo do Valgrind sai da mesma conta. Em cima vem o que é do C++
+(`cppSintaxe.ts`, `cppTipos.ts`, `cppAnalisador.ts` com
+`cppAnalisadorExpr.ts` e `cppAnalisadorStd.ts`, `cppExecucao.ts`,
+`cppBiblioteca.ts`, juntados em `cppSimulado.ts`). O comando é
+`g++ -Wall -g`, e `cppSimulado.test.ts` roda cada caso de `casosDeCpp.ts` nos
+dois, no mesmo job `c` do `ci.yml`, com o mesmo `EXIGE_GCC` (fora do CI,
+`GCC_LOCAL`). Os casos se geram rodando os programas no g++ de verdade, por
+`gppDeVerdade.ts`, e não se escrevem à mão.
+
+**A biblioteca é a libstdc++ por fora: o que se mede é o heap.** O Valgrind
+de uma lição de C++ conta os bytes de cada `std::string`, de cada nó de
+`map` e de cada bloco de controle de `shared_ptr`, então o simulador pede o
+que ela pede. A string guarda até quinze letras dentro de si e, crescendo,
+dobra a capacidade; o vector cresce para o dobro, e a lista entre chaves pede
+o tamanho exato; o nó de `map` é 32 bytes mais o par, arredondado a oito; o
+`make_shared` põe a contagem junto do objeto (16 + T) e o `shared_ptr(new T)`
+a põe num bloco à parte de 24. A exceção mora num bloco de 128 + sizeof(T),
+e a mensagem de um `runtime_error` num texto com contagem de referências, de
+tamanho + 25. Tudo foi medido, e os casos cobram.
+
+**O bloco de 72 KiB só existe quando o programa liga a libstdc++.** O g++ do
+Ubuntu liga com `--as-needed`: o `#include <iostream>` sozinho já liga,
+porque inicia os fluxos padrão, mas `<vector>` incluído e não usado, o `pair`
+e os algoritmos, que moram todos no cabeçalho, não ligam nada. Contar pelo
+`#include` punha o bloco num programa que não o tem. `marcarBiblioteca` liga
+pelo uso: um tipo da biblioteca que apareça, um `new`, um `throw`.
+
+**Uma exceção que ninguém pega não desfaz a pilha.** É a primeira fase do
+Itanium ABI: antes de desfazer, o runtime procura quem pegue, e sem ninguém o
+`terminate` roda ali mesmo, no `throw`. Nenhum destrutor roda, o buffer da
+saída se perde no abort, e a pilha continua inteira para o Valgrind ler —
+por isso o vector de `main` aparece "still reachable", e não perdido. O
+objeto da exceção é "possibly lost", porque o runtime guarda um ponteiro
+para o meio dele, e a mensagem é achada "via heuristic: stdstring". O
+handler do terminate pede o nome demangled ao `__cxa_demangle`, que aloca a
+menor potência de dois que caiba no nome, e o resumo conta esse bloco. A
+mesma regra vale para toda queda: `morrendo` liga no sinal, e nenhum `finally`
+do executor roda destrutor depois disso.
+
+**A regra do aviso de variável sem uso é a do C++, e não a do C.** O `++` e o
+`+=` contam como uso, e só o `=` puro deixa a variável "set but not used";
+escrever por uma referência também conta. A referência sem uso avisa sempre;
+o objeto de classe com destrutor nunca. A struct sem destrutor depende de como
+começou: copiada de outro objeto é "set but not used", construída por um
+construtor do programa não ganha aviso, porque a chamada conta como uso. E o
+"set but not used" some da função que teve erro, enquanto o "unused" fica.
+`casosDeCpp.ts` tem um caso para cada forma.
+
+**O g++ dá nome de biblioteca ao elemento, e a dedução tira o nome.** `v[0] +
+1` num vector de struct diz ‘__gnu_cxx::__alloc_traits<std::allocator<P>,
+P>::value_type’ {aka ‘P’}, e o `m["a"]` diz o `mapped_type` do map
+(`elementoDe`). O `auto` e o modelo deduzem o tipo de verdade, sem o apelido
+(`semApelido`): `auto e = v[0]` é ‘P’, e o `[with T = P]`. Com `v[0]` de um
+lado da conta, o g++ mostra a linha e não sabe onde pôr o acento — e o
+simulador também não põe (`semMarca`). Dentro de um modelo, ele sublinha a
+expressão inteira, sem rótulo.
+
+**Duas conversões do programa não se encadeiam.** `U a("A")` com
+`U(std::string)` é uma conversão da biblioteca dentro de um construtor
+escolhido diretamente; como argumento de `U(const U&)` seriam duas, e o C++
+proíbe. Sem essa regra o simulador acusava ambiguidade entre os dois
+construtores num programa que o g++ compila calado.
+
+**O relógio é de mentira e mede passos.** O `chrono::steady_clock::now()` lê
+os passos do programa vezes `CUSTO_DO_PASSO_NS`, medido contra o g++ -O0 para
+o número sair da mesma ordem de grandeza. O absoluto é da máquina; o que os
+requisitos 5 e 6 pedem é a razão entre duas soluções, e o relógio guarda essa
+razão sem depender de quem está rodando o navegador ao lado.
+
+O que o simulador não faz, e diz: herança e função virtual (a vereda trabalha
+com classes que não herdam), as funções de entrada e saída do C (escreve-se
+pelos fluxos), o `-Wuninitialized` (cuja posição sai da otimização, e cujo
+valor lido é lixo que muda de execução para execução), e o inteiro de 64 bits
+sem sinal perto de 2^64, onde o número do JavaScript colapsa os valores no
+`npos`.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9235,6 +9315,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/referenciasDaCcSi001.test.ts` | modelo ou referência da CC-SI001 que o gcc e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeC.test.tsx` | lição da CC-SI001 impossível de vencer pelos botões, executável que não aparece na pasta, ou ./clube rodando o código do editor em vez do compilado |
 | `src/curriculum/exemplosDeC.test.ts` | exemplo de C da teoria cujo terminal não é o que a lição mostra, ou que o gcc e o Valgrind de verdade escrevem diferente |
+| `src/labs/cppSimulado.test.ts` | simulador de C++ escrevendo outra mensagem do g++ 13.3, outra saída, outro código de saída ou outro relatório do Valgrind 3.22 que os de verdade, ou um dos dois de verdade deixando de escrever o que o caso diz |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

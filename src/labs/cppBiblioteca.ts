@@ -8,7 +8,7 @@ import {
   NULO, ehPtr, ehObj, ehStr, ehVec, ehArv,
 } from './cppValores';
 import type { ProcessoCpp } from './cppExecucao';
-import { converterNumero, precisaDestruir, valorVazio, Lancada } from './cppExecucao';
+import { converterNumero, precisaDestruir, valorVazio, Lancada, tipoDemangled } from './cppExecucao';
 
 /**
  * A biblioteca padrão do lado do executor, com as contas de memória da
@@ -35,6 +35,7 @@ interface Man { k: 'man'; nome: string; n?: number }
 type BlocoCpp = Bloco & { conteudo?: Cel[]; str?: Str; tipoDoBloco?: string };
 
 const VG = '(in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)';
+const LIBSTDCXX = '/usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33';
 const SSO = 15;
 
 export class Biblioteca {
@@ -176,6 +177,8 @@ export class Biblioteca {
         cel.v = { k: 'par', a, b };
         return;
       }
+      // `std::exception()` não guarda texto: o what() dele é o nome do tipo
+      case 'excecao': cel.v = { k: 'x', tipo: t.sub ?? 'exception', msg: 'std::exception' } as unknown as Val; return;
       case 'duration': cel.v = { k: 't', ns: 0, duracao: true }; return;
       case 'time_point': cel.v = { k: 't', ns: 0, duracao: false }; return;
       default: cel.v = undefined;
@@ -188,6 +191,7 @@ export class Biblioteca {
       const a = args[0];
       const ta = tirarRef(a.tipo!);
       if (ta.k === 'std' && ta.nome === t.nome) { this.p.inicializarDe(cel, t, a); return; }
+      if (t.nome === 'excecao') { this.excecaoDoPrograma(cel, t.sub ?? 'exception', this.textoDeValor(this.p.valor(a), ta)); return; }
       if (t.nome === 'vector') {
         const n = this.p.valor(a) as number;
         this.vetorCom(cel, t, n, null);
@@ -212,14 +216,19 @@ export class Biblioteca {
       if (t.nome === 'vector') {
         const ta = tirarRef(args[0].tipo!);
         if (ta.k === 'std' && ta.nome === 'iterador') {
-          const i0 = this.p.valor(args[0]) as Iter, i1 = this.p.valor(args[1]) as Iter;
-          const src = (i0.cont as Vec).elems.slice(i0.idx, i1.idx);
-          this.vetorDeCels(cel, t, src, false);
+          this.vetorDeCels(cel, t, this.celsEntre(args[0], args[1]), false);
           return;
         }
         const n = this.p.valor(args[0]) as number;
         const modelo = this.p.lugar(args[1]);
         this.vetorCom(cel, t, n, modelo);
+        return;
+      }
+      if (t.nome === 'set') {
+        // `std::set<int> s(v.begin(), v.end())`: um nó por valor novo, na ordem do intervalo
+        const src = this.celsEntre(args[0], args[1]);
+        this.padrao(cel, t);
+        for (const c of src) this.inserirNo(cel.v as Arv, c, null, false);
         return;
       }
       if (t.nome === 'pair') {
@@ -489,8 +498,23 @@ export class Biblioteca {
       throw this.p.sinal('SIGABRT');
     }
     const tipoDoBloco = (viva as BlocoCpp).tipoDoBloco;
+    const linhaDoDelete = arr ? `operator delete[](void*) ${VG}` : `operator delete(void*, unsigned long) ${VG}`;
+    const conteudo0 = (viva as BlocoCpp).conteudo ?? (p.cel ? [p.cel] : []);
+    if (tipoDoBloco === 'new[]' && !arr && t.k === 'classe' && !(t.def.info as ClasseInfo).dtorTrivial || tipoDoBloco === 'new[]' && !arr && t.k === 'std' && precisaDestruir(t)) {
+      // `delete` num arranjo de objetos com destrutor: o ponteiro está depois
+      // do contador de 8 bytes que o `new[]` guardou, e o free recebe o meio do bloco
+      if (conteudo0[0]) this.p.destruir(conteudo0[0], t);
+      // o Valgrind conta a chamada entre as liberações, mesmo sem liberar nada
+      if (this.p.op.valgrind) { this.erroVg('Invalid free() / delete / delete[] / realloc()', viva.endereco + 8, linhaDoDelete); this.mem.frees++; return; }
+      this.p.descarregar();
+      // o contador cai onde a glibc procura o tamanho do pedaço; com o bit 2 ligado, ela acha que foi mmap
+      this.p.escreverErro(conteudo0.length & 2 ? 'munmap_chunk(): invalid pointer\n' : 'free(): invalid pointer\n');
+      throw this.p.sinal('SIGABRT');
+    }
     if (this.p.op.valgrind && tipoDoBloco && tipoDoBloco !== (arr ? 'new[]' : 'new')) {
-      this.erroVg('Mismatched free() / delete / delete []', viva.endereco, arr ? `operator delete[](void*) ${VG}` : `operator delete(void*, unsigned long) ${VG}`);
+      // o `delete` de um objeto só passa o tamanho dele, e o Valgrind confere com o do bloco
+      if (!arr && tamanho(t) !== viva.tamanho) this.erroVg(`Mismatched new/delete size value: ${tamanho(t)}`, viva.endereco, linhaDoDelete);
+      this.erroVg('Mismatched free() / delete / delete []', viva.endereco, linhaDoDelete);
     }
     const conteudo = (viva as BlocoCpp).conteudo ?? (p.cel ? [p.cel] : []);
     if (arr) for (let i = conteudo.length - 1; i >= 0; i--) this.p.destruir(conteudo[i], t);
@@ -676,7 +700,7 @@ export class Biblioteca {
     return c;
   }
 
-  manipulador(nome: string): Val { return { k: 'man', nome } as unknown as Val; }
+  manipulador(nome: string): Val { return nome === 'npos' ? NPOS : { k: 'man', nome } as unknown as Val; }
 
   // ---------- operadores ----------
 
@@ -698,6 +722,14 @@ export class Biblioteca {
     const antes: Iter = { ...it };
     it.idx += op === '++' ? 1 : -1;
     return { v: antes, end: 0 };
+  }
+
+  /** As células de um intervalo de iteradores, de onde se copia ao construir outro contêiner. */
+  celsEntre(a: E, b: E): Cel[] {
+    const i0 = this.p.valor(a) as Iter, i1 = this.p.valor(b) as Iter;
+    const r: Cel[] = [];
+    for (let k = i0.idx; k < i1.idx; k++) r.push(this.alvoDoIterador({ ...i0, idx: k }));
+    return r;
   }
 
   alvoDoIterador(it: Iter): Cel {
@@ -905,7 +937,7 @@ export class Biblioteca {
     if (t.k === 'std' && t.nome === 'string') texto = (v as Str).s;
     else if (t.k === 'int' && (t.nome === 'char' || t.nome === 'signed char' || t.nome === 'unsigned char')) texto = String.fromCharCode((v as number) & 255);
     else if (t.k === 'bool') texto = p.fmt.boolalpha ? (v ? 'true' : 'false') : (v ? '1' : '0');
-    else if (ehInteiro(t)) texto = String(v);
+    else if (ehInteiro(t)) texto = textoDoInteiro(v as number, t);
     else if (ehReal(t)) texto = p.textoDoReal(v as number, t);
     else if ((t.k === 'ptr' || t.k === 'array') && ehTextoDeChar(t)) {
       const ptr = Array.isArray(v) ? { k: 'p', arr: v as Cel[], cel: (v as Cel[])[0], idx: 0, end: c.end } as Ptr : v as Ptr;
@@ -1281,7 +1313,7 @@ export class Biblioteca {
             const desde = args[1] ? val(1) as number : nome === 'find' ? 0 : Infinity;
             const i = nome === 'find' ? s.s.indexOf(alvo, desde) : s.s.lastIndexOf(alvo, desde);
             p.passo(Math.ceil(s.s.length / 8));
-            return { v: i < 0 ? 18446744073709551615 : i, end: 0 };
+            return { v: i < 0 ? NPOS : i, end: 0 };
           }
           case 'append': this.acrescentar(s, this.textoDeValor(val(0), tirarRef(args[0].conv ?? args[0].tipo!))); return obj;
           case 'push_back': this.acrescentar(s, String.fromCharCode((val(0) as number) & 255)); return { v: undefined, end: 0 };
@@ -1336,7 +1368,14 @@ export class Biblioteca {
           case 'empty': return { v: vec.elems.length ? 0 : 1, end: 0 };
           case 'at': {
             const i = val(0) as number;
-            if (i >= vec.elems.length || i < 0) this.lancarStd('out_of_range', `vector::_M_range_check: __n (which is ${i < 0 ? BigInt.asUintN(64, BigInt(i)).toString() : i}) >= this->size() (which is ${vec.elems.length})`);
+            if (i >= vec.elems.length || i < 0) {
+              const nv = `std::vector<${tipoDemangled(vec.tElem)}, std::allocator<${tipoDemangled(vec.tElem)}> >`;
+              this.lancarStd('out_of_range', `vector::_M_range_check: __n (which is ${i < 0 ? BigInt.asUintN(64, BigInt(i)).toString() : i}) >= this->size() (which is ${vec.elems.length})`, [
+                `std::__throw_out_of_range_fmt(char const*, ...) (in ${LIBSTDCXX})`,
+                `${nv}::_M_range_check(unsigned long) const (stl_vector.h:1158)`,
+                `${nv}::at(unsigned long) (stl_vector.h:1180)`,
+              ]);
+            }
             return vec.elems[i];
           }
           case 'back': return vec.elems[vec.elems.length - 1] ?? { v: 0, end: 0 };
@@ -1483,17 +1522,20 @@ export class Biblioteca {
   // ---------- exceções ----------
 
   /** A exceção da biblioteca: o objeto no heap das exceções e a mensagem num texto com contagem de referências. */
-  lancarStd(tipo: string, msg: string): never {
+  lancarStd(tipo: string, msg: string, quadros: string[] = []): never {
     const t: TipoCpp = { k: 'std', nome: 'excecao', args: [], sub: tipo };
-    const bloco = this.blocoDaExcecao(t);
+    const bloco = this.blocoDaExcecao(t, quadros);
     const cow = this.mem.vivo(this.alocar(msg.length + 25))!;
     const cel: Cel = { v: { k: 'x', tipo, msg, cow: { bloco: cow, refs: 0 } } as unknown as Val, end: 0 };
-    throw new Lancada(cel, t, bloco);
+    return this.p.lancarOuTerminar(new Lancada(cel, t, bloco), quadros);
   }
 
-  blocoDaExcecao(t: TipoCpp): Bloco {
+  /** A exceção que chegou ao terminate: o objeto dela é "possibly lost", e a mensagem, alcançável. */
+  excecaoNoTerminate?: Lancada;
+
+  blocoDaExcecao(t: TipoCpp, quadros: string[] = []): Bloco {
     const tam = 128 + Math.max(tamanho(t), 1);
-    const end = this.mem.malloc(tam, this.p.pilhaDoValgrind(['__cxa_allocate_exception (in /usr/lib/x86_64-linux-gnu/libstdc++.so.6.0.33)']), 'malloc');
+    const end = this.mem.malloc(tam, this.p.pilhaDoValgrind([`__cxa_allocate_exception (in ${LIBSTDCXX})`, ...quadros]), 'malloc');
     return this.mem.vivo(end)!;
   }
 
@@ -1630,7 +1672,10 @@ export class Biblioteca {
         });
       }
       const soma = (k: string) => { const bs = vivos.filter(b => cls.get(b) === k); return `${milhar(bs.reduce((s, b) => s + b.tamanho, 0))} bytes in ${milhar(bs.length)} blocks`; };
-      t += `${P} LEAK SUMMARY:\n${P}    definitely lost: ${soma('definitely')}\n${P}    indirectly lost: ${soma('indirectly')}\n${P}      possibly lost: ${soma('possibly')}\n${P}    still reachable: ${soma('still')}\n${P}         suppressed: 0 bytes in 0 blocks\n`;
+      t += `${P} LEAK SUMMARY:\n${P}    definitely lost: ${soma('definitely')}\n${P}    indirectly lost: ${soma('indirectly')}\n${P}      possibly lost: ${soma('possibly')}\n${P}    still reachable: ${soma('still')}\n`;
+      const heur = vivos.filter(b => this.heuristica.has(b));
+      if (heur.length) t += `${P}                       of which reachable via heuristic:\n${P}                         stdstring          : ${milhar(heur.reduce((s, b) => s + b.tamanho, 0))} bytes in ${milhar(heur.length)} blocks\n`;
+      t += `${P}         suppressed: 0 bytes in 0 blocks\n`;
       if (vivos.some(b => cls.get(b) === 'still')) t += `${P} Reachable blocks (those to which a pointer was found) are not shown.\n${P} To see them, rerun with: --leak-check=full --show-leak-kinds=all\n`;
       if (!this.p.op.leakCheckFull) t += `${P} Rerun with --leak-check=full to see details of leaked memory\n`;
       t += `${P} \n`;
@@ -1664,6 +1709,9 @@ export class Biblioteca {
     return c ? c.map(x => x.v) : [];
   }
 
+  /** Os blocos achados só pela heurística de std::string, que o resumo conta à parte. */
+  heuristica = new Set<Bloco>();
+
   classificar(vivos: Bloco[]): Map<Bloco, string> {
     const r = new Map<Bloco, string>();
     const alcancados = new Set<Bloco>();
@@ -1680,7 +1728,18 @@ export class Biblioteca {
       for (const v of this.conteudoDe(b)) this.apontados(v, out);
       marcar(out);
     }
+    // a exceção que chegou ao terminate: o ponteiro que o runtime guarda
+    // aponta para o meio do bloco (depois do cabeçalho de 128 bytes), e o
+    // Valgrind chama isso de "possibly"; a mensagem dentro dela é achada pela
+    // heurística de std::string
+    const x = this.excecaoNoTerminate;
+    if (x?.bloco && !x.bloco.livre) {
+      r.set(x.bloco, 'possibly');
+      const cow = (x.valor.v as Excecao | undefined)?.cow?.bloco;
+      if (cow && !cow.livre && !alcancados.has(cow)) { r.set(cow, 'still'); this.heuristica.add(cow); }
+    }
     for (const b of vivos) {
+      if (r.has(b)) continue;
       if (b.interno || alcancados.has(b)) { r.set(b, 'still'); continue; }
     }
     const perdidos = vivos.filter(b => !r.has(b));
@@ -1709,6 +1768,19 @@ export class Biblioteca {
 }
 
 // ---------- utilidades ----------
+
+/**
+ * O `std::string::npos`, o maior size_t. O inteiro de 64 bits sem sinal mora
+ * num número do JavaScript, que guarda 53 bits: perto de 2^64 os valores
+ * colapsam no mesmo, e é como -1 que ele aparece na prática (o `find` que não
+ * acha, o `size() - 1` de um vector vazio). Escrito, sai como o g++ escreve.
+ */
+const NPOS = 2 ** 64;
+
+function textoDoInteiro(v: number, t: TipoCpp): string {
+  if (v >= NPOS && t.k === 'int' && /unsigned long/.test(t.nome)) return '18446744073709551615';
+  return String(v);
+}
 
 function desloc2(t: Std): number {
   const [a, b] = t.args;

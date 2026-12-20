@@ -106,6 +106,8 @@ export function tamanho(t: TipoCpp): number {
         return Math.ceil((iniB + tamanho(b)) / al) * al;
       }
       if (t.nome === 'unique_ptr' && t.args[0]?.k === 'array') return 8;
+      // o std::exception é só o ponteiro da tabela virtual; os outros guardam também o texto
+      if (t.nome === 'excecao' && (t.sub ?? 'exception') === 'exception') return 8;
       return TAM_STD[t.nome];
     }
     case 'func': return 1;

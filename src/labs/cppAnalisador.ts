@@ -102,6 +102,8 @@ export interface Local {
    * construtor do programa não ganha aviso nenhum, porque a chamada conta como uso.
    */
   inicio?: 'set' | 'nenhum';
+  /** O `new` de onde veio o valor de agora, que o g++ compara com o `delete` (-Wmismatched-new-delete). */
+  alocadoCom?: { arr: boolean; p: Pedaco };
 }
 
 interface Escopo { vars: Map<string, Local>; pai: Escopo | null; ordem: Local[] }
@@ -138,6 +140,7 @@ export abstract class AnalisadorBase {
   usaStd = false;
   usados = new Set<string>();
   usaLibstdcxx = false;
+  temNew = false;
   /** As funções referenciadas e não definidas aqui: o ligador procura em outra unidade. */
   externos: { f: FuncInfo; p: Pedaco; funcao: FuncInfo | null }[] = [];
   /** A pilha de análise: a função de agora, o escopo de agora e a substituição de modelo. */
@@ -149,6 +152,8 @@ export abstract class AnalisadorBase {
   pendentes: Diagnostico[] = [];
 
   constructor(public arq: string, public bibliotecas: Set<string>, public pasta: Record<string, string>) {
+    // todo cabeçalho do C++ acaba trazendo o <new>, que redeclara o `operator new` com `std::size_t`
+    this.temNew = [...bibliotecas].some(b => !b.endsWith('.h') && !/^c(stdio|stdlib|math|string|limits|stddef|stdint|ctype|time|assert)$/.test(b));
     // o `#include <iostream>` sozinho já liga: ele inicia os fluxos padrão
     this.usaLibstdcxx = [...bibliotecas].some(b => b === 'iostream' || b === 'fstream' || b === 'sstream');
   }
@@ -277,6 +282,8 @@ export abstract class AnalisadorBase {
         return { k: 'classe', def: this.instanciarClasse(nomes[0], args.map(a => this.argDeTipo(a, p)), p).def };
       }
     }
+    // o `size_t` também mora fora do std: os cabeçalhos do C o declaram no nível de fora
+    if (!doStd && caminho === 'size_t') return SIZE_T;
     if (doStd || this.usaStd) {
       const t = this.tipoStd(caminho, partes.slice(doStd ? 1 : 0), p);
       if (t) return t;

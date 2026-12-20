@@ -57,6 +57,17 @@ export function elementoDe(t: Extract<TipoCpp, { k: 'std' }>): TipoCpp {
   return t.constante && t.nome !== 'map' ? { ...r, constante: true } : r;
 }
 
+/**
+ * O tipo como foi escrito num `new` ou numa construção. O campo `tipo` do nó
+ * é sobrescrito pelo tipo resolvido depois da primeira análise — e um modelo
+ * é analisado de novo a cada instância —, então o escrito fica guardado à parte.
+ */
+function tipoEscrito(e: Extract<Expr, { k: 'new' | 'construir' }>): TipoSint {
+  const n = e as typeof e & { tipoSint?: TipoSint };
+  if (!n.tipoSint) n.tipoSint = e.tipo;
+  return n.tipoSint;
+}
+
 /** O tipo no rótulo pendurado embaixo do código: sem aspas, e com o {aka} quando há apelido. */
 export function rotuloDoTipo(t: TipoCpp): string {
   const a = nomeDoTipo(t), b = nomeSemApelido(t);
@@ -72,6 +83,7 @@ export type Plano =
   | { k: 'std'; args: Expr[]; forma: 'parenteses' | 'chaves' | 'nada' };
 
 const ARIT = new Set(['+', '-', '*', '/', '%']);
+const FUNCOES_DO_C = new Set(['printf', 'puts', 'putchar', 'scanf', 'getchar', 'fgets', 'fprintf', 'sprintf', 'snprintf', 'fopen', 'fclose', 'malloc', 'calloc', 'realloc', 'free']);
 const COMP = new Set(['<', '>', '<=', '>=', '==', '!=']);
 
 export class Analisador extends AnalisadorBase {
@@ -368,7 +380,17 @@ export class Analisador extends AnalisadorBase {
       if (final.k !== 'ref' && !trivDtor(final)) local.trivial = false;
     }
     if (local && final.k === 'classe') local.inicio = this.inicioDaClasse(v, final);
+    const plano = (v as unknown as { plano?: Plano }).plano;
+    if (local && plano?.k === 'expr') local.alocadoCom = this.ondeFoiAlocado(plano.e);
     (v as unknown as { tipoFinal: TipoCpp }).tipoFinal = final;
+  }
+
+  /** O `new` de onde um valor vem: o `]` do arranjo, ou o tipo do objeto, que é onde o g++ aponta a nota. */
+  ondeFoiAlocado(e: Expr): { arr: boolean; p: Pedaco } | undefined {
+    if (e.k !== 'new') return undefined;
+    if (e.n) return { arr: true, p: e.fim };
+    const t = tipoEscrito(e as Extract<Expr, { k: 'new' }>);
+    return { arr: false, p: { ...t.p, larg: t.fim.col + t.fim.larg - t.p.col } };
   }
 
   /** Como o g++ conta o começo de uma variável de classe para o aviso de sem uso. */
@@ -634,12 +656,15 @@ export class Analisador extends AnalisadorBase {
       if (t.nome === 'vector' && ehInteiro(i.tipo)) { this.converterPara(args[0], i, SIZE_T, 'init'); return; }
       if ((t.nome === 'unique_ptr' || t.nome === 'shared_ptr') && (i.tipo.k === 'ptr' || i.tipo.k === 'nullptr')) return;
       if (t.nome === 'string') { this.converterPara(args[0], i, STRING, 'init'); return; }
+      // `std::runtime_error("mensagem")`: a mensagem é uma string
+      // e o texto entre aspas vai pelo construtor de `const char*`, sem string temporária
+      if (t.nome === 'excecao' && t.sub !== 'exception') { if (!ehTextoC(i.tipo)) this.converterPara(args[0], i, STRING, 'init'); return; }
     }
     if (n === 2) {
       if (t.nome === 'string' && ehInteiro(is[0].tipo)) { this.converterPara(args[0], is[0], SIZE_T, 'init'); this.converterPara(args[1], is[1], CHAR, 'init'); return; }
       if (t.nome === 'vector' && ehInteiro(is[0].tipo)) { this.converterPara(args[0], is[0], SIZE_T, 'init'); this.converterPara(args[1], is[1], t.args[0], 'init'); return; }
       if (t.nome === 'pair') { this.converterPara(args[0], is[0], t.args[0], 'init'); this.converterPara(args[1], is[1], t.args[1], 'init'); return; }
-      if (t.nome === 'vector' && is[0].tipo.k === 'std' && is[0].tipo.nome === 'iterador') return;
+      if ((t.nome === 'vector' || t.nome === 'set') && is[0].tipo.k === 'std' && is[0].tipo.nome === 'iterador') return;
     }
     if (n === 0) return;
     throw new ForaDoSimulador(`O simulador não conhece essa forma de construir ${nomeDoTipo(t)} (perto da linha ${p.lin}).`);
@@ -1032,6 +1057,8 @@ export class Analisador extends AnalisadorBase {
       }
       return this.naoDeclarado(e, n);
     }
+    // `std::string::npos` e, com `using namespace std`, `string::npos`
+    if (nomes.join('::') === 'std::string::npos' || (this.usaStd && nomes.join('::') === 'string::npos')) return this.nomeStd('npos', e)!;
     if (nomes[0] === 'std') {
       const resto = nomes.slice(1).join('::');
       const r = this.nomeStd(resto, e);
@@ -1095,6 +1122,8 @@ export class Analisador extends AnalisadorBase {
 
   naoDeclarado(e: Extract<Expr, { k: 'nome' }> & E, n: string): never {
     const p = e.ini;
+    // o g++ aceita as funções do C, mas o simulador de C++ escreve só pelos fluxos
+    if (FUNCOES_DO_C.has(n)) throw new ForaDoSimulador(`As funções de entrada e saída do C (como ${n}) não fazem parte do simulador de C++: escreva com std::cout e leia com std::cin (linha ${p.lin}).`);
     const doStd = OBJETOS_STD.has(n) || FUNCOES_STD.has(n) || n === 'string' || n === 'vector';
     if (doStd && !this.usaStd) {
       const nota = NOTAS_STD[n];
@@ -1435,6 +1464,7 @@ export class Analisador extends AnalisadorBase {
     const usadoAntes = alvoLocal?.usado;
     const a = this.expr(e.a as E);
     if (alvoLocal && usadoAntes !== undefined && alvoLocal.tipo.k !== 'ref' && !alvoLocal.tipo.constante) alvoLocal.usado = usadoAntes;
+    if (alvoLocal) alvoLocal.alocadoCom = this.ondeFoiAlocado(e.b);
     const ta = a.tipo;
     if (e.b.k === 'lista') {
       this.listaPara(e.b as E, ta, e.b.ini);
@@ -1775,7 +1805,7 @@ export class Analisador extends AnalisadorBase {
   // ---------- construção, new e delete ----------
 
   construir(e: Extract<Expr, { k: 'construir' }> & E): Info {
-    const t = this.resolverTipo(e.tipo);
+    const t = this.resolverTipo(tipoEscrito(e));
     if (t.k === 'classe') {
       const c = t.def.info as ClasseInfo;
       if (e.chaves && this.ehAgregado(c)) {
@@ -1811,7 +1841,7 @@ export class Analisador extends AnalisadorBase {
 
   novo(e: Extract<Expr, { k: 'new' }> & E): Info {
     this.usaLibstdcxx = true;
-    const t = this.resolverTipo(e.tipo);
+    const t = this.resolverTipo(tipoEscrito(e));
     if (e.n) {
       const n = this.expr(e.n as E);
       this.converterPara(e.n as E, n, SIZE_T, 'arg');
@@ -1856,6 +1886,17 @@ export class Analisador extends AnalisadorBase {
     if (alvo.k === 'classe') {
       const c = alvo.def.info as ClasseInfo;
       if (c.dtor) this.usar(c.dtor, e.ini);
+    }
+    // o g++ segue o valor até o `new` de onde ele veio, e avisa do par trocado
+    // numa passada mais tarde, depois de todas as funções
+    const l = e.a.k === 'nome' && e.a.partes.length === 1 ? this.acharLocal(e.a.partes[0].nome) : undefined;
+    if (l?.alocadoCom && l.alocadoCom.arr !== e.arr) {
+      const p = e.a.ini, n = l.alocadoCom;
+      // sem cabeçalho nenhum do C++, o `operator new` é o declarado pelo próprio compilador, com o tipo sem apelido
+      const sz = this.temNew ? 'std::size_t' : 'long unsigned int';
+      const quem = e.arr ? '‘void operator delete [](void*)’' : `‘void operator delete(void*, ${sz})’`;
+      this.tardios.push({ arq: p.arq, lin: p.lin, col: p.col, larg: 1, tipo: 'warning', msg: `${quem} called on pointer returned from a mismatched allocation function [-Wmismatched-new-delete]`, contexto: this.contexto(), ...this.requerida() });
+      this.tardios.push({ arq: n.p.arq, lin: n.p.lin, col: n.p.col, larg: Math.max(1, n.p.larg), tipo: 'note', msg: `returned from ${n.arr ? `‘void* operator new [](${sz})’` : `‘void* operator new(${sz})’`}`, contexto: this.contexto(), ...this.requerida() });
     }
     return { tipo: VOID, cat: 'pr' };
   }
