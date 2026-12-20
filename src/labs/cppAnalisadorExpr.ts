@@ -1,11 +1,11 @@
 import { ForaDoSimulador, type Diagnostico, type Pedaco } from './cLexico';
 import {
   type TipoCpp, type DefClasse, VOID, BOOL, INT, LONG, ULONG, CHAR, DOUBLE, FLOAT, NULLPTR, SIZE_T, STRING, AUTO,
-  ptr, ref, tamanho, ehInteiro, ehReal, ehAritmetico, ehPonteiro, semSinal, tirarRef, promover, comum, mesmoTipo, nomeDoTipo, nomeComAka,
+  ptr, ref, tamanho, ehInteiro, ehReal, ehAritmetico, ehPonteiro, semSinal, tirarRef, promover, comum, mesmoTipo, nomeDoTipo, nomeComAka, nomeSemApelido, semApelido,
 } from './cppTipos';
 import type { Expr, Stmt, VarDecl, TipoSint, ParteDoNome, ArgDoModelo, Captura } from './cppSintaxe';
 import {
-  AnalisadorBase, ErroSemantico, triv, FUNCOES_STD, OBJETOS_STD, clonar,
+  AnalisadorBase, ErroSemantico, trivDtor, FUNCOES_STD, OBJETOS_STD, clonar,
   type FuncInfo, type ClasseInfo, type Cat, type Local, type CampoInfo,
 } from './cppAnalisador';
 
@@ -44,6 +44,25 @@ export type Resolucao =
   | { k: 'lambda'; f: FuncInfo; capturas: { nome: string; ref: boolean; de: Resolucao; tipo: TipoCpp }[] };
 
 /** Como a variável começa a existir: o executor lê isto, e não a sintaxe. */
+/**
+ * O tipo do elemento como o g++ o escreve nas mensagens: o apelido que a
+ * biblioteca declara, com o tipo de verdade no {aka}.
+ */
+export function elementoDe(t: Extract<TipoCpp, { k: 'std' }>): TipoCpp {
+  const el = t.nome === 'string' ? CHAR : t.nome === 'map' ? t.args[1] : t.args[0];
+  const ap = t.nome === 'map'
+    ? `${nomeSemApelido(semConstTopo(t))}::mapped_type`
+    : `__gnu_cxx::__alloc_traits<std::allocator<${nomeSemApelido(el)}>, ${nomeSemApelido(el)}>::value_type`;
+  const r = { ...semApelido(el), apelido: ap } as TipoCpp;
+  return t.constante && t.nome !== 'map' ? { ...r, constante: true } : r;
+}
+
+/** O tipo no rótulo pendurado embaixo do código: sem aspas, e com o {aka} quando há apelido. */
+export function rotuloDoTipo(t: TipoCpp): string {
+  const a = nomeDoTipo(t), b = nomeSemApelido(t);
+  return a === b ? a : `${a} {aka ${b}}`;
+}
+
 export type Plano =
   | { k: 'nada' }
   | { k: 'expr'; e: Expr }
@@ -281,7 +300,7 @@ export class Analisador extends AnalisadorBase {
         }
         (decl as unknown as { tipoFinal: TipoCpp }).tipoFinal = t;
         const l = this.declararLocal(decl.nome, t, decl.p, decl);
-        if (!triv(tirarRef(t))) l.trivial = false;
+        if (t.k !== 'ref' && !trivDtor(t)) l.trivial = false;
         if (t.k !== 'ref') this.checarCopia(elem, t, decl.p);
       }
       this.subcomando(s.corpo);
@@ -341,15 +360,26 @@ export class Analisador extends AnalisadorBase {
     let local: Local | null = null;
     if (!deduz) {
       local = this.declararLocal(v.nome, tipo, v.p, v);
-      if (!triv(tirarRef(tipo))) local.trivial = false;
+      if (tipo.k !== 'ref' && !trivDtor(tipo)) local.trivial = false;
     }
     const final = this.planejarInicio(v, tipo, v.p);
     if (!local) {
       local = this.declararLocal(v.nome, final, v.p, v);
-      if (!triv(tirarRef(final))) local.trivial = false;
+      if (final.k !== 'ref' && !trivDtor(final)) local.trivial = false;
     }
-    if (v.forma !== 'nada' && local) local.setado = true;
+    if (local && final.k === 'classe') local.inicio = this.inicioDaClasse(v, final);
     (v as unknown as { tipoFinal: TipoCpp }).tipoFinal = final;
+  }
+
+  /** Como o g++ conta o começo de uma variável de classe para o aviso de sem uso. */
+  inicioDaClasse(v: VarDecl, t: Extract<TipoCpp, { k: 'classe' }>): 'set' | 'nenhum' | undefined {
+    const plano = (v as unknown as { plano?: Plano }).plano;
+    const c = t.def.info as ClasseInfo;
+    if (v.forma === 'nada') return c.ctores.some(f => !f.implicita) ? 'nenhum' : undefined;
+    if (v.forma === 'parenteses') return 'nenhum';
+    if (!plano || plano.k === 'agregado' || plano.k === 'lista' || plano.k === 'nada') return undefined;
+    if (plano.k === 'ctor') return plano.f.implicita ? 'set' : (v.forma === 'igual' ? 'set' : 'nenhum');
+    return 'set';
   }
 
   comDimensoes(t: TipoCpp, v: VarDecl): TipoCpp {
@@ -387,10 +417,11 @@ export class Analisador extends AnalisadorBase {
       let t: TipoCpp;
       if (tipo.k === 'ref') {
         const constante = !!tipo.alvo.constante;
-        t = ref(constante ? { ...i.tipo, constante: true } : i.tipo, !!tipo.rv);
+        const sem = semApelido(i.tipo);
+        t = ref(constante ? { ...sem, constante: true } : sem, !!tipo.rv);
         if (!tipo.rv && i.cat !== 'l' && !constante) this.erro(init.ini, `cannot bind non-const lvalue reference of type ‘${nomeDoTipo(t)}’ to an rvalue of type ‘${nomeDoTipo(i.tipo)}’`);
       } else {
-        t = decair(semConstTopo(i.tipo));
+        t = decair(semConstTopo(semApelido(i.tipo)));
         if (tipo.constante) t = { ...t, constante: true };
         if (i.tipo.k === 'array' && i.tipo.elem.k === 'int' && i.tipo.elem.nome === 'char') t = ptr({ ...CHAR, constante: true });
       }
@@ -477,6 +508,17 @@ export class Analisador extends AnalisadorBase {
     const args = v.forma === 'nada' ? [] : v.forma === 'igual' ? (v.init as Extract<Expr, { k: 'lista' }>).itens : v.args!;
     const chaves = v.forma === 'chaves' || (v.forma === 'igual' && v.init?.k === 'lista');
     if (chaves && this.ehAgregado(c)) {
+      // `Ponto c{s}` com `s` da mesma classe é cópia, e não agregado de um campo
+      if (args.length === 1 && args[0].k !== 'lista') {
+        const i = this.expr(args[0] as E);
+        if (i.tipo.k === 'classe' && i.tipo.def === def) {
+          const f = this.escolherCtor(c, args as E[], p, p, true, true);
+          pl({ k: 'ctor', f, args });
+          return tipo;
+        }
+        pl(this.planoDeAgregado(c, args, p, i));
+        return tipo;
+      }
       pl(this.planoDeAgregado(c, args, p));
       return tipo;
     }
@@ -492,12 +534,12 @@ export class Analisador extends AnalisadorBase {
     return c.ctores.every(f => f.implicita) && c.campos.every(x => x.estatico || x.acesso === 'public');
   }
 
-  planoDeAgregado(c: ClasseInfo, args: Expr[], p: Pedaco): Plano {
+  planoDeAgregado(c: ClasseInfo, args: Expr[], p: Pedaco, jaLido?: Info): Plano {
     const campos = c.campos.filter(x => !x.estatico);
     if (args.length > campos.length) this.erro(args[campos.length].ini, `too many initializers for ‘${c.def.nomeCompleto}’`);
     args.forEach((a, k) => {
       if (a.k === 'lista') { this.listaPara(a as E, campos[k].tipo, a.ini); return; }
-      const i = this.expr(a as E);
+      const i = k === 0 && jaLido ? jaLido : this.expr(a as E);
       this.converterPara(a as E, i, campos[k].tipo, 'init');
     });
     void p;
@@ -637,14 +679,14 @@ export class Analisador extends AnalisadorBase {
    * promoção, 2 é conversão, 3 passa por um construtor do programa ou da
    * biblioteca. `null` é impossível. É a régua da escolha de sobrecarga.
    */
-  custo(de: Info, e: E | null, para: TipoCpp): number | null {
+  custo(de: Info, e: E | null, para: TipoCpp, semUsuario = false): number | null {
     if (para.k === 'ref') {
       const alvo = para.alvo;
       const igual = mesmoTipo(semConstTopo(de.tipo), semConstTopo(alvo)) || (de.tipo.k === 'array' && alvo.k === 'array' && mesmoTipo(de.tipo.elem, alvo.elem));
       if (!para.rv && !alvo.constante) return de.cat === 'l' && igual && (!de.tipo.constante) ? 0 : null;
       if (para.rv && de.cat === 'l') return null;
       if (igual) return 0;
-      const c = this.custo({ tipo: de.tipo, cat: de.cat }, e, semConstTopo(alvo));
+      const c = this.custo({ tipo: de.tipo, cat: de.cat }, e, semConstTopo(alvo), semUsuario);
       return c;
     }
     const d = de.tipo, p = para;
@@ -667,6 +709,7 @@ export class Analisador extends AnalisadorBase {
       return null;
     }
     if (p.k === 'bool' && (d.k === 'ptr' || d.k === 'nullptr')) return 2;
+    if (semUsuario && (p.k === 'std' || p.k === 'classe')) return null;
     if (p.k === 'std') {
       if (p.nome === 'string') {
         if (ehTextoC(d)) return 3;
@@ -691,8 +734,9 @@ export class Analisador extends AnalisadorBase {
 
   /** O custo sem passar por outro construtor: o C++ só faz uma conversão do programa por vez. */
   custoSemUsuario(de: Info, e: E | null, para: TipoCpp): number | null {
-    const k = this.custo(de, e, para);
-    return k !== null && k < 3 ? k : (k === 3 && tirarRef(para).k === 'std' ? 3 : null);
+    // o C++ não encadeia duas conversões do programa: `const char*` vira
+    // `std::string`, mas não vira, de uma vez, uma classe que recebe string
+    return this.custo(de, e, para, true);
   }
 
   /** Converte para o tipo do lugar, ou escreve o erro do g++. */
@@ -718,12 +762,12 @@ export class Analisador extends AnalisadorBase {
     const de = decair(semConstTopo(i.tipo));
     const ptrInt = (de.k === 'ptr' && ehInteiro(para)) || (ehInteiro(de) && para.k === 'ptr');
     if (ptrInt) {
-      this.diag(e.ini, 'error', `invalid conversion from ‘${nomeDoTipo(de)}’ to ‘${nomeDoTipo(para)}’ [-fpermissive]`, { faixas: [this.faixa(e)], rotulos: [{ col: e.ini.col, texto: nomeDoTipo(de) }] });
+      this.diag(this.ponto(e), 'error', `invalid conversion from ${nomeComAka(de)} to ${nomeComAka(para)} [-fpermissive]`, { faixas: [this.faixa(e)], rotulos: [{ col: this.ponto(e).col, texto: rotuloDoTipo(de) }] });
     } else if (para.k === 'classe' || para.k === 'std' || de.k === 'classe' || de.k === 'std') {
       const msg = onde === 'init' && (para.k === 'classe' || para.k === 'std') && (de.k === 'classe' || de.k === 'std' || ehAritmetico(de))
         ? `conversion from ${nomeComAka(i.tipo)} to non-scalar type ${nomeComAka(para)} requested`
         : `cannot convert ${nomeComAka(i.tipo)} to ${nomeComAka(para)}${onde === 'return' ? ' in return' : onde === 'init' ? ' in initialization' : onde === 'atrib' ? ' in assignment' : ''}`;
-      this.diag(e.ini, 'error', msg, { faixas: [this.faixa(e)], rotulos: onde === 'arg' || onde === 'return' || onde === 'init' && !(para.k === 'classe' || para.k === 'std') ? [{ col: e.ini.col, texto: nomeDoTipo(i.tipo) }] : undefined });
+      this.diag(this.ponto(e), 'error', msg, { faixas: [this.faixa(e)], rotulos: onde === 'arg' || onde === 'return' || onde === 'init' && !(para.k === 'classe' || para.k === 'std') ? [{ col: this.ponto(e).col, texto: rotuloDoTipo(i.tipo) }] : undefined });
     } else {
       this.diag(e.ini, 'error', `cannot convert ‘${nomeDoTipo(i.tipo)}’ to ‘${nomeDoTipo(para)}’${onde === 'return' ? ' in return' : onde === 'init' ? ' in initialization' : ''}`, { faixas: [this.faixa(e)] });
     }
@@ -846,7 +890,7 @@ export class Analisador extends AnalisadorBase {
       const ps = d.params.map(p => this.resolverTipo(p.tipo));
       if (args.length > ps.length || args.length < d.params.filter(p => !p.padrao).length) return `count:${ps.length}`;
       for (let k = 0; k < args.length; k++) {
-        const motivo = unificar(ps[k], args[k], r, es[k]);
+        const motivo = unificar(ps[k], { ...args[k], tipo: semApelido(args[k].tipo) }, r, es[k]);
         if (motivo) return motivo;
       }
       for (const n of nomes) if (!r.has(n)) return `couldn't deduce template parameter ‘${n}’`;
@@ -893,6 +937,7 @@ export class Analisador extends AnalisadorBase {
   expr(e: E, conv?: TipoCpp): Info {
     void conv;
     const i = this.expr0(e);
+    this.marcarBiblioteca(i.tipo);
     e.tipo = i.tipo;
     e.cat = i.cat;
     return i;
@@ -938,6 +983,7 @@ export class Analisador extends AnalisadorBase {
       case 'lambda': return this.lambda(e);
       case 'virgula': this.expr(e.a as E); return this.expr(e.b as E);
       case 'throw': {
+        this.usaLibstdcxx = true;
         if (e.a) {
           const i = this.expr(e.a as E);
           if (i.cat === 'l' && i.tipo.k === 'std') (e.a as E).conv = semConstTopo(i.tipo);
@@ -1191,7 +1237,14 @@ export class Analisador extends AnalisadorBase {
 
   binario(e: Extract<Expr, { k: 'bin' }> & E): Info {
     // `cout << a << b`: o lado esquerdo primeiro, como o g++ lê
-    const a = this.expr(e.a as E);
+    let a: Info;
+    try { a = this.expr(e.a as E); } catch (x) {
+      // o g++ segue lendo o lado direito depois de um erro no esquerdo:
+      // `cout << endl` sem `std::` acusa os dois nomes, e não só o primeiro
+      if (!(x instanceof ErroSemantico)) throw x;
+      try { this.expr(e.b as E); } catch (y) { if (!(y instanceof ErroSemantico)) throw y; }
+      throw x;
+    }
     if ((e.op === '<<' || e.op === '>>') && a.tipo.k === 'std' && (a.tipo.nome === 'ostream' || a.tipo.nome === 'istream') && a.tipo.sub !== 'manip') return this.fluxo(e, a);
     const b = this.expr(e.b as E);
     const ta = a.tipo, tb = b.tipo;
@@ -1254,9 +1307,14 @@ export class Analisador extends AnalisadorBase {
       this.diags.push({ arq: opP.arq, lin: opP.lin, col: opP.col, larg: 1, tipo: 'note', msg: '', semLinha: true, contexto: this.contexto(), antes: '[simulador] Depois desta linha, o g++ escreve dezenas de notas com cada operador << que ele tentou; elas foram cortadas aqui.\n' } as Diagnostico);
       throw new ErroSemantico();
     }
-    this.diag(opP, 'error', `no match for ‘operator${op}’ (operand type${infos.length > 1 ? 's are' : ' is'} ${tipos})`, {
+    // dentro de um modelo os operandos têm o tipo do parâmetro, e o g++
+    // sublinha a expressão inteira, sem rótulo embaixo de cada lado
+    const noModelo = !!this.f?.instancia;
+    // com `v[0]` de um lado, o g++ mostra a linha e não sabe onde pôr o acento
+    const semMarca = lados.some(x => this.ehIndiceDaBiblioteca(x));
+    this.diag(opP, 'error', `no match for ‘operator${op}’ (operand type${infos.length > 1 ? 's are' : ' is'} ${tipos})`, semMarca ? { semMarca: true } : noModelo ? { faixas: [this.faixa(e)] } : {
       faixas: lados.map(x => this.faixa(x)),
-      rotulos: lados.length > 1 ? lados.map((x, k) => ({ col: x.ini.col, texto: nomeDoTipo(infos[k].tipo) })) : undefined,
+      rotulos: lados.length > 1 ? lados.map((x, k) => ({ col: this.ponto(x).col, texto: rotuloDoTipo(infos[k].tipo) })) : undefined,
     });
     throw new ErroSemantico();
   }
@@ -1371,7 +1429,12 @@ export class Analisador extends AnalisadorBase {
   }
 
   atribuicao(e: Extract<Expr, { k: 'atrib' }> & E): Info {
+    // no C++ do g++, só o `=` puro deixa a variável "set but not used":
+    // `+=`, `++` e escrever por uma referência contam como uso
+    const alvoLocal = e.op === '=' && e.a.k === 'nome' && e.a.partes.length === 1 ? this.acharLocal(e.a.partes[0].nome) : undefined;
+    const usadoAntes = alvoLocal?.usado;
     const a = this.expr(e.a as E);
+    if (alvoLocal && usadoAntes !== undefined && alvoLocal.tipo.k !== 'ref' && !alvoLocal.tipo.constante) alvoLocal.usado = usadoAntes;
     const ta = a.tipo;
     if (e.b.k === 'lista') {
       this.listaPara(e.b as E, ta, e.b.ini);
@@ -1461,13 +1524,13 @@ export class Analisador extends AnalisadorBase {
     if (t.k === 'array') { this.converterPara(e.i as E, i, LONG, 'arg'); return { tipo: t.elem, cat: 'l' }; }
     if (t.k === 'ptr') return { tipo: t.alvo, cat: 'l' };
     if (t.k === 'std') {
-      if (t.nome === 'vector') { e.r = { k: 'opStd', op: '[]' }; this.converterPara(e.i as E, i, SIZE_T, 'arg'); return { tipo: t.constante ? { ...t.args[0], constante: true } : t.args[0], cat: 'l' }; }
-      if (t.nome === 'string') { e.r = { k: 'opStd', op: '[]' }; this.converterPara(e.i as E, i, SIZE_T, 'arg'); return { tipo: t.constante ? { ...CHAR, constante: true } : CHAR, cat: 'l' }; }
+      if (t.nome === 'vector') { e.r = { k: 'opStd', op: '[]' }; this.converterPara(e.i as E, i, SIZE_T, 'arg'); return { tipo: elementoDe(t), cat: 'l' }; }
+      if (t.nome === 'string') { e.r = { k: 'opStd', op: '[]' }; this.converterPara(e.i as E, i, SIZE_T, 'arg'); return { tipo: elementoDe(t), cat: 'l' }; }
       if (t.nome === 'map') {
         if (t.constante) this.erro(e.abre, `passing ‘${nomeDoTipo(t)}’ as ‘this’ argument discards qualifiers [-fpermissive]`, { faixas: [this.faixa(e)] });
         e.r = { k: 'opStd', op: '[]' };
         this.converterPara(e.i as E, i, t.args[0], 'arg');
-        return { tipo: t.args[1], cat: 'l' };
+        return { tipo: elementoDe(t), cat: 'l' };
       }
       if (t.nome === 'unique_ptr' && t.args[0].k === 'array') { e.r = { k: 'opStd', op: '[]' }; return { tipo: t.args[0].elem, cat: 'l' }; }
     }

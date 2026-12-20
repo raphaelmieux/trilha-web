@@ -77,6 +77,8 @@ export interface ClasseInfo {
   /** Funções amigas declaradas dentro: achadas pelo tipo dos argumentos, como o g++ acha. */
   amigas: FuncInfo[];
   trivial: boolean;
+  /** Sem destrutor do programa em lugar nenhum: é o que decide o aviso de variável sem uso e o cookie do `new[]`. */
+  dtorTrivial: boolean;
   substDoModelo?: Map<string, TipoCpp>;
 }
 
@@ -92,7 +94,15 @@ export interface ProgramaCpp {
   lambdas: Map<number, FuncInfo>;
 }
 
-export interface Local { nome: string; tipo: TipoCpp; p: Pedaco; slot: number; usado: boolean; setado: boolean; param?: boolean; trivial: boolean; ehRef: boolean }
+export interface Local {
+  nome: string; tipo: TipoCpp; p: Pedaco; slot: number; usado: boolean; setado: boolean; param?: boolean; trivial: boolean; ehRef: boolean;
+  /**
+   * O que o g++ diz da variável de classe que ninguém lê, pela forma como ela
+   * começou: copiada de outro objeto é "set but not used"; construída por um
+   * construtor do programa não ganha aviso nenhum, porque a chamada conta como uso.
+   */
+  inicio?: 'set' | 'nenhum';
+}
 
 interface Escopo { vars: Map<string, Local>; pai: Escopo | null; ordem: Local[] }
 
@@ -139,7 +149,8 @@ export abstract class AnalisadorBase {
   pendentes: Diagnostico[] = [];
 
   constructor(public arq: string, public bibliotecas: Set<string>, public pasta: Record<string, string>) {
-    this.usaLibstdcxx = [...bibliotecas].some(b => !b.endsWith('.h') && !/^c(stdio|stdlib|math|string|limits|stddef|stdint|ctype)$/.test(b));
+    // o `#include <iostream>` sozinho já liga: ele inicia os fluxos padrão
+    this.usaLibstdcxx = [...bibliotecas].some(b => b === 'iostream' || b === 'fstream' || b === 'sstream');
   }
 
   // ---------- diagnósticos ----------
@@ -188,8 +199,27 @@ export abstract class AnalisadorBase {
     this.diags.push({ arq: p.arq, lin: p.lin, col: p.col, larg: Math.max(1, p.larg), tipo: 'note', msg, contexto: this.contexto(), ...this.requerida(), ...extra });
   }
 
+  /**
+   * Onde o g++ põe o acento de uma expressão: o `(` de uma chamada, o `]` de
+   * um índice da biblioteca (que é chamada de `operator[]`), o operador de uma
+   * conta; nos outros casos, o começo.
+   */
+  ponto(e: Expr): Pedaco {
+    if (e.k === 'call') return e.abre;
+    if (e.k === 'idx' && this.ehIndiceDaBiblioteca(e)) return e.fim;
+    if ((e.k === 'bin' || e.k === 'atrib') && (e as { opP?: Pedaco }).opP) return (e as { opP: Pedaco }).opP;
+    return e.ini;
+  }
+
+  /** `v[0]` num vector, numa string ou num map: uma chamada que o g++ localiza mal. */
+  ehIndiceDaBiblioteca(e: Expr): boolean {
+    const t = (e as { a?: { tipo?: TipoCpp } }).a?.tipo;
+    return e.k === 'idx' && !!t && tirarRef(t).k === 'std';
+  }
+
   /** A faixa de pedaços de uma expressão, do começo ao fim, como o g++ sublinha. */
   faixa(e: Expr): Pedaco {
+    if (this.ehIndiceDaBiblioteca(e)) return { ...e.fim, larg: 1 };
     const ini = e.ini, fim = e.fim;
     if (ini.lin !== fim.lin) return ini;
     return { ...ini, larg: fim.col + fim.larg - ini.col };
@@ -206,7 +236,20 @@ export abstract class AnalisadorBase {
       else if (m === '&') t = ref(t);
       else t = ref(t, true);
     }
+    this.marcarBiblioteca(t);
     return t;
+  }
+
+  /**
+   * O g++ do Ubuntu liga com `--as-needed`: a libstdc++ (e o bloco de 72 KiB
+   * que ela pede ao começar) só entra no programa que usa alguma coisa dela.
+   * O `pair` e os algoritmos vivem todos no cabeçalho, e não contam.
+   */
+  marcarBiblioteca(t: TipoCpp): void {
+    const u = tirarRef(t);
+    const alvo = u.k === 'ptr' ? u.alvo : u.k === 'array' ? u.elem : u;
+    if (alvo.k === 'std' && !['pair', 'iterador', 'initializer_list'].includes(alvo.nome) && alvo.sub !== 'manip') this.usaLibstdcxx = true;
+    else if (alvo.k === 'std' && alvo.nome === 'pair') alvo.args.forEach(a => this.marcarBiblioteca(a));
   }
 
   resolverBase(ts: TipoSint): TipoCpp {
@@ -352,7 +395,7 @@ export abstract class AnalisadorBase {
 
   novaClasse(decl: ClasseDecl, nomeCompleto = decl.nome): ClasseInfo {
     const def: DefClasse = { nome: decl.nome, struct: decl.struct, campos: [], tam: 0, alin: 1, completa: false, nomeCompleto };
-    const c: ClasseInfo = { def, decl, campos: [], metodos: new Map(), ctores: [], amigas: [], trivial: true };
+    const c: ClasseInfo = { def, decl, campos: [], metodos: new Map(), ctores: [], amigas: [], trivial: true, dtorTrivial: true };
     def.info = c;
     return c;
   }
@@ -375,6 +418,7 @@ export abstract class AnalisadorBase {
             c.campos.push(campo);
             c.def.campos.push({ nome: campo.nome, tipo, desloc: 0, estatico: m.estatico, acesso: m.acesso });
             if (!m.estatico && !triv(tipo)) c.trivial = false;
+            if (!m.estatico && !trivDtor(tipo)) c.dtorTrivial = false;
           } else {
             const f = this.novaFuncao(m.f, c, m.acesso);
             if (m.f.amiga) { f.amiga = true; f.classe = undefined; c.amigas.push(f); this.adicionarFuncaoLivre(f); continue; }
@@ -401,7 +445,7 @@ export abstract class AnalisadorBase {
       c.trivial = false;
       return;
     }
-    if (f.especial === 'dtor') { c.dtor = f; c.trivial = false; return; }
+    if (f.especial === 'dtor') { c.dtor = f; c.trivial = false; c.dtorTrivial = false; return; }
     if (f.nome === 'operator=') {
       const pt = f.params[0]?.tipo;
       if (pt?.k === 'ref' && pt.rv) c.atribMov = f; else c.atribCopia = f;
@@ -573,7 +617,7 @@ export abstract class AnalisadorBase {
     this.classes.set(nome, c);
     try {
       this.montarClasse(c);
-      const sigs = this.assinaturasDoModelo(m.decl, nome);
+      const sigs = this.assinaturasDoModelo(decl, nome);
       for (const f of [...c.ctores, ...[...c.metodos.values()].flat(), ...(c.dtor ? [c.dtor] : [])]) {
         f.args = new Map(this.subst);
         if (!f.implicita) f.instancia = { sig: sigs.get(f.decl) ?? this.assinatura(f, true), requerida: p };
@@ -721,6 +765,7 @@ export abstract class AnalisadorBase {
     if (f.analisada || !f.def?.corpo) return;
     f.analisada = true;
     const antes = { f: this.f, esc: this.esc, classe: this.classeAtual, pend: this.pendentes };
+    const errosAntes = this.contarErros();
     this.f = f;
     this.classeAtual = f.classe ?? null;
     this.pendentes = [];
@@ -740,7 +785,8 @@ export abstract class AnalisadorBase {
     } catch (e) {
       if (!(e instanceof ErroSemantico)) throw e;
     } finally {
-      this.diags.push(...this.pendentes);
+      const comErro = this.contarErros() > errosAntes;
+      this.diags.push(...this.pendentes.filter(d => !(comErro && (d as { soSemErro?: boolean }).soSemErro)));
       this.f = antes.f;
       this.esc = antes.esc;
       this.classeAtual = antes.classe;
@@ -777,9 +823,14 @@ export abstract class AnalisadorBase {
 
   avisarSemUso(l: Local): void {
     if (l.param || !l.trivial || l.nome.startsWith('\u0000')) return;
-    if (!l.usado && !l.setado) this.pendentes.push(this.mkAviso(l.p, `unused variable ‘${l.nome}’ [-Wunused-variable]`));
-    else if (!l.usado && l.setado) this.pendentes.push(this.mkAviso(l.p, `variable ‘${l.nome}’ set but not used [-Wunused-but-set-variable]`));
+    if (l.usado) return;
+    if (l.setado || l.inicio === 'set') {
+      // o g++ só avisa "set but not used" de função que compilou sem erro
+      this.pendentes.push({ ...this.mkAviso(l.p, `variable ‘${l.nome}’ set but not used [-Wunused-but-set-variable]`), soSemErro: true } as Diagnostico);
+    } else if (l.inicio !== 'nenhum') this.pendentes.push(this.mkAviso(l.p, `unused variable ‘${l.nome}’ [-Wunused-variable]`));
   }
+
+  contarErros(): number { let n = 0; for (const d of this.diags) if (d.tipo === 'error') n++; return n; }
 
   mkAviso(p: Pedaco, msg: string): Diagnostico {
     return { arq: p.arq, lin: p.lin, col: p.col, larg: Math.max(1, p.larg), tipo: 'warning', msg, contexto: this.contexto() };
@@ -792,7 +843,7 @@ export abstract class AnalisadorBase {
       this.diag(p, 'error', `redeclaration of ‘${nomeDoTipo(tipo)} ${nome}’`);
       this.nota(anterior.p, `‘${nomeDoTipo(anterior.tipo)} ${nome}’ previously declared here`);
     }
-    const l: Local = { nome, tipo, p, slot: f.nLocais++, usado: false, setado: false, trivial: triv(tipo) && tipo.k !== 'ref', ehRef: tipo.k === 'ref' };
+    const l: Local = { nome, tipo, p, slot: f.nLocais++, usado: false, setado: false, trivial: tipo.k === 'ref' || trivDtor(tipo), ehRef: tipo.k === 'ref' };
     this.esc!.vars.set(nome, l);
     this.esc!.ordem.push(l);
     if (decl) (decl as VarDecl & { slot?: number }).slot = l.slot;
@@ -836,6 +887,13 @@ function duracao(u: 'ns' | 'us' | 'ms' | 's', real = false): TipoCpp {
 }
 
 /** O tipo que não precisa de construtor nem destrutor: é o que o g++ avisa quando não é usado. */
+/** Sem destrutor para chamar: a classe pode ter construtor do programa. */
+export function trivDtor(t: TipoCpp): boolean {
+  if (t.k === 'classe') return (t.def.info as ClasseInfo | undefined)?.dtorTrivial ?? true;
+  if (t.k === 'array') return trivDtor(t.elem);
+  return triv(t);
+}
+
 export function triv(t: TipoCpp): boolean {
   if (t.k === 'classe') return (t.def.info as ClasseInfo | undefined)?.trivial ?? true;
   if (t.k === 'std') return t.nome === 'iterador' || t.nome === 'time_point' || t.nome === 'duration' || t.nome === 'pair' && t.args.every(triv);

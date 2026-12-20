@@ -53,6 +53,7 @@ export function textoDosDiagnosticos(diags: Diagnostico[], pasta: Record<string,
       continue;
     }
     out += `${calha(d.lin)}${linhas[d.lin - 1] ?? ''}\n`;
+    if (d.semMarca) continue;
     const marca: string[] = [];
     const pinta = (col: number, larg: number, c: string) => {
       for (let k = 0; k < larg; k++) { while (marca.length < col - 1 + k) marca.push(' '); marca[col - 1 + k] = c; }

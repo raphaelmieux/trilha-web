@@ -3,7 +3,7 @@ import {
   type TipoCpp, VOID, BOOL, INT, LONG, CHAR, DOUBLE, SIZE_T, STRING, ptr, ref, tirarRef, ehInteiro, ehReal, ehAritmetico, mesmoTipo, nomeDoTipo,
 } from './cppTipos';
 import type { Expr, ArgDoModelo } from './cppSintaxe';
-import { Analisador, semConstTopo, semRef, decair, ehTextoC, ehClasseDoPrograma, type Info, type Resolucao } from './cppAnalisadorExpr';
+import { Analisador, elementoDe, semConstTopo, semRef, decair, ehTextoC, ehClasseDoPrograma, type Info, type Resolucao } from './cppAnalisadorExpr';
 import { ErroSemantico, type ClasseInfo } from './cppAnalisador';
 
 /**
@@ -243,7 +243,6 @@ export class AnalisadorCpp extends Analisador {
     const el = t.args[0];
     const conv = (k: number, para: TipoCpp) => this.converterPara(e.args[k] as E, is[k], para, 'arg');
     const fora = (): never => { throw new ForaDoSimulador(`O método ${nome} de ${nomeDoTipo(semConstTopo(t))} não faz parte do simulador.`); };
-    const lugar = (tp: TipoCpp): Info => ({ tipo: t.constante ? { ...tp, constante: true } : tp, cat: 'l' });
     switch (t.nome) {
       case 'string':
         switch (nome) {
@@ -259,8 +258,8 @@ export class AnalisadorCpp extends Analisador {
           case 'push_back': this.quantos(e, nome, 1); conv(0, CHAR); return { tipo: VOID, cat: 'pr' };
           case 'pop_back': case 'clear': this.quantos(e, nome, 0); return { tipo: VOID, cat: 'pr' };
           case 'c_str': case 'data': this.quantos(e, nome, 0); return { tipo: ptr({ ...CHAR, constante: true }), cat: 'pr' };
-          case 'at': this.quantos(e, nome, 1); conv(0, SIZE_T); return lugar(CHAR);
-          case 'back': case 'front': this.quantos(e, nome, 0); return lugar(CHAR);
+          case 'at': this.quantos(e, nome, 1); conv(0, SIZE_T); return { tipo: elementoDe(t), cat: 'l' };
+          case 'back': case 'front': this.quantos(e, nome, 0); return { tipo: elementoDe(t), cat: 'l' };
           case 'begin': case 'end': this.quantos(e, nome, 0); return { tipo: this.iteradorDe(t), cat: 'pr' };
         }
         return fora();
@@ -278,8 +277,8 @@ export class AnalisadorCpp extends Analisador {
           case 'pop_back': case 'clear': this.quantos(e, nome, 0); return { tipo: VOID, cat: 'pr' };
           case 'size': case 'capacity': this.quantos(e, nome, 0); return { tipo: tamanhoDe(t), cat: 'pr' };
           case 'empty': this.quantos(e, nome, 0); return { tipo: BOOL, cat: 'pr' };
-          case 'at': this.quantos(e, nome, 1); conv(0, SIZE_T); return lugar(el);
-          case 'back': case 'front': this.quantos(e, nome, 0); return lugar(el);
+          case 'at': this.quantos(e, nome, 1); conv(0, SIZE_T); return { tipo: elementoDe(t), cat: 'l' };
+          case 'back': case 'front': this.quantos(e, nome, 0); return { tipo: elementoDe(t), cat: 'l' };
           case 'begin': case 'end': case 'cbegin': case 'cend': this.quantos(e, nome, 0); return { tipo: this.iteradorDe(nome.startsWith('c') ? { ...t, constante: true } : t), cat: 'pr' };
           case 'reserve': this.quantos(e, nome, 1); conv(0, SIZE_T); return { tipo: VOID, cat: 'pr' };
           case 'resize': this.quantos(e, nome, 1, 2); conv(0, SIZE_T); if (n > 1) conv(1, el); return { tipo: VOID, cat: 'pr' };
@@ -309,7 +308,7 @@ export class AnalisadorCpp extends Analisador {
           case 'begin': case 'end': this.quantos(e, nome, 0); return { tipo: this.iteradorDe(t), cat: 'pr' };
           case 'at':
             if (t.nome !== 'map') return fora();
-            this.quantos(e, nome, 1); conv(0, chave); return lugar(t.args[1]);
+            this.quantos(e, nome, 1); conv(0, chave); return { tipo: elementoDe(t), cat: 'l' };
           case 'insert': {
             this.quantos(e, nome, 1);
             if (t.nome === 'set') conv(0, chave);

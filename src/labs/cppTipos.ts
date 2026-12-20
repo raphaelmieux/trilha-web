@@ -281,3 +281,14 @@ function montar(t: TipoCpp, dentro: string, cru = false): string {
     }
   }
 }
+
+/**
+ * O tipo sem o apelido da biblioteca. A dedução do `auto` e a dos modelos
+ * ficam com o tipo de verdade: `auto e = v[0]` é ‘P’, e não o `value_type`.
+ */
+export function semApelido(t: TipoCpp): TipoCpp {
+  if (t.apelido) { const { apelido: _a, ...resto } = t as TipoCpp & { apelido?: string }; void _a; return semApelido(resto as TipoCpp); }
+  if (t.k === 'ptr') return { ...t, alvo: semApelido(t.alvo) };
+  if (t.k === 'ref') return { ...t, alvo: semApelido(t.alvo) };
+  return t;
+}

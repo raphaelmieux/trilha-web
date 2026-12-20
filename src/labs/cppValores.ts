@@ -52,7 +52,8 @@ export interface Lam { k: 'l'; id: number; capturas: Map<string, Cel>; esteThis?
 export interface Fluxo { k: 'fx'; qual: 'cout' | 'cerr' | 'cin' }
 /** O relógio do simulador, em nanossegundos: o ponto no tempo e a duração entre dois. */
 export interface Tempo { k: 't'; ns: number; duracao: boolean; unidade?: 'ns' | 'us' | 'ms' | 's'; real?: number }
-export interface Excecao { k: 'x'; tipo: string; msg: string; valor?: Val; tipoDoValor?: TipoCpp }
+/** A exceção da biblioteca: a mensagem mora num texto com contagem de referências, no heap. */
+export interface Excecao { k: 'x'; tipo: string; msg: string; valor?: Val; tipoDoValor?: TipoCpp; cow?: { bloco: Bloco; refs: number } }
 export interface Lista { k: 'li'; itens: Cel[] }
 
 export const ehPtr = (v: Val): v is Ptr => typeof v === 'object' && v !== null && v.k === 'p';

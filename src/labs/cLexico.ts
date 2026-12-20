@@ -51,6 +51,8 @@ export interface Diagnostico {
   incluirNoTopo?: string;
   /** Sem a linha do código embaixo: o "each undeclared identifier" não a mostra. */
   semLinha?: boolean;
+  /** A linha do código sem o acento embaixo: o g++ faz isso quando não sabe onde a expressão está. */
+  semMarca?: boolean;
   /**
    * O cabeçalho que o g++ escreve antes, por inteiro: "In member function
    * ‘void Unidade::mostrar()’", "In instantiation of …". Em C é só o nome
