@@ -1,0 +1,501 @@
+[
+ {
+  "nome": "olá, clube",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tnome := \"Pioneiros do Cerrado\"\n\tmembros := 42\n\tfmt.Println(\"Clube\", nome, \"tem\", membros, \"membros\")\n\tfmt.Printf(\"%s: %d membros, média %.2f\\n\", nome, membros, float64(membros)/5)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "Clube Pioneiros do Cerrado tem 42 membros\nPioneiros do Cerrado: 42 membros, média 8.40\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "variável e import sem uso, tipo errado",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {\n\tx := 3\n\tvar y int = \"a\"\n\tfmt.Println(z)\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:5:2: \"os\" imported and not used\n./main.go:9:2: declared and not used: x\n./main.go:10:6: declared and not used: y\n./main.go:10:14: cannot use \"a\" (untyped string constant) as int value in variable declaration\n./main.go:11:14: undefined: z\n"
+ },
+ {
+  "nome": "chave do if na linha de baixo",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tx := 1\n\tif x > 0\n\t{\n\t\tfmt.Println(x)\n\t}\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:7:10: syntax error: unexpected newline, expected { after if clause\n"
+ },
+ {
+  "nome": "else na linha de baixo",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tx := 1\n\tif x > 0 {\n\t\tfmt.Println(x)\n\t}\n\telse {\n\t\tfmt.Println(0)\n\t}\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:10:2: syntax error: unexpected keyword else, expected }\n"
+ },
+ {
+  "nome": "parêntese que falta",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tfmt.Println(\"a\"\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:6:17: syntax error: unexpected newline in argument list; possibly missing comma or )\n"
+ },
+ {
+  "nome": "erros de chamada e de atribuição",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"strconv\"\n)\n\nfunc soma(a int, b int) int {\n\treturn a + b\n}\n\nfunc main() {\n\tfmt.Println(soma(1, \"2\"))\n\tvar s string = soma(1, 2)\n\tn := soma(1)\n\tm := strconv.Atoi(\"3\")\n\tfmt.Println(s, n, m)\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:13:22: cannot use \"2\" (untyped string constant) as int value in argument to soma\n./main.go:14:17: cannot use soma(1, 2) (value of type int) as string value in variable declaration\n./main.go:15:12: not enough arguments in call to soma\n\thave (number)\n\twant (int, int)\n./main.go:16:7: assignment mismatch: 1 variable but strconv.Atoi returns 2 values\n"
+ },
+ {
+  "nome": "missing return e no new variables",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc dobro(n int) int {\n\tif n > 0 {\n\t\treturn n * 2\n\t}\n}\n\nfunc main() {\n\tx := 1\n\tx := 2\n\tfmt.Println(dobro(x))\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:9:1: missing return\n./main.go:13:4: no new variables on left side of :=\n"
+ },
+ {
+  "nome": "erro pelo valor de retorno",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n\t\"strconv\"\n)\n\nvar ErrVazio = errors.New(\"nome vazio\")\n\nfunc idade(s string) (int, error) {\n\tn, err := strconv.Atoi(s)\n\tif err != nil {\n\t\treturn 0, fmt.Errorf(\"idade %q: %w\", s, err)\n\t}\n\tif n < 10 {\n\t\treturn 0, fmt.Errorf(\"idade %d: menor que 10\", n)\n\t}\n\treturn n, nil\n}\n\nfunc validar(nome string) error {\n\tif nome == \"\" {\n\t\treturn ErrVazio\n\t}\n\treturn nil\n}\n\nfunc main() {\n\tfor _, s := range []string{\"12\", \"abc\", \"8\", \"\"} {\n\t\tn, err := idade(s)\n\t\tif err != nil {\n\t\t\tfmt.Println(\"erro:\", err)\n\t\t\tcontinue\n\t\t}\n\t\tfmt.Println(\"ok:\", n)\n\t}\n\terr := validar(\"\")\n\tfmt.Println(err, errors.Is(err, ErrVazio), err == ErrVazio)\n\tw := fmt.Errorf(\"cadastro: %w\", err)\n\tfmt.Println(w, errors.Is(w, ErrVazio), errors.Unwrap(w) == ErrVazio)\n\tfmt.Printf(\"%T %T\\n\", err, w)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "ok: 12\nerro: idade \"abc\": strconv.Atoi: parsing \"abc\": invalid syntax\nerro: idade 8: menor que 10\nerro: idade \"\": strconv.Atoi: parsing \"\": invalid syntax\nnome vazio true true\ncadastro: nome vazio true true\n*errors.errorString *fmt.wrapError\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "struct, método e interface",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\ntype Forma interface {\n\tArea() float64\n\tNome() string\n}\n\ntype Retangulo struct {\n\tL, A float64\n}\n\nfunc (r Retangulo) Area() float64 { return r.L * r.A }\nfunc (r Retangulo) Nome() string  { return \"retângulo\" }\n\ntype Circulo struct{ R float64 }\n\nfunc (c *Circulo) Area() float64 { return 3.14 * c.R * c.R }\nfunc (c *Circulo) Nome() string  { return \"círculo\" }\n\ntype Unidade struct {\n\tNome    string\n\tMembros int\n}\n\nfunc (u *Unidade) Entrar() { u.Membros++ }\n\nfunc (u Unidade) String() string { return fmt.Sprintf(\"%s (%d)\", u.Nome, u.Membros) }\n\nfunc main() {\n\tformas := []Forma{Retangulo{2, 3}, &Circulo{1}}\n\ttotal := 0.0\n\tfor _, f := range formas {\n\t\tfmt.Printf(\"%s: %.2f\\n\", f.Nome(), f.Area())\n\t\ttotal += f.Area()\n\t}\n\tfmt.Println(\"total\", total)\n\tu := Unidade{\"Falcão\", 5}\n\tu.Entrar()\n\tfmt.Println(u, &u)\n\tfmt.Printf(\"%v %+v %T\\n\", u, Retangulo{1, 2}, formas[1])\n\tswitch f := formas[0].(type) {\n\tcase Retangulo:\n\t\tfmt.Println(\"é retângulo de lado\", f.L)\n\tcase *Circulo:\n\t\tfmt.Println(\"é círculo\")\n\t}\n\tif c, ok := formas[1].(*Circulo); ok {\n\t\tfmt.Println(\"raio\", c.R)\n\t}\n}\n"
+  },
+  "compilacao": "",
+  "saida": "retângulo: 6.00\ncírculo: 3.14\ntotal 9.14\nFalcão (6) Falcão (6)\nFalcão (6) {L:1 A:2} *main.Circulo\né retângulo de lado 2\nraio 1\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "interface com receptor de ponteiro",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\ntype Forma interface {\n\tArea() float64\n}\n\ntype Quadrado struct{ lado float64 }\n\nfunc (q *Quadrado) Area() float64 { return q.lado * q.lado }\n\nfunc main() {\n\tvar f Forma = Quadrado{2}\n\tq := Quadrado{3}\n\tfmt.Println(q.lad, f)\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:14:16: cannot use Quadrado{…} (value of struct type Quadrado) as Forma value in variable declaration: Quadrado does not implement Forma (method Area has pointer receiver)\n./main.go:16:16: q.lad undefined (type Quadrado has no field or method lad)\n"
+ },
+ {
+  "nome": "fatias, mapas e append",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"sort\"\n\t\"strings\"\n)\n\nfunc main() {\n\tvar v []int\n\tfor i := 0; i < 10; i++ {\n\t\tv = append(v, i*i)\n\t\tfmt.Print(len(v), \":\", cap(v), \" \")\n\t}\n\tfmt.Println()\n\tw := v[2:5]\n\tw[0] = 99\n\tfmt.Println(v, w, len(w), cap(w))\n\tidades := map[string]int{\"Ana\": 12, \"Bia\": 11, \"Caio\": 13}\n\tidades[\"Davi\"] = 10\n\tdelete(idades, \"Bia\")\n\tif _, ok := idades[\"Bia\"]; !ok {\n\t\tfmt.Println(\"Bia saiu\")\n\t}\n\tnomes := make([]string, 0, len(idades))\n\tfor n := range idades {\n\t\tnomes = append(nomes, n)\n\t}\n\tsort.Strings(nomes)\n\tfmt.Println(nomes, idades, len(idades))\n\tfmt.Println(strings.Join(nomes, \", \"), strings.ToUpper(\"ação\"), strings.Fields(\" a  b c \"), strings.Split(\"a,b,c\", \",\"))\n\ts := []string{\"pera\", \"uva\", \"maçã\"}\n\tsort.Slice(s, func(i, j int) bool { return len(s[i]) < len(s[j]) })\n\tfmt.Println(s, strings.Repeat(\"=\", 5), strings.Contains(\"clube\", \"lu\"))\n\tmatriz := [][]int{{1, 2}, {3, 4}}\n\tmatriz[1] = append(matriz[1], 5)\n\tfmt.Println(matriz, len(\"ação\"), []rune(\"ação\"), []byte(\"oi\"))\n}\n"
+  },
+  "compilacao": "",
+  "saida": "1:1 2:2 3:4 4:4 5:8 6:8 7:8 8:8 9:16 10:16 \n[0 1 99 9 16 25 36 49 64 81] [99 9 16] 3 14\nBia saiu\n[Ana Caio Davi] map[Ana:12 Caio:13 Davi:10] 3\nAna, Caio, Davi AÇÃO [a b c] [a b c]\n[uva pera maçã] ===== true\n[[1 2] [3 4 5]] 6 [97 231 227 111] [111 105]\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "índice fora do alcance",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc dobro(v []int, i int) int {\n\treturn v[i] * 2\n}\n\nfunc main() {\n\tfmt.Println(dobro([]int{1, 2}, 1))\n\tfmt.Println(dobro([]int{1, 2}, 5))\n}\n"
+  },
+  "compilacao": "",
+  "saida": "4\n",
+  "erro": "panic: runtime error: index out of range [5] with length 2\n\ngoroutine 1 [running]:\nmain.dobro(...)\n\t/home/desbravador/projeto/main.go:6\nmain.main()\n\t/home/desbravador/projeto/main.go:11\n",
+  "codigo": 2
+ },
+ {
+  "nome": "ponteiro nil e mapa nil",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\ntype U struct{ n int }\n\nfunc main() {\n\tif len(os.Args) > 1 {\n\t\tvar m map[string]int\n\t\tm[\"a\"] = 1\n\t}\n\tvar p *U\n\tfmt.Println(p.n)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "",
+  "erro": "panic: runtime error: invalid memory address or nil pointer dereference\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x0]\n\ngoroutine 1 [running]:\nmain.main()\n\t/home/desbravador/projeto/main.go:16\n",
+  "codigo": 2
+ },
+ {
+  "nome": "mapa nil",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nfunc main() {\n\tvar m map[string]int\n\tm[\"a\"] = 1\n}\n"
+  },
+  "compilacao": "",
+  "saida": "",
+  "erro": "panic: assignment to entry in nil map\n\ngoroutine 1 [running]:\nmain.main()\n\t/home/desbravador/projeto/main.go:5\n",
+  "codigo": 2
+ },
+ {
+  "nome": "divisão por zero e conversão de interface",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tvar i interface{} = \"a\"\n\tdefer func() {\n\t\tr := recover()\n\t\tfmt.Println(\"recuperado:\", r)\n\t\tfmt.Println(i.(int))\n\t}()\n\tx := 0\n\tfmt.Println(10 / x)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "recuperado: runtime error: integer divide by zero\n",
+  "erro": "panic: runtime error: integer divide by zero [recovered]\n\tpanic: interface conversion: interface {} is string, not int\n\ngoroutine 1 [running]:\nmain.main.func1()\n\t/home/desbravador/projeto/main.go:10\nmain.main()\n\t/home/desbravador/projeto/main.go:13\n",
+  "codigo": 2
+ },
+ {
+  "nome": "panic com erro e com texto",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\nfunc main() {\n\tdefer fmt.Println(\"defer roda antes de cair\")\n\terr := errors.New(\"arquivo do clube corrompido\")\n\tif err != nil {\n\t\tpanic(err)\n\t}\n}\n"
+  },
+  "compilacao": "",
+  "saida": "defer roda antes de cair\n",
+  "erro": "panic: arquivo do clube corrompido\n\ngoroutine 1 [running]:\nmain.main()\n\t/home/desbravador/projeto/main.go:12\n",
+  "codigo": 2
+ },
+ {
+  "nome": "defer em ordem e recover",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc dividir(a, b int) (r int, err error) {\n\tdefer func() {\n\t\tif p := recover(); p != nil {\n\t\t\terr = fmt.Errorf(\"recuperado: %v\", p)\n\t\t}\n\t}()\n\treturn a / b, nil\n}\n\nfunc main() {\n\tfor i := 1; i <= 3; i++ {\n\t\tdefer fmt.Println(\"defer\", i)\n\t}\n\tfmt.Println(dividir(10, 2))\n\tfmt.Println(dividir(1, 0))\n}\n"
+  },
+  "compilacao": "",
+  "saida": "5 <nil>\n0 recuperado: runtime error: integer divide by zero\ndefer 3\ndefer 2\ndefer 1\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "closures e laço do Go 1.22",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc contador() func() int {\n\tn := 0\n\treturn func() int {\n\t\tn++\n\t\treturn n\n\t}\n}\n\nfunc main() {\n\tc := contador()\n\tfmt.Println(c(), c(), c())\n\tvar fs []func() int\n\tfor i := 0; i < 3; i++ {\n\t\tfs = append(fs, func() int { return i * 10 })\n\t}\n\tfor _, f := range fs {\n\t\tfmt.Print(f(), \" \")\n\t}\n\tfmt.Println()\n\tfor i := range 3 {\n\t\tfmt.Print(i)\n\t}\n\tfmt.Println()\n}\n"
+  },
+  "compilacao": "",
+  "saida": "1 2 3\n0 10 20 \n012\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "rotinas com WaitGroup e canal",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\nfunc quadrado(n int, c chan<- int, wg *sync.WaitGroup) {\n\tdefer wg.Done()\n\tc <- n * n\n}\n\nfunc main() {\n\tc := make(chan int, 5)\n\tvar wg sync.WaitGroup\n\tfor i := 1; i <= 5; i++ {\n\t\twg.Add(1)\n\t\tgo quadrado(i, c, &wg)\n\t}\n\twg.Wait()\n\tclose(c)\n\tsoma := 0\n\tfor v := range c {\n\t\tsoma += v\n\t}\n\tfmt.Println(\"soma dos quadrados:\", soma)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "soma dos quadrados: 55\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "canal sem buffer entre produtor e consumidor",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc produzir(c chan<- string) {\n\tfor _, u := range []string{\"Falcão\", \"Águia\", \"Tucano\"} {\n\t\tc <- u\n\t}\n\tclose(c)\n}\n\nfunc main() {\n\tc := make(chan string)\n\tgo produzir(c)\n\tfor u := range c {\n\t\tfmt.Println(\"recebi\", u)\n\t}\n\tv, ok := <-c\n\tfmt.Printf(\"%q %v\\n\", v, ok)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "recebi Falcão\nrecebi Águia\nrecebi Tucano\n\"\" false\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "impasse: todos dormindo",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tc := make(chan int)\n\tc <- 1\n\tfmt.Println(<-c)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "",
+  "erro": "fatal error: all goroutines are asleep - deadlock!\n\ngoroutine 1 [chan send]:\nmain.main()\n\t/home/desbravador/projeto/main.go:7\n",
+  "codigo": 2
+ },
+ {
+  "nome": "impasse com três rotinas",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tc := make(chan int)\n\td := make(chan int)\n\tgo func() { <-d }()\n\tgo func() { c <- 1; c <- 2 }()\n\tfmt.Println(<-c)\n\t<-d\n}\n"
+  },
+  "compilacao": "",
+  "saida": "1\n",
+  "erro": "fatal error: all goroutines are asleep - deadlock!\n\ngoroutine 1 [chan receive]:\nmain.main()\n\t/home/desbravador/projeto/main.go:11\n\ngoroutine N [chan receive]:\nmain.main.func1()\n\t/home/desbravador/projeto/main.go:8\ncreated by main.main in goroutine 1\n\t/home/desbravador/projeto/main.go:8\n\ngoroutine N [chan send]:\nmain.main.func2()\n\t/home/desbravador/projeto/main.go:9\ncreated by main.main in goroutine 1\n\t/home/desbravador/projeto/main.go:9\n",
+  "codigo": 2
+ },
+ {
+  "nome": "impasse no Wait",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"sync\"\n\nfunc main() {\n\tvar wg sync.WaitGroup\n\twg.Add(2)\n\tgo func() { wg.Done() }()\n\twg.Wait()\n}\n"
+  },
+  "compilacao": "",
+  "saida": "",
+  "erro": "fatal error: all goroutines are asleep - deadlock!\n\ngoroutine 1 [sync.WaitGroup.Wait]:\nmain.main()\n\t/home/desbravador/projeto/main.go:9\n",
+  "codigo": 2
+ },
+ {
+  "nome": "pânico numa rotina",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"time\"\n)\n\nfunc main() {\n\tgo func() {\n\t\tvar v []int\n\t\ttime.Sleep(10 * time.Millisecond)\n\t\tfmt.Println(v[2])\n\t}()\n\ttime.Sleep(100 * time.Millisecond)\n\tfmt.Println(\"não chega aqui\")\n}\n"
+  },
+  "compilacao": "",
+  "saida": "",
+  "erro": "panic: runtime error: index out of range [2] with length 0\n\ngoroutine N [running]:\nmain.main.func1()\n\t/home/desbravador/projeto/main.go:12\ncreated by main.main in goroutine 1\n\t/home/desbravador/projeto/main.go:9\n",
+  "codigo": 2
+ },
+ {
+  "nome": "main termina sem esperar",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tgo fmt.Println(\"talvez nunca\")\n\tfmt.Println(\"fim\")\n}\n"
+  },
+  "compilacao": "",
+  "saida": "fim\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "mutex protege o contador",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\ntype Placar struct {\n\tmu     sync.Mutex\n\tpontos map[string]int\n}\n\nfunc (p *Placar) Somar(u string, n int) {\n\tp.mu.Lock()\n\tdefer p.mu.Unlock()\n\tp.pontos[u] += n\n}\n\nfunc main() {\n\tp := Placar{pontos: map[string]int{}}\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < 100; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tp.Somar([]string{\"Falcão\", \"Águia\"}[i%2], 1)\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(p.pontos)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "map[Falcão:50 Águia:50]\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "select com tempo esgotado",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"time\"\n)\n\nfunc main() {\n\tlento := make(chan string)\n\tgo func() {\n\t\ttime.Sleep(200 * time.Millisecond)\n\t\tlento <- \"chegou\"\n\t}()\n\tselect {\n\tcase m := <-lento:\n\t\tfmt.Println(m)\n\tcase <-time.After(50 * time.Millisecond):\n\t\tfmt.Println(\"tempo esgotado\")\n\t}\n\trapido := make(chan int, 1)\n\trapido <- 7\n\tselect {\n\tcase n := <-rapido:\n\t\tfmt.Println(\"rápido\", n)\n\tdefault:\n\t\tfmt.Println(\"nada\")\n\t}\n\tfmt.Println(90*time.Second, 1500*time.Millisecond, time.Duration(1234567), 350*time.Microsecond, 2*time.Hour+3*time.Minute)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "tempo esgotado\nrápido 7\n1m30s 1.5s 1.234567ms 350µs 2h3m0s\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "trabalhadores num pool",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\nfunc trabalhador(id int, tarefas <-chan int, resultados chan<- int, wg *sync.WaitGroup) {\n\tdefer wg.Done()\n\tfor t := range tarefas {\n\t\tresultados <- t * 2\n\t}\n\t_ = id\n}\n\nfunc main() {\n\ttarefas := make(chan int, 10)\n\tresultados := make(chan int, 10)\n\tvar wg sync.WaitGroup\n\tfor w := 1; w <= 3; w++ {\n\t\twg.Add(1)\n\t\tgo trabalhador(w, tarefas, resultados, &wg)\n\t}\n\tfor i := 1; i <= 9; i++ {\n\t\ttarefas <- i\n\t}\n\tclose(tarefas)\n\twg.Wait()\n\tclose(resultados)\n\ttotal := 0\n\tfor r := range resultados {\n\t\ttotal += r\n\t}\n\tfmt.Println(\"total:\", total)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "total: 90\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "os.Args e os.Exit",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n)\n\nfunc main() {\n\tif len(os.Args) < 2 {\n\t\tfmt.Fprintln(os.Stderr, \"uso: clube <número>\")\n\t\tos.Exit(1)\n\t}\n\tn, err := strconv.Atoi(os.Args[1])\n\tif err != nil {\n\t\tfmt.Fprintln(os.Stderr, \"erro:\", err)\n\t\tos.Exit(2)\n\t}\n\tfmt.Println(os.Args[1:], n*2)\n}\n"
+  },
+  "args": [
+   "21"
+  ],
+  "compilacao": "",
+  "saida": "[21] 42\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "os.Args sem argumento",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n)\n\nfunc main() {\n\tif len(os.Args) < 2 {\n\t\tfmt.Fprintln(os.Stderr, \"uso: clube <número>\")\n\t\tos.Exit(1)\n\t}\n\tfmt.Println(os.Args[1])\n}\n"
+  },
+  "compilacao": "",
+  "saida": "",
+  "erro": "uso: clube <número>\n",
+  "codigo": 1
+ },
+ {
+  "nome": "flag",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"flag\"\n\t\"fmt\"\n\t\"strings\"\n)\n\nfunc main() {\n\tn := flag.Int(\"n\", 3, \"quantas vezes\")\n\tnome := flag.String(\"nome\", \"clube\", \"o nome\")\n\talto := flag.Bool(\"alto\", false, \"em maiúsculas\")\n\tflag.Parse()\n\ts := *nome\n\tif *alto {\n\t\ts = strings.ToUpper(s)\n\t}\n\tfor i := 0; i < *n; i++ {\n\t\tfmt.Println(s)\n\t}\n\tfmt.Println(\"resto:\", flag.Args())\n}\n"
+  },
+  "args": [
+   "-n",
+   "2",
+   "-alto",
+   "-nome=Falcão",
+   "a",
+   "b"
+  ],
+  "compilacao": "",
+  "saida": "FALCÃO\nFALCÃO\nresto: [a b]\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "flag que não existe",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"flag\"\n\t\"fmt\"\n)\n\nfunc main() {\n\tn := flag.Int(\"n\", 3, \"quantas vezes\")\n\tnome := flag.String(\"nome\", \"clube\", \"o nome\")\n\tflag.Parse()\n\tfmt.Println(*n, *nome)\n}\n"
+  },
+  "args": [
+   "-x"
+  ],
+  "compilacao": "",
+  "saida": "",
+  "erro": "flag provided but not defined: -x\nUsage of ./clube:\n  -n int\n    \tquantas vezes (default 3)\n  -nome string\n    \to nome (default \"clube\")\n",
+  "codigo": 2
+ },
+ {
+  "nome": "lendo do teclado com bufio",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"bufio\"\n\t\"fmt\"\n\t\"os\"\n\t\"strconv\"\n\t\"strings\"\n)\n\nfunc main() {\n\tleitor := bufio.NewScanner(os.Stdin)\n\tsoma := 0\n\tlinhas := 0\n\tfor leitor.Scan() {\n\t\tt := strings.TrimSpace(leitor.Text())\n\t\tn, err := strconv.Atoi(t)\n\t\tif err != nil {\n\t\t\tfmt.Println(\"ignorei:\", err)\n\t\t\tcontinue\n\t\t}\n\t\tsoma += n\n\t\tlinhas++\n\t}\n\tfmt.Printf(\"%d números, soma %d\\n\", linhas, soma)\n}\n"
+  },
+  "entrada": "10\n20\nabc\n12\n",
+  "compilacao": "",
+  "saida": "ignorei: strconv.Atoi: parsing \"abc\": invalid syntax\n3 números, soma 42\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "arquivos",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"os\"\n\t\"strings\"\n)\n\nfunc main() {\n\terr := os.WriteFile(\"membros.txt\", []byte(\"Ana\\nBia\\nCaio\\n\"), 0644)\n\tif err != nil {\n\t\tfmt.Println(err)\n\t\treturn\n\t}\n\tdados, err := os.ReadFile(\"membros.txt\")\n\tif err != nil {\n\t\tfmt.Println(err)\n\t\treturn\n\t}\n\tnomes := strings.Split(strings.TrimSpace(string(dados)), \"\\n\")\n\tfmt.Println(len(nomes), nomes)\n\t_, err = os.ReadFile(\"nao-existe.txt\")\n\tfmt.Println(\"erro:\", err)\n\tfmt.Printf(\"%T\\n\", err)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "3 [Ana Bia Caio]\nerro: open nao-existe.txt: no such file or directory\n*fs.PathError\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "formatos do fmt",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\ntype U struct {\n\tNome  string\n\tIdade int\n\ttags  []string\n}\n\ntype P struct{ X, Y float64 }\n\nfunc (p P) String() string { return fmt.Sprintf(\"(%.1f, %.1f)\", p.X, p.Y) }\n\nfunc main() {\n\tu := U{\"Ana\", 12, []string{\"a\", \"b\"}}\n\tm := map[string]int{\"b\": 2, \"a\": 1}\n\tvar e error\n\tvar ps *U\n\tfmt.Println(u, &u, m, e, ps, []int(nil), map[string]int(nil), P{1, 2}, &P{3, 4})\n\tfmt.Printf(\"%v|%+v|%T|%T|%d|%s|%q|%5d|%-5s|%05.2f|%x|%c|%t|%e|%g\\n\", u, u, &u, m, 42, \"oi\", \"oi\", 7, \"ab\", 3.14159, 255, 'A', true, 1234.5678, 0.000012)\n\tfmt.Println(3.0, 2.5, 1e21, 1e20, 0.0001, 0.00001, 100000000.0, 1.0/3, float32(0.1), 123456.0, 1234567.0)\n\tfmt.Printf(\"%d %s\\n\", \"x\", 3)\n\tfmt.Printf(\"%d\\n\", 1, 2)\n\tfmt.Printf(\"%d %d\\n\", 1)\n\tfmt.Print(\"a\", 1, 2, \"b\", \"c\", 3.5, \"\\n\")\n\tfmt.Println(errors.New(\"x\"))\n\tvar i interface{} = 3\n\tfmt.Printf(\"%v %T %v\\n\", i, i, []interface{}{1, \"a\", nil})\n\tfmt.Println([]string{\"a b\", \"c\"}, [3]int{}, struct{}{}, [][]int{{1}, {2, 3}})\n\tfmt.Printf(\"%8.3f|%-8.2f|%+d|%3c|%v|%x|%X|%o|%b\\n\", 3.14159, 2.5, 5, 'x', 'x', \"oi\", 255, 8, 5)\n\tfmt.Printf(\"%s %v %d %q\\n\", []string{\"a\"}, []byte(\"hi\"), []byte(\"hi\"), 'a')\n\ts := fmt.Sprint(\"a\", \"b\", 1, 2, true)\n\tfmt.Println(s, len(s))\n}\n"
+  },
+  "compilacao": "",
+  "saida": "{Ana 12 [a b]} &{Ana 12 [a b]} map[a:1 b:2] <nil> <nil> [] map[] (1.0, 2.0) (3.0, 4.0)\n{Ana 12 [a b]}|{Nome:Ana Idade:12 tags:[a b]}|*main.U|map[string]int|42|oi|\"oi\"|    7|ab   |03.14|ff|A|true|1.234568e+03|1.2e-05\n3 2.5 1e+21 1e+20 0.0001 1e-05 1e+08 0.3333333333333333 0.1 123456 1.234567e+06\n%!d(string=x) %!s(int=3)\n1\n%!(EXTRA int=2)1 %!d(MISSING)\na1 2bc3.5\nx\n3 int [1 a <nil>]\n[a b c] [0 0 0] {} [[1] [2 3]]\n   3.142|2.50    |+5|  x|120|6f69|FF|10|101\n[a] [104 105] [104 105] 'a'\nab1 2 true 10\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "leitura com Scan",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tvar nome string\n\tvar idade int\n\tfmt.Print(\"Nome e idade: \")\n\tn, err := fmt.Scan(&nome, &idade)\n\tfmt.Println()\n\tfmt.Println(n, err, nome, idade)\n\t_, err = fmt.Scan(&idade)\n\tfmt.Println(err)\n}\n"
+  },
+  "entrada": "Ana 12\n",
+  "compilacao": "",
+  "saida": "Nome e idade: \n2 <nil> Ana 12\nEOF\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "constantes, iota e conversões",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"math\"\n)\n\ntype Dia int\n\nconst (\n\tDomingo Dia = iota\n\tSegunda\n\tTerca\n)\n\nconst limite = 10\n\nfunc main() {\n\tfmt.Println(Domingo, Terca, limite*2, math.Pi, math.Sqrt(2), math.MaxInt64)\n\tvar f float64 = 7\n\tfmt.Println(int(f/2), float64(7)/2, 7/2, 7%3, -7/2, string(rune(65)), byte('a'))\n\tvar b int8 = 127\n\tb++\n\tfmt.Println(b, uint8(300%256), int64(1)<<40)\n\tx := 0.1 + 0.2\n\tfmt.Println(x, x == 0.3, math.Round(2.5), math.Floor(-1.5))\n}\n"
+  },
+  "compilacao": "",
+  "saida": "0 2 20 3.141592653589793 1.4142135623730951 9223372036854775807\n3 3.5 3 1 -3 A 97\n-128 44 1099511627776\n0.3 true 3 -2\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "erros de tipo do Go",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nconst limite = 10\n\nfunc f() (int, error) { return 0, nil }\n\nfunc main() {\n\tn := 3\n\tvar m map[string]int\n\tfmt.Println(limite + \"x\")\n\tfmt.Println(!n)\n\tfmt.Println(10 / 0)\n\tfmt.Println(m[\"a\"] + \"b\")\n\tfmt.Println(f() + 1)\n\tvar p *int = nil\n\tvar q int = nil\n\tfmt.Println(p, q, len(n))\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:12:14: invalid operation: limite + \"x\" (mismatched types untyped int and untyped string)\n./main.go:13:15: invalid operation: operator ! not defined on n (variable of type int)\n./main.go:14:19: invalid operation: division by zero\n./main.go:15:14: invalid operation: m[\"a\"] + \"b\" (mismatched types int and untyped string)\n./main.go:16:14: multiple-value f() (value of type (int, error)) in single-value context\n./main.go:18:14: cannot use nil as int value in variable declaration\n./main.go:19:24: invalid argument: n (variable of type int) for built-in len\n"
+ },
+ {
+  "nome": "pacote sem uso e campos de struct",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"strconv\"\n)\n\ntype U struct {\n\tNome string\n\tn    int\n}\n\nfunc soma(a, b int) int { return a + b }\n\nfunc main() {\n\tfmt.Println(soma(1, 2, 3))\n\tu := U{\"a\"}\n\tw := U{Nome: \"b\", idade: 3}\n\tn, err := strconv.Atoi(3)\n\tvar f float64 = 1.5\n\tvar i int = f\n\tm := map[string]int{\"a\": 1}\n\tm.a = 2\n\tfmt.Println(u, w, n, err, i, len(m, 2))\n}\n"
+  },
+  "compilacao": "# clube\n./main.go:16:25: too many arguments in call to soma\n\thave (number, number, number)\n\twant (int, int)\n./main.go:17:12: too few values in struct literal of type U\n./main.go:18:20: unknown field idade in struct literal of type U\n./main.go:19:25: cannot use 3 (untyped int constant) as string value in argument to strconv.Atoi\n./main.go:21:14: cannot use f (variable of type float64) as int value in variable declaration\n./main.go:23:4: m.a undefined (type map[string]int has no field or method a)\n./main.go:24:31: invalid operation: too many arguments for len(m, 2) (expected 1, found 2)\n"
+ },
+ {
+  "nome": "dois arquivos no mesmo pacote",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tl := NovaLista()\n\tl.Pôr(\"Ana\")\n\tl.Pôr(\"Bia\")\n\tfmt.Println(l.Tamanho(), l)\n}\n",
+   "lista.go": "package main\n\nimport \"strings\"\n\ntype Lista struct {\n\tnomes []string\n}\n\nfunc NovaLista() *Lista { return &Lista{} }\n\nfunc (l *Lista) Pôr(n string) { l.nomes = append(l.nomes, n) }\n\nfunc (l *Lista) Tamanho() int { return len(l.nomes) }\n\nfunc (l *Lista) String() string { return strings.Join(l.nomes, \"+\") }\n"
+  },
+  "compilacao": "",
+  "saida": "2 Ana+Bia\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "embutir struct e promover método",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\ntype Pessoa struct {\n\tNome string\n}\n\nfunc (p Pessoa) Ola() string { return \"olá, \" + p.Nome }\n\ntype Conselheiro struct {\n\tPessoa\n\tUnidade string\n}\n\nfunc main() {\n\tc := Conselheiro{Pessoa{\"Tio Rui\"}, \"Falcão\"}\n\tfmt.Println(c.Ola(), c.Nome, c)\n\tfmt.Printf(\"%+v\\n\", c)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "olá, Tio Rui Tio Rui {{Tio Rui} Falcão}\n{Pessoa:{Nome:Tio Rui} Unidade:Falcão}\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "atomic e runtime",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"runtime\"\n\t\"sync\"\n\t\"sync/atomic\"\n)\n\nfunc main() {\n\tvar total atomic.Int64\n\tvar n int64\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < 50; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\ttotal.Add(2)\n\t\t\tatomic.AddInt64(&n, 1)\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(total.Load(), atomic.LoadInt64(&n), runtime.NumGoroutine())\n}\n"
+  },
+  "compilacao": "",
+  "saida": "100 50 1\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "type switch e erros personalizados",
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"errors\"\n\t\"fmt\"\n)\n\ntype ErroDeIdade struct {\n\tIdade int\n}\n\nfunc (e *ErroDeIdade) Error() string { return fmt.Sprintf(\"idade %d fora da faixa\", e.Idade) }\n\nfunc checar(i int) error {\n\tif i < 10 || i > 15 {\n\t\treturn &ErroDeIdade{i}\n\t}\n\treturn nil\n}\n\nfunc descrever(v any) string {\n\tswitch x := v.(type) {\n\tcase int:\n\t\treturn fmt.Sprintf(\"inteiro %d\", x)\n\tcase string, bool:\n\t\treturn fmt.Sprintf(\"texto ou booleano %v\", x)\n\tcase nil:\n\t\treturn \"nada\"\n\tdefault:\n\t\treturn fmt.Sprintf(\"outro %T\", x)\n\t}\n}\n\nfunc main() {\n\terr := checar(8)\n\tvar ei *ErroDeIdade\n\tif errors.As(err, &ei) {\n\t\tfmt.Println(\"idade errada:\", ei.Idade, err)\n\t}\n\tfmt.Println(checar(12) == nil)\n\tfor _, v := range []any{3, \"a\", true, nil, 2.5} {\n\t\tfmt.Println(descrever(v))\n\t}\n}\n"
+  },
+  "compilacao": "",
+  "saida": "idade errada: 8 idade 8 fora da faixa\ntrue\ninteiro 3\ntexto ou booleano a\ntexto ou booleano true\nnada\noutro float64\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "contador sem proteção",
+  "corrida": true,
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\nfunc main() {\n\ttotal := 0\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < 2; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\ttotal++\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(total > 0)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "true\n",
+  "erro": "==================\nWARNING: DATA RACE\nRead at 0x000000000000 by goroutine N:\n  main.main.func1()\n      /home/desbravador/projeto/main.go:15\n\nPrevious write at 0x000000000000 by goroutine N:\n  main.main.func1()\n      /home/desbravador/projeto/main.go:15\n\nGoroutine N (running) created at:\n  main.main()\n      /home/desbravador/projeto/main.go:13\n\nGoroutine N (finished) created at:\n  main.main()\n      /home/desbravador/projeto/main.go:13\n==================\nFound 1 data race(s)\n",
+  "codigo": 66
+ },
+ {
+  "nome": "contador com mutex não tem corrida",
+  "corrida": true,
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport (\n\t\"fmt\"\n\t\"sync\"\n)\n\nfunc main() {\n\ttotal := 0\n\tvar mu sync.Mutex\n\tvar wg sync.WaitGroup\n\tfor i := 0; i < 2; i++ {\n\t\twg.Add(1)\n\t\tgo func() {\n\t\t\tdefer wg.Done()\n\t\t\tmu.Lock()\n\t\t\ttotal++\n\t\t\tmu.Unlock()\n\t\t}()\n\t}\n\twg.Wait()\n\tfmt.Println(total)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "2\n",
+  "erro": "",
+  "codigo": 0
+ },
+ {
+  "nome": "canal também ordena",
+  "corrida": true,
+  "pasta": {
+   "go.mod": "module clube\n\ngo 1.24\n",
+   "main.go": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tsoma := 0\n\tfeito := make(chan bool)\n\tgo func() {\n\t\tsoma = 10\n\t\tfeito <- true\n\t}()\n\t<-feito\n\tfmt.Println(soma)\n}\n"
+  },
+  "compilacao": "",
+  "saida": "10\n",
+  "erro": "",
+  "codigo": 0
+ }
+]
