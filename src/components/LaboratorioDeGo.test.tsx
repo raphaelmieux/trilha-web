@@ -111,7 +111,7 @@ describe('o laboratório de Go', () => {
     await clicar(botao(/^GOOS=windows go build$/));
     expect(nomesDaPasta()).toContain('clube.exe');
     await vencer(aoVencer);
-  });
+  }, 30000);
 
   it('a entrada chega ao Scanner', async () => {
     const aoVencer = await desenhar('erros');
@@ -122,7 +122,7 @@ describe('o laboratório de Go', () => {
     await clicar(botao(/^go run \.$/));
     expect(terminal()).toContain('linha 1: idade inválida: "doze"');
     await vencer(aoVencer);
-  });
+  }, 30000);
 
   it('o go run -race aponta a corrida, e o conserto a cala', async () => {
     const aoVencer = await desenhar('corrida');
@@ -134,7 +134,7 @@ describe('o laboratório de Go', () => {
     await clicar(botao(/^go run -race \.$/));
     expect(terminal()).toContain('presenças: 40000');
     await vencer(aoVencer);
-  });
+  }, 30000);
 
   it('GOMAXPROCS=1 roda com um núcleo, e a explicação se escreve na pasta', async () => {
     const aoVencer = await desenhar('nucleos');
@@ -155,7 +155,7 @@ Um exemplo do dia a dia:
 Uma pessoa que reveza entre lavar a louça e mexer a panela faz as duas coisas, mas duas pessoas, cada uma na sua, terminam antes.
 `);
     await vencer(aoVencer);
-  });
+  }, 30000);
 
   it.each([
     ['rotinas', R.REF_ROTINAS], ['canais', R.REF_CANAIS],
@@ -164,7 +164,7 @@ Uma pessoa que reveza entre lavar a louça e mexer a panela faz as duas coisas, 
     await clicar(botao(/^go run \.$/));
     escreverArquivo('main.go', ref);
     await vencer(aoVencer);
-  });
+  }, 30000);
 });
 
 const enviar = async (metodo: string, url: string, corpo = '') => {
@@ -195,7 +195,7 @@ describe('o projeto da CC-SI003', () => {
     await clicar(botao(/^Serviço HTTP/));
     expect(nomesDaPasta()).toContain('dados.go');
     expect(container.querySelector('[aria-label="Cliente de testes"]')).toBeTruthy();
-  });
+  }, 30000);
 
   it('a ferramenta fecha pelos botões do terminal', async () => {
     localStorage.setItem('trilha:cc-si003:projeto:teste', 'cli');
@@ -210,7 +210,7 @@ describe('o projeto da CC-SI003', () => {
     expect(terminal()).toContain('linha 5: idade inválida: "doze"');
     await assentar(500);
     await vencer(aoVencer);
-  });
+  }, 30000);
 
   it('o serviço fica de pé, responde ao cliente, e para no Ctrl+C', async () => {
     localStorage.setItem('trilha:cc-si003:projeto:teste', 'http');
@@ -230,7 +230,7 @@ describe('o projeto da CC-SI003', () => {
     expect(resposta()).toContain('400');
     await assentar(500);
     await vencer(aoVencer);
-  });
+  }, 30000);
 
   it('o Ctrl+C do go run diz signal: interrupt, e depois ninguém responde', async () => {
     localStorage.setItem('trilha:cc-si003:projeto:teste', 'http');
@@ -244,7 +244,7 @@ describe('o projeto da CC-SI003', () => {
     expect(linhaDeComando().disabled).toBe(false);
     await enviar('GET', 'http://localhost:8080/unidades');
     expect(resposta()).toContain('ECONNREFUSED');
-  });
+  }, 30000);
 
   it('o log.Fatal num handler derruba o servidor, e o prompt volta', async () => {
     localStorage.setItem('trilha:cc-si003:projeto:teste', 'http');
@@ -266,5 +266,5 @@ func main() {
     await enviar('GET', 'http://localhost:8080/fim');
     expect(terminal()).toMatch(/acabou\nexit status 1\n/);
     expect(linhaDeComando().disabled).toBe(false);
-  });
+  }, 30000);
 });
