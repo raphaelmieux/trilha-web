@@ -1127,7 +1127,7 @@ export type LicaoDeVereda =
     tipo: 'go';
     titulo: string;
     resumo: string;
-    licao: import('../labs/metasDaCcSi003').LicaoDaCcSi003;
+    licao: import('../labs/metasDaCcSi003').LicaoDoGo;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }

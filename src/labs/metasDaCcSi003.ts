@@ -31,6 +31,9 @@ import {
 
 export type LicaoDaCcSi003 = 'compilar' | 'erros' | 'rotinas' | 'canais' | 'corrida' | 'tempo' | 'nucleos';
 
+/** As lições do laboratório de Go: as sete de cima e o projeto, que mora em `projetoDaCcSi003.ts` porque tem duas modalidades. */
+export type LicaoDoGo = LicaoDaCcSi003 | 'projeto';
+
 export interface ContextoDoGo {
   arquivos: PastaGo;
   /** O que o terminal rodou, do mais antigo ao mais novo. */

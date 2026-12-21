@@ -5,7 +5,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
 import LaboratorioDeGo from './LaboratorioDeGo';
 import type { Vereda } from '../curriculum/veredas';
-import { LICOES_DA_CC_SI003, type LicaoDaCcSi003 } from '../labs/metasDaCcSi003';
+import { LICOES_DA_CC_SI003, type LicaoDoGo } from '../labs/metasDaCcSi003';
 import * as R from '../labs/referenciasDaCcSi003';
 
 /*
@@ -29,7 +29,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const assentar = async (ms = 10) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); };
-const desenhar = async (licao: LicaoDaCcSi003, aoVencer = vi.fn()) => {
+const desenhar = async (licao: LicaoDoGo, aoVencer = vi.fn()) => {
   act(() => {
     root.render(
       <MemoryRouter>
@@ -164,5 +164,107 @@ Uma pessoa que reveza entre lavar a louça e mexer a panela faz as duas coisas, 
     await clicar(botao(/^go run \.$/));
     escreverArquivo('main.go', ref);
     await vencer(aoVencer);
+  });
+});
+
+const enviar = async (metodo: string, url: string, corpo = '') => {
+  const sel = container.querySelector('select[aria-label="Método"]') as HTMLSelectElement;
+  act(() => {
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(sel, metodo);
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  });
+  setar(container.querySelector('input[aria-label="Endereço"]') as HTMLInputElement, url);
+  await clicar(botao(/^Corpo$/));
+  setar(container.querySelector('textarea[aria-label="Corpo do pedido"]') as HTMLTextAreaElement, corpo);
+  await act(async () => { (container.querySelector('form.sv-pedido') as HTMLFormElement).requestSubmit(); });
+  await assentar();
+};
+const resposta = () => container.querySelector('[aria-label="Resposta"]')!.textContent ?? '';
+
+describe('o projeto da CC-SI003', () => {
+  it('pergunta a modalidade, lembra a resposta, e deixa trocar', async () => {
+    await desenhar('projeto');
+    expect(container.textContent).toContain('O que vai ser o seu projeto?');
+    await clicar(botao(/^Ferramenta de linha de comando/));
+    expect(nomesDaPasta()).toContain('membros.csv');
+    act(() => root.unmount());
+    root = createRoot(container);
+    await desenhar('projeto');
+    expect(nomesDaPasta()).toContain('membros.csv');
+    await clicar(botao(/^Trocar/));
+    await clicar(botao(/^Serviço HTTP/));
+    expect(nomesDaPasta()).toContain('dados.go');
+    expect(container.querySelector('[aria-label="Cliente de testes"]')).toBeTruthy();
+  });
+
+  it('a ferramenta fecha pelos botões do terminal', async () => {
+    localStorage.setItem('trilha:cc-si003:projeto:teste', 'cli');
+    const aoVencer = await desenhar('projeto');
+    expect(container.querySelector('[aria-label="Cliente de testes"]')).toBeNull();
+    await clicar(botao(/^go mod init clube$/));
+    escreverArquivo('main.go', R.REF_PROJETO_CLI);
+    escreverArquivo('README.md', R.REF_README_CLI);
+    await clicar(botao(/^go build$/));
+    await clicar(botao(/^\.\/clube -arquivo membros\.csv$/));
+    expect(terminal()).toContain('Gabriel (Falcão, 15 anos)');
+    expect(terminal()).toContain('linha 5: idade inválida: "doze"');
+    await assentar(500);
+    await vencer(aoVencer);
+  });
+
+  it('o serviço fica de pé, responde ao cliente, e para no Ctrl+C', async () => {
+    localStorage.setItem('trilha:cc-si003:projeto:teste', 'http');
+    const aoVencer = await desenhar('projeto');
+    await clicar(botao(/^go mod init clube$/));
+    escreverArquivo('main.go', R.REF_PROJETO_HTTP);
+    escreverArquivo('README.md', R.REF_README_HTTP);
+    await clicar(botao(/^go build$/));
+    await clicar(botao(/^\.\/clube$/));
+    expect(container.textContent).toContain('servidor de pé em localhost:8080');
+    expect(linhaDeComando().disabled).toBe(true);
+    expect(botao(/^go build$/)?.hasAttribute('disabled')).toBe(true);
+    await enviar('GET', 'http://localhost:8080/unidades');
+    expect(resposta()).toContain('200');
+    expect(resposta()).toContain('Tucano');
+    await enviar('POST', 'http://localhost:8080/inscricoes', '{"nome": "Ana", ');
+    expect(resposta()).toContain('400');
+    await assentar(500);
+    await vencer(aoVencer);
+  });
+
+  it('o Ctrl+C do go run diz signal: interrupt, e depois ninguém responde', async () => {
+    localStorage.setItem('trilha:cc-si003:projeto:teste', 'http');
+    await desenhar('projeto');
+    await digitar('go mod init clube');
+    escreverArquivo('main.go', R.REF_PROJETO_HTTP);
+    await digitar('go run .');
+    expect(linhaDeComando().disabled).toBe(true);
+    await clicar(botao(/^Parar \(Ctrl\+C\)$/));
+    expect(terminal()).toContain('^C\nsignal: interrupt\n');
+    expect(linhaDeComando().disabled).toBe(false);
+    await enviar('GET', 'http://localhost:8080/unidades');
+    expect(resposta()).toContain('ECONNREFUSED');
+  });
+
+  it('o log.Fatal num handler derruba o servidor, e o prompt volta', async () => {
+    localStorage.setItem('trilha:cc-si003:projeto:teste', 'http');
+    await desenhar('projeto');
+    await digitar('go mod init clube');
+    escreverArquivo('main.go', `package main
+
+import (
+	"log"
+	"net/http"
+)
+
+func main() {
+	http.HandleFunc("GET /fim", func(w http.ResponseWriter, r *http.Request) { log.Fatal("acabou") })
+	http.ListenAndServe(":8080", nil)
+}
+`);
+    await digitar('go run .');
+    await enviar('GET', 'http://localhost:8080/fim');
+    expect(terminal()).toMatch(/acabou\nexit status 1\n/);
+    expect(linhaDeComando().disabled).toBe(false);
   });
 });

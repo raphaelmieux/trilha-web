@@ -8879,6 +8879,51 @@ conforme a carga da máquina — e com os servidores rodando ao lado, no mesmo
 job, passou a chegar. O caso declara a linha em `talvez`: o simulador escreve
 o caso comum, e a conferência contra o Go aceita a linha a mais.
 
+**O projeto da CC-SI003 é uma lição com duas modalidades, e a escolha é da
+pessoa.** O requisito 6 diz "um serviço ou uma ferramenta de linha de
+comando", e o dono da plataforma decidiu que as duas valem. A lição pergunta
+antes de abrir e lembra a resposta neste navegador, por conta, pela decisão da
+CC-BE006; cada modalidade tem o próprio rascunho, e trocar leva ao projeto da
+outra como ele ficou. As tarefas moram em `projetoDaCcSi003.ts`, e não em
+`LICOES_DA_CC_SI003`: são duas listas para uma lição só, com ids próprios
+(`cli-` e `http-`), e o tipo da lição é `LicaoDoGo`, as sete de cima mais
+`'projeto'`.
+
+As duas pedem a mesma coisa por baixo — um binário só, que lê o que vem de
+fora, devolve o que se pediu e **diz** o que deu errado em vez de cair —, e
+conferem o programa rodando, nunca o código:
+
+- a **ferramenta** roda com as opções da lição e de novo com o arquivo de
+  outro clube, por outro nome: a lista escrita à mão e o `"membros.csv"`
+  escrito no código acertam a primeira e erram a segunda. O resumo vai na
+  ordem em que a unidade aparece no arquivo, e não na alfabética: em bytes,
+  "Águia" vem depois de "Tucano", e "ordem alfabética" no enunciado seria uma
+  armadilha que o `sort.Strings` não resolve;
+- o **serviço** sobe escondido, um processo novo por cenário, e recebe os
+  pedidos que o examinador mandaria, de novo com o `dados.go` de outro clube.
+  A lista de inscrições antes da primeira tem de ser `[]`: a nunca criada sai
+  `null` em JSON, e o motivo diz isso. O pedido errado volta 400, 404 ou 409,
+  e o `http.Error` sem `return` inscreve mesmo assim — o cenário confere que
+  só a inscrição certa entrou.
+
+O gesto é o que se apresenta: o binário rodado no terminal com `-arquivo`, ou
+uma resposta ao cliente de testes vinda do servidor das fontes de agora. E o
+README é o roteiro da apresentação: ele cita cada opção que o código declara
+com o pacote `flag`, ou cada rota que ele registra, lidas do próprio código.
+
+**No terminal do Go, o servidor fica de pé.** O programa que chega ao
+`ListenAndServe` não volta para o prompt: `interpretarGo` devolve o
+`ProcessoGo` em `servidor`, e a tela o guarda, manda a ele os pedidos do
+cliente de testes da CC-BE001 e o derruba no Ctrl+C. O que ele escreve chega
+ao terminal conforme os pedidos chegam. O Ctrl+C do `go run` escreve
+"signal: interrupt" depois do ^C, e o do `./clube` não escreve nada — medido
+no Go de verdade (`textoDoCtrlC`). O `log.Fatal` num handler derruba o
+processo, o prompt volta, e o `go run` diz o "exit status 1".
+
+O `ProcessoGo` passou a tratar o que o simulador não imita como o
+`executarGo` trata: escreve o `[simulador]` e encerra o processo, em vez de
+deixar a exceção subir até a tela.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9577,8 +9622,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/goExecucao.test.ts` | quatro rotinas de trabalho igual sem ganho perto de 4×, esperas que não se sobrepõem, incremento sem mutex que nunca se perde, GOMAXPROCS=1 que não tira o ganho, ou laço sem fim que não para no limite |
 | `src/labs/metasDaCcSi003.test.ts` | tarefa da CC-SI003 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — o Atoi com o erro no _, a main que espera com time.Sleep, o placar para quatro unidades, a corrida "consertada" tirando as rotinas, o tempo escrito à mão ou copiado do comentário — passando |
 | `src/labs/referenciasDaCcSi003.test.ts` | modelo ou referência da CC-SI003 que o Go 1.24.7 de verdade escreve diferente do simulador, com alguma entrada ou dados.go que as tarefas usam |
-| `src/components/LaboratorioDeGo.test.tsx` | lição da CC-SI003 impossível de vencer pelos botões, go.mod ou binário que não aparecem na pasta, ou ./clube rodando o código do editor em vez do compilado |
+| `src/components/LaboratorioDeGo.test.tsx` | lição da CC-SI003 impossível de vencer pelos botões, go.mod ou binário que não aparecem na pasta, ou ./clube rodando o código do editor em vez do compilado; projeto sem perguntar a modalidade ou sem lembrá-la, servidor que volta para o prompt, Ctrl+C sem o "signal: interrupt" do go run, ou pedido que chega depois do Ctrl+C |
 | `src/labs/goServidor.test.ts` | servidor do simulador de Go respondendo outro código, outra ordem de cabeçalhos, outro corpo, outra mensagem de JSON ou outro terminal que o `net/http` do Go 1.24.7, ou padrão de rota que o Go recusa registrado sem pânico |
+| `src/labs/projetoDaCcSi003.test.ts` | tarefa do projeto da CC-SI003 que abre feita, que a referência pelo terminal e pelo cliente de testes não fecha, que o Go 1.24.7 de verdade responderia diferente, ou caminho errado — lista escrita à mão, arquivo fora da opção, resumo alfabético, panic no arquivo que falta, linha com defeito que derruba as outras, lista que sai null, http.Error sem return, porta errada, vagas que não acabam, README sem uma opção ou rota do código — passando |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |
