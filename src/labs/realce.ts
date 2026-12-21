@@ -491,6 +491,26 @@ export function realcarLinhasCpp(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_CPP, EMBUTIDAS_CPP);
 }
 
+/*
+ * O Go da CC-SI003: as palavras reservadas, os tipos que vêm com a linguagem
+ * e as funções embutidas. O nome do pacote antes do ponto (fmt, time, sync)
+ * sai como texto comum; o realce não sabe o que é pacote e o que é variável.
+ */
+const CHAVES_GO = new Set([
+  'break', 'case', 'chan', 'const', 'continue', 'default', 'defer', 'else', 'fallthrough', 'for', 'func', 'go',
+  'goto', 'if', 'import', 'interface', 'map', 'package', 'range', 'return', 'select', 'struct', 'switch', 'type',
+  'var', 'true', 'false', 'nil', 'iota',
+]);
+const EMBUTIDAS_GO = new Set([
+  'bool', 'byte', 'rune', 'string', 'error', 'int', 'int8', 'int16', 'int32', 'int64', 'uint', 'uint8', 'uint16',
+  'uint32', 'uint64', 'float32', 'float64', 'any', 'append', 'cap', 'close', 'copy', 'delete', 'len', 'make',
+  'new', 'panic', 'recover', 'print', 'println', 'min', 'max', 'clear',
+]);
+
+export function realcarLinhasGo(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_GO, EMBUTIDAS_GO);
+}
+
 export function realcarLinhasCsharp(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_CSHARP, EMBUTIDAS_CSHARP);
 }

@@ -1118,6 +1118,21 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O Linux da CC-SI003, com o Go no lugar do gcc: o editor com a pasta e o
+      terminal do go mod init, do go build, do go run e do ./clube. Quem diz
+      de que programa se parte, que botões a barra tem e o que se cobra é
+      \`licao\`.
+    */
+    id: string;
+    tipo: 'go';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcSi003').LicaoDaCcSi003;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       O caderno da CC-BE004: um Jupyter com o pandas e o matplotlib de
       verdade, sobre os dados do IBGE. Quem diz de que caderno se parte, que
       arquivos ficam na pasta e o que se cobra é \`licao\`.

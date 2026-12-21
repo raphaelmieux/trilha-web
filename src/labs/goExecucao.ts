@@ -151,6 +151,13 @@ export class ExecutorGo implements ContextoNativo, Formatador {
   enderecos = new WeakMap<object, string>();
   proximoEndereco = 0xc000012000;
   timers: { em: number; canal: Canal; repete?: number }[] = [];
+  /**
+   * Quando cada núcleo fica livre. São quatro, e o `GOMAXPROCS` — a função ou
+   * a variável de ambiente — muda quantos o escalonador usa: com um só, as
+   * rotinas continuam se revezando (concorrência) e o tempo total volta a ser
+   * a soma (sem paralelismo), que é o requisito 3 da CC-SI003 rodando.
+   */
+  nucleos: number[] = Array.from({ length: NUCLEOS }, () => 0);
   private cacheG = new Map<Expr, boolean>();
   private proximaRotinaUsuario = 0;
 
@@ -166,6 +173,18 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     this.sorteio = op.semente ?? 20261220;
     // as rotinas do runtime (coletor de lixo, temporizadores) ficam com os números baixos
     this.proximaRotinaUsuario = this.corrida ? 7 : 6;
+    const n = Number(this.ambiente.GOMAXPROCS);
+    if (Number.isInteger(n) && n > 0) this.mudarNucleos(n);
+  }
+
+  /** O `runtime.GOMAXPROCS(n)`: devolve quantos eram, e com n > 0 passa a usar n. */
+  mudarNucleos(n: number): number {
+    const antes = this.nucleos.length;
+    if (n > 0) {
+      const livre = Math.max(this.relogio, ...this.nucleos);
+      this.nucleos = Array.from({ length: n }, (_, i) => (i < antes ? this.nucleos[i] : livre));
+    }
+    return antes;
   }
 
   // ---------- saída ----------
@@ -282,8 +301,8 @@ export class ExecutorGo implements ContextoNativo, Formatador {
    * o relógio delas é o menor.
    */
   private escalonar(g0: Rotina): number {
-    const nucleos = Array.from({ length: NUCLEOS }, () => 0);
     for (;;) {
+      const nucleos = this.nucleos;
       if (g0.estado === 'fim') { this.relogio = g0.t; return 0; }
       const vivas = this.rotinas.filter(r => r.estado !== 'fim');
       this.concorrente = vivas.length > 1;
@@ -294,7 +313,7 @@ export class ExecutorGo implements ContextoNativo, Formatador {
       if (timer && (!r || timer.em <= r.t)) { this.dispararTimers(timer.em); continue; }
       if (!r) throw new FatalGo(this.textoDeImpasse());
       let c = 0;
-      for (let i = 1; i < NUCLEOS; i++) if (nucleos[i] < nucleos[c]) c = i;
+      for (let i = 1; i < nucleos.length; i++) if (nucleos[i] < nucleos[c]) c = i;
       const inicio = Math.max(r.t, nucleos[c]);
       this.relogio = inicio;
       this.atual = r;
@@ -309,7 +328,8 @@ export class ExecutorGo implements ContextoNativo, Formatador {
         if (e instanceof PanicoGo && r !== g0) { r.estado = 'fim'; throw e; }
         throw e;
       }
-      nucleos[c] = inicio + r.gasto;
+      if (this.nucleos === nucleos) nucleos[c] = inicio + r.gasto;
+      else if (c < this.nucleos.length) this.nucleos[c] = inicio + r.gasto;
       r.t = inicio + r.gasto;
       if (res.done) r.estado = 'fim';
       else if (r.estado === 'dormindo') { r.t = Math.max(r.t, r.acordaEm); r.estado = 'pronta'; }
@@ -1780,6 +1800,9 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     if (st.k === 'chan') {
       const c = x as Canal | null;
       for (;;) {
+        // quem espera é o for: a pilha do impasse aponta a linha dele, e não a do corpo
+        const q = this.atual.pilha[this.atual.pilha.length - 1];
+        if (q) q.lin = s.p.lin;
         const rec = yield* this.receber(c, st.el);
         if (!rec.ok) return undefined;
         const r = tratar(yield* volta(rec.v, undefined));
