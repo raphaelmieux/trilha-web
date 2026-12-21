@@ -654,7 +654,7 @@ export default function VeredaPage() {
     );
   }
 
-  /* A CC-SI003: o editor e o terminal do Go — go mod init, go build, go run e o binário. */
+  /* A CC-SI003: o editor e o terminal do Go — go mod init, go build, go run e o binário; o projeto pergunta antes a modalidade. */
   if (licaoAberta?.tipo === 'go' && profile?.id) {
     return (
       <LaboratorioDeGo vereda={vereda} licao={licaoAberta} userId={profile.id}

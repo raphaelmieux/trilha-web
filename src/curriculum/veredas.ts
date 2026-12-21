@@ -6,6 +6,7 @@ import { MODULOS_DE_CSHARP } from './csharp';
 import { MODULOS_DE_JAVA } from './java';
 import { MODULOS_DE_C } from './c';
 import { MODULOS_DE_CPP } from './cpp';
+import { MODULOS_DE_GO } from './go';
 import { MODULOS_DE_PANDAS } from './pandas';
 import { MODULOS_DE_R } from './linguagemR';
 import { MODULOS_DE_DART } from './dart';
@@ -136,7 +137,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c' | 'cpp';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c' | 'cpp' | 'go';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -177,7 +178,7 @@ export interface TopicoDeVereda {
    */
   exemploSaida?: string;
   /**
-   * Só para `'servidor'` e `'aspnet'` — e para `'maven'`, onde são os comandos do terminal —: os pedidos que o cliente de testes manda ao exemplo,
+   * Só para `'servidor'` e `'aspnet'` — e para `'maven'`, onde são os comandos do terminal, e `'go'`, onde são os comandos e os pedidos ao serviço de pé —: os pedidos que o cliente de testes manda ao exemplo,
    * um por linha — o método, o caminho e o corpo em JSON quando houver
    * (`POST /lanches {"nome":"Pipoca"}`). A transcrição do que volta mora em
    * `exemploSaida`, e `exemplosDeServidor.test.ts` a confere no simulado e no
@@ -2277,8 +2278,24 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_CPP,
   },
-  anunciada('CC-SI003', 'Go', 'Sistemas',
-    'Escrever programas que fazem várias coisas ao mesmo tempo sem virar bagunça.'),
+  {
+    id: 'cc-si003',
+    code: 'CC-SI003',
+    name: 'Go',
+    familia: 'Sistemas',
+    description: 'Escrever programas que fazem várias coisas ao mesmo tempo sem virar bagunça.',
+    /*
+      O requisito 1 pede a CC-SI001 C: o Go é compilado e vira um executável
+      como o C, e a vereda apresenta o que ele deixa de fora — o free
+      esquecido, o erro que se perde calado — antes do que ele acrescenta, as
+      rotinas e os canais. A origem é a de C. O id é o que o cartão anunciado
+      já tinha.
+    */
+    origem: 'CC-SI001',
+    preRequisitos: ['cc-si001'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_GO,
+  },
   anunciada('CC-SI004', 'Rust', 'Sistemas',
     'A linguagem que recusa compilar o erro de memória, em vez de deixá-lo para o usuário achar.'),
   anunciada('CC-SI005', 'Projeto de Sistema', 'Sistemas',

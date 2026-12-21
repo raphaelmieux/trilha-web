@@ -8924,6 +8924,22 @@ O `ProcessoGo` passou a tratar o que o simulador não imita como o
 `executarGo` trata: escreve o `[simulador]` e encerra o processo, em vez de
 deixar a exceção subir até a tela.
 
+**O exemplo da teoria da CC-SI003 é o terminal do laboratório, com a
+cantina.** `exemploComo: 'go'` mostra o `main.go` do módulo `cantina` e os
+comandos que se digitariam — `go build` e `./cantina`, ou os que o tópico
+escrever em `exemploPedidos`. Um passo que começa por um método (`GET
+/cardapio`) é um pedido ao serviço que o comando anterior deixou de pé, e sai
+como a troca da CC-BE001. Os quadros saem de `exemploDeGo.ts`, que roda o
+mesmo `interpretarGo` do laboratório, e `exemplosDeGo.test.ts` roda os mesmos
+comandos e pedidos no Go 1.24.7 de verdade. O que muda de uma execução para
+outra sai normalizado dos dois lados: o tempo medido, e o relatório da
+corrida, de que se compara o que ele acusa — o Go de verdade conta ora uma
+corrida, ora duas, a da leitura e a da escrita da mesma linha. Os exemplos
+com rotinas escrevem cada resultado na sua posição e a `main` escreve
+depois, porque a ordem em que as rotinas terminam muda de uma execução para
+outra, e o exemplo da main que não espera faz a rotina dormir antes de
+escrever: sem isso, o Go de verdade às vezes a deixa escrever.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9625,6 +9641,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeGo.test.tsx` | lição da CC-SI003 impossível de vencer pelos botões, go.mod ou binário que não aparecem na pasta, ou ./clube rodando o código do editor em vez do compilado; projeto sem perguntar a modalidade ou sem lembrá-la, servidor que volta para o prompt, Ctrl+C sem o "signal: interrupt" do go run, ou pedido que chega depois do Ctrl+C |
 | `src/labs/goServidor.test.ts` | servidor do simulador de Go respondendo outro código, outra ordem de cabeçalhos, outro corpo, outra mensagem de JSON ou outro terminal que o `net/http` do Go 1.24.7, ou padrão de rota que o Go recusa registrado sem pânico |
 | `src/labs/projetoDaCcSi003.test.ts` | tarefa do projeto da CC-SI003 que abre feita, que a referência pelo terminal e pelo cliente de testes não fecha, que o Go 1.24.7 de verdade responderia diferente, ou caminho errado — lista escrita à mão, arquivo fora da opção, resumo alfabético, panic no arquivo que falta, linha com defeito que derruba as outras, lista que sai null, http.Error sem return, porta errada, vagas que não acabam, README sem uma opção ou rota do código — passando |
+| `src/curriculum/exemplosDeGo.test.ts` | exemplo de Go da teoria cujo terminal não é o que a lição mostra, ou que o Go 1.24.7 de verdade escreve ou responde diferente |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |
