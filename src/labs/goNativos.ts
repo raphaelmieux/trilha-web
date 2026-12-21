@@ -1,4 +1,5 @@
 import type { ExecutorGo, Rotina } from './goExecucao';
+import { nativosDaWeb, globalDaWeb, escreverNoWriter, type AjudantesDaWeb } from './goNativosWeb';
 import { subjacente, ehInteiro, ehFlutuante, ehTexto, ehInterface, ehSemSinal, identicos, faltaParaImplementar, type Tipo } from './goTipos';
 import {
   zero, copiar, bytesDe, textoDeBytes, formatarV, nomeDoTipoRuntime, textoDoFloat, iguais, ajustarInteiro, textoDoInteiro,
@@ -260,8 +261,9 @@ function escreverNoArquivo(x: ExecutorGo, f: Valor, texto: string) {
   const nome = st ? (st.c[0].v as string) : '/dev/stdout';
   if (nome === '/dev/stdout') x.escrever('saida', texto);
   else if (nome === '/dev/stderr') x.escrever('erro', texto);
-  else if (nome.startsWith('#builder')) {
+  else if (st && (arq as Ptr).c.v && (f as Caixa | null)?.t?.k === 'ptr' && ((f as Caixa).t as { el: Tipo }).el.k === 'nomeado' && (((f as Caixa).t as { el: { nome: string } }).el.nome === 'Builder')) {
     // um strings.Builder usado como io.Writer
+    st.c[0].v = txt(st.c[0].v) + texto;
   } else x.arquivos[nome] = (x.arquivos[nome] ?? '') + texto;
 }
 
@@ -383,6 +385,55 @@ function erroDeCaminho(x: ExecutorGo, op: string, caminho: string): Caixa {
   return erroDe(x, 'io/fs', 'PathError', [op, caminho, novoErro(x, 'no such file or directory')]);
 }
 
+/**
+ * O Read de quem guarda um texto inteiro (o strings.Reader, o arquivo): copia
+ * o que couber na fatia a partir de onde parou, e o io.EOF quando acabou.
+ * Da entrada, cada chamada lê uma linha nova.
+ */
+function lerBytes(x: ExecutorGo, destino: Valor, st: Struct, texto: string, daEntrada: boolean): Valor[] {
+  const f = destino as Fatia | null;
+  const e = (st.nativo ??= { pos: 0, pendente: [] as number[] }) as { pos: number; pendente: number[] };
+  let fonte: number[];
+  if (daEntrada) {
+    fonte = [...e.pendente, ...bytesDe(texto)];
+    if (!fonte.length) return [0, globalDoPacote(x, 'io', 'EOF').v];
+  } else {
+    const b = bytesDe(texto);
+    if (e.pos >= b.length) return [0, globalDoPacote(x, 'io', 'EOF').v];
+    fonte = Array.from(b.subarray(e.pos));
+  }
+  const n = Math.min(f ? f.len : 0, fonte.length);
+  for (let i = 0; i < n; i++) f!.base[f!.ini + i].v = fonte[i];
+  if (daEntrada) e.pendente = fonte.slice(n); else e.pos += n;
+  return [n, null];
+}
+
+/** O time.Format com o layout de referência do Go (2006-01-02 15:04:05), no fuso de Brasília. */
+export function formatarData(ns: number, layout: string): string {
+  const d = new Date(Math.floor(ns / 1e6) - 3 * 3600 * 1000);
+  const p = (n: number, w = 2) => String(n).padStart(w, '0');
+  const meses = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+  const dias = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const h = d.getUTCHours();
+  const fracao = String(ns % 1e9).padStart(9, '0');
+  const fichas: [string, () => string][] = [
+    ['2006', () => String(d.getUTCFullYear())], ['January', () => meses[d.getUTCMonth()]], ['Monday', () => dias[d.getUTCDay()]],
+    ['Jan', () => meses[d.getUTCMonth()].slice(0, 3)], ['Mon', () => dias[d.getUTCDay()].slice(0, 3)], ['MST', () => '-03'],
+    ['Z07:00', () => '-03:00'], ['-07:00', () => '-03:00'], ['-0700', () => '-0300'], ['.000000000', () => `.${fracao}`],
+    ['.000000', () => `.${fracao.slice(0, 6)}`], ['.000', () => `.${fracao.slice(0, 3)}`], ['01', () => p(d.getUTCMonth() + 1)],
+    ['02', () => p(d.getUTCDate())], ['_2', () => String(d.getUTCDate()).padStart(2, ' ')], ['15', () => p(h)], ['03', () => p(h % 12 || 12)],
+    ['04', () => p(d.getUTCMinutes())], ['05', () => p(d.getUTCSeconds())], ['06', () => p(d.getUTCFullYear() % 100)],
+    ['PM', () => (h >= 12 ? 'PM' : 'AM')], ['pm', () => (h >= 12 ? 'pm' : 'am')], ['1', () => String(d.getUTCMonth() + 1)],
+    ['2', () => String(d.getUTCDate())], ['3', () => String(h % 12 || 12)], ['4', () => String(d.getUTCMinutes())], ['5', () => String(d.getUTCSeconds())],
+  ];
+  let r = '';
+  for (let i = 0; i < layout.length;) {
+    const f = fichas.find(([k]) => layout.startsWith(k, i));
+    if (f) { r += f[1](); i += f[0].length; } else r += layout[i++];
+  }
+  return r;
+}
+
 function novoArquivo(x: ExecutorGo, nome: string): Ptr {
   return { k: 'ptr', c: { v: struct(x, 'os', 'File', [nome]) } };
 }
@@ -395,6 +446,10 @@ function leitorDe(x: ExecutorGo, r: Valor): EstadoDoLeitor {
   const st = alvo?.c.v as Struct | undefined;
   if (st && cx && cx.t.k === 'ptr' && cx.t.el.k === 'nomeado' && cx.t.el.nome === 'Reader' && cx.t.el.pacote === 'strings') {
     return { texto: st.c[0].v as string, atual: '', fim: false, vindoDe: 'texto' };
+  }
+  // um arquivo aberto com os.Open se lê do que está gravado nele, e não do teclado
+  if (st && cx && cx.t.k === 'ptr' && cx.t.el.k === 'nomeado' && cx.t.el.nome === 'File' && cx.t.el.pacote === 'os' && st.c[0].v !== '/dev/stdin') {
+    return { texto: x.arquivos[st.c[0].v as string] ?? '', atual: '', fim: false, vindoDe: 'texto' };
   }
   void x;
   return { atual: '', fim: false, vindoDe: 'entrada' };
@@ -503,6 +558,11 @@ function* ordenarComMenor(x: ExecutorGo, alvo: Valor, menor: Valor): Ger<Valor[]
 
 // ---------- a tabela ----------
 
+const AJUDANTES: AjudantesDaWeb = {
+  itensDe, fatiaDe, bytesComoFatia, textoDaFatiaDeBytes, struct, erroDe, novoErro, globalDoPacote,
+  sprint: (x, args, linha) => sprint(x, args, linha), sprintf: (x, f, args) => sprintf(x, f, args),
+};
+
 const funcoes: Record<string, Nativo> = {
   // errors
   'errors.New': (x, a) => [novoErro(x, txt(a[0]))],
@@ -535,9 +595,9 @@ const funcoes: Record<string, Nativo> = {
   'fmt.Sprintf': (x, a) => [sprintf(x, txt(a[0]), itensDe(a[1]))],
   'fmt.Sprint': (x, a) => [sprint(x, itensDe(a[0]), false)],
   'fmt.Sprintln': (x, a) => [sprint(x, itensDe(a[0]), true)],
-  'fmt.Fprintln': (x, a) => { const s = sprint(x, itensDe(a[1]), true); escreverNoArquivo(x, a[0], s); return [bytesDe(s).length, null]; },
-  'fmt.Fprint': (x, a) => { const s = sprint(x, itensDe(a[1]), false); escreverNoArquivo(x, a[0], s); return [bytesDe(s).length, null]; },
-  'fmt.Fprintf': (x, a) => { const s = sprintf(x, txt(a[1]), itensDe(a[2])); escreverNoArquivo(x, a[0], s); return [bytesDe(s).length, null]; },
+  'fmt.Fprintln': function* (x, a) { return yield* escreverNoWriter(x, AJUDANTES, a[0], sprint(x, itensDe(a[1]), true), (w, t) => escreverNoArquivo(x, w, t)); },
+  'fmt.Fprint': function* (x, a) { return yield* escreverNoWriter(x, AJUDANTES, a[0], sprint(x, itensDe(a[1]), false), (w, t) => escreverNoArquivo(x, w, t)); },
+  'fmt.Fprintf': function* (x, a) { return yield* escreverNoWriter(x, AJUDANTES, a[0], sprintf(x, txt(a[1]), itensDe(a[2])), (w, t) => escreverNoArquivo(x, w, t)); },
   'fmt.Errorf': (x, a) => {
     const args = itensDe(a[1]);
     const msg = sprintf(x, txt(a[0]), args);
@@ -606,7 +666,15 @@ const funcoes: Record<string, Nativo> = {
   'os.(*File).WriteString': (x, a, r) => { escreverNoArquivo(x, r!, txt(a[0])); return [bytesDe(txt(a[0])).length, null]; },
   'os.(*File).Close': () => [null],
   'os.(*File).Name': (_x, _a, r) => [((r as Ptr).c.v as Struct).c[0].v],
-  'os.(*File).Read': () => [0, null],
+  'os.(*File).Read': (x, a, r) => {
+    const st = (r as Ptr).c.v as Struct;
+    const nome = st.c[0].v as string;
+    if (nome === '/dev/stdin') {
+      const l = x.lerEntrada();
+      return lerBytes(x, a[0], st, l ?? '', true);
+    }
+    return lerBytes(x, a[0], st, x.arquivos[nome] ?? '', false);
+  },
 
   // strings
   'strings.Contains': (_x, a) => [txt(a[0]).includes(txt(a[1]))],
@@ -656,8 +724,12 @@ const funcoes: Record<string, Nativo> = {
     return i < 0 ? [txt(a[0]), '', false] : [txt(a[0]).slice(0, i), txt(a[0]).slice(i + txt(a[1]).length), true];
   },
   'strings.NewReader': (x, a) => [{ k: 'ptr', c: { v: struct(x, 'strings', 'Reader', [a[0]]) } }],
-  'strings.(*Reader).Read': () => [0, null],
+  'strings.(*Reader).Read': (x, a, r) => {
+    const st = (r as Ptr).c.v as Struct;
+    return lerBytes(x, a[0], st, st.c[0].v as string, false);
+  },
   'strings.(*Builder).WriteString': (_x, a, r) => { const s = (r as Ptr).c.v as Struct; s.c[0].v = txt(s.c[0].v) + txt(a[0]); return [bytesDe(txt(a[0])).length, null]; },
+  'strings.(*Builder).Write': (_x, a, r) => { const s = (r as Ptr).c.v as Struct; const t = textoDaFatiaDeBytes(a[0]); s.c[0].v = txt(s.c[0].v) + t; return [bytesDe(t).length, null]; },
   'strings.(*Builder).WriteByte': (_x, a, r) => { const s = (r as Ptr).c.v as Struct; s.c[0].v = txt(s.c[0].v) + String.fromCharCode(num(a[0])); return [null]; },
   'strings.(*Builder).WriteRune': (_x, a, r) => { const s = (r as Ptr).c.v as Struct; const ch = String.fromCodePoint(num(a[0])); s.c[0].v = txt(s.c[0].v) + ch; return [bytesDe(ch).length, null]; },
   'strings.(*Builder).String': (_x, _a, r) => [((r as Ptr).c.v as Struct).c[0].v],
@@ -722,7 +794,7 @@ const funcoes: Record<string, Nativo> = {
   'time.Time.Add': (x, a, r) => { const s = x.agora(0) as Struct; s.c[0].v = num((r as Struct).c[0].v) + num(a[0]); return [s]; },
   'time.Time.Before': (_x, a, r) => [num((r as Struct).c[0].v) < num((a[0] as Struct).c[0].v)],
   'time.Time.After': (_x, a, r) => [num((r as Struct).c[0].v) > num((a[0] as Struct).c[0].v)],
-  'time.Time.Format': (_x, _a, r) => [new Date(num((r as Struct).c[0].v) / 1e6).toISOString()],
+  'time.Time.Format': (_x, a, r) => [formatarData(num((r as Struct).c[0].v), txt(a[0]))],
   'time.Sleep': function* (x, a) { yield* x.dormir(num(a[0])); return []; },
   'time.After': (x, a) => {
     const c = x.novoCanal(1);
@@ -951,12 +1023,18 @@ function lerParaPonteiros(x: ExecutorGo, alvos: Valor[], linha: boolean): Valor[
   return [n, null];
 }
 
+Object.assign(funcoes, nativosDaWeb(AJUDANTES));
+
 export const NATIVOS_GO: {
   funcoes: Record<string, Nativo>;
   global?: (x: ExecutorGo, pacote: string, nome: string) => Valor;
+  ajudantes: AjudantesDaWeb;
 } = {
   funcoes,
+  ajudantes: AJUDANTES,
   global(x, pacote, nome) {
+    const daWeb = globalDaWeb(x, AJUDANTES, pacote, nome);
+    if (daWeb !== undefined) return daWeb;
     switch (`${pacote}.${nome}`) {
       case 'os.Args': return fatiaDe([x.programa, ...x.args]);
       case 'os.Stdin': return novoArquivo(x, '/dev/stdin');

@@ -56,6 +56,8 @@ export interface FuncInfo {
   arq: string;
   nFilhas: number;
   nativo?: string;
+  /** Da biblioteca: o executor não a põe na pilha de quem estuda. */
+  biblioteca?: boolean;
 }
 
 export interface Pacote {
@@ -306,7 +308,7 @@ export function verificarPacote(v: Verificador, nome: string, caminho: string, a
       const tipo = v.assinaturaDe(f.tipo, ea);
       const info: FuncInfo = {
         nomeRuntime: `${nome}.${f.nome}`, decl: f, tipo, nSlots: 0, params: [], resultados: [], receptor: null,
-        livres: new Set(), pai: null, pacote: nome, arq: a.arq, nFilhas: 0,
+        livres: new Set(), pai: null, pacote: nome, arq: a.arq, nFilhas: 0, biblioteca,
       };
       v.anot.funcs.set(f, info);
       pkg.funcs.push(info);

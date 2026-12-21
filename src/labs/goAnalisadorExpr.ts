@@ -36,7 +36,9 @@ const inv: Operando = { modo: 'valor', tipo: INVALIDO };
 const NATIVOS_QUE_ESPERAM = new Set([
   'time.Sleep', 'sync.(*WaitGroup).Wait', 'sync.(*Mutex).Lock', 'sync.(*RWMutex).Lock', 'sync.(*RWMutex).RLock',
   'bufio.(*Scanner).Scan', 'bufio.(*Reader).ReadString', 'fmt.Scan', 'fmt.Scanln', 'fmt.Scanf',
-  'net/http.ListenAndServe', 'net/http.Get', 'net/http.Post', 'time.After', 'time.Tick',
+  'http.ListenAndServe', 'http.(*ServeMux).ServeHTTP', 'http.Redirect', 'time.After', 'time.Tick',
+  // escrevem num io.Writer qualquer, e o Write dele pode ser um método do programa
+  'fmt.Fprint', 'fmt.Fprintln', 'fmt.Fprintf',
 ]);
 
 export function verificarExpr(v: Verificador, e: Expr, esc: Escopo, esperado?: Tipo, multi = false, comoInstrucao = false): Operando {
@@ -383,7 +385,7 @@ function funcaoLiteral(v: Verificador, e: Expr & { k: 'funclit' }, esc: Escopo):
   const nome = pai ? (pai.pai ? `${pai.nomeRuntime}.${n}` : `${pai.nomeRuntime}.func${n}`) : `${v.pacote.nome}.glob..func${n}`;
   const info: FuncInfo = {
     nomeRuntime: nome, decl: e, tipo, nSlots: 0, params: [], resultados: [], receptor: null,
-    livres: new Set(), pai, pacote: v.pacote.nome, arq: v.arq, nFilhas: 0,
+    livres: new Set(), pai, pacote: v.pacote.nome, arq: v.arq, nFilhas: 0, biblioteca: pai?.biblioteca,
   };
   v.anot.funcs.set(e, info);
   verificarCorpo(v, info, e.tipo, e.corpo, esc, null);

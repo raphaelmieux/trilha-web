@@ -56,6 +56,7 @@ describe.runIf(goDisponivel())('o Go de verdade escreve o que os casos dizem', (
   for (const c of CASOS_GO) {
     it(c.nome, () => {
       const r = rodarNoGo(c.pasta, c);
+      for (const t of c.talvez ?? []) if (r.saida) r.saida = r.saida.replace(t, '');
       const obtido = Object.fromEntries(Object.entries(r).filter(([, v]) => v !== undefined));
       if (c.corrida) {
         expect({ ...obtido, erro: resumoDaCorrida(r.erro) }).toEqual({ ...esperado(c), erro: resumoDaCorrida(c.erro) });

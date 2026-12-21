@@ -254,7 +254,7 @@ jobs:
           go-version: '1.24.7'
           cache: false
       - run: go version | tee /dev/stderr | grep -q 'go1\.24\.7'
-      - run: npx vitest run src/labs/goSimulado.test.ts src/labs/referenciasDaCcSi003.test.ts
+      - run: npx vitest run src/labs/goSimulado.test.ts src/labs/goServidor.test.ts src/labs/referenciasDaCcSi003.test.ts
         env:
           EXIGE_GO: '1'
 
