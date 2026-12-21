@@ -84,6 +84,8 @@ export class PanicoGo extends Error {
 class SaidaGo extends Error { constructor(public codigo: number) { super('exit'); } }
 export class FatalGo extends Error { constructor(public msg: string) { super(msg); } }
 export class LimiteGo extends Error {}
+/** O que o escalonador devolve quando só o servidor sobrou, esperando a rede. */
+const OUVINDO = -1000;
 export class ForaDoSimuladorGoExec extends Error {}
 
 type Cmd = 'pausa' | 'bloqueia';
@@ -158,6 +160,14 @@ export class ExecutorGo implements ContextoNativo, Formatador {
    * a soma (sem paralelismo), que é o requisito 3 da CC-SI003 rodando.
    */
   nucleos: number[] = Array.from({ length: NUCLEOS }, () => 0);
+  /**
+   * O servidor de pé: o `http.ListenAndServe` guarda a porta e o handler e
+   * para a rotina principal em "IO wait". Sem servidor, ninguém pronto é
+   * impasse; com ele, é o processo esperando o próximo pedido.
+   */
+  servidor: { porta: number; handler: Caixa | null } | null = null;
+  /** A rotina do pedido que está sendo atendido: só por ela os temporizadores andam com o servidor parado. */
+  pedidoEmCurso: Rotina | null = null;
   private cacheG = new Map<Expr, boolean>();
   private proximaRotinaUsuario = 0;
 
@@ -199,6 +209,9 @@ export class ExecutorGo implements ContextoNativo, Formatador {
 
   gastar(ns: number) { this.atual.gasto += ns; }
 
+  /** O instante do relógio simulado, em nanossegundos desde 1970: é o que o `time.Now` e o `log` leem. */
+  agoraNs(): number { return INICIO_NS + this.relogio + (this.atual?.gasto ?? 0); }
+
   aleatorio(): number {
     // xorshift: o mesmo programa sorteia o mesmo, para a trava poder conferir
     let x = this.sorteio | 0;
@@ -235,15 +248,32 @@ export class ExecutorGo implements ContextoNativo, Formatador {
   // ---------- o programa inteiro ----------
 
   executar(): ResultadoDaExecucaoGo {
-    let codigo = 0;
+    const r = this.iniciar();
+    if (r === 'ouvindo') throw new ForaDoSimuladorGoExec('[simulador] Este programa sobe um servidor, que fica de pé esperando pedidos, e aqui ele não tem quem o atenda.');
+    return r;
+  }
+
+  private g0: Rotina | null = null;
+
+  /** Roda até o programa terminar, ou até ele ficar de pé num `ListenAndServe`. */
+  iniciar(): ResultadoDaExecucaoGo | 'ouvindo' {
     const principal = this.pacotes.find(p => p.nome === 'main' && !p.biblioteca)!;
     const mainObj = principal.escopo.nomes.get('main');
     const g0 = new Rotina(1);
+    this.g0 = g0;
     this.rotinas.push(g0);
     this.atual = g0;
     g0.gen = this.rodarPrograma(mainObj?.k === 'func' ? mainObj.info : null);
+    return this.continuar();
+  }
+
+  /** Anda o escalonador até o fim, ou até sobrar só o servidor esperando; devolve o resultado quando o processo acabou. */
+  continuar(): ResultadoDaExecucaoGo | 'ouvindo' {
+    let codigo = 0;
     try {
-      codigo = this.escalonar(g0);
+      const c = this.escalonar(this.g0!);
+      if (c === OUVINDO) return 'ouvindo';
+      codigo = c;
     } catch (e) {
       if (e instanceof SaidaGo) codigo = e.codigo;
       else if (e instanceof PanicoGo) codigo = this.relatarPanico(e);
@@ -258,6 +288,27 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     }
     return this.resultado(codigo, false);
   }
+
+  /**
+   * Uma rotina nova, criada pelo próprio Go e não pelo programa: a do pedido
+   * que chegou ao servidor. Ela começa um instante depois do último relógio,
+   * que é o tempo de o pedido atravessar a rede.
+   */
+  criarRotinaDoRuntime(gen: Ger<void>, criador: { nome: string; arq: string; lin: number }): Rotina {
+    const r = new Rotina(this.proximaRotinaUsuario++);
+    const pai = this.g0!;
+    for (const [k, v] of pai.vc) r.vc.set(k, v);
+    r.vc.set(r.id, 1);
+    r.criadaPor = { quadros: [{ funcao: criador.nome, arq: criador.arq, lin: criador.lin }], nome: criador.nome, rotina: 1 };
+    r.gen = gen;
+    const t = Math.max(this.relogio, ...this.rotinas.map(x => x.t)) + 100_000;
+    r.t = t;
+    this.rotinas.push(r);
+    return r;
+  }
+
+  /** Dá ao próximo trecho de trabalho um limite de passos novo: cada pedido tem o seu. */
+  renovarLimite(passos: number) { this.limitePassos = this.passos + passos; }
 
   private resultado(codigo: number, limite: boolean): ResultadoDaExecucaoGo {
     return {
@@ -310,7 +361,8 @@ export class ExecutorGo implements ContextoNativo, Formatador {
       for (const x of vivas) if (x.estado === 'pronta' && (!r || x.t < r.t)) r = x;
       // um temporizador do time.After que dispara antes da próxima rotina
       const timer = this.timers.reduce<{ em: number } | null>((m, t) => (!m || t.em < m.em ? t : m), null);
-      if (timer && (!r || timer.em <= r.t)) { this.dispararTimers(timer.em); continue; }
+      if (timer && (!r || timer.em <= r.t) && !(this.servidor && !r && !(this.pedidoEmCurso && this.pedidoEmCurso.estado !== 'fim'))) { this.dispararTimers(timer.em); continue; }
+      if (!r && this.servidor) return OUVINDO;
       if (!r) throw new FatalGo(this.textoDeImpasse());
       let c = 0;
       for (let i = 1; i < nucleos.length; i++) if (nucleos[i] < nucleos[c]) c = i;
@@ -350,6 +402,12 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     const s = zero(t) as Struct;
     s.c[0].v = INICIO_NS + ns;
     return s;
+  }
+
+  /** A célula de uma variável de pacote da biblioteca, como o `http.DefaultServeMux`. */
+  celulaDoGlobal(pacote: string, nome: string): Celula {
+    const p = this.pacotes.find(x => x.caminho === pacote)!;
+    return this.celulaDe(p.escopo.nomes.get(nome) as ObjVar);
   }
 
   tipoDaBiblioteca(pacote: string, nome: string): Tipo {
@@ -471,11 +529,12 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     return this.erroDeRuntime ??= { k: 'nomeado', nome: 'Error', pacote: 'runtime', sub: STRING, metodos: new Map(), id: -77 };
   }
 
+  /** A pilha como o relatório a escreve: as funções da biblioteca escritas em Go ficam de fora. */
   quadrosDe(r: Rotina): QuadroDeRelatorio[] {
-    return [...r.pilha].reverse().map(q => ({ funcao: q.nome, arq: q.arq, lin: q.lin, args: q.temArgs }));
+    return [...r.pilha].reverse().filter(q => !q.info?.biblioteca).map(q => ({ funcao: q.nome, arq: q.arq, lin: q.lin, args: q.temArgs }));
   }
 
-  private textoDoValorDoPanico(p: PanicoGo): string {
+  textoDoValorDoPanico(p: PanicoGo): string {
     const v = p.valor as Caixa | null;
     if (v === null) return 'panic called with nil argument (use runtime.PanicNilError)';
     if (p.runtime) return v.v as string;
@@ -499,7 +558,7 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     const r = this.atual;
     let txt = '';
     for (const a of p.anteriores) txt += `panic: ${this.textoDoValorDoPanico(a)}${a.recuperado ? ' [recovered]' : ''}\n\t`;
-    txt += `panic: ${this.textoDoValorDoPanico(p)}`;
+    txt += `panic: ${this.textoDoValorDoPanico(p).replace(/\n/g, '\n\t')}`;
     if (p.runtime && p.sinal === 'SIGSEGV') txt += `\n[signal SIGSEGV: segmentation violation code=0x1 addr=0x0 pc=0x0]`;
     txt += `\n\ngoroutine ${r.id} [running]:\n${this.textoDosQuadros(p.pilha)}`;
     if (r.criadaPor) txt += this.textoDoCriador(r);
@@ -514,7 +573,7 @@ export class ExecutorGo implements ContextoNativo, Formatador {
   private textoDoCriador(r: Rotina): string {
     const c = r.criadaPor!;
     const q = c.quadros[0];
-    return `\ncreated by ${c.nome} in goroutine ${c.rotina}\n\t${this.diretorio}/${q.arq}:${q.lin}`;
+    return `\ncreated by ${c.nome} in goroutine ${c.rotina}\n\t${q.arq.startsWith('/') ? q.arq : `${this.diretorio}/${q.arq}`}:${q.lin}`;
   }
 
   private textoDaPilha(r: Rotina, estado: string): string {

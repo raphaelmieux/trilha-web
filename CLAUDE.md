@@ -8817,6 +8817,68 @@ errado: ela manda procurar com o `-race`, que acusa a corrida pelo que o
 programa pode fazer, e o passo a passo diz isso. A trava contra o Go de
 verdade compara o relatório do detector, e não o total do modelo.
 
+**O servidor do projeto da CC-SI003 é o `net/http` escrito na biblioteca do
+simulador, e conferido contra o Go 1.24.7.** O requisito 6 deixa a pessoa
+escolher entre uma ferramenta de linha de comando e um serviço, e o serviço
+precisa de `net/http` e `encoding/json`. Eles moram em `goBibliotecaWeb.ts`,
+escritos em Go onde a regra se escreve em Go — o `HandlerFunc` que chama a si
+mesmo, o `Header` que é um mapa com métodos, o `Encoder` que escreve no
+`io.Writer` que receber, o `io.ReadAll` —, e nativos em `goNativosWeb.ts` e
+`goJson.ts` onde o Go de verdade usa reflexão ou o sistema. As funções da
+biblioteca escritas em Go não aparecem na pilha de quem estuda (`biblioteca`,
+no `FuncInfo`), como as do Go também saem da pilha que as travas comparam.
+
+`ProcessoGo` (`goServidor.ts`) roda o programa até o `ListenAndServe` e para
+ali, com a rotina principal em "IO wait": sem servidor, ninguém pronto é
+impasse; com ele, é o processo esperando o próximo pedido. Cada pedido vira
+uma rotina nova, criada "by net/http.(*Server).Serve in goroutine 1", como a
+de cada conexão do Go. `goServidor.test.ts` sobe cada caso de
+`casosDeGoHttp.ts` no simulador e, no job `c` do `ci.yml`, no Go de verdade
+(`goHttpDeVerdade.ts`), e compara código, cabeçalhos na ordem em que o Go os
+escreve, corpo e terminal. Quatro regras do `net/http` erram calado se
+escritas do jeito óbvio, e todas foram medidas nele:
+
+- **ganha o padrão mais específico, e não o primeiro registrado** — as regras
+  do Go 1.22, com método, curinga, `{resto...}` e `{$}`. Dois padrões em que
+  nenhum é mais específico que o outro derrubam o programa no registro, com a
+  linha de cada um; o caminho sem a barra do fim é redirecionado com 301; e o
+  caminho que existe com outro método responde 405 com `Allow`, e não 404;
+- **os cabeçalhos valem no momento do `WriteHeader`**: mexer depois não muda
+  nada, e o segundo `WriteHeader` não muda o código — escreve "superfluous
+  response.WriteHeader call" no log, com a linha de quem chamou;
+- **sem `Content-Type`, o tipo é adivinhado dos primeiros bytes**, e um JSON
+  escrito à mão sai como `text/plain`. Acima de 2048 bytes o corpo vai em
+  pedaços, sem `Content-Length`;
+- **o pânico num handler não derruba o servidor**: o `net/http` o recupera,
+  escreve "http: panic serving" com a pilha e fecha a conexão sem resposta. O
+  `log.Fatal` e o `os.Exit` derrubam, de dentro de um handler ou não, e o
+  pedido seguinte é recusado.
+
+O JSON tem as regras dele, também medidas: só campo exportado entra, com o
+nome da tag; as chaves do mapa saem em ordem; `<`, `>` e `&` saem escapados;
+o número sai no formato mais curto, com expoente só fora de 1e-6 a 1e21; ler
+casa a chave sem diferença de maiúscula, ignora o campo que não existe e
+continua depois de um erro de tipo. O `Unmarshal` confere a sintaxe do
+documento inteiro antes de escrever ("unexpected end of JSON input"), e o
+`Decoder` lê um valor e para ("unexpected EOF", e "EOF" no fluxo vazio).
+
+E o `Fprint` passou a escrever em qualquer `io.Writer`, chamando o `Write`
+dele: antes ele só sabia de arquivo, e o `fmt.Fprintf(w, ...)` de todo handler
+iria parar num arquivo com o nome do `ResponseWriter`. O `strings.Reader` e o
+arquivo aberto passaram a ler de verdade — o `Read` deles devolvia zero para
+sempre, e o primeiro `io.ReadAll` travaria a aba —, e o `bufio.Scanner` sobre
+um arquivo aberto lê o arquivo, e não o teclado.
+
+**A mensagem de pânico com várias linhas é recuada**, como o runtime do Go
+faz: cada linha depois da primeira ganha um tab. O conflito de rotas é a
+primeira mensagem de várias linhas que o simulador escreve.
+
+**E uma linha do caso pode ser incerta no Go de verdade.** A rotina que a
+`main` não espera às vezes chega a imprimir antes de o processo acabar,
+conforme a carga da máquina — e com os servidores rodando ao lado, no mesmo
+job, passou a chegar. O caso declara a linha em `talvez`: o simulador escreve
+o caso comum, e a conferência contra o Go aceita a linha a mais.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9516,6 +9578,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcSi003.test.ts` | tarefa da CC-SI003 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — o Atoi com o erro no _, a main que espera com time.Sleep, o placar para quatro unidades, a corrida "consertada" tirando as rotinas, o tempo escrito à mão ou copiado do comentário — passando |
 | `src/labs/referenciasDaCcSi003.test.ts` | modelo ou referência da CC-SI003 que o Go 1.24.7 de verdade escreve diferente do simulador, com alguma entrada ou dados.go que as tarefas usam |
 | `src/components/LaboratorioDeGo.test.tsx` | lição da CC-SI003 impossível de vencer pelos botões, go.mod ou binário que não aparecem na pasta, ou ./clube rodando o código do editor em vez do compilado |
+| `src/labs/goServidor.test.ts` | servidor do simulador de Go respondendo outro código, outra ordem de cabeçalhos, outro corpo, outra mensagem de JSON ou outro terminal que o `net/http` do Go 1.24.7, ou padrão de rota que o Go recusa registrado sem pânico |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |

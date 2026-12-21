@@ -14,7 +14,10 @@
  * tem.
  */
 
+import { FONTES_DA_WEB, ORDEM_DA_WEB } from './goBibliotecaWeb';
+
 export const FONTES_DA_BIBLIOTECA: Record<string, string> = {
+  ...FONTES_DA_WEB,
   errors: `package errors
 
 type errorString struct {
@@ -39,7 +42,45 @@ type Reader interface {
 	Read(p []byte) (n int, err error)
 }
 
+type Closer interface {
+	Close() error
+}
+
+type ReadCloser interface {
+	Reader
+	Closer
+}
+
+type StringWriter interface {
+	WriteString(s string) (n int, err error)
+}
+
 var EOF error
+var ErrUnexpectedEOF error
+
+func WriteString(w Writer, s string) (n int, err error) {
+	if sw, ok := w.(StringWriter); ok {
+		return sw.WriteString(s)
+	}
+	return w.Write([]byte(s))
+}
+
+func ReadAll(r Reader) ([]byte, error) {
+	b := make([]byte, 0, 512)
+	for {
+		n, err := r.Read(b[len(b):cap(b)])
+		b = b[:len(b)+n]
+		if err != nil {
+			if err == EOF {
+				err = nil
+			}
+			return b, err
+		}
+		if len(b) == cap(b) {
+			b = append(b, 0)[:len(b)]
+		}
+	}
+}
 `,
   fmt: `package fmt
 
@@ -126,6 +167,7 @@ type Builder struct {
 }
 
 func (b *Builder) WriteString(s string) (int, error)
+func (b *Builder) Write(p []byte) (int, error)
 func (b *Builder) WriteByte(c byte) error
 func (b *Builder) WriteRune(r rune) (int, error)
 func (b *Builder) String() string
@@ -394,5 +436,5 @@ func Gosched()
 /** Em que ordem os pacotes se leem: quem importa vem depois de quem é importado. */
 export const ORDEM_DA_BIBLIOTECA = [
   'errors', 'io', 'fmt', 'io/fs', 'os', 'strings', 'strconv', 'time', 'sync', 'sync/atomic', 'math', 'sort', 'bufio',
-  'flag', 'unicode', 'math/rand', 'runtime',
+  'flag', 'unicode', 'math/rand', 'runtime', ...ORDEM_DA_WEB,
 ];
