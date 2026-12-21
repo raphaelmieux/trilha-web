@@ -1,4 +1,5 @@
-import { compilarGo, executarGo, moduloDe, type PastaGo, type ProgramaGo } from './goSimulado';
+import { compilarGo, moduloDe, type PastaGo, type ProgramaGo } from './goSimulado';
+import { ProcessoGo } from './goServidor';
 import { palavras } from './terminalDoJava';
 
 /**
@@ -25,6 +26,12 @@ import { palavras } from './terminalDoJava';
  * O terminal não guarda nada: recebe a pasta e o estado — os executáveis — e
  * devolve o que escreveria, o estado novo e, quando o `go mod init` ou o
  * programa escreveram arquivos, a pasta nova.
+ *
+ * O programa que chega ao `http.ListenAndServe` não volta para o prompt: a
+ * ação traz o processo de pé (`servidor`), e quem o guarda, manda os pedidos
+ * e aperta o Ctrl+C é a tela. O que se escreve no Ctrl+C também é do
+ * terminal (`textoDoCtrlC`): o `go run` diz "signal: interrupt", o binário
+ * rodado direto não diz nada.
  */
 
 export const PASTA_DO_TERMINAL_GO = 'projeto';
@@ -70,6 +77,8 @@ export interface ExecucaoDoGo {
   codigo: number;
   /** O tempo do relógio simulado no fim do programa, em nanossegundos. */
   tempoNs?: number;
+  /** O programa ficou de pé, ouvindo nesta porta. */
+  ouvindo?: number;
   /** Quantas corridas o detector relatou. */
   corridas?: number;
   limite?: boolean;
@@ -85,6 +94,8 @@ export interface AcaoDoGo {
   arquivos?: PastaGo;
   limpar?: boolean;
   execucao?: ExecucaoDoGo;
+  /** O programa subiu um servidor e continua de pé: o prompt só volta no Ctrl+C. */
+  servidor?: ProcessoGo;
 }
 
 export interface ContextoDoTerminalGo {
@@ -323,12 +334,22 @@ function executar(
   goRun: boolean, alvo?: string,
 ): AcaoDoGo {
   const { estado } = ctx;
-  const r = executarGo(programa, {
+  const p = new ProcessoGo(programa, {
     args, entrada: ctx.entrada ?? '', corrida, arquivos: dadosDa(ctx.arquivos), ambiente,
     limitePassos: ctx.limiteDePassos ?? 5_000_000, diretorio: DIRETORIO_GO,
     programa: goRun ? `/tmp/go-build/b001/exe/${(moduloDe(ctx.arquivos) ?? 'main').split('/').pop()}` : alvo ?? './clube',
   });
-  const terminal: LinhaDoTerminalGo[] = r.partes.map(p => ({ k: p.canal === 'erro' ? 'err' : 'out', t: p.texto }));
+  if (p.estado === 'ouvindo') {
+    /* O servidor de pé: o que ele escreveu até agora aparece, e o resto chega com os pedidos. */
+    const saida = p.terminal;
+    const terminal: LinhaDoTerminalGo[] = p.x.partes.map(q => ({ k: q.canal === 'erro' ? 'err' : 'out', t: q.texto }));
+    return {
+      terminal, codigo: 0, estado, servidor: p,
+      execucao: { ...base, rodou, compilou: true, saida, saidaDoPrograma: p.x.saida, codigo: 0, ouvindo: p.porta! },
+    };
+  }
+  const r = p.resultado!;
+  const terminal: LinhaDoTerminalGo[] = r.partes.map(q => ({ k: q.canal === 'erro' ? 'err' : 'out', t: q.texto }));
   let saida = r.partes.map(p => p.texto).join('');
   if (r.limite) {
     const t = `${saida && !saida.endsWith('\n') ? '\n' : ''}[simulador] O programa passou do limite de passos e foi interrompido: deve haver um laço que não termina, ou que demora demais.\n`;
@@ -347,4 +368,12 @@ function executar(
     corridas: r.corridas, ...(r.limite ? { limite: true } : {}),
   };
   return { terminal, codigo, estado, execucao, ...(mudou ? { arquivos: r.arquivos } : {}) };
+}
+
+/**
+ * O que o terminal escreve no Ctrl+C de um servidor de pé. O bash ecoa o ^C;
+ * o `go run`, que espera o programa, diz ainda como ele acabou.
+ */
+export function textoDoCtrlC(e: Pick<ExecucaoDoGo, 'comando'>): string {
+  return e.comando === 'run' ? '^C\nsignal: interrupt\n' : '^C\n';
 }

@@ -1,4 +1,5 @@
-import { ExecutorGo, PanicoGo, type OpcoesDaExecucaoGo, type ResultadoDaExecucaoGo } from './goExecucao';
+import { ExecutorGo, PanicoGo, ForaDoSimuladorGoExec, type OpcoesDaExecucaoGo, type ResultadoDaExecucaoGo } from './goExecucao';
+import { ForaDoSimuladorGo } from './goLexico';
 import type { ProgramaGo } from './goSimulado';
 import type { Caixa, Valor } from './goValores';
 import type { PedidoHttp, RespostaHttp } from './servidorSimulado';
@@ -42,9 +43,22 @@ export class ProcessoGo {
 
   constructor(prog: ProgramaGo, op: OpcoesDaExecucaoGo = {}) {
     this.x = new ExecutorGo(prog.anot, prog.pacotes, op);
-    const r = this.x.iniciar();
+    let r: ResultadoDaExecucaoGo | 'ouvindo';
+    try {
+      r = this.x.iniciar();
+    } catch (e) {
+      if (!(e instanceof ForaDoSimuladorGoExec || e instanceof ForaDoSimuladorGo)) throw e;
+      r = this.foraDoSimulador(e.message);
+    }
     if (r === 'ouvindo') this.estado = 'ouvindo';
     else { this.estado = 'fim'; this.resultado = r; }
+  }
+
+  /** O que o simulador não imita encerra o processo, dizendo o quê, como o executarGo faz. */
+  private foraDoSimulador(msg: string): ResultadoDaExecucaoGo {
+    const x = this.x;
+    x.escrever('erro', `${msg}\n`);
+    return { saida: x.saida, erro: x.erro, partes: x.partes, codigo: 2, arquivos: x.arquivos, tempoNs: x.relogio, passos: x.passos, corridas: x.corridas, limite: false, rotinas: x.rotinas.length - 1 };
   }
 
   /** A porta em que o servidor ouve, ou nada se o programa terminou sem subir um. */
@@ -75,7 +89,13 @@ export class ProcessoGo {
     })(), { nome: 'net/http.(*Server).Serve', arq: `${GOROOT}/src/net/http/server.go`, lin: 3454 });
     x.pedidoEmCurso = rotina;
     x.renovarLimite(LIMITE_POR_PEDIDO);
-    const r = x.continuar();
+    let r: ResultadoDaExecucaoGo | 'ouvindo';
+    try {
+      r = x.continuar();
+    } catch (e) {
+      if (!(e instanceof ForaDoSimuladorGoExec || e instanceof ForaDoSimuladorGo)) throw e;
+      r = this.foraDoSimulador(e.message);
+    }
     x.pedidoEmCurso = null;
     if (r !== 'ouvindo') {
       if (r.limite && x.servidor) {

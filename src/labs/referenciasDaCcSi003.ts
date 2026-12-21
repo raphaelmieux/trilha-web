@@ -217,3 +217,234 @@ func main() {
 	fmt.Printf("primos até %d: %d (concorrente, %v)\\n", limite, n, time.Since(inicio).Round(time.Microsecond))
 }
 `;
+
+/* 8. O projeto — a ferramenta de linha de comando */
+export const REF_PROJETO_CLI = `// A ferramenta clube: responde perguntas sobre a lista de membros.
+package main
+
+import (
+	"bufio"
+	"flag"
+	"fmt"
+	"os"
+	"strconv"
+	"strings"
+)
+
+type Membro struct {
+	Nome    string
+	Unidade string
+	Idade   int
+}
+
+// ler devolve os membros do arquivo. A linha com defeito não derruba a
+// leitura: o aviso vai para o erro padrão, e as outras seguem.
+func ler(caminho string) ([]Membro, error) {
+	f, err := os.Open(caminho)
+	if err != nil {
+		return nil, err
+	}
+	defer f.Close()
+	var membros []Membro
+	s := bufio.NewScanner(f)
+	linha := 0
+	for s.Scan() {
+		linha++
+		partes := strings.Split(s.Text(), ";")
+		if len(partes) != 3 {
+			fmt.Fprintf(os.Stderr, "linha %d: esperava 3 campos, veio %d\\n", linha, len(partes))
+			continue
+		}
+		idade, err := strconv.Atoi(partes[2])
+		if err != nil {
+			fmt.Fprintf(os.Stderr, "linha %d: idade inválida: %q\\n", linha, partes[2])
+			continue
+		}
+		membros = append(membros, Membro{partes[0], partes[1], idade})
+	}
+	return membros, s.Err()
+}
+
+func main() {
+	arquivo := flag.String("arquivo", "", "o arquivo dos membros")
+	unidade := flag.String("unidade", "", "mostra só os membros desta unidade")
+	resumo := flag.Bool("resumo", false, "conta os membros de cada unidade")
+	flag.Parse()
+
+	membros, err := ler(*arquivo)
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "erro:", err)
+		os.Exit(1)
+	}
+
+	if *resumo {
+		contagem := map[string]int{}
+		var ordem []string
+		for _, m := range membros {
+			if contagem[m.Unidade] == 0 {
+				ordem = append(ordem, m.Unidade)
+			}
+			contagem[m.Unidade]++
+		}
+		for _, u := range ordem {
+			fmt.Printf("%s: %d\\n", u, contagem[u])
+		}
+		return
+	}
+
+	total := 0
+	for _, m := range membros {
+		if *unidade != "" && m.Unidade != *unidade {
+			continue
+		}
+		fmt.Printf("%s (%s, %d anos)\\n", m.Nome, m.Unidade, m.Idade)
+		total++
+	}
+	fmt.Printf("total: %d\\n", total)
+}
+`;
+
+export const REF_README_CLI = `# clube
+
+A ferramenta que responde perguntas sobre a lista de membros do clube.
+
+## Como usar
+
+Compile uma vez, e rode o binário que fica na pasta:
+
+    go build
+    ./clube -arquivo membros.csv
+
+- \`-arquivo membros.csv\` diz de onde ler os membros (uma pessoa por linha: nome;unidade;idade).
+- \`-unidade Falcão\` mostra só os membros daquela unidade.
+- \`-resumo\` conta quantos membros tem cada unidade.
+
+## Como funciona
+
+O main lê as três opções com o pacote flag e chama a função ler, que abre o
+arquivo e devolve os membros. Se o arquivo não existe, ler devolve o erro, e o
+main o escreve no erro padrão e termina com o código 1. Uma linha com defeito
+não derruba nada: a função avisa qual foi, no erro padrão, e segue para a
+próxima. Com -resumo, um mapa conta cada unidade, e uma lista guarda a ordem em
+que elas apareceram.
+`;
+
+/* 8. O projeto — o serviço HTTP */
+export const REF_PROJETO_HTTP = `// O serviço das inscrições do campori.
+package main
+
+import (
+	"encoding/json"
+	"net/http"
+	"sync"
+)
+
+type Inscricao struct {
+	Nome    string \`json:"nome"\`
+	Unidade string \`json:"unidade"\`
+	Idade   int    \`json:"idade"\`
+}
+
+var (
+	mu         sync.Mutex
+	inscricoes = []Inscricao{}
+)
+
+func responder(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+func acharUnidade(nome string) int {
+	for i, u := range unidades {
+		if u.Nome == nome {
+			return i
+		}
+	}
+	return -1
+}
+
+func listarUnidades(w http.ResponseWriter, r *http.Request) {
+	mu.Lock()
+	defer mu.Unlock()
+	responder(w, http.StatusOK, unidades)
+}
+
+func umaUnidade(w http.ResponseWriter, r *http.Request) {
+	mu.Lock()
+	defer mu.Unlock()
+	i := acharUnidade(r.PathValue("nome"))
+	if i < 0 {
+		http.Error(w, "unidade não existe", http.StatusNotFound)
+		return
+	}
+	responder(w, http.StatusOK, unidades[i])
+}
+
+func listarInscricoes(w http.ResponseWriter, r *http.Request) {
+	mu.Lock()
+	defer mu.Unlock()
+	responder(w, http.StatusOK, inscricoes)
+}
+
+func inscrever(w http.ResponseWriter, r *http.Request) {
+	var nova Inscricao
+	if err := json.NewDecoder(r.Body).Decode(&nova); err != nil {
+		http.Error(w, "o corpo não é JSON: "+err.Error(), http.StatusBadRequest)
+		return
+	}
+	if nova.Nome == "" || nova.Idade < 10 || nova.Idade > 15 {
+		http.Error(w, "nome vazio ou idade fora de 10 a 15 anos", http.StatusBadRequest)
+		return
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	i := acharUnidade(nova.Unidade)
+	if i < 0 {
+		http.Error(w, "unidade não existe", http.StatusNotFound)
+		return
+	}
+	if unidades[i].Vagas == 0 {
+		http.Error(w, "sem vagas", http.StatusConflict)
+		return
+	}
+	unidades[i].Vagas--
+	inscricoes = append(inscricoes, nova)
+	responder(w, http.StatusCreated, nova)
+}
+
+func main() {
+	http.HandleFunc("GET /unidades", listarUnidades)
+	http.HandleFunc("GET /unidades/{nome}", umaUnidade)
+	http.HandleFunc("POST /inscricoes", inscrever)
+	http.HandleFunc("GET /inscricoes", listarInscricoes)
+	http.ListenAndServe(":8080", nil)
+}
+`;
+
+export const REF_README_HTTP = `# clube
+
+O serviço das inscrições do campori.
+
+## Como usar
+
+Compile e suba o serviço; ele fica de pé na porta 8080 até o Ctrl+C:
+
+    go build
+    ./clube
+
+- GET /unidades — a lista das unidades e das vagas de agora.
+- GET /unidades/{nome} — uma unidade; 404 se ela não existe.
+- POST /inscricoes — inscreve; corpo {"nome":"Ana","unidade":"Tucano","idade":12}.
+- GET /inscricoes — as inscrições feitas até agora.
+
+## Como funciona
+
+O main registra as quatro rotas e sobe o servidor com ListenAndServe. Cada
+handler responde em JSON pela função responder, que põe o Content-Type e o
+código. A inscrição lê o corpo com o Decoder: se ele não é JSON, se o nome está
+vazio ou se a idade fica fora de 10 a 15 anos, volta 400. A unidade que não
+existe é 404, e a que não tem vaga é 409. Um mutex protege a lista, porque
+cada pedido roda numa rotina própria.
+`;
