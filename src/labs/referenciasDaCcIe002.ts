@@ -1,5 +1,7 @@
 import { ALMOXARIFADO_WEB, APP_COM_DEFEITOS, COMPOSE_DO_ALMOXARIFADO, DOCKERIGNORE_DO_ALMOXARIFADO } from './computadorDaCcIe002';
 import { MUDANCAS_PENDENTES } from './repositorioDoAlmoxarifado';
+import { BANCO_CONFIGURAVEL } from './computadorDaCcIe002';
+import { URL_DO_REPOSITORIO } from './esteiraDoGithub';
 import type { LicaoDaCcIe002 } from './metasDaCcIe002';
 
 /**
@@ -47,6 +49,44 @@ const COMPOSE_SO_COM_A_SENHA_ERRADA = COMPOSE_DO_ALMOXARIFADO
   .replace('      POSTGRES_USER: clube\n      POSTGRES_PASSWORD: ${SENHA_DO_BANCO}\n    depends_on', '      POSTGRES_USER: clube\n      POSTGRES_PASSWORD: segredo\n    depends_on');
 
 const APP_SO_SEM_FLUSH = APP_COM_DEFEITOS.replace('HTTPServer(("127.0.0.1", 8000)', 'HTTPServer(("0.0.0.0", 8000)');
+
+export const FLUXO_DE_VERIFICACAO = `name: Verificação
+on: push
+jobs:
+  testes:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir a imagem
+        run: docker build -t almoxarifado .
+      - name: Rodar os testes dentro da imagem
+        run: docker run --rm almoxarifado python -m unittest -v
+`;
+
+const BANCO_SEM_NOCASE = BANCO_CONFIGURAVEL.replace(' ORDER BY nome COLLATE NOCASE', ' ORDER BY nome');
+
+export const README_DO_ALMOXARIFADO = `# Almoxarifado do clube
+
+Cadastra, lista, altera e remove o material do almoxarifado, pelo terminal.
+
+## O que é preciso
+
+Só o Docker. O Python e o banco vêm dentro da imagem.
+
+## Como rodar
+
+Na pasta do projeto, construa a imagem uma vez:
+
+\`\`\`
+docker build -t almoxarifado .
+\`\`\`
+
+E rode, com um volume para o estoque sobreviver de uma vez para a outra:
+
+\`\`\`
+docker run -it --rm -v estoque:/dados almoxarifado
+\`\`\`
+`;
 
 export const REFERENCIAS_DA_CC_IE002: Record<LicaoDaCcIe002, PassoDeReferencia[]> = {
   'imagem-publica': [
@@ -127,5 +167,32 @@ export const REFERENCIAS_DA_CC_IE002: Record<LicaoDaCcIe002, PassoDeReferencia[]
     { esperar: 6 },
     { linha: 'curl localhost:8000' },
     { linha: 'docker compose logs web' },
+  ],
+  integracao: [
+    { linha: 'git init' },
+    { linha: 'git add .' },
+    { linha: 'git commit -m "Almoxarifado em contêiner"' },
+    { linha: `git remote add origin ${URL_DO_REPOSITORIO}` },
+    { linha: 'git push -u origin main' },
+    { linha: 'mkdir -p .github/workflows' },
+    { arquivo: '.github/workflows/verificar.yml', conteudo: FLUXO_DE_VERIFICACAO },
+    { linha: 'git add .github' },
+    { linha: 'git commit -m "Roda os testes a cada push"' },
+    { linha: 'git push' },
+    { arquivo: 'banco.py', conteudo: BANCO_SEM_NOCASE },
+    { linha: 'git commit -am "Lista sem o COLLATE"' },
+    { linha: 'git push' },
+    { arquivo: 'banco.py', conteudo: BANCO_CONFIGURAVEL },
+    { linha: 'git commit -am "Volta o COLLATE NOCASE"' },
+    { linha: 'git push' },
+  ],
+  empacotar: [
+    { arquivo: 'Dockerfile', conteudo: DOCKERFILE_DO_VOLUME },
+    { arquivo: '.dockerignore', conteudo: DOCKERIGNORE_DO_ALMOXARIFADO },
+    { arquivo: 'README.md', conteudo: README_DO_ALMOXARIFADO },
+    { linha: 'docker build -t almoxarifado .' },
+    { linha: 'git add .' },
+    { linha: 'git commit -m "Empacota o almoxarifado num contêiner"' },
+    { linha: 'git push' },
   ],
 };

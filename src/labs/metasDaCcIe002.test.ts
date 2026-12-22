@@ -3,9 +3,10 @@ import initSqlJs from 'sql.js';
 import { carregarPyodide } from './pyodideDeTeste';
 import { SessaoDeDocker } from './sessaoDeDocker';
 import { andarRelogio } from './dockerSimulado';
-import { LICOES_DA_CC_IE002, imagensDoComputador, type ContextoDoDocker, type ExecutadoNoDocker, type LicaoDaCcIe002 } from './metasDaCcIe002';
-import { REFERENCIAS_DA_CC_IE002, COMPOSE_COMENTADO, DOCKERFILE_DE_REFERENCIA, DOCKERFILE_DO_VOLUME, type PassoDeReferencia } from './referenciasDaCcIe002';
-import { ALMOXARIFADO_WEB, COMPOSE_DO_ALMOXARIFADO, COMPOSE_EM_JSON, PROJETO_DA_CC_IE002 } from './computadorDaCcIe002';
+import { LICOES_DA_CC_IE002, sessaoDaLicao, type ContextoDoDocker, type ExecutadoNoDocker, type LicaoDaCcIe002 } from './metasDaCcIe002';
+import { REFERENCIAS_DA_CC_IE002, COMPOSE_COMENTADO, FLUXO_DE_VERIFICACAO, README_DO_ALMOXARIFADO, DOCKERFILE_DE_REFERENCIA, DOCKERFILE_DO_VOLUME, type PassoDeReferencia } from './referenciasDaCcIe002';
+import { ALMOXARIFADO_WEB, COMPOSE_DO_ALMOXARIFADO, COMPOSE_EM_JSON, DOCKERFILE_COM_VOLUME, DOCKERIGNORE_DO_ALMOXARIFADO, PROJETO_DA_CC_IE002 } from './computadorDaCcIe002';
+import { URL_DO_REPOSITORIO } from './esteiraDoGithub';
 import { MUDANCAS_PENDENTES } from './repositorioDoAlmoxarifado';
 import type { Contexto } from './dockerProcessos';
 import type { PythonDoContainer } from './pythonNoContainer';
@@ -33,7 +34,7 @@ class Laboratorio {
   readonly executados: ExecutadoNoDocker[] = [];
   private entrada = '';
   constructor(readonly licao: LicaoDaCcIe002) {
-    this.sessao = new SessaoDeDocker(LICOES_DA_CC_IE002[licao].inicial(), PROJETO_DA_CC_IE002, motor, imagensDoComputador());
+    this.sessao = sessaoDaLicao(licao, motor);
   }
   passo(p: PassoDeReferencia) {
     if ('linha' in p) {
@@ -42,13 +43,15 @@ class Laboratorio {
       const erro = r.trechos.filter(t => t.fd === 2).map(t => t.texto).join('');
       this.executados.push({ linha: p.linha, cwd: r.cwd, codigo: r.codigo, saida, erro, entrada: this.entrada });
       if (r.preso) this.sessao.interromper();
-    } else if ('arquivo' in p) this.sessao.gravar(`${PROJETO_DA_CC_IE002}/${p.arquivo}`, p.conteudo);
+    } else if ('arquivo' in p) {
+      if (!this.sessao.gravar(`${PROJETO_DA_CC_IE002}/${p.arquivo}`, p.conteudo)) throw new Error(`a referência grava ${p.arquivo} numa pasta que não existe`);
+    }
     else if ('entrada' in p) this.entrada = p.entrada;
     else andarRelogio(this.sessao.docker, p.esperar);
     return this;
   }
   passos(ps: PassoDeReferencia[]) { for (const p of ps) this.passo(p); return this; }
-  get ctx(): ContextoDoDocker { return { sis: this.sessao.sis, docker: this.sessao.docker, executados: this.executados, motor }; }
+  get ctx(): ContextoDoDocker { return { sis: this.sessao.sis, docker: this.sessao.docker, executados: this.executados, motor, git: this.sessao.git, execucoes: this.sessao.execucoes }; }
   feitas() { return LICOES_DA_CC_IE002[this.licao].metas.filter(m => m.feita(this.ctx)).map(m => m.id); }
   feita(id: string) { return LICOES_DA_CC_IE002[this.licao].metas.find(m => m.id === id)!.feita(this.ctx); }
 }
@@ -205,5 +208,63 @@ describe('as tarefas da CC-IE002', () => {
     const lab = new Laboratorio('diagnosticar').passos([{ arquivo: 'app.py', conteudo: app }, { arquivo: 'compose.yaml', conteudo: compose }]);
     expect(lab.feita('print')).toBe(true);
     expect(lab.feita('funciona')).toBe(true);
+  }, 60_000);
+
+  const NO_GITHUB: PassoDeReferencia[] = [
+    { linha: 'git init -q' }, { linha: 'git add .' }, { linha: 'git commit -q -m "Primeiro"' },
+    { linha: `git remote add origin ${URL_DO_REPOSITORIO}` }, { linha: 'git push -q -u origin main' },
+    { linha: 'mkdir -p .github/workflows' },
+  ];
+  const comFluxo = (fluxo: string): PassoDeReferencia[] => [...NO_GITHUB, { arquivo: '.github/workflows/verificar.yml', conteudo: fluxo }];
+
+  it('o fluxo sem o checkout não acha o Dockerfile, e o que só constrói não verifica nada', () => {
+    const sem = new Laboratorio('integracao').passos(comFluxo(FLUXO_DE_VERIFICACAO.replace('      - uses: actions/checkout@v4\n', '')));
+    expect(sem.feita('verifica')).toBe(false);
+    expect(LICOES_DA_CC_IE002.integracao.metas.find(m => m.id === 'verifica')!.motivo!(sem.ctx)).toContain('Construir a imagem');
+    const soConstroi = FLUXO_DE_VERIFICACAO.replace(/ {6}- name: Rodar os testes[\s\S]*$/, '');
+    const lab = new Laboratorio('integracao').passos(comFluxo(soConstroi));
+    expect(lab.feita('verifica')).toBe(false);
+    expect(LICOES_DA_CC_IE002.integracao.metas.find(m => m.id === 'verifica')!.motivo!(lab.ctx)).toContain('não roda teste nenhum');
+  }, 60_000);
+
+  it('o python solto na máquina do GitHub diz que a verificação roda dentro da imagem', () => {
+    const fluxo = FLUXO_DE_VERIFICACAO.replace('docker run --rm almoxarifado python -m unittest -v', 'python -m unittest -v');
+    const lab = new Laboratorio('integracao').passos([...comFluxo(fluxo), { linha: 'git add .' }, { linha: 'git commit -q -m "Fluxo"' }, { linha: 'git push -q' }]);
+    const log = lab.sessao.execucoes.flatMap(e => e.trabalhos.flatMap(t => t.passos.map(p => p.log))).join('');
+    expect(log).toContain('python: command not found');
+    expect(log).toContain('[simulador]');
+    expect(lab.feita('verifica')).toBe(false);
+  }, 60_000);
+
+  it('o fluxo com um Tab é recusado pelo GitHub, e o que ficou só na pasta não roda', () => {
+    const lab = new Laboratorio('integracao').passos(comFluxo(FLUXO_DE_VERIFICACAO.replace('    runs-on', '\truns-on')));
+    expect(lab.feita('fluxo')).toBe(false);
+    expect(LICOES_DA_CC_IE002.integracao.metas.find(m => m.id === 'fluxo')!.motivo!(lab.ctx)).toContain('ainda não tem');
+    lab.passos([{ linha: 'git add .' }, { linha: 'git commit -q -m "Fluxo"' }, { linha: 'git push -q' }]);
+    expect(lab.sessao.execucoes[0].erro).toContain('Invalid workflow file');
+    expect(lab.feita('fluxo')).toBe(false);
+  }, 60_000);
+
+  const EMPACOTADO: PassoDeReferencia[] = [
+    { arquivo: 'Dockerfile', conteudo: DOCKERFILE_COM_VOLUME },
+    { arquivo: '.dockerignore', conteudo: DOCKERIGNORE_DO_ALMOXARIFADO },
+  ];
+
+  it('o README sem volume, ou o commit que não foi enviado, não chegam a outra pessoa', () => {
+    const semVolume = README_DO_ALMOXARIFADO.replace(' -v estoque:/dados', '');
+    const lab = new Laboratorio('empacotar').passos([...EMPACOTADO, { arquivo: 'README.md', conteudo: semVolume }, { linha: 'git add .' }, { linha: 'git commit -q -m "Empacota"' }]);
+    expect(lab.feita('enviado')).toBe(false);
+    expect(lab.feita('outra-pessoa')).toBe(false);
+    lab.passos([{ linha: 'git push -q' }]);
+    expect(lab.feita('enviado')).toBe(true);
+    expect(lab.feita('readme')).toBe(false);
+    expect(LICOES_DA_CC_IE002.empacotar.metas.find(m => m.id === 'outra-pessoa')!.motivo!(lab.ctx)).toContain('volume');
+  }, 60_000);
+
+  it('o Dockerfile que ficou fora do commit derruba o build de outra pessoa', () => {
+    const lab = new Laboratorio('empacotar').passos([...EMPACOTADO, { arquivo: 'README.md', conteudo: README_DO_ALMOXARIFADO }, { linha: 'git add README.md .dockerignore' }, { linha: 'git commit -q -m "Instruções"' }, { linha: 'git push -q' }]);
+    expect(lab.feita('readme')).toBe(true);
+    expect(lab.feita('outra-pessoa')).toBe(false);
+    expect(LICOES_DA_CC_IE002.empacotar.metas.find(m => m.id === 'outra-pessoa')!.motivo!(lab.ctx)).toContain('docker build');
   }, 60_000);
 });
