@@ -49,7 +49,9 @@ export interface Sp { k: 'sp'; alvo: Ptr | null; ctrl: Controle | null }
 export interface Controle { fortes: number; bloco: Bloco; juntoDoObjeto: boolean }
 export interface Iter { k: 'it'; cont: Vec | Arv | Str; idx: number }
 export interface Lam { k: 'l'; id: number; capturas: Map<string, Cel>; esteThis?: Ptr }
-export interface Fluxo { k: 'fx'; qual: 'cout' | 'cerr' | 'cin' }
+/** O que um `std::ifstream` guarda: os bytes do arquivo, onde está a leitura e os dois blocos que a libstdc++ pediu ao abrir. */
+export interface Arquivo { nome: string; dados: Uint8Array; pos: number; falhou: boolean; fim: boolean; aberto: boolean; blocos: number[] }
+export interface Fluxo { k: 'fx'; qual: 'cout' | 'cerr' | 'cin' | 'arquivo'; arq?: Arquivo }
 /** O relógio do simulador, em nanossegundos: o ponto no tempo e a duração entre dois. */
 export interface Tempo { k: 't'; ns: number; duracao: boolean; unidade?: 'ns' | 'us' | 'ms' | 's'; real?: number }
 /** A exceção da biblioteca: a mensagem mora num texto com contagem de referências, no heap. */

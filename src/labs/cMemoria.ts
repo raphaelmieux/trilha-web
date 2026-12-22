@@ -61,6 +61,8 @@ export class Memoria {
   allocs = 0;
   frees = 0;
   bytesAlocados = 0;
+  /** Os blocos vivos por endereço: procurar na lista inteira a cada `free` deixava o programa de milhares de blocos quadrático. */
+  private vivosPorEndereco = new Map<number, Bloco>();
 
   constructor(public valgrind: boolean) {
     this.texto = { nome: 'texto', base: BASE_TEXTO, bytes: new Uint8Array(BASE_DADOS - 0x10 - BASE_TEXTO), somenteLeitura: true };
@@ -138,11 +140,33 @@ export class Memoria {
     if (end + tam > this.heap.base + this.heap.bytes.length) return 0;
     this.allocs++;
     this.bytesAlocados += tam;
-    this.blocos.push({ endereco: end, tamanho: tam, livre: false, pilhaDoMalloc: pilha, quem, interno });
+    this.vivos.bytes += tam;
+    this.vivos.blocos++;
+    // o DHAT marca o pico pelos bytes, e só o troca por um maior
+    if (this.vivos.bytes > this.pico.bytes) this.pico = { ...this.vivos };
+    const bloco: Bloco = { endereco: end, tamanho: tam, livre: false, pilhaDoMalloc: pilha, quem, interno };
+    this.blocos.push(bloco);
+    this.vivosPorEndereco.set(end, bloco);
     return end;
   }
 
+  /** O que o heap tem agora e o maior que já teve, para o DHAT. */
+  vivos = { bytes: 0, blocos: 0 };
+  pico = { bytes: 0, blocos: 0 };
+
+  /** Devolve um bloco da biblioteca no fim do programa, sem pilha: nenhum relatório fala dele. */
+  liberarInterno(b: Bloco): void {
+    if (b.livre) return;
+    if (this.vivosPorEndereco.get(b.endereco) === b) this.vivosPorEndereco.delete(b.endereco);
+    b.livre = true;
+    this.frees++;
+    this.vivos.bytes -= b.tamanho;
+    this.vivos.blocos--;
+  }
+
   liberar(b: Bloco, pilha: string[]): void {
+    if (this.vivosPorEndereco.get(b.endereco) === b) this.vivosPorEndereco.delete(b.endereco);
+    if (!b.livre) { this.vivos.bytes -= b.tamanho; this.vivos.blocos--; }
     b.livre = true;
     b.pilhaDoFree = pilha;
     this.frees++;
@@ -164,6 +188,8 @@ export class Memoria {
   }
 
   vivo(end: number): Bloco | undefined {
-    return this.blocos.find(b => !b.livre && b.endereco === end);
+    const b = this.vivosPorEndereco.get(end);
+    return b && !b.livre ? b : undefined;
   }
 }
+

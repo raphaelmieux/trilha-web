@@ -1,6 +1,6 @@
 import { compilarCpp, executarProgramaCpp } from './cppSimulado';
 import type { ProgramaCpp } from './cppAnalisador';
-import { interpretarNoCompilador, type AcaoDoC, type Compilador, type ContextoDoTerminalC } from './terminalDoC';
+import { interpretarNoCompilador, DIRETORIO_C, type AcaoDoC, type Compilador, type ContextoDoTerminalC } from './terminalDoC';
 
 /**
  * O terminal dos laboratórios da CC-SI002: o mesmo Linux da CC-SI001, com o
@@ -18,7 +18,9 @@ export const GPP: Compilador = {
     entrada: op.entrada, saidaEhTerminal: true,
     valgrind: op.valgrind, leakCheckFull: op.completo, limiteDePassos: op.limiteDePassos,
     comando: op.comando, pid: op.pid,
+    args: op.args, programa: op.programa, arquivos: op.arquivos, otimizado: op.otimizado, dhat: op.dhat, pasta: DIRETORIO_C,
   }),
+  mede: true,
 };
 
 export function interpretarCpp(linha: string, ctx: ContextoDoTerminalC): AcaoDoC {

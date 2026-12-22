@@ -1,4 +1,5 @@
-import type { Pedaco } from './cLexico';
+import { ForaDoSimulador, type Pedaco } from './cLexico';
+import { naoCabeNoNumero } from './inteirosGrandes';
 import { Memoria, Sinal, type Bloco } from './cMemoria';
 import { formatar } from './cFormatos';
 import type { Expr, Stmt, VarDecl } from './cppSintaxe';
@@ -34,6 +35,18 @@ import { Biblioteca } from './cppBiblioteca';
 
 export interface OpcoesCpp {
   entrada?: string;
+  /** Os argumentos da linha de comando, depois do nome do programa. */
+  args?: string[];
+  /** O nome do programa como foi chamado (`./busca`): é o `argv[0]`. */
+  programa?: string;
+  /** Os arquivos da pasta, que o `std::ifstream` abre. */
+  arquivos?: Record<string, string>;
+  /** Compilado com `-O2`: o relógio anda no custo do executável otimizado. */
+  otimizado?: boolean;
+  /** Rodar no DHAT em vez do memcheck: o resumo é o do pico. */
+  dhat?: boolean;
+  /** A pasta em que o programa roda: o DHAT diz que gravou o perfil nela. */
+  pasta?: string;
   saidaEhTerminal?: boolean;
   valgrind?: boolean;
   leakCheckFull?: boolean;
@@ -42,7 +55,19 @@ export interface OpcoesCpp {
   pid?: number;
 }
 
+/** O que o heap viu na execução, para as tarefas da CC-SI005 lerem sem analisar o relatório. */
+export interface HeapDoCpp {
+  pedidos: number;
+  devolvidos: number;
+  bytes: number;
+  emUsoNoFim: number;
+  picoBytes: number;
+  /** Só com o memcheck: o que ele chamaria de "definitely lost". */
+  perdidoDeVez: number;
+}
+
 export interface ResultadoCpp {
+  heap?: HeapDoCpp;
   pedacos: { canal: 'out' | 'err'; texto: string }[];
   saida: string;
   erro: string;
@@ -73,9 +98,52 @@ export const CUSTO_DO_PASSO_NS = 0.14;
  */
 export const CUSTO_DA_PROCURA_NA_ARVORE_NS = 30;
 export const CUSTO_DA_COMPARACAO_NA_ARVORE_NS = 15;
-export const CUSTO_DO_NO_NOVO_NS = 60;
+export const CUSTO_DO_NO_NOVO_NS = 44;
 export const CUSTO_DO_PUSH_BACK_NS = 7;
 export const CUSTO_DA_VOLTA_NO_ITERADOR_NS = 3;
+
+/*
+ * E o que o texto custa, medido do mesmo jeito para a CC-SI005, cuja busca
+ * lê um arquivo e parte cada linha: sem estes, o simulador saía de três a
+ * onze vezes mais rápido que o g++ -O0 em tudo o que mexe com std::string,
+ * e a comparação com o Python diria que o C++ é muito mais rápido do que é.
+ * Cada pedido ao heap custa 16 (o malloc e o free juntos, cobrados no
+ * pedido) — e é por isso que o nó novo do conjunto, que também pede um,
+ * custa 44 e não 60 —, cada acréscimo a um texto 4, cada comparação de
+ * textos 8, cada stoi 39, cada objeto que um vetor muda de buffer ao crescer
+ * 20, e cada getline 20 mais 2 por caractere lido.
+ */
+export const CUSTO_DO_PEDIDO_AO_HEAP_NS = 16;
+export const CUSTO_DO_ACRESCIMO_AO_TEXTO_NS = 4;
+export const CUSTO_DA_COMPARACAO_DE_TEXTOS_NS = 8;
+export const CUSTO_DO_STOI_NS = 39;
+export const CUSTO_DO_OBJETO_MUDADO_NS = 20;
+export const CUSTO_DO_GETLINE_NS = 20;
+export const CUSTO_DO_CARACTERE_LIDO_NS = 2;
+
+/** Os custos de um executável, por nome: o relógio de cada execução escolhe a tabela do `-O` com que o programa foi compilado. */
+export interface CustosCpp {
+  passo: number; procura: number; comparacaoNaArvore: number; noNovo: number; pushBack: number; volta: number;
+  pedido: number; acrescimo: number; comparacaoDeTextos: number; stoi: number; objetoMudado: number; getline: number; caractereLido: number;
+}
+
+export const CUSTOS_DO_O0: CustosCpp = {
+  passo: CUSTO_DO_PASSO_NS, procura: CUSTO_DA_PROCURA_NA_ARVORE_NS, comparacaoNaArvore: CUSTO_DA_COMPARACAO_NA_ARVORE_NS,
+  noNovo: CUSTO_DO_NO_NOVO_NS, pushBack: CUSTO_DO_PUSH_BACK_NS, volta: CUSTO_DA_VOLTA_NO_ITERADOR_NS,
+  pedido: CUSTO_DO_PEDIDO_AO_HEAP_NS, acrescimo: CUSTO_DO_ACRESCIMO_AO_TEXTO_NS, comparacaoDeTextos: CUSTO_DA_COMPARACAO_DE_TEXTOS_NS,
+  stoi: CUSTO_DO_STOI_NS, objetoMudado: CUSTO_DO_OBJETO_MUDADO_NS, getline: CUSTO_DO_GETLINE_NS, caractereLido: CUSTO_DO_CARACTERE_LIDO_NS,
+};
+
+/*
+ * O `-O2`, medido do mesmo jeito: o laço e a chamada quase somem (o que
+ * sobra de um passo é um quinto), e o que fica é a biblioteca — o malloc
+ * custa o mesmo, porque a glibc é a mesma, e o getline também, porque a
+ * libstdc++ já vem otimizada nos dois.
+ */
+export const CUSTOS_DO_O2: CustosCpp = {
+  passo: 0.03, procura: 10, comparacaoNaArvore: 5, noNovo: 30, pushBack: 1, volta: 0,
+  pedido: 15, acrescimo: 1, comparacaoDeTextos: 1, stoi: 10, objetoMudado: 12, getline: 20, caractereLido: 1.5,
+};
 /** O relógio começa num instante qualquer: só a diferença entre dois `now()` significa alguma coisa. */
 const RELOGIO_INICIAL = 1_734_000_000_000_000;
 export const PROFUNDIDADE_MAXIMA_CPP = 200;
@@ -143,6 +211,7 @@ export class ProcessoCpp {
 
   constructor(public prog: ProgramaCpp, public op: OpcoesCpp) {
     this.mem = new Memoria(!!op.valgrind);
+    this.custo = op.otimizado ? CUSTOS_DO_O2 : CUSTOS_DO_O0;
     this.mem.fecharDados();
     this.sp = this.mem.pilha.base + this.mem.pilha.bytes.length - 0x200;
     this.limite = op.limiteDePassos ?? 20_000_000;
@@ -197,8 +266,10 @@ export class ProcessoCpp {
    */
   extraNs = 0;
   gastar(ns: number): void { this.extraNs += ns; }
+  /** A tabela do `-O` com que o programa foi compilado. */
+  custo: CustosCpp;
 
-  agoraNs(): number { return RELOGIO_INICIAL + Math.round(this.passos * CUSTO_DO_PASSO_NS + this.extraNs); }
+  agoraNs(): number { return RELOGIO_INICIAL + Math.round(this.passos * this.custo.passo + this.extraNs); }
 
   // ---------- pilha e endereços ----------
 
@@ -239,8 +310,11 @@ export class ProcessoCpp {
     let codigo = 0;
     let sinal: Sinal | undefined;
     let limite = false;
+    let fora: string | undefined;
     const P = `==${this.pid}==`;
-    if (this.op.valgrind) {
+    if (this.op.dhat) {
+      this.escreverErro(`${P} DHAT, a dynamic heap analysis tool\n${P} Copyright (C) 2010-2018, and GNU GPL'd, by Mozilla Foundation\n${P} Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info\n${P} Command: ${this.op.comando ?? './programa'}\n${P} \n`);
+    } else if (this.op.valgrind) {
       this.escreverErro(`${P} Memcheck, a memory error detector\n${P} Copyright (C) 2002-2022, and GNU GPL'd, by Julian Seward et al.\n${P} Using Valgrind-3.22.0 and LibVEX; rerun with -h for copyright info\n${P} Command: ${this.op.comando ?? './programa'}\n${P} \n`);
     }
     try {
@@ -248,7 +322,7 @@ export class ProcessoCpp {
       this.iniciarGlobais();
       const main = this.prog.funcoes.find(f => f.nome === 'main' && !f.classe && f.def);
       if (!main) throw new Error('sem main');
-      const r = this.chamar(main, [], null, null);
+      const r = this.chamar(main, main.params.length >= 2 ? this.argumentosDoMain() : [], null, null);
       codigo = (typeof r?.v === 'number' ? r.v : 0) & 255;
       this.encerrar();
     } catch (e) {
@@ -256,14 +330,22 @@ export class ProcessoCpp {
       else if (e instanceof RangeError) { sinal = this.sinal('SIGSEGV'); sinal.estouroDePilha = true; }
       else if (e instanceof Sinal) sinal = e;
       else if (e instanceof LimiteDePassos) { limite = true; this.descarregar(); }
+      else if (e instanceof ForaDoSimulador) { fora = e.message; this.descarregar(); }
       else if (e instanceof Lancada) sinal = this.terminar(e);
       else throw e;
     }
     if (sinal && this.op.valgrind) this.bib.morteNoValgrind(sinal);
-    if (this.op.valgrind && !limite) this.bib.resumoDoValgrind();
+    if (fora !== undefined) { this.escreverErro(`[simulador] ${fora}\n`); codigo = 1; }
+    if (this.op.valgrind && !limite && fora === undefined) this.bib.resumoDoValgrind();
+    if (this.op.dhat && !limite && fora === undefined) this.bib.resumoDoDhat(this.op.pasta ?? '/home/desbravador/projeto');
+    const heap: HeapDoCpp = {
+      pedidos: this.mem.allocs, devolvidos: this.mem.frees, bytes: this.mem.bytesAlocados,
+      emUsoNoFim: this.mem.vivos.bytes, picoBytes: this.mem.pico.bytes,
+      perdidoDeVez: this.op.valgrind ? this.bib.bytesPerdidosDeVez() : 0,
+    };
     const pedacos = this.pedacos.map(p => ({ canal: p.canal, texto: dec.decode(new Uint8Array(p.bytes)) }));
     const juntar = (c: 'out' | 'err') => pedacos.filter(p => p.canal === c).map(p => p.texto).join('');
-    const res: ResultadoCpp = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite, blocosPedidos: this.mem.blocos.filter(b => !b.interno).length, tempoNs: Math.round(this.passos * CUSTO_DO_PASSO_NS + this.extraNs) };
+    const res: ResultadoCpp = { pedacos, saida: juntar('out'), erro: juntar('err'), codigo, limite, blocosPedidos: this.mem.blocos.filter(b => !b.interno).length, tempoNs: Math.round(this.passos * this.custo.passo + this.extraNs), heap };
     if (sinal) {
       const num = { SIGSEGV: 11, SIGABRT: 6, SIGFPE: 8 }[sinal.nome];
       res.sinal = sinal.nome;
@@ -271,6 +353,31 @@ export class ProcessoCpp {
       res.mensagemDoShell = { SIGSEGV: 'Segmentation fault (core dumped)', SIGABRT: 'Aborted (core dumped)', SIGFPE: 'Floating point exception (core dumped)' }[sinal.nome];
     }
     return res;
+  }
+
+  /**
+   * O `argc` e o `argv` do `main`: os textos moram no alto da pilha, acima do
+   * quadro dele, como o Linux os põe, e o vetor de ponteiros termina num
+   * nulo. Nada disso é do heap: o Valgrind não conta nenhum.
+   */
+  argumentosDoMain(): Cel[] {
+    const textos = [this.op.programa ?? './programa', ...(this.op.args ?? [])];
+    const enc = new TextEncoder();
+    let topo = this.mem.pilha.base + this.mem.pilha.bytes.length - 8;
+    const ponteiros: Cel[] = [];
+    for (let i = textos.length - 1; i >= 0; i--) {
+      const bytes = [...enc.encode(textos[i]), 0];
+      topo -= bytes.length;
+      const base = topo;
+      const arr: Cel[] = bytes.map((b, k) => ({ v: b, end: base + k }));
+      ponteiros.unshift({ v: { k: 'p', cel: arr[0], arr, idx: 0, end: base } as Ptr, end: 0 });
+    }
+    const base = Math.floor((topo - 8 * (textos.length + 1) - 16) / 16) * 16;
+    ponteiros.push({ v: NULO, end: 0 });
+    ponteiros.forEach((c, k) => { c.end = base + 8 * k; });
+    const argc: Cel = { v: textos.length, end: base - 4 };
+    const argv: Cel = { v: { k: 'p', cel: ponteiros[0], arr: ponteiros, idx: 0, end: base } as Ptr, end: base - 16 };
+    return [argc, argv];
   }
 
   /** O fim normal: os globais morrem, a saída é descarregada e a biblioteca devolve o que pediu. */
@@ -281,7 +388,7 @@ export class ProcessoCpp {
   }
 
   liberarInternos(): void {
-    for (const b of this.mem.blocos) if (b.interno && !b.livre) { b.livre = true; this.mem.frees++; }
+    for (const b of this.mem.blocos) if (b.interno) this.mem.liberarInterno(b);
   }
 
   /** A exceção que ninguém pegou: o `std::terminate` escreve o tipo e o `what()`, e o processo aborta. */
@@ -598,8 +705,8 @@ export class ProcessoCpp {
     if (u.k === 'classe' || u.k === 'std') {
       const src = this.lugar(e);
       if (src === cel) return;
-      if (this.ehTemp(src) && mesmoDono(src, u)) { this.roubar(src, cel); return; }
-      this.construirDe(cel, u, src, e.cat === 'x' || this.ehTemp(src));
+      if (this.temporarioDe(src, e) && mesmoDono(src, u)) { this.roubar(src, cel); return; }
+      this.construirDe(cel, u, src, e.cat === 'x' || this.temporarioDe(src, e));
       return;
     }
     if (u.k === 'array') {
@@ -632,6 +739,17 @@ export class ProcessoCpp {
   }
 
   ehTemp(c: Cel): boolean { return !!(c as Cel & { temp?: boolean }).temp && !(c as Cel & { roubada?: boolean }).roubada; }
+
+  /**
+   * O temporário que se pode roubar é o que a expressão produziu, e não o que
+   * ela nomeia: um parâmetro `const Ficha& f` ligado ao `Ficha{...}` de quem
+   * chamou é lvalue, e o `push_back(f)` copia. Olhando só a célula, ele movia,
+   * e o Valgrind contava uma cópia a menos por ficha do que o g++.
+   */
+  temporarioDe(c: Cel, e: { cat?: string }): boolean { return this.ehTemp(c) && (e.cat !== 'l' || this.convertidos.has(c)); }
+
+  /** O que uma conversão acabou de criar é temporário novo, mesmo vindo de um lvalue: o `"texto"` que vira `std::string`. */
+  private convertidos = new WeakSet<Cel>();
 
   /** O temporário vira o objeto de destino, sem cópia: é a elisão do C++17. */
   roubar(src: Cel, dest: Cel): void {
@@ -801,7 +919,7 @@ export class ProcessoCpp {
         const e = (dv.plano as { e: E }).e;
         const c = this.lugar(e);
         // o temporário ligado a uma referência constante vive o bloco inteiro
-        if (this.ehTemp(c)) { const nova: Cel = { v: undefined, end: c.end }; this.roubar(c, nova); q.locais[slot] = nova; this.registrarNoEscopo(nova, tirarRef(t)); return; }
+        if (this.temporarioDe(c, e)) { const nova: Cel = { v: undefined, end: c.end }; this.roubar(c, nova); q.locais[slot] = nova; this.registrarNoEscopo(nova, tirarRef(t)); return; }
         q.locais[slot] = c;
       });
       return;
@@ -833,7 +951,7 @@ export class ProcessoCpp {
       const doStd = tirarRef((s.colecao as E).tipo!).k === 'std';
       for (let i = 0; i < elems.length; i++) {
         this.quadro().lugar.lin = s.p.lin;
-        if (doStd) this.gastar(CUSTO_DA_VOLTA_NO_ITERADOR_NS);
+        if (doStd) this.gastar(this.custo.volta);
         const el = elems[i]();
         this.escopos.push([]);
         let ok2 = false;
@@ -907,7 +1025,7 @@ export class ProcessoCpp {
         if (e.k === 'nome' && e.r?.k === 'local' && e.r.slot === f.nrvo) return;
         if (e.k === 'lista') { this.lista(dest, t, e); return; }
         const src = this.lugar(e);
-        if (this.ehTemp(src) && mesmoDono(src, t)) { this.roubar(src, dest); return; }
+        if (this.temporarioDe(src, e) && mesmoDono(src, t)) { this.roubar(src, dest); return; }
         // devolver um local é mover, se der
         const local = e.k === 'nome' && e.r?.k === 'local' && e.r.slot >= f.params.length - 0;
         this.construirDe(dest, t, src, local || e.cat === 'x');
@@ -979,7 +1097,11 @@ export class ProcessoCpp {
   avaliar(e: E): Cel {
     this.passo();
     let c = this.avaliar0(e);
-    if (e.conv) c = this.converter(c, e);
+    if (e.conv) {
+      const d = this.converter(c, e);
+      if (d !== c) this.convertidos.add(d);
+      c = d;
+    }
     return c;
   }
 
@@ -998,7 +1120,7 @@ export class ProcessoCpp {
     }
     if (para.k === 'classe' || para.k === 'std') {
       if (de.k === para.k && (para.k === 'classe' ? (de as { def: DefClasse }).def === para.def : true)) {
-        if (this.ehTemp(c)) return c;
+        if (this.temporarioDe(c, e)) return c;
         // cópia para um lugar novo (o `auto` de um lugar, o throw de um lugar)
         const nova = this.temp(this.novaCelTemp(para), para);
         this.construirDe(nova, para, c, e.cat === 'x');
@@ -1147,6 +1269,7 @@ export class ProcessoCpp {
   }
 
   conta(op: string, x: number, y: number, t: TipoCpp, e?: E): number {
+    if (ehInteiro(t) && tamanho(t) === 8 && CONTAS_QUE_CRESCEM.has(op)) conferirSessentaEQuatro(op, x, y, t);
     switch (op) {
       case '+': return converterNumero(x + y, t, t);
       case '-': return converterNumero(x - y, t, t);
@@ -1430,7 +1553,7 @@ export class ProcessoCpp {
     const cel: Cel = { v: undefined, end: 0 };
     const bloco = this.bib.blocoDaExcecao(t);
     if (t.k === 'classe' || t.k === 'std') {
-      if (this.ehTemp(src)) this.roubar(src, cel); else this.construirDe(cel, t, src, false);
+      if (this.temporarioDe(src, e.a as E)) this.roubar(src, cel); else this.construirDe(cel, t, src, false);
     } else cel.v = src.v;
     this.lancarOuTerminar(new Lancada(cel, t, bloco));
   }
@@ -1474,7 +1597,7 @@ export function precisaDestruir(t: TipoCpp): boolean {
     const c = u.def.info as ClasseInfo;
     return !c.trivial || c.campos.some(x => !x.estatico && precisaDestruir(x.tipo));
   }
-  if (u.k === 'std') return !['iterador', 'time_point', 'duration', 'ostream', 'istream'].includes(u.nome);
+  if (u.k === 'std') return (u.nome === 'istream' && u.sub === 'ifstream') || !['iterador', 'time_point', 'duration', 'ostream', 'istream'].includes(u.nome);
   if (u.k === 'array') return precisaDestruir(u.elem);
   return false;
 }
@@ -1504,6 +1627,25 @@ function copiarEscalar(v: Val): Val {
 
 function ehPonteiroVal(v: Val, t: TipoCpp): boolean {
   return t.k === 'ptr' || t.k === 'array' || t.k === 'nullptr' || ehPtr(v);
+}
+
+/**
+ * O inteiro de 64 bits mora num número do JavaScript, que guarda 53 bits
+ * exatos. A conta que passa disso perderia os bits de baixo, e são eles que
+ * decidem o `%`: o djb2 em `unsigned long` mandaria toda ficha para o balde
+ * zero, com a tabela parecendo lenta e nenhum erro na tela. O simulador para
+ * e diz, em vez de responder com um número que o g++ não daria.
+ */
+const CONTAS_QUE_CRESCEM = new Set(['+', '-', '*', '<<', '^', '|', '&']);
+
+function conferirSessentaEQuatro(op: string, x: number, y: number, t: TipoCpp): void {
+  if (!Number.isSafeInteger(x) || !Number.isSafeInteger(y)) return;
+  const a = BigInt(x), b = BigInt(y);
+  const bruto = op === '+' ? a + b : op === '-' ? a - b : op === '*' ? a * b : op === '<<' ? (y >= 0 && y < 64 ? a << b : 0n) : op === '^' ? a ^ b : op === '|' ? a | b : a & b;
+  const r = semSinal(tirarRef(t)) ? BigInt.asUintN(64, bruto) : BigInt.asIntN(64, bruto);
+  if (naoCabeNoNumero(r)) {
+    throw new ForaDoSimulador('Uma conta em inteiro de 64 bits passou de 2^53, e o simulador guarda esse número sem os últimos bits: o resultado sairia diferente do g++. Faça a conta num inteiro de 32 bits, como std::uint32_t, que dá a volta igual nos dois.');
+  }
 }
 
 function multiplicarInteiro(x: number, y: number, t: TipoCpp): number {

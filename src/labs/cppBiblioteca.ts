@@ -4,11 +4,11 @@ import { type TipoCpp, tamanho, tirarRef, ehInteiro, ehReal, nomeDoTipo, CHAR } 
 import type { ClasseInfo, FuncInfo } from './cppAnalisador';
 import type { Resolucao } from './cppAnalisadorExpr';
 import {
-  type Cel, type Val, type Ptr, type Obj, type Str, type Vec, type Arv, type No, type Par, type Up, type Sp, type Iter, type Tempo, type Excecao, type Lam,
+  type Cel, type Val, type Ptr, type Obj, type Str, type Vec, type Arv, type No, type Par, type Up, type Sp, type Iter, type Tempo, type Excecao, type Lam, type Fluxo, type Arquivo,
   NULO, ehPtr, ehObj, ehStr, ehVec, ehArv,
 } from './cppValores';
 import type { ProcessoCpp } from './cppExecucao';
-import { converterNumero, precisaDestruir, valorVazio, Lancada, tipoDemangled, CUSTO_DA_PROCURA_NA_ARVORE_NS, CUSTO_DA_COMPARACAO_NA_ARVORE_NS, CUSTO_DO_NO_NOVO_NS, CUSTO_DO_PUSH_BACK_NS } from './cppExecucao';
+import { converterNumero, precisaDestruir, valorVazio, Lancada, tipoDemangled } from './cppExecucao';
 
 /**
  * A biblioteca padrão do lado do executor, com as contas de memória da
@@ -32,6 +32,8 @@ import { converterNumero, precisaDestruir, valorVazio, Lancada, tipoDemangled, C
 type E = Expr & { tipo?: TipoCpp; cat?: 'l' | 'pr' | 'x'; r?: Resolucao; conv?: TipoCpp };
 type Std = Extract<TipoCpp, { k: 'std' }>;
 interface Man { k: 'man'; nome: string; n?: number }
+/** De onde um fluxo de entrada lê, com o estado dele: o teclado ou um arquivo. */
+interface Fonte { usar(): void; espiar(): number; lerByte(): number; falhou: boolean; fim: boolean }
 type BlocoCpp = Bloco & { conteudo?: Cel[]; str?: Str; tipoDoBloco?: string };
 
 const VG = '(in /usr/libexec/valgrind/vgpreload_memcheck-amd64-linux.so)';
@@ -49,6 +51,7 @@ export class Biblioteca {
   alocar(tam: number, quem: 'new' | 'new[]' | 'lib' = 'lib', extra: string[] = []): number {
     const linha = quem === 'new[]' ? `operator new[](unsigned long) ${VG}` : `operator new(unsigned long) ${VG}`;
     const end = this.mem.malloc(tam, this.p.pilhaDoValgrind(extra), 'malloc');
+    this.p.gastar(this.p.custo.pedido);
     const b = this.mem.vivo(end) as BlocoCpp;
     b.tipoDoBloco = quem === 'new[]' ? 'new[]' : 'new';
     (b as BlocoCpp & { linhaDoAlocador?: string }).linhaDoAlocador = linha;
@@ -95,6 +98,7 @@ export class Biblioteca {
   }
 
   acrescentar(r: Str, s: string): void {
+    this.p.gastar(this.p.custo.acrescimo);
     this.reservarTexto(r, r.s.length + s.length);
     r.s += s;
     this.p.passo(Math.ceil(s.length / 8));
@@ -181,6 +185,10 @@ export class Biblioteca {
       case 'excecao': cel.v = { k: 'x', tipo: t.sub ?? 'exception', msg: 'std::exception' } as unknown as Val; return;
       case 'duration': cel.v = { k: 't', ns: 0, duracao: true }; return;
       case 'time_point': cel.v = { k: 't', ns: 0, duracao: false }; return;
+      case 'istream':
+        // o `std::ifstream f;` sem nome nasce fechado, e o open o abre depois
+        if (t.sub === 'ifstream') { cel.v = { k: 'fx', qual: 'arquivo', arq: { nome: '', dados: new Uint8Array(0), pos: 0, falhou: false, fim: false, aberto: false, blocos: [] } }; return; }
+        cel.v = undefined; return;
       default: cel.v = undefined;
     }
   }
@@ -206,6 +214,7 @@ export class Biblioteca {
         return;
       }
       if (t.nome === 'string') { cel.v = this.novaString(this.textoDeValor(this.p.valor(a), ta)); return; }
+      if (t.nome === 'istream' && t.sub === 'ifstream') { this.abrirArquivo(cel, this.textoDeValor(this.p.valor(a), ta)); return; }
     }
     if (args.length === 2) {
       if (t.nome === 'string') {
@@ -463,6 +472,7 @@ export class Biblioteca {
         if (s.cow && --s.cow.refs < 0) this.devolver(s.cow.bloco);
         return;
       }
+      case 'istream': this.fecharArquivo((v as Fluxo).arq); return;
     }
   }
 
@@ -578,6 +588,7 @@ export class Biblioteca {
     const novo: Cel = { v: undefined, end: base + n * passo, bloco };
     construir(novo);
     const mover = moveSemLancar(el);
+    if (el.k === 'classe' || el.k === 'std') this.p.gastar(this.p.custo.objetoMudado * n);
     v.elems.forEach((c, i) => {
       const x: Cel = { v: undefined, end: base + i * passo, bloco };
       this.p.construirDe(x, el, c, mover);
@@ -595,11 +606,11 @@ export class Biblioteca {
   /** A posição da chave, pela ordem do `operator<` do tipo. */
   posicao(a: Arv, chave: Val): { i: number; achou: boolean } {
     let lo = 0, hi = a.nos.length;
-    this.p.gastar(CUSTO_DA_PROCURA_NA_ARVORE_NS);
+    this.p.gastar(this.p.custo.procura);
     while (lo < hi) {
       const m = (lo + hi) >> 1;
       this.p.passo();
-      this.p.gastar(CUSTO_DA_COMPARACAO_NA_ARVORE_NS);
+      this.p.gastar(this.p.custo.comparacaoNaArvore);
       if (this.menor(a.nos[m].chave.v, chave, a.tChave)) lo = m + 1; else hi = m;
     }
     const achou = lo < a.nos.length && !this.menor(chave, a.nos[lo].chave.v, a.tChave);
@@ -632,7 +643,7 @@ export class Biblioteca {
   inserirNo(a: Arv, chave: Cel, valor: Cel | null, moverChave: boolean, copiaInteira = false): { no: No; novo: boolean } {
     const { i, achou } = this.posicao(a, chave.v);
     if (achou) return { no: a.nos[i], novo: false };
-    this.p.gastar(CUSTO_DO_NO_NOVO_NS);
+    this.p.gastar(this.p.custo.noNovo);
     const bloco = this.mem.vivo(this.alocar(this.tamanhoDoNo(a)))!;
     const ck: Cel = { v: undefined, end: bloco.endereco + 32, bloco };
     this.p.construirDe(ck, a.tChave, chave, moverChave);
@@ -682,7 +693,7 @@ export class Biblioteca {
     if (v && typeof v === 'object') {
       if (v.k === 'up') return !!(v as Up).alvo;
       if (v.k === 'sp') return !!(v as Sp).alvo;
-      if (v.k === 'fx') return !this.p.cinFalhou;
+      if (v.k === 'fx') return !this.fonteDe(c).falhou;
     }
     void t;
     return !!v;
@@ -780,9 +791,9 @@ export class Biblioteca {
       if (op === '+') {
         const res = this.p.temp(this.p.novaCelTemp(e.tipo!), e.tipo!);
         // os temporários da esquerda e da direita são aproveitados, como na libstdc++
-        if (str(ta) && this.p.ehTemp(ca)) {
+        if (str(ta) && this.p.temporarioDe(ca, e.a as E)) {
           const ra = a as Str;
-          if (str(tb) && this.p.ehTemp(cb)) {
+          if (str(tb) && this.p.temporarioDe(cb, e.b as E)) {
             const rb = b as Str;
             const n = ra.s.length + rb.s.length;
             if (n > ra.cap && n <= rb.cap) { rb.s = ra.s + rb.s; this.p.roubar(cb, res); return res; }
@@ -791,7 +802,7 @@ export class Biblioteca {
           this.p.roubar(ca, res);
           return res;
         }
-        if (str(tb) && this.p.ehTemp(cb)) {
+        if (str(tb) && this.p.temporarioDe(cb, e.b as E)) {
           const rb = b as Str;
           this.reservarTexto(rb, rb.s.length + x.length);
           rb.s = x + rb.s;
@@ -804,6 +815,7 @@ export class Biblioteca {
       }
       const c = compararBytes(x, y);
       this.p.passo(Math.ceil(Math.min(x.length, y.length) / 8));
+      this.p.gastar(this.p.custo.comparacaoDeTextos);
       return { v: comparacao(op, c) ? 1 : 0, end: 0 };
     }
     if (ta.k === 'std' && ta.nome === 'iterador') {
@@ -872,7 +884,7 @@ export class Biblioteca {
     if (ta.nome === 'string') {
       const r = c.v as Str;
       if (e.op === '+=') { this.acrescentar(r, this.textoDeValor(cb.v, tb)); return c; }
-      if (tb.k === 'std' && tb.nome === 'string') { this.atribuir(c, ta, cb, (e.b as E).cat === 'x' || this.p.ehTemp(cb)); return c; }
+      if (tb.k === 'std' && tb.nome === 'string') { this.atribuir(c, ta, cb, (e.b as E).cat === 'x' || this.p.temporarioDe(cb, e.b as E)); return c; }
       if (typeof cb.v === 'number' && !(tb.k === 'int' && tb.nome === 'char')) { this.atribuirTexto(r, String.fromCharCode((cb.v as number) & 255)); return c; }
       this.atribuirTexto(r, this.textoDeValor(cb.v, tb));
       return c;
@@ -885,7 +897,7 @@ export class Biblioteca {
     }
     if (tb.k === 'nullptr') { this.destruir(c, ta); this.padrao(c, ta); return c; }
     if (ta.nome === 'time_point') { c.v = { ...(cb.v as Tempo) }; return c; }
-    this.atribuir(c, ta, cb, (e.b as E).cat === 'x' || this.p.ehTemp(cb));
+    this.atribuir(c, ta, cb, (e.b as E).cat === 'x' || this.p.temporarioDe(cb, e.b as E));
     return c;
   }
 
@@ -895,7 +907,7 @@ export class Biblioteca {
     if (ta.nome === 'map') {
       const a = c.v as Arv;
       const kc = this.p.lugar(e.i as E);
-      const { no } = this.inserirNo(a, kc, null, this.p.ehTemp(kc) || (e.i as E).cat === 'x');
+      const { no } = this.inserirNo(a, kc, null, this.p.temporarioDe(kc, e.i as E) || (e.i as E).cat === 'x');
       return no.valor!;
     }
     const i = this.p.valor(e.i as E) as number;
@@ -962,23 +974,81 @@ export class Biblioteca {
     this.p.escreverSaida(bytes);
   }
 
-  pularEspacos(): void {
-    for (;;) { const b = this.p.espiar(); if (b === 32 || b === 10 || b === 9 || b === 13) this.p.lerByte(); else return; }
+  pularEspacos(p: Fonte = this.fonteDe()): void {
+    for (;;) { const b = p.espiar(); if (b === 32 || b === 10 || b === 9 || b === 13) p.lerByte(); else return; }
   }
 
-  ler(_s: Cel, e: E): void {
+  /**
+   * De onde um fluxo de entrada lê: o teclado do processo, para o `cin`, ou
+   * os bytes do arquivo, para o `std::ifstream`. As duas leituras são a mesma
+   * conta — o `>>`, o `getline`, o `fail` —, e é por isso que passam por aqui.
+   */
+  fonteDe(s?: Cel): Fonte {
+    const fx = s?.v as Fluxo | undefined;
+    const arq = fx && typeof fx === 'object' && fx.k === 'fx' && fx.qual === 'arquivo' ? fx.arq : undefined;
+    if (arq) {
+      return {
+        usar: () => {},
+        espiar: () => (arq.aberto && arq.pos < arq.dados.length ? arq.dados[arq.pos] : -1),
+        lerByte: () => (arq.aberto && arq.pos < arq.dados.length ? arq.dados[arq.pos++] : -1),
+        get falhou() { return arq.falhou; }, set falhou(x: boolean) { arq.falhou = x; },
+        get fim() { return arq.fim; }, set fim(x: boolean) { arq.fim = x; },
+      };
+    }
     const p = this.p;
-    p.usarEntrada();
+    return {
+      usar: () => p.usarEntrada(),
+      espiar: () => p.espiar(),
+      lerByte: () => p.lerByte(),
+      get falhou() { return p.cinFalhou; }, set falhou(x: boolean) { p.cinFalhou = x; },
+      get fim() { return p.cinFim; }, set fim(x: boolean) { p.cinFim = x; },
+    };
+  }
+
+  /**
+   * Abrir um arquivo: a libstdc++ chama o `fopen`, que pede 472 bytes para o
+   * `FILE` mesmo quando falha (e os devolve na hora), e, aberto, pede o buffer
+   * de 8 KiB da leitura. Os dois voltam no `close` ou quando o fluxo morre.
+   */
+  abrirArquivo(cel: Cel, nome: string): void {
+    const atual = cel.v as Fluxo | undefined;
+    if (atual?.arq?.aberto) { atual.arq.falhou = true; return; }
+    const conteudo = this.p.op.arquivos?.[nome.replace(/^\.\//, '')];
+    const arq: Arquivo = { nome, dados: new Uint8Array(0), pos: 0, falhou: false, fim: false, aberto: false, blocos: [] };
+    const file = this.mem.malloc(472, this.p.pilhaDoValgrind(), 'malloc');
+    if (conteudo === undefined) {
+      const b = this.mem.vivo(file);
+      if (b) this.mem.liberar(b, this.p.pilhaDoValgrind());
+      arq.falhou = true;
+    } else {
+      const buffer = this.mem.malloc(8192, this.p.pilhaDoValgrind(), 'malloc');
+      arq.blocos = [file, buffer];
+      arq.dados = new TextEncoder().encode(conteudo);
+      arq.aberto = true;
+    }
+    cel.v = { k: 'fx', qual: 'arquivo', arq };
+  }
+
+  fecharArquivo(arq: Arquivo | undefined): void {
+    if (!arq?.aberto) return;
+    for (const end of arq.blocos) { const b = this.mem.vivo(end); if (b) this.mem.liberar(b, this.p.pilhaDoValgrind()); }
+    arq.blocos = [];
+    arq.aberto = false;
+  }
+
+  ler(s: Cel, e: E): void {
+    const p = this.fonteDe(s);
+    p.usar();
     /* O std::ws pula os brancos e para: é o que come o Enter que o cin >> deixou antes do getline. */
     if ((e.r as { k?: string; nome?: string } | undefined)?.k === 'manip') {
-      if (!p.cinFalhou) { this.pularEspacos(); if (p.espiar() < 0) p.cinFim = true; }
+      if (!p.falhou) { this.pularEspacos(p); if (p.espiar() < 0) p.fim = true; }
       return;
     }
     const t = tirarRef(e.tipo!);
-    const c = p.lugar(e);
-    if (p.cinFalhou) { if (ehInteiro(t) || ehReal(t)) c.v = c.v ?? 0; return; }
-    this.pularEspacos();
-    if (p.espiar() < 0) { p.cinFalhou = true; p.cinFim = true; return; }
+    const c = this.p.lugar(e);
+    if (p.falhou) { if (ehInteiro(t) || ehReal(t)) c.v = c.v ?? 0; return; }
+    this.pularEspacos(p);
+    if (p.espiar() < 0) { p.falhou = true; p.fim = true; return; }
     if (t.k === 'std' && t.nome === 'string') {
       let w = '';
       while (p.espiar() >= 0 && ![32, 10, 9, 13].includes(p.espiar())) w += String.fromCharCode(p.lerByte());
@@ -998,11 +1068,11 @@ export class Biblioteca {
       while (/[0-9]/.test(String.fromCharCode(p.espiar()))) txt += String.fromCharCode(p.lerByte());
     }
     const n = Number(txt);
-    if (txt === '' || txt === '-' || txt === '+' || Number.isNaN(n)) { p.cinFalhou = true; c.v = 0; return; }
+    if (txt === '' || txt === '-' || txt === '+' || Number.isNaN(n)) { p.falhou = true; c.v = 0; return; }
     if (ehInteiro(t)) {
       // o que não cabe no tipo vira o maior (ou o menor) dele, e o cin falha
       const max = t.k === 'int' && (t.nome === 'int') ? 2147483647 : Number.MAX_SAFE_INTEGER;
-      if (Math.abs(n) > max) { p.cinFalhou = true; c.v = n < 0 ? -max - 1 : max; return; }
+      if (Math.abs(n) > max) { p.falhou = true; c.v = n < 0 ? -max - 1 : max; return; }
       c.v = converterNumero(n, t, t);
     } else c.v = n;
   }
@@ -1026,17 +1096,17 @@ export class Biblioteca {
     this.devolver(b);
   }
 
-  getline(alvo: Cel): boolean {
-    const p = this.p;
-    p.usarEntrada();
-    if (p.cinFalhou) return false;
-    if (p.espiar() < 0) { p.cinFalhou = true; p.cinFim = true; (alvo.v as Str).s = ''; return false; }
+  getline(alvo: Cel, p: Fonte = this.fonteDe()): boolean {
+    p.usar();
+    if (p.falhou) return false;
+    if (p.espiar() < 0) { p.falhou = true; p.fim = true; (alvo.v as Str).s = ''; return false; }
     let w = '';
     for (;;) {
       const b = p.lerByte();
       if (b < 0 || b === 10) break;
       w += String.fromCharCode(b);
     }
+    this.p.gastar(this.p.custo.getline + this.p.custo.caractereLido * w.length);
     const r = alvo.v as Str;
     r.s = '';
     this.acrescentar(r, w);
@@ -1085,6 +1155,7 @@ export class Biblioteca {
       }
       case 'stoi': case 'stol': case 'stod': {
         const s = (p.lugar(args[0]).v as Str).s;
+        p.gastar(p.custo.stoi);
         const m = nome === 'stod' ? /^\s*[-+]?(\d+\.?\d*|\.\d+)([eE][-+]?\d+)?/.exec(s) : /^\s*[-+]?\d+/.exec(s);
         if (!m) this.lancarStd('invalid_argument', nome);
         const n = Number(m![0]);
@@ -1186,7 +1257,7 @@ export class Biblioteca {
       case 'size': return { v: tamanhoDoCont(p.lugar(args[0]).v), end: 0 };
       case 'getline': {
         const s = p.lugar(args[0]);
-        this.getline(p.lugar(args[1]));
+        this.getline(p.lugar(args[1]), this.fonteDe(s));
         return s;
       }
       case 'abs': { const v = val(0) as number; return { v: Math.abs(v), end: 0 }; }
@@ -1332,6 +1403,9 @@ export class Biblioteca {
         const s = v as Str;
         switch (nome) {
           case 'size': case 'length': return { v: s.s.length, end: 0 };
+          case 'capacity': return { v: s.cap, end: 0 };
+          // pedir menos do que já tem não encolhe: desde o C++20 o reserve só cresce
+          case 'reserve': this.reservarTexto(s, val(0) as number); return { v: undefined, end: 0 };
           case 'empty': return { v: s.s.length === 0 ? 1 : 0, end: 0 };
           case 'substr': {
             const pos = val(0) as number;
@@ -1377,11 +1451,11 @@ export class Biblioteca {
           case 'push_back': {
             const a = args[0];
             const src = p.lugar(a);
-            const mover = a.cat === 'x' || p.ehTemp(src);
-            p.gastar(CUSTO_DO_PUSH_BACK_NS);
+            const mover = a.cat === 'x' || p.temporarioDe(src, a);
+            p.gastar(p.custo.pushBack);
             this.acrescentarElemento(vec, c => {
               if (el.k === 'classe' || el.k === 'std') {
-                if (p.ehTemp(src) && el.k === 'std') p.construirDe(c, el, src, true);
+                if (p.temporarioDe(src, a) && el.k === 'std') p.construirDe(c, el, src, true);
                 else p.construirDe(c, el, src, mover);
               } else c.v = src.v;
             });
@@ -1482,7 +1556,7 @@ export class Biblioteca {
           }
           case 'insert': {
             const src = p.lugar(args[0]);
-            const mover = p.ehTemp(src) || args[0].cat === 'x';
+            const mover = p.temporarioDe(src, args[0]) || args[0].cat === 'x';
             const res = tipoNome === 'set' ? this.inserirNo(a, src, null, mover) : this.inserirNo(a, (src.v as Par).a, (src.v as Par).b, mover);
             const t = e.tipo! as Std;
             const c = p.temp(p.novaCelTemp(t), t);
@@ -1536,15 +1610,25 @@ export class Biblioteca {
       case 'istream':
         switch (nome) {
           case 'ignore': {
-            p.usarEntrada();
+            const f = this.fonteDe(obj);
+            f.usar();
             const n = args[0] ? val(0) as number : 1;
             const delim = args[1] ? val(1) as number : -1;
-            for (let k = 0; k < n; k++) { const b = p.lerByte(); if (b < 0 || b === delim) break; }
+            for (let k = 0; k < n; k++) { const b = f.lerByte(); if (b < 0 || b === delim) break; }
             return obj;
           }
-          case 'fail': return { v: p.cinFalhou ? 1 : 0, end: 0 };
-          case 'eof': return { v: p.cinFim ? 1 : 0, end: 0 };
-          case 'clear': p.cinFalhou = false; p.cinFim = false; return { v: undefined, end: 0 };
+          case 'fail': return { v: this.fonteDe(obj).falhou ? 1 : 0, end: 0 };
+          case 'eof': return { v: this.fonteDe(obj).fim ? 1 : 0, end: 0 };
+          case 'good': { const f = this.fonteDe(obj); return { v: !f.falhou && !f.fim ? 1 : 0, end: 0 }; }
+          case 'clear': { const f = this.fonteDe(obj); f.falhou = false; f.fim = false; return { v: undefined, end: 0 }; }
+          case 'is_open': return { v: (obj.v as Fluxo).arq?.aberto ? 1 : 0, end: 0 };
+          case 'close': {
+            const arq = (obj.v as Fluxo).arq;
+            if (arq && !arq.aberto) arq.falhou = true;
+            this.fecharArquivo(arq);
+            return { v: undefined, end: 0 };
+          }
+          case 'open': this.abrirArquivo(obj, this.textoDeValor(val(0), tirarRef((args[0] as E).tipo!))); return { v: undefined, end: 0 };
         }
         break;
       case 'ostream':
@@ -1674,6 +1758,24 @@ export class Biblioteca {
       t += this.linhasDaPilha(s.pilha);
     }
     this.p.escreverErro(t);
+  }
+
+  /**
+   * O fim de um `valgrind --tool=dhat`: o total pedido, o pico (`t-gmax`) e
+   * o que sobrou. As leituras e as escritas no heap o simulador não conta, e
+   * diz isso no lugar das duas linhas, como o simulador de Rust.
+   */
+  resumoDoDhat(pasta: string): void {
+    const P = `==${this.p.pid}==`;
+    const { pico, vivos } = this.mem;
+    this.p.escreverErro(`${P} \n${P} Total:     ${milhar(this.mem.bytesAlocados)} bytes in ${milhar(this.mem.allocs)} blocks\n${P} At t-gmax: ${milhar(pico.bytes)} bytes in ${milhar(pico.blocos)} blocks\n${P} At t-end:  ${milhar(vivos.bytes)} bytes in ${milhar(vivos.blocos)} blocks\n${P} [simulador] As leituras e as escritas no heap (Reads, Writes) não são contadas aqui.\n${P} \n${P} To view the resulting profile, open\n${P}   file:///usr/libexec/valgrind/dh_view.html\n${P} in a web browser, click on "Load...", and then select the file\n${P}   ${pasta}/dhat.out.${this.p.pid}\n${P} The text at the bottom explains the abbreviations used in the output.\n`);
+  }
+
+  /** Os bytes que o memcheck chamaria de "definitely lost" agora, para as tarefas lerem sem analisar o texto. */
+  bytesPerdidosDeVez(): number {
+    const vivos = this.mem.blocos.filter(b => !b.livre);
+    const cls = this.classificar(vivos);
+    return vivos.filter(b => cls.get(b) === 'definitely').reduce((s, b) => s + b.tamanho, 0);
   }
 
   resumoDoValgrind(): void {

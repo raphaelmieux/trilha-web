@@ -656,6 +656,8 @@ export class Analisador extends AnalisadorBase {
       if (t.nome === 'vector' && ehInteiro(i.tipo)) { this.converterPara(args[0], i, SIZE_T, 'init'); return; }
       if ((t.nome === 'unique_ptr' || t.nome === 'shared_ptr') && (i.tipo.k === 'ptr' || i.tipo.k === 'nullptr')) return;
       if (t.nome === 'string') { this.converterPara(args[0], i, STRING, 'init'); return; }
+      // `std::ifstream f(nome)`: o nome vai como texto, string ou `const char*`
+      if (t.nome === 'istream' && t.sub === 'ifstream') { if (!ehTextoC(i.tipo)) this.converterPara(args[0], i, STRING, 'init'); return; }
       // `std::runtime_error("mensagem")`: a mensagem é uma string
       // e o texto entre aspas vai pelo construtor de `const char*`, sem string temporária
       if (t.nome === 'excecao' && t.sub !== 'exception') { if (!ehTextoC(i.tipo)) this.converterPara(args[0], i, STRING, 'init'); return; }

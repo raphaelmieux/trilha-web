@@ -1,3 +1,5 @@
+import { ForaDoSimuladorGo } from './goLexico';
+import { naoCabeNoNumero } from './inteirosGrandes';
 import {
   subjacente, textoDoTipo, ehInterface, metodosDe, ehInteiro, ehSemSinal, tamanhoDe,
   type Tipo, type MetodoGo,
@@ -89,6 +91,19 @@ export function ajustarInteiro(n: number, t: Tipo): number {
 }
 
 /** Conta inteira exata quando o número passa de 2^53: soma e produto pelo BigInt. */
+/** O deslocamento à esquerda, pela mesma guarda: `h<<5 + h` é o djb2 escrito do outro jeito. */
+export function deslocarAEsquerda(x: number, y: number, t: Tipo): number {
+  const s = subjacente(t);
+  const bits = s.k === 'basico' && /(8|16|32)$/.test(s.nome) ? Number(s.nome.match(/\d+$/)![0]) : 64;
+  const sem = s.k === 'basico' && /^u/.test(s.nome);
+  const big = BigInt(Math.trunc(x)) << BigInt(y);
+  const v = sem ? BigInt.asUintN(bits, big) : BigInt.asIntN(bits, big);
+  if (naoCabeNoNumero(v)) {
+    throw new ForaDoSimuladorGo('[simulador] Um deslocamento em inteiro de 64 bits passou de 2^53, e o simulador guarda esse número sem os últimos bits: o resultado sairia diferente do Go. Faça a conta num uint32, que dá a volta igual nos dois.');
+  }
+  return Number(v);
+}
+
 export function contaInteira(op: string, a: number, b: number, t: Tipo): number {
   let r: number;
   switch (op) {
@@ -105,7 +120,14 @@ export function contaInteira(op: string, a: number, b: number, t: Tipo): number 
   const s = subjacente(t);
   const sem = s.k === 'basico' && /^u/.test(s.nome);
   const bits = s.k === 'basico' && /(8|16|32)$/.test(s.nome) ? Number(s.nome.match(/\d+$/)![0]) : 64;
-  return Number(sem ? BigInt.asUintN(bits, big) : BigInt.asIntN(bits, big));
+  const v = sem ? BigInt.asUintN(bits, big) : BigInt.asIntN(bits, big);
+  // O resultado que não cabe em 53 bits sairia sem os bits de baixo, e são
+  // eles que decidem o resto da divisão: a dispersão em 64 bits mandaria tudo
+  // para o mesmo balde, sem erro nenhum. O simulador para e diz.
+  if (naoCabeNoNumero(v)) {
+    throw new ForaDoSimuladorGo('[simulador] Uma conta em inteiro de 64 bits passou de 2^53, e o simulador guarda esse número sem os últimos bits: o resultado sairia diferente do Go. Faça a conta num uint32, que dá a volta igual nos dois.');
+  }
+  return Number(v);
   void B64;
 }
 

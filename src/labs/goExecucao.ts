@@ -5,7 +5,7 @@ import {
 } from './goTipos';
 import type { Anotacoes, FuncInfo, ObjVar, Pacote, ValorConst } from './goAnalisador';
 import {
-  zero, copiar, ajustarInteiro, contaInteira, bytesDe, textoDeBytes, lenDoTexto, chaveDe, iguais, capacidadeNova,
+  zero, copiar, ajustarInteiro, contaInteira, deslocarAEsquerda, bytesDe, textoDeBytes, lenDoTexto, chaveDe, iguais, capacidadeNova,
   formatarV, nomeDoTipoRuntime, idDe,
   type Valor, type Celula, type Struct, type Arr, type Fatia, type Mapa, type Ptr, type Funcao, type Caixa, type Canal,
   type QuadroDeRelatorio, type Formatador,
@@ -1221,7 +1221,7 @@ export class ExecutorGo implements ContextoNativo, Formatador {
         case '|': return Number(BigInt.asIntN(64, BigInt(x) | BigInt(y)));
         case '^': return Number(BigInt.asIntN(64, BigInt(x) ^ BigInt(y)));
         case '&^': return Number(BigInt.asIntN(64, BigInt(x) & ~BigInt(y)));
-        case '<<': return ajustarInteiro(Number(BigInt.asIntN(64, BigInt(x) << BigInt(y))), t);
+        case '<<': return deslocarAEsquerda(x, y, t);
         case '>>': return ajustarInteiro(Number(BigInt(x) >> BigInt(y)), t);
       }
     }

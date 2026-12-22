@@ -49,3 +49,31 @@ export function rodarNoGpp(pasta: Record<string, string>, arquivos: string[], en
     rmSync(d, { recursive: true, force: true });
   }
 }
+
+export interface ResultadoDoComando { saida: string; erro: string; codigo: number }
+
+/**
+ * Compila no g++ de verdade e roda linhas de bash na pasta, para a CC-SI005,
+ * cujos programas recebem argumentos e abrem arquivos: `./busca --arquivo
+ * fichas.csv` e `valgrind --tool=dhat ./busca ...`. A saída vai por cano,
+ * como nos outros casos.
+ */
+export function rodarComandosNoGpp(pasta: Record<string, string>, fonte: string, executavel: string, comandos: string[], otimizado = false): { compilacao: string; resultados: ResultadoDoComando[] } {
+  const d = mkdtempSync(join(tmpdir(), 'gpp-'));
+  try {
+    for (const [nome, texto] of Object.entries(pasta)) {
+      mkdirSync(join(d, dirname(nome)), { recursive: true });
+      writeFileSync(join(d, nome), texto);
+    }
+    const env = { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' };
+    const c = spawnSync('g++', ['-Wall', '-g', ...(otimizado ? ['-O2'] : []), '-o', executavel, fonte], { cwd: d, encoding: 'utf8', env, timeout: 120000 });
+    const compilacao = normalizarCompilacao(`${c.stdout ?? ''}${c.stderr ?? ''}`, d);
+    const resultados = comandos.map(cmd => {
+      const r = spawnSync('bash', ['-c', `ulimit -s 8192 && exec ${cmd}`], { cwd: d, encoding: 'utf8', env, timeout: 300000 });
+      return { saida: r.stdout ?? '', erro: (r.stderr ?? '').split(d).join('/home/desbravador/projeto'), codigo: r.status ?? 128 + ({ SIGSEGV: 11, SIGABRT: 6, SIGFPE: 8 }[r.signal as string] ?? 0) };
+    });
+    return { compilacao, resultados };
+  } finally {
+    rmSync(d, { recursive: true, force: true });
+  }
+}

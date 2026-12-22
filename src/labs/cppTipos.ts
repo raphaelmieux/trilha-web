@@ -254,7 +254,7 @@ function nomeStd(t: Extract<TipoCpp, { k: 'std' }>, cru: boolean): string {
     case 'unique_ptr': return `std::unique_ptr<${fecha(a[0])}>`;
     case 'shared_ptr': return `std::shared_ptr<${fecha(a[0])}>`;
     case 'ostream': return cru ? 'std::basic_ostream<char>' : 'std::ostream';
-    case 'istream': return cru ? 'std::basic_istream<char>' : 'std::istream';
+    case 'istream': return t.sub === 'ifstream' ? (cru ? 'std::basic_ifstream<char>' : 'std::ifstream') : cru ? 'std::basic_istream<char>' : 'std::istream';
     case 'iterador': return `${a[0] ?? ''}::${t.sub ?? 'iterator'}`;
     case 'time_point': return 'std::chrono::_V2::steady_clock::time_point';
     case 'duration': return t.sub ?? 'std::chrono::nanoseconds';

@@ -251,3 +251,36 @@ func main() {
     expect(r.terminal).toBe('exit status 3\n');
   });
 });
+
+describe('a conta de 64 bits que o número do JavaScript não guarda', () => {
+  const djb2 = (tipo: string) => pasta(`package main
+
+import "fmt"
+
+func dispersao(s string) ${tipo} {
+	var h ${tipo} = 5381
+	for i := 0; i < len(s); i++ {
+		h = h*33 ^ ${tipo}(s[i])
+	}
+	return h
+}
+
+func main() {
+	fmt.Println(dispersao("Tiago Castro Moura") % 1024)
+}
+`);
+
+  it('o djb2 em uint64 para com [simulador], em vez de mandar tudo para o mesmo balde', () => {
+    const r = goRun(djb2('uint64'));
+    expect(r.terminal).toMatch(/\[simulador\].*2\^53.*uint32/);
+  });
+
+  it('em uint32 ele dá a volta como no Go', () => {
+    // 2855031821 % 1024, conferido no g++ com o mesmo djb2 em std::uint32_t
+    expect(goRun(djb2('uint32')).terminal).toBe('13\n');
+  });
+
+  it('a potência de dois grande cabe, e passa', () => {
+    expect(goRun(pasta('package main\n\nimport "fmt"\n\nfunc main() {\n\tx := int64(-1) << 63\n\tfmt.Println(x)\n}\n')).terminal).toBe('-9223372036854775808\n');
+  });
+});

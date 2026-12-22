@@ -320,6 +320,7 @@ export abstract class AnalisadorBase {
       case 'initializer_list': return sub('initializer_list', 1);
       case 'ostream': return { k: 'std', nome: 'ostream', args: [] };
       case 'istream': return { k: 'std', nome: 'istream', args: [] };
+      case 'ifstream': this.usados.add('fstream'); return { k: 'std', nome: 'istream', args: [], sub: 'ifstream' };
       case 'int64_t': return { k: 'int', nome: 'long', apelido: 'int64_t' };
       case 'int32_t': return { k: 'int', nome: 'int', apelido: 'int32_t' };
       case 'uint64_t': return { k: 'int', nome: 'unsigned long', apelido: 'uint64_t' };
