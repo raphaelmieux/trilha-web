@@ -40,6 +40,28 @@ for (n,) in con.execute("SELECT nome FROM materiais"):
     print("-", n)
 `;
 
+
+/** Um site e um banco, com o volume dos dados e um healthcheck para o --wait saber quando o banco está pronto. */
+const SITE_E_BANCO = `services:
+  site:
+    image: nginx:1.27-alpine
+    ports:
+      - "8080:80"
+  banco:
+    image: postgres:16
+    environment:
+      POSTGRES_PASSWORD: segredo
+      POSTGRES_USER: clube
+    volumes:
+      - dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "clube"]
+      interval: 2s
+      retries: 10
+volumes:
+  dados:
+`;
+
 export const CASOS_DOCKER: CasoDeDocker[] = [
   { nome: 'o hello-world', passos: [{ linha: 'docker run hello-world' }] },
   { nome: 'um comando numa Debian', passos: [{ linha: 'docker run --rm python:3.12-slim echo oi' }] },
@@ -196,6 +218,97 @@ export const CASOS_DOCKER: CasoDeDocker[] = [
     { linha: "docker run --rm -v pgdados:/dados python:3.12-slim cat /dados/PG_VERSION" },
   ] },
   { nome: 'o sleep que ignora o stop', passos: [{ linha: 'docker run -d --name dorme python:3.12-slim sleep 300 > /dev/null' }, { linha: 'docker stop dorme' }, { linha: "docker ps -a --format '{{.Names}} {{.Status}}' | sed 's/) .*/)/'" }] },
+  /* ── docker compose ─────────────────────────────────────────────────────── */
+  { nome: 'o compose sobe, para e desce', arquivos: { 'compose.yaml': SITE_E_BANCO }, passos: [
+    { linha: 'docker compose up -d --wait' },
+    { linha: 'docker compose ps' },
+    { linha: 'docker network ls' },
+    { linha: 'docker volume ls' },
+    { linha: 'curl -s localhost:8080 | head -4' },
+    { linha: 'docker compose stop' },
+    { linha: 'docker compose start' },
+    { linha: 'docker compose down' },
+    { linha: 'docker volume ls' },
+    { linha: 'docker compose down -v' },
+  ] },
+  { nome: 'o volume do compose sobrevive ao down', arquivos: { 'compose.yaml': SITE_E_BANCO }, passos: [
+    { linha: 'docker compose up -d --wait' },
+    { linha: 'docker compose down' },
+    { linha: 'docker compose up -d --wait' },
+    { linha: 'docker compose logs banco | grep -c "Skipping initialization"' },
+    { linha: 'docker compose down -v' },
+    { linha: 'docker volume ls' },
+  ] },
+  { nome: 'o YAML que o compose recusa', arquivos: {
+    'chave.yaml': 'services:\n  web:\n    imagem: nginx:1.27-alpine\n',
+    'recuo.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n     ports:\n      - "8080:80"\n',
+    'tab.yaml': 'services:\n  web:\n\timage: nginx:1.27-alpine\n',
+    'lista.yaml': 'services:\n  web:\n    ports:\n    - 80\n   - 90\n',
+    'aspas.yaml': 'services:\n  web:\n    image: "nginx\n',
+    'repetida.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    environment:\n      - A=1\n    environment:\n      - B=2\n',
+    'topo.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\nservices:\n  b:\n    image: x\n',
+    'servicos.yaml': 'servicos:\n  web:\n    image: nginx:1.27-alpine\n',
+    'portas.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    ports: "8080:80"\n',
+    'ambiente.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    environment: A=1\n',
+    'vazio.yaml': '',
+  }, passos: ['chave', 'recuo', 'tab', 'lista', 'aspas', 'repetida', 'topo', 'servicos', 'portas', 'ambiente', 'vazio'].map(n => ({ linha: `docker compose -f ${n}.yaml up -d` })) },
+  { nome: 'o projeto que o compose não monta', arquivos: {
+    'semimagem.yaml': 'services:\n  web:\n    ports:\n      - "8080:80"\n',
+    'dependencia.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    depends_on:\n      - banco\n',
+    'volume.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    volumes:\n      - dados:/x\n',
+    'porta.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    ports:\n      - 8080:80:90\n',
+    'envfile.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    env_file: falta.env\n',
+  }, passos: [
+    ...['semimagem', 'dependencia', 'volume', 'porta', 'envfile'].map(n => ({ linha: `docker compose -f ${n}.yaml up -d` })),
+    { linha: 'docker compose up -d' },
+    { linha: 'docker compose ps' },
+  ] },
+  { nome: 'a variável que falta e a que vem do .env', arquivos: {
+    'compose.yaml': 'services:\n  site:\n    image: nginx:1.27-alpine\n    ports:\n      - "${PORTA:-8080}:80"\n    environment:\n      SENHA: ${SENHA}\n      CLUBE: $CLUBE\n',
+    '.env': 'CLUBE=Pioneiros\n',
+  }, passos: [
+    { linha: 'docker compose up -d' },
+    { linha: "docker compose exec site sh -c 'echo $SENHA-$CLUBE'" },
+    { linha: 'PORTA=9090 docker compose up -d' },
+    { linha: 'docker compose ps' },
+    { linha: 'SENHA=x docker compose down' },
+  ] },
+  { nome: 'o atributo version', arquivos: { 'compose.yaml': 'version: "3.8"\nservices:\n  site:\n    image: nginx:1.27-alpine\n' }, passos: [
+    { linha: 'docker compose up -d' },
+    { linha: 'docker compose down' },
+  ] },
+  { nome: 'o app que acha o banco pelo nome', arquivos: {
+    'compose.yaml': 'services:\n  app:\n    build: .\n    depends_on:\n      banco:\n        condition: service_healthy\n  banco:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: segredo\n    healthcheck:\n      test: ["CMD", "pg_isready", "-U", "postgres"]\n      interval: 2s\n      retries: 10\n',
+    Dockerfile: 'FROM python:3.12-slim\nCMD ["python", "-c", "import socket; print(socket.gethostbyname(\'banco\'))"]\n',
+  }, passos: [
+    { linha: 'docker compose up -d', espera: 2000 },
+    { linha: 'docker compose ps -a' },
+    { linha: 'docker compose logs app' },
+    { linha: 'docker compose exec banco pg_isready -U postgres' },
+    { linha: 'docker compose exec app echo oi' },
+    { linha: 'docker compose run --rm app' },
+    { linha: "docker compose run --rm app python -c \"import socket; socket.gethostbyname('outro')\"" },
+    { linha: "docker run --rm python:3.12-slim python -c \"import socket; print(socket.gethostbyname('banco'))\"" },
+    { linha: 'docker compose down' },
+  ] },
+  { nome: 'a dependência sem healthcheck', arquivos: {
+    'compose.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    depends_on:\n      banco:\n        condition: service_healthy\n  banco:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: segredo\n',
+  }, passos: [
+    { linha: 'docker compose up -d' },
+    { linha: 'docker compose down' },
+  ] },
+  { nome: 'os logs e o restart do compose', arquivos: {
+    'compose.yaml': 'services:\n  site:\n    image: nginx:1.27-alpine\n  ola:\n    image: python:3.12-slim\n    command: ["python", "-c", "print(\'oi\')"]\n',
+  }, passos: [
+    { linha: 'docker compose up -d' },
+    { linha: 'docker compose logs ola' },
+    { linha: 'docker compose logs nada' },
+    { linha: 'docker compose restart' },
+    { linha: 'docker compose logs ola' },
+    { linha: 'docker compose exec nada ls' },
+    { linha: 'docker compose ps -q | wc -l' },
+    { linha: 'docker compose down' },
+  ] },
 ];
 
 /* ── O mesmo caso no simulador ────────────────────────────────────────────── */

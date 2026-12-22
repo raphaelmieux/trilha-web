@@ -41,6 +41,8 @@ export interface ExecucaoNoContainer {
   entrada: string | null;
   /** O `PYTHON_VERSION` da imagem, para o `python --version`. */
   versao: string;
+  /** Os nomes que a rede do contêiner resolve, e o endereço de cada um. */
+  hosts?: Record<string, string>;
 }
 
 export interface ResultadoNoContainer {
@@ -88,6 +90,26 @@ def __trilha_container(entrada_json):
 
     os.environ.clear()
     os.environ.update(e['ambiente'])
+
+    # O DNS da rede do contêiner: o nome do serviço vira o endereço do vizinho,
+    # e o nome que ninguém tem é o erro da glibc da Debian.
+    import socket
+    hosts = e.get('hosts') or {}
+    def resolver(nome):
+        if nome in hosts:
+            return hosts[nome]
+        try:
+            socket.inet_aton(nome)
+            return nome
+        except (OSError, TypeError):
+            raise socket.gaierror(-2, 'Name or service not known') from None
+    def por_nome(nome):
+        return resolver(nome)
+    def enderecos(host, porta, family=0, type=0, proto=0, flags=0):
+        ip = '127.0.0.1' if host is None else resolver(host)
+        return [(socket.AF_INET, socket.SOCK_STREAM, 6, '', (ip, porta if isinstance(porta, int) else int(porta or 0)))]
+    socket.gethostbyname = por_nome
+    socket.getaddrinfo = enderecos
     cwd = e['cwd']
     os.makedirs(cwd, exist_ok=True)
     os.chdir(cwd)
@@ -335,6 +357,7 @@ export function rodarPythonNoContainer(py: PythonDoContainer, e: ExecucaoNoConta
     arquivos: e.arquivos,
     binarios: Object.fromEntries(Object.entries(e.binarios ?? {}).map(([n, b]) => [n, paraBase64(b)])),
     raizes: e.raizes.filter(raizValida),
+    hosts: e.hosts ?? {},
     cwd: e.cwd,
     ambiente: e.ambiente,
     versao: e.versao,

@@ -5,12 +5,20 @@ import {
   ESPEC, ErroDeUso, erroDeArgumentos, lerOpcoes, tem, valor, valores, type Lidas,
 } from './dockerCli';
 import {
-  acharContainer, acharImagem, comEtiqueta, duracaoHumana, nomeSorteado, novoId, tabela, tamanhoHumano,
-  type Container, type Docker, type Imagem, type Linha, type Montagem, type PortaPublicada,
+  acharContainer, acharImagem, comEtiqueta, duracaoHumana, idDoConteudo, nomeSorteado, novoId, tabela, tamanhoHumano,
+  type Container, type Docker, type Imagem, type Montagem, type PortaPublicada,
 } from './dockerEstado';
-import { acharPublica, imagemPublica, IMAGENS_PUBLICAS } from './dockerImagens';
+import { IMAGENS_PUBLICAS } from './dockerImagens';
 import { executar, garantirPasta, visaoDoContainer, type Contexto } from './dockerProcessos';
-import { atenderNoNginx, iniciarServico, pararServico } from './dockerServicos';
+import { atenderNoNginx } from './dockerServicos';
+import { compose } from './dockerCompose';
+export { interromperCompose } from './dockerCompose';
+import {
+  andarRelogio, comandoMostrado, escreverLinhas, iniciar, lerPorta, ligarNaBridge, NOME_VALIDO, pararContainer,
+  portasMostradas, prepararVolumes, proximaPortaLivre, puxar, removerContainer, statusMostrado, VERSAO_DO_DOCKER, type Saidas,
+} from './dockerContainers';
+
+export { andarRelogio, removerContainer, VERSAO_DO_DOCKER, type Saidas };
 
 /**
  * O `docker` da CC-IE002: o que cada subcomando faz e escreve.
@@ -26,108 +34,7 @@ import { atenderNoNginx, iniciarServico, pararServico } from './dockerServicos';
  * tempo dele passou.
  */
 
-export interface Saidas {
-  escrever(fd: 1 | 2, t: string): void;
-  entrada: string;
-  /** O terminal é interativo: o `-t` vale. */
-  terminal: boolean;
-  /** As variáveis exportadas do shell, para o `-e NOME` sem valor. */
-  ambiente: Record<string, string>;
-  cwd: string;
-}
-
-export const VERSAO_DO_DOCKER = 'Docker version 29.9.3, build 5457199';
-
-/* ── O relógio ────────────────────────────────────────────────────────────── */
-
-/** Os contêineres que dormiam e acordaram terminam com 0. */
-export function andarRelogio(d: Docker, segundos = 1) {
-  d.agora += segundos;
-  for (const c of d.containers) {
-    if (c.estado === 'running' && c.servico === 'sleep' && c.acordaEm !== undefined && c.acordaEm <= d.agora) {
-      c.estado = 'exited';
-      c.codigo = 0;
-      c.terminado = c.acordaEm;
-      c.servico = undefined;
-    }
-  }
-  for (const c of [...d.containers]) if (c.rm && c.estado === 'exited') removerContainer(d, c);
-}
-
-/* ── Os pedaços em comum ──────────────────────────────────────────────────── */
-
-const NOME_VALIDO = /^[a-zA-Z0-9][a-zA-Z0-9_.-]+$/;
-
-/** O comando como o `docker ps` o mostra: entre aspas, com os argumentos de espaço entre plicas. */
-function comandoMostrado(argv: string[], limite = true): string {
-  const t = argv.map(a => (/[\s'"]/.test(a) || a === '' ? `'${a}'` : a)).join(' ');
-  const corpo = limite && [...t].length > 20 ? `${[...t].slice(0, 19).join('')}…` : t;
-  return `"${corpo}"`;
-}
-
-function portasMostradas(c: Container): string {
-  if (c.estado !== 'running') return '';
-  return c.portas.map(p => `0.0.0.0:${p.host}->${p.container}`).join(', ');
-}
-
-function statusMostrado(d: Docker, c: Container): string {
-  if (c.estado === 'running') return `Up ${duracaoHumana(d.agora - c.iniciado)}`;
-  if (c.estado === 'exited') return `Exited (${c.codigo}) ${duracaoHumana(d.agora - c.terminado)} ago`;
-  return 'Created';
-}
-
-function escreverLinhas(s: Saidas, linhas: Linha[]) {
-  for (const l of linhas) s.escrever(l.fd, l.texto);
-}
-
-/** O pull de uma imagem do registro, com as linhas que o Docker escreve. */
-function puxar(d: Docker, ref: string, s: Saidas, fd: 1 | 2, comoPull: boolean): Imagem | 'nao-existe' {
-  const pub = acharPublica(ref);
-  const [repo, etiqueta] = ref.split(':');
-  if (!pub) return 'nao-existe';
-  s.escrever(fd, `${etiqueta}: Pulling from library/${repo}\n`);
-  for (const c of pub.camadas) s.escrever(fd, `${c}: Pulling fs layer\n`);
-  for (const c of pub.camadas) s.escrever(fd, `${c}: Download complete\n`);
-  for (const c of pub.camadas) s.escrever(fd, `${c}: Pull complete\n`);
-  s.escrever(fd, `Digest: sha256:${pub.id}\nStatus: Downloaded newer image for ${ref}\n`);
-  if (comoPull) s.escrever(1, `docker.io/library/${ref}\n`);
-  const img = imagemPublica(pub);
-  img.criada = Math.min(img.criada, d.agora);
-  d.imagens.push(img);
-  return img;
-}
-
-export function removerContainer(d: Docker, c: Container, comVolumes = c.rm) {
-  pararServico(d, c);
-  d.containers = d.containers.filter(x => x !== c);
-  if (comVolumes) {
-    for (const m of c.montagens) {
-      if (m.tipo === 'volume' && /^[0-9a-f]{64}$/.test(m.origem) && !d.containers.some(x => x.montagens.some(y => y.origem === m.origem))) {
-        d.volumes = d.volumes.filter(v => v.nome !== m.origem);
-      }
-    }
-  }
-}
-
 /* ── docker run ───────────────────────────────────────────────────────────── */
-
-function lerPorta(texto: string): PortaPublicada | string {
-  const [semProto, proto = 'tcp'] = texto.split('/');
-  const partes = semProto.split(':');
-  const container = partes[partes.length - 1];
-  const host = partes.length >= 2 ? partes[partes.length - 2] : '';
-  const numero = (t: string) => /^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 65535;
-  if (!numero(container)) return `invalid containerPort: ${container}`;
-  if (host && !numero(host)) return `invalid hostPort: ${host}`;
-  return { host: host ? Number(host) : 0, container: `${container}/${proto}` };
-}
-
-function proximaPortaLivre(d: Docker): number {
-  const usadas = new Set(d.containers.flatMap(c => c.portas.map(p => p.host)));
-  let p = 32768;
-  while (usadas.has(p)) p++;
-  return p;
-}
 
 function montagensDoRun(d: Docker, l: Lidas, s: Saidas, img: Imagem): Montagem[] | string {
   const ms: Montagem[] = [];
@@ -145,21 +52,7 @@ function montagensDoRun(d: Docker, l: Lidas, s: Saidas, img: Imagem): Montagem[]
       ms.push({ tipo: 'bind', origem: caminho, destino });
     } else ms.push({ tipo: 'volume', origem, destino });
   }
-  /* O VOLUME que a imagem declara e ninguém montou vira um volume anônimo: é assim que o Postgres guarda dados mesmo sem -v. */
-  for (const destino of img.config.volumes) {
-    if (!ms.some(m => m.destino === destino)) ms.push({ tipo: 'volume', origem: novoId(d), destino });
-  }
-  for (const m of ms) {
-    if (m.tipo !== 'volume') continue;
-    let vol = d.volumes.find(x => x.nome === m.origem);
-    if (!vol) { vol = { nome: m.origem, criado: d.agora, dados: pastaSh({}, d.agora) }; d.volumes.push(vol); }
-    /* Volume novo e vazio recebe o que a imagem tem naquele lugar, como o Docker faz na primeira montagem. */
-    if (!Object.keys(vol.dados.filhos ?? {}).length && !d.containers.some(c => c.montagens.some(x => x.origem === vol!.nome))) {
-      const daImagem = acharSh(img.disco, m.destino);
-      if (daImagem?.tipo === 'pasta') vol.dados = clonarNo(daImagem);
-    }
-  }
-  return ms;
+  return prepararVolumes(d, ms, img);
 }
 
 function ambienteDoRun(l: Lidas, s: Saidas, img: Imagem, d: Docker): string[] {
@@ -182,38 +75,6 @@ function ambienteDoRun(l: Lidas, s: Saidas, img: Imagem, d: Docker): string[] {
     if (i < 0) definir(e, s.ambiente[e]); else definir(e.slice(0, i), e.slice(i + 1));
   }
   return env;
-}
-
-const ERRO_DO_EXEC = (x: string) => `failed to create task for container: failed to create shim task: OCI runtime create failed: runc create failed: unable to start container process: error during container init: exec: "${x}": executable file not found in $PATH`;
-
-function iniciar(d: Docker, c: Container, img: Imagem, _s: Saidas, ctx: Contexto, naFrente: boolean, entrada: string | null): { linhas: Linha[]; codigo: number; erroDoDaemon?: string } {
-  const conflito = c.portas.find(p => d.containers.some(x => x !== c && x.estado === 'running' && x.portas.some(y => y.host === p.host)));
-  if (conflito) {
-    return { linhas: [], codigo: 125, erroDoDaemon: `failed to set up container networking: driver failed programming external connectivity on endpoint ${c.nome} (${novoId(d)}): Bind for 0.0.0.0:${conflito.host} failed: port is already allocated` };
-  }
-  c.iniciado = d.agora;
-  const r = executar(d, c, img.tipo, { argv: c.argv, entrada, naFrente }, ctx);
-  if (r.naoAchou) return { linhas: [], codigo: 127, erroDoDaemon: ERRO_DO_EXEC(r.naoAchou) };
-  c.logs.push(...r.linhas);
-  if (r.servindo) {
-    c.estado = 'running';
-    c.servico = r.servindo;
-    c.acordaEm = r.acordaEm;
-    const inicio = iniciarServico(d, c, img);
-    c.logs.push(...inicio.linhas);
-    if (inicio.saiu !== undefined) {
-      c.estado = 'exited';
-      c.codigo = inicio.saiu;
-      c.terminado = d.agora;
-      c.servico = undefined;
-      return { linhas: [...r.linhas, ...inicio.linhas], codigo: inicio.saiu };
-    }
-    return { linhas: [...r.linhas, ...inicio.linhas], codigo: 0 };
-  }
-  c.estado = 'exited';
-  c.codigo = r.codigo;
-  c.terminado = d.agora;
-  return { linhas: r.linhas, codigo: r.codigo };
 }
 
 
@@ -272,6 +133,7 @@ function run(d: Docker, args: string[], s: Saidas, ctx: Contexto): number {
     criado: d.agora, iniciado: 0, terminado: 0, disco: clonarNo(img.disco), logs: [], rm: tem(l, 'rm'),
   };
   d.containers.unshift(c);
+  ligarNaBridge(d, c);
   const detach = tem(l, 'detach');
   if (detach) {
     const r = iniciar(d, c, img, s, ctx, false, null);
@@ -309,7 +171,7 @@ function campoDoFormato(d: Docker, c: Container, campo: string): string {
     case 'Command': return comandoMostrado(c.argv);
     case 'Status': return statusMostrado(d, c);
     case 'State': return c.estado;
-    case 'Ports': return portasMostradas(c);
+    case 'Ports': return portasMostradas(c, d);
     case 'CreatedAt': return new Date(c.criado * 1000).toISOString();
     default: return `[simulador] o campo .${campo} não faz parte deste laboratório`;
   }
@@ -332,7 +194,7 @@ function ps(d: Docker, args: string[], s: Saidas): number {
   }
   const linhas = [['CONTAINER ID', 'IMAGE', 'COMMAND', 'CREATED', 'STATUS', 'PORTS', 'NAMES']];
   for (const c of lista) {
-    linhas.push([c.id.slice(0, 12), c.imagemRef, comandoMostrado(c.argv), `${duracaoHumana(d.agora - c.criado)} ago`, statusMostrado(d, c), portasMostradas(c), c.nome]);
+    linhas.push([c.id.slice(0, 12), c.imagemRef, comandoMostrado(c.argv), `${duracaoHumana(d.agora - c.criado)} ago`, statusMostrado(d, c), portasMostradas(c, d), c.nome]);
   }
   s.escrever(1, tabela(linhas));
   return 0;
@@ -361,18 +223,6 @@ function images(d: Docker, args: string[], s: Saidas): number {
 /* ── O resto ──────────────────────────────────────────────────────────────── */
 
 function semContainer(s: Saidas, ref: string) { s.escrever(2, `Error response from daemon: No such container: ${ref}\n`); }
-
-function pararContainer(d: Docker, c: Container) {
-  if (c.estado !== 'running') return;
-  /* O sleep é o processo 1 e ignora o SIGTERM: o Docker espera dez segundos e mata, e o código é 137. */
-  const codigo = c.servico === 'sleep' ? 137 : 0;
-  pararServico(d, c);
-  c.estado = 'exited';
-  c.codigo = codigo;
-  c.terminado = d.agora;
-  c.servico = undefined;
-  if (d.primeiroPlano === c.id) d.primeiroPlano = undefined;
-}
 
 /** O Ctrl+C no terminal preso a um contêiner: ele para, e o terminal volta. */
 export function interromperPrimeiroPlano(d: Docker): Container | undefined {
@@ -558,6 +408,16 @@ function volume(d: Docker, args: string[], s: Saidas): number {
   return codigo;
 }
 
+/* ── docker network ls ──────────────────────────────────────────────────── */
+
+/** As três redes de fábrica e as que alguém criou, em ordem de nome, como o Docker lista. */
+function redes(d: Docker, s: Saidas): number {
+  const fixas = [['bridge', 'bridge', 'local'], ['host', 'host', 'local'], ['none', 'null', 'local']].map(([n, dr, sc]) => ({ nome: n, id: idDoConteudo(`rede:${n}`), driver: dr, escopo: sc }));
+  const todas = [...fixas, ...d.redes.map(r => ({ nome: r.nome, id: r.id, driver: 'bridge', escopo: 'local' }))].sort((a, b) => (a.nome < b.nome ? -1 : 1));
+  s.escrever(1, tabela([['NETWORK ID', 'NAME', 'DRIVER', 'SCOPE'], ...todas.map(r => [r.id.slice(0, 12), r.nome, r.driver, r.escopo])]));
+  return 0;
+}
+
 /* ── A porta ──────────────────────────────────────────────────────────────── */
 
 export function docker(d: Docker, argv: string[], s: Saidas, ctx: Contexto): number {
@@ -586,6 +446,10 @@ export function docker(d: Docker, argv: string[], s: Saidas, ctx: Contexto): num
       case 'build': return build(d, args, s, ctx);
       case 'exec': return exec(d, args, s, ctx);
       case 'volume': return volume(d, args, s);
+      case 'compose': return compose(d, args, s, ctx);
+      case 'network':
+        if (args[0] === 'ls' || args[0] === 'list') return redes(d, s);
+        break;
       default: break;
     }
     if (['compose', 'network', 'inspect', 'push', 'login', 'tag', 'system', 'cp', 'stats', 'top', 'kill', 'info', 'version'].includes(sub)) {

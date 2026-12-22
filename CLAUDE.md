@@ -9469,10 +9469,51 @@ E a tabela do `docker ps` é o `tabwriter` do Go com largura mínima 10: é por 
 que a coluna PORTS vazia ocupa dez caracteres e o "DRIVER" do `docker volume ls`
 ganha quatro espaços.
 
-O que o simulador ainda não faz, e diz com `[simulador]`: o `docker compose`, a
-rede entre contêineres, o `inspect`, o `push` e o programa que a Debian tem e o
-laboratório não roda. O `curl` do computador só fala com um contêiner publicado.
-O índice do `pip` é guardado, pela razão da BrasilAPI.
+O que o simulador ainda não faz, e diz com `[simulador]`: o `inspect`, o `push`
+e o programa que a Debian tem e o laboratório não roda. O `curl` do computador
+só fala com um contêiner publicado. O índice do `pip` é guardado, pela razão da
+BrasilAPI.
+
+**O `docker compose` é o 5.7.1, e o compose de verdade roda em paralelo.** Ele
+cria, inicia e para os recursos ao mesmo tempo, e as linhas de "Started" saem
+numa ordem diferente a cada execução — comparar a saída seria sortear. A
+conferência roda o compose de verdade com `COMPOSE_PARALLEL_LIMIT=1`, que o faz
+terminar um recurso antes do seguinte, e o que ainda sobra de sorteio a
+normalização desfaz: blocos vizinhos do mesmo tipo e com os mesmos passos se
+ordenam pelo nome (`ordenarIrmaosDoCompose`), e as linhas do `--wait`, que
+espera todos ao mesmo tempo mesmo com o limite, se agrupam por contêiner. O
+simulador escreve uma das formas que o compose escreve. O `ci.yml` fixa o
+compose e o buildx junto do Docker, porque o compose constrói pelo bake do
+buildx e a saída do build muda com ele.
+
+O arquivo é lido em `composeArquivo.ts` pela biblioteca `yaml` (ISC), e as
+recusas são as do go-yaml que o compose usa: "found character that cannot start
+any token" para o tab, "mapping values are not allowed in this context" para o
+recuo a mais, e a chave repetida com a linha em que ela apareceu primeiro.
+Mensagem nossa no lugar dessas ensinaria a reconhecer o que o computador do
+clube não escreve. As outras recusas são do compose, e erram calado se
+"arrumadas": a chave desconhecida do serviço diz "false schema", a do topo diz
+"additional properties", e o `environment: A=1` diz que devia ser um
+"mapping" — que é metade da verdade, porque a lista também vale.
+
+Quatro decisões do compose erram calado se invertidas, e foram medidas nele:
+
+- **a variável que falta vira texto vazio, com um aviso**, e nada para. É por
+  isso que a senha esquecida não derruba o `up`: quem recusa é o banco, depois.
+  O `.env` da pasta vale abaixo do ambiente do terminal;
+- **o serviço acha o outro pelo nome, e só na rede do projeto.** Cada projeto
+  tem a sua (`<projeto>_default`, na faixa 172.18 em diante), e o `docker run`
+  cai na bridge de fábrica, onde ninguém tem nome: o mesmo
+  `gethostbyname('banco')` acha o vizinho no compose e dá
+  `[Errno -2] Name or service not known` fora dele;
+- **mudou a configuração, o `up` recria; não mudou, diz "Running".** A
+  assinatura é a imagem mais o que vai no contêiner, e o volume nomeado
+  (`<projeto>_<nome>`) sobrevive ao `down` — só o `down -v` o apaga;
+- **o `service_healthy` sem healthcheck é erro, e não espera.** E o `--wait`
+  trata o contêiner sem healthcheck como saudável assim que ele sobe.
+
+O Python de dentro do contêiner resolve nomes pela tabela que a rede dá
+(`nomesDaRede`, em `dockerProcessos.ts`), trocada no `socket` a cada execução.
 
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
@@ -10206,6 +10247,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/curriculum/exemplosDeBash.test.ts` | exemplo de Bash da teoria cujo terminal não é o que a lição mostra, ou que o bash 5.2.21 de verdade escreve diferente |
 | `src/labs/dockerSimulado.test.ts` | simulador de Docker escrevendo outra saída, outro erro ou outro código que o Docker 29.9.3 de verdade numa linha dos casos, ou o Docker de verdade deixando de escrever o que o caso guarda |
 | `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou |
+| `src/labs/dockerSimulado.test.ts` | `docker compose` escrevendo outra saída que o Compose 5.7.1, YAML recusado com outra mensagem que a do go-yaml, `compose up` sem `-d` que devolve o prompt, ou Ctrl+C que não para os contêineres |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

@@ -119,7 +119,7 @@ export function normalizarDocker(t: string, dir?: string): string {
       i = j;
     }
     r = bs.join('\n\n');
-    if (/^#0 building/m.test(r)) {
+    if (/^#0 building|^#1 \[internal\] load local bake definitions/m.test(r)) {
       const novos = new Map<string, string>();
       r = r.replace(/^#(\d+)(?= )/gm, (_m, n: string) => {
         if (!novos.has(n)) novos.set(n, String(novos.size));
@@ -127,12 +127,17 @@ export function normalizarDocker(t: string, dir?: string): string {
       });
     }
   }
+  /* O compose: o tamanho da definição do bake, a hora dos avisos e a porta que o daemon sorteia. */
+  r = r.replace(/reading from stdin \d+B/g, 'reading from stdin <N>B');
+  r = r.replace(/^time="[^"]+" level=/gm, 'time="<DATA>" level=');
+  r = r.replace(/0\.0\.0\.0:3\d{4}->/g, '0.0.0.0:<PORTA>->');
+  r = ordenarIrmaosDoCompose(r);
   /* As tabelas e as durações. */
   r = r.replace(/Less than a second|About a minute|\d+ seconds?|\d+ minutes/g, '<TEMPO>');
   r = r.replace(/, \[::\]:\d+->\d+\/\w+/g, '');
   /* Com IPv6, a porta ocupada recusa no IPv4 ou no IPv6, conforme qual o daemon tenta primeiro. */
   r = r.replace(/Bind for :::(\d+) failed/g, 'Bind for 0.0.0.0:$1 failed');
-  r = r.split('\n').map(l => (/ {3,}/.test(l) && /^(CONTAINER ID|IMAGE|DRIVER|<ID>|[\w.:/-]+ {3,}<ID>|local )/.test(l) ? l.replace(/ {2,}/g, '  ').replace(/ +$/, '') : l)).join('\n');
+  r = r.split('\n').map(l => (/ {3,}/.test(l) && /^(CONTAINER ID|IMAGE|DRIVER|NAME |NETWORK ID|<ID>|[\w.:/-]+ {3,}<ID>|[\w.-]+-\d+ {3,}|local )/.test(l) ? l.replace(/ {2,}/g, '  ').replace(/ +$/, '') : l)).join('\n');
   /* nginx */
   r = r.replace(/\d{4}\/\d\d\/\d\d \d\d:\d\d:\d\d/g, '<DATA>');
   r = r.replace(/\d\d\/\w{3}\/\d{4}:\d\d:\d\d:\d\d \+0000/g, '<DATA>');
@@ -164,6 +169,61 @@ export function normalizarDocker(t: string, dir?: string): string {
   return r;
 }
 
+/**
+ * O compose termina um recurso antes de começar o seguinte com
+ * `COMPOSE_PARALLEL_LIMIT=1`, mas escolhe por sorteio qual de dois irmãos vai
+ * primeiro: os dois contêineres sem dependência entre eles, a rede e o
+ * volume. Cada recurso é um bloco de linhas seguidas; os blocos vizinhos do
+ * mesmo tipo e com os mesmos passos se ordenam pelo nome.
+ */
+export function ordenarIrmaosDoCompose(t: string): string {
+  const re = /^ (Network|Volume|Container|Image) (\S+) (\S+)/;
+  const fase = (v: string) => (['Creating', 'Created', 'Recreate', 'Recreated'].includes(v) ? 'criar'
+    : ['Starting', 'Started', 'Running', 'Restarting'].includes(v) ? 'iniciar'
+      : ['Waiting', 'Healthy', 'Exited', 'Error'].includes(v) ? 'esperar'
+        : ['Stopping', 'Stopped', 'Removing', 'Removed'].includes(v) ? 'parar' : 'imagem');
+  /* O --wait espera todos ao mesmo tempo, mesmo com o limite em 1: as linhas de espera se agrupam por recurso. */
+  let ls = t.split('\n');
+  {
+    const out: string[] = [];
+    for (let i = 0; i < ls.length;) {
+      const m = re.exec(ls[i]);
+      if (!m || fase(m[3]) !== 'esperar') { out.push(ls[i++]); continue; }
+      const grupos = new Map<string, string[]>();
+      while (i < ls.length) {
+        const x = re.exec(ls[i]);
+        if (!x || fase(x[3]) !== 'esperar') break;
+        const k = `${x[1]} ${x[2]}`;
+        grupos.set(k, [...(grupos.get(k) ?? []), ls[i++]]);
+      }
+      for (const k of [...grupos.keys()].sort()) out.push(...grupos.get(k)!);
+    }
+    ls = out;
+  }
+  const out: string[] = [];
+  let i = 0;
+  while (i < ls.length) {
+    if (!re.test(ls[i])) { out.push(ls[i++]); continue; }
+    const blocos: { tipo: string; nome: string; fase: string; linhas: string[] }[] = [];
+    while (i < ls.length && re.test(ls[i])) {
+      const [, tipo, nome, verbo] = re.exec(ls[i])!;
+      const ult = blocos[blocos.length - 1];
+      if (ult && ult.tipo === tipo && ult.nome === nome && ult.fase === fase(verbo)) ult.linhas.push(ls[i]);
+      else blocos.push({ tipo, nome, fase: fase(verbo), linhas: [ls[i]] });
+      i++;
+    }
+    const classe = (b: typeof blocos[number]) => `${b.tipo === 'Container' ? 'c' : b.tipo === 'Image' ? 'i' : 'r'}|${b.linhas.map(l => re.exec(l)![3]).join(',')}`;
+    for (let k = 0; k < blocos.length;) {
+      let j = k;
+      while (j < blocos.length && classe(blocos[j]) === classe(blocos[k])) j++;
+      const run = blocos.slice(k, j).sort((a, b) => (a.tipo + a.nome < b.tipo + b.nome ? -1 : 1));
+      for (const b of run) out.push(...b.linhas);
+      k = j;
+    }
+  }
+  return out.join('\n');
+}
+
 /** Roda as linhas no Docker de verdade, cada uma num `bash -c`, na mesma pasta. */
 export function rodarNoDocker(arquivos: Record<string, string>, passos: PassoDoCaso[], pastas: string[] = []): PassoFeito[] {
   const dir = mkdtempSync(join(tmpdir(), 'docker-'));
@@ -180,7 +240,7 @@ export function rodarNoDocker(arquivos: Record<string, string>, passos: PassoDoC
     for (const p of passos) {
       const r = spawnSync('bash', ['-c', p.linha], {
         cwd: projeto, input: p.entrada ?? '', encoding: 'utf8', timeout: 120_000,
-        env: { ...process.env, HOME: dir, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8' },
+        env: { ...process.env, HOME: dir, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', COMPOSE_PARALLEL_LIMIT: '1' },
       });
       feitos.push({
         saida: normalizarDocker(r.stdout ?? '', projeto),
@@ -205,5 +265,6 @@ export function limparDocker() {
   const imagens = (spawnSync('docker', ['images', '--format', '{{.Repository}}:{{.Tag}}'], { encoding: 'utf8' }).stdout ?? '').split('\n').filter(Boolean);
   const nossas = imagens.filter(i => !IMAGENS_DO_CI.includes(i));
   if (nossas.length) spawnSync('docker', ['rmi', '-f', ...nossas], { encoding: 'utf8' });
+  spawnSync('docker', ['network', 'prune', '-f'], { encoding: 'utf8' });
   spawnSync('docker', ['builder', 'prune', '-af'], { encoding: 'utf8' });
 }
