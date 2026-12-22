@@ -36,6 +36,7 @@ import LaboratorioDeC from '../components/LaboratorioDeC';
 import LaboratorioDeCpp from '../components/LaboratorioDeCpp';
 import LaboratorioDeGo from '../components/LaboratorioDeGo';
 import LaboratorioDeRust from '../components/LaboratorioDeRust';
+import LaboratorioDeBash from '../components/LaboratorioDeBash';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
@@ -669,6 +670,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'rust' && profile?.id) {
     return (
       <LaboratorioDeRust vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-IE001: o terminal do bash sobre o computador do clube, com o editor de scripts e, para o cron, o relógio. */
+  if (licaoAberta?.tipo === 'bash' && profile?.id) {
+    return (
+      <LaboratorioDeBash vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

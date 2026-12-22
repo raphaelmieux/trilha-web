@@ -270,7 +270,7 @@ jobs:
       # coreutils, grep and sed this image ships: their messages are what the
       # lessons teach, and the image pins their versions.
       - run: bash --version | tee /dev/stderr | grep -q 'version 5\.2\.21'
-      - run: npx vitest run src/labs/bashSimulado.test.ts
+      - run: npx vitest run src/labs/bashSimulado.test.ts src/curriculum/exemplosDeBash.test.ts
         env:
           EXIGE_BASH: '1'
       # The CC-SI005 search, every stage in the three languages, against the

@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasC, realcarLinhasCpp, realcarLinhasGo, realcarLinhasKotlin, realcarLinhasRust, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
+import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasC, realcarLinhasCpp, realcarLinhasGo, realcarLinhasKotlin, realcarLinhasRust, realcarLinhasBash, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
 import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch';
@@ -502,6 +502,35 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
           <div className="ex-caixa">
             <p className="ex-caixa-topo">Você escreve, no src/main.rs</p>
             <Codigo linhas={realcarLinhasRust(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o terminal mostra</p>
+              <pre className="ex-saida">{topico.exemploSaida}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'bash') {
+    /*
+      O Bash da CC-IE001: o que se digita no terminal, aberto na pasta da
+      cantina, e o que cada linha escreve embaixo dela. Quando o tópico tem
+      pedidos, o exemplo é o script fechamento.sh, e o terminal mostra os
+      comandos que o rodam. exemplosDeBash.test.ts confere o terminal no
+      simulador, e a mesma sessão no bash de verdade.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    const ehScript = !!topico.exemploPedidos;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">{ehScript ? 'Você escreve, no fechamento.sh' : 'Você digita, na pasta cantina'}</p>
+            <Codigo linhas={realcarLinhasBash(exemplo)} />
           </div>
           {comSaida && (
             <div className="ex-caixa">

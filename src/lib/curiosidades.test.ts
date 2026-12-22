@@ -86,15 +86,22 @@ const EXEMPLOS: Record<string, Partial<EntradaDasCuriosidades>> = {
     return ev('vereda_laboratorio', `2026-11-1${i}T15:00:00Z`, { vereda: id, licao: lab.id });
   }) },
 };
+/* Uma lição de laboratório na primeira vereda com conteúdo de cada família. */
+EXEMPLOS.rosa_dos_ventos = { eventos: [...new Set(VEREDAS.map(v => v.familia))].flatMap((f, i) => {
+  const v = VEREDAS.find(x => x.familia === f && licoesDaVereda(x).length > 0);
+  if (!v) return [];
+  const lab = licoesDaVereda(v).find(l => l.tipo !== 'teoria') ?? licoesDaVereda(v)[0];
+  return [ev('vereda_laboratorio', `2026-11-${String(10 + i).padStart(2, '0')}T15:00:00Z`, { vereda: v.id, licao: lab.id })];
+}) };
 for (const s of CURIOSIDADES.filter(c => c.tema === 'segredo'))
   EXEMPLOS[s.code] = { eventos: [ev(EVENTOS_DAS_CURIOSIDADES.segredo, '2026-11-10T15:00:00Z', { segredo: s.code })] };
 
 /*
-  A Rosa dos Ventos pede uma lição em cada família de vereda, e hoje há
-  família sem vereda aberta nenhuma (Mobile, Back-end...). Ela é a única que
-  ainda não tem como ser alcançada, e é de propósito: fecha quando a última
-  família abrir. A trava abaixo conta as famílias para saber quando parar de
-  aceitar a exceção.
+  A Rosa dos Ventos pede uma lição em cada família de vereda. Enquanto houve
+  família sem vereda aberta nenhuma, ela foi a única que não tinha como ser
+  alcançada, e de propósito: fechou quando a última família — Infraestrutura,
+  com a CC-IE001 — abriu. A trava abaixo continua contando as famílias, para
+  a exceção voltar sozinha se uma família nova nascer sem lição.
 */
 const FAMILIAS_SEM_LICAO = [...new Set(VEREDAS.map(v => v.familia))]
   .filter(f => VEREDAS.filter(v => v.familia === f).every(v => licoesDaVereda(v).length === 0));

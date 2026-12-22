@@ -9367,6 +9367,43 @@ com o resto na entrada. A saída que ninguém redirecionou vai para o correio,
 que ninguém lê, e o laboratório a mostra quando a pessoa pergunta por que
 nada aconteceu.
 
+**Os oito laboratórios da CC-IE001 são um computador só, e a tarefa refaz o
+que se digitou.** `LaboratorioDeBash` é o terminal da CC003 sobre o bash
+simulado, com um editor ao lado (`editar` ou `nano` abre o arquivo, e salvar
+guarda o modo que ele tinha) e, nas lições de agendar, o relógio que faz o cron
+rodar e o correio do sistema. O computador é o do clube, de
+`computadorDaCcIe001.ts`, e cada lição parte de um estado dele: o módulo 6
+recebe o script do 5 pronto e **sem o x**, que é a lição do 6.
+
+As tarefas (`metasDaCcIe001.ts`) leem o disco, e não a tela: o arquivo que
+ficou, o modo dele, a crontab instalada. E a contagem se confere **refazendo a
+linha** que a pessoa digitou, no computador de outro clube: o número escrito à
+mão num arquivo acerta a lição e erra a outra lista; o cano de três programas
+acerta as duas. O script se confere rodando por baixo, com argumentos que a
+pessoa não escolheu — sem nenhum, com um arquivo que não existe, e em dez dias
+seguidos, que é quando o backup que não apaga a cópia de hoje copia uma para
+dentro da outra e o que não apaga as velhas enche o disco. O que só acontece
+fazendo — ver o "Permission denied" antes do `chmod`, ver o cron rodar sem
+ninguém olhando — é **gesto** (`gesto: true`), e o que se fez fica feito; o
+resto lê o disco de agora, e o script que funcionou e foi estragado depois
+volta ao vermelho.
+
+O requisito 6 é a cópia de segurança das fichas, e é decisão do dono da
+plataforma: uma tarefa fixa do clube, a mesma para todo mundo, conferida em dias
+simulados — a cópia com a data no nome, as sete mais novas, a linha no log, o
+`--help` como documentação de uso, e a linha do cron que a agenda toda noite.
+
+**O exemplo da teoria da CC-IE001 é o terminal, na pasta da cantina.**
+`exemploComo: 'bash'` mostra as linhas digitadas e o que cada uma escreveu, ou,
+com `exemploPedidos`, o script `fechamento.sh` e os comandos que o rodam.
+`exemploDeBash.ts` monta o quadro do simulador, com a saída num cano para o `ls`
+não depender da largura de quem lê, e `exemplosDeBash.test.ts` roda a mesma
+sessão no bash de verdade, num processo só, para o `cd` e o `export` valerem de
+uma linha para a outra. O prompt entre as linhas é um `printf`, e ele mudaria o
+`$?` que o exemplo do código de saída lê: o código é guardado antes e devolvido
+depois, e a primeira execução sem isso achou o zero onde o bash diz 2. Os três
+tópicos do cron ficam em texto, pelo motivo do cron acima.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10094,6 +10131,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/bashSimulado.test.ts` | simulador de bash escrevendo outra saída, outro erro, outro código ou outro disco que o bash 5.2.21, o coreutils 9.4, o grep 3.11 e o sed 4.9 de verdade, ou eles deixando de escrever o que o caso diz |
 | `src/labs/bashCron.test.ts` | crontab que aceita o que o do Ubuntu recusa ou com outro número de linha, linha que roda fora da hora, `%` que não corta o comando, ou cron que acha o script sem caminho |
 | `src/labs/bashTerminal.test.ts` | terminal interativo com o número de linha do `-c`, que esquece o `cd` de uma linha para a outra, ou laço sem fim que trava em vez de ser interrompido |
+| `src/labs/metasDaCcIe001.test.ts` | tarefa da CC-IE001 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — a contagem escrita à mão, o cabeçalho contado, o `>` que apaga o relatório, o script sem o caso de nenhum arquivo, o `chmod 777`, o cron com o script sem caminho, o backup que copia para dentro da cópia ou que não apaga as velhas — passando |
+| `src/components/LaboratorioDeBash.test.tsx` | lição da CC-IE001 impossível de vencer pelo terminal, editor que tira o x do script ao salvar, ou relógio que aparece fora das lições de agendar |
+| `src/curriculum/exemplosDeBash.test.ts` | exemplo de Bash da teoria cujo terminal não é o que a lição mostra, ou que o bash 5.2.21 de verdade escreve diferente |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |
