@@ -276,6 +276,11 @@ jobs:
       - run: npx vitest run src/labs/dockerSimulado.test.ts
         env:
           EXIGE_DOCKER: '1'
+      # A step of its own: both files clean the real Docker between cases, and
+      # vitest would run them at the same time.
+      - run: npx vitest run src/curriculum/exemplosDeDocker.test.ts
+        env:
+          EXIGE_DOCKER: '1'
       # The git in the CC-IE002 terminal imitates the one Ubuntu 24.04 ships,
       # 2.43.0. The runner image brings a newer git from another archive, so
       # this goes back to the one from noble before comparing. Checkout has

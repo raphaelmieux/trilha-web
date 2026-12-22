@@ -371,7 +371,7 @@ const wc: Utilitario = (args, ctx) => {
 /* ── grep ─────────────────────────────────────────────────────────────────── */
 
 const grep: Utilitario = (args, ctx) => {
-  const { o, resto, ruim } = opcoes(args, 'emA', { 'ignore-case': 'i', recursive: 'r', 'line-number': 'n', count: 'c', 'invert-match': 'v', 'only-matching': 'o' });
+  const { o, resto, ruim } = opcoes(args, 'emABC', { 'ignore-case': 'i', recursive: 'r', 'line-number': 'n', count: 'c', 'invert-match': 'v', 'only-matching': 'o' });
   if (ruim) { erro(ctx, `grep: unrecognized option '${ruim}'\nUsage: grep [OPTION]... PATTERNS [FILE]...\n${ajuda('grep')}`); return 2; }
   const padroes: string[] = o.e !== undefined ? [String(o.e)] : [];
   if (!padroes.length) {
@@ -401,6 +401,8 @@ const grep: Utilitario = (args, ctx) => {
   let achou = false;
   let codigo = 0;
   const max = o.m !== undefined ? Number(o.m) : Infinity;
+  /* Com contexto, o "--" separa também um arquivo do anterior. */
+  let saiuContexto = false;
   const procurar = (texto: string, rotulo: string) => {
     const ls2 = linhas(texto);
     let n = 0;
@@ -420,6 +422,34 @@ const grep: Utilitario = (args, ctx) => {
     });
     if (n) achou = true;
     if (o.q) return;
+    /* O contexto do -A, do -B e do -C: as linhas vizinhas saem com "-" no lugar
+       do ":", e um grupo que não encosta no anterior é separado por "--". */
+    const depois = Number(o.A ?? o.C ?? 0);
+    const antes = Number(o.B ?? o.C ?? 0);
+    if ((depois || antes) && !o.c && !o.l && !o.L && !o.o) {
+      const casadas: number[] = [];
+      ls2.forEach((l, k) => {
+        if (casadas.length >= max) return;
+        re.lastIndex = 0;
+        if (re.test(l) !== !!o.v) casadas.push(k);
+      });
+      const marca = new Map<number, boolean>();
+      for (const k of casadas) {
+        for (let j = Math.max(0, k - antes); j <= Math.min(ls2.length - 1, k + depois); j++) if (!marca.has(j)) marca.set(j, false);
+        marca.set(k, true);
+      }
+      const saidaCtx: string[] = [];
+      let anterior = -2;
+      for (const k of [...marca.keys()].sort((a, b) => a - b)) {
+        if ((anterior >= 0 && k !== anterior + 1) || (anterior < 0 && saiuContexto)) saidaCtx.push('--');
+        const sep = marca.get(k) ? ':' : '-';
+        saidaCtx.push((comNome ? `${rotulo}${sep}` : '') + (o.n ? `${k + 1}${sep}` : '') + ls2[k]);
+        anterior = k;
+      }
+      if (saidaCtx.length) saiuContexto = true;
+      ctx.fds[1].escrever(comQuebra(saidaCtx));
+      return;
+    }
     if (o.c) ctx.fds[1].escrever(`${comNome ? `${rotulo}:` : ''}${n}\n`);
     else if (o.l) { if (n) ctx.fds[1].escrever(`${rotulo}\n`); }
     else if (o.L) { if (!n) ctx.fds[1].escrever(`${rotulo}\n`); }

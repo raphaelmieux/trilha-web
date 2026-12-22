@@ -42,7 +42,7 @@ describe('os exemplos de Java da teoria', () => {
   });
 
   it.each(deMaven.map(t => [t.id, t] as const))('%s: o Maven escreve o que a lição mostra', (_, t) => {
-    const textos = mavenNoSimulador(projetoDoExemplo(t.exemplo!, t.exemploArquivo!), t.exemploPedidos!, SQL);
+    const textos = mavenNoSimulador(projetoDoExemplo(t.exemplo!, t.exemploArquivo as 'pom.xml' | 'App.java'), t.exemploPedidos!, SQL);
     expect(transcreverMaven(t.exemploPedidos!, textos)).toBe(t.exemploSaida);
   });
 
@@ -73,7 +73,7 @@ describe('os exemplos de Java da teoria', () => {
   it.skipIf(!javaDisponivel() || !mavenDisponivel())('o Maven de verdade escreve o mesmo terminal', async () => {
     const diferentes: string[] = [];
     for (const t of deMaven) {
-      const arquivos = projetoDoExemplo(t.exemplo!, t.exemploArquivo!);
+      const arquivos = projetoDoExemplo(t.exemplo!, t.exemploArquivo as 'pom.xml' | 'App.java');
       const reais = await rodarNoMaven(t.exemploPedidos!.map((linha, i) => ({ ...(i === 0 ? { arquivos } : {}), comando: comandos(linha) })));
       const real = transcreverMaven(t.exemploPedidos!, reais.map(r => r.texto));
       if (real !== t.exemploSaida) diferentes.push(`${t.id}\n  real: ${JSON.stringify(real)}\n  lição: ${JSON.stringify(t.exemploSaida)}`);

@@ -1,3 +1,4 @@
+import { VENDAS_DA_CANTINA } from './cantinaNoDocker';
 import { digitar, novoTerminal } from './bashSimulado';
 import { sistemaDoCaso } from './casosDeBash';
 import type { Sistema } from './bashSistema';
@@ -23,17 +24,7 @@ import type { Sistema } from './bashSistema';
 export const PASTA_DO_EXEMPLO_BASH = 'cantina';
 export const SCRIPT_DO_EXEMPLO_BASH = 'fechamento.sh';
 
-export const VENDAS_DA_CANTINA = `data,produto,quantidade,preco
-2026-11-07,pastel,14,6
-2026-11-07,suco,9,4
-2026-11-07,pipoca,20,3
-2026-11-14,pastel,11,6
-2026-11-14,cachorro-quente,8,7
-2026-11-14,suco,12,4
-2026-11-21,pipoca,17,3
-2026-11-21,pastel,16,6
-2026-11-21,suco,7,4
-`;
+export { VENDAS_DA_CANTINA };
 
 export const CARDAPIO_DA_CANTINA = `pastel de queijo
 pastel de carne
