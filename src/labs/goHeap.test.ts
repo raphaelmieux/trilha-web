@@ -169,13 +169,17 @@ describe('o heap do simulador de Go', () => {
 
 describe.runIf(goDisponivel())('o heap do simulador de Go contra o Go de verdade', () => {
   it('as mesmas medidas, nos dois', () => {
-    const real = lerMedidas(rodarNoGo({ 'go.mod': MOD, 'main.go': MEDIDAS }).saida ?? '');
+    // O Go às vezes ainda não devolveu, na hora da medida, uns 5 KiB que o
+    // runtime pede sozinho — e às vezes dois desses: o mapa de inteiros sai
+    // 147.080, 152.296 ou 157.576 conforme a execução. O degrau só soma, então
+    // a medida do Go é a menor de quatro execuções, e a folga é um degrau mais
+    // 1%. Uma execução só deixou o CI de main vermelho com o simulador certo.
+    const execucoes = Array.from({ length: 4 }, () => lerMedidas(rodarNoGo({ 'go.mod': MOD, 'main.go': MEDIDAS }).saida ?? ''));
+    const menor = (campo: 'pedacos' | 'mapaDeInt' | 'mapaDeTexto') => Math.min(...execucoes.map(e => e[campo]));
+    const real = { ...execucoes[0], pedacos: menor('pedacos'), mapaDeInt: menor('mapaDeInt'), mapaDeTexto: menor('mapaDeTexto') };
     expect(real.fichas).toBe(NO_GO.fichas);
     expect(real.inteiros).toBe(NO_GO.inteiros);
     const sim = lerMedidas(goRun({ 'go.mod': MOD, 'main.go': MEDIDAS }).saida ?? '');
-    // O Go às vezes ainda não devolveu, na hora da medida, uns 5 KiB que o
-    // runtime pede sozinho no começo: a mesma medida sai 64.440 numa execução e
-    // 69.688 na seguinte. A folga é esse tanto, mais 1%.
     const folga = (a: number, b: number) => Math.abs(a - b) <= 6 * 1024 + 0.01 * b;
     expect(folga(sim.pedacos, real.pedacos), `${sim.pedacos} e ${real.pedacos}`).toBe(true);
     expect(folga(sim.mapaDeInt, real.mapaDeInt), `${sim.mapaDeInt} e ${real.mapaDeInt}`).toBe(true);
@@ -184,9 +188,10 @@ describe.runIf(goDisponivel())('o heap do simulador de Go contra o Go de verdade
 
   it('a memória viva da busca do campori, nos dois', () => {
     const pasta = { ...PASTA, 'main.go': emBytes(BUSCA_EM_GO), ...DADOS };
-    const real = numeros(rodarNoGo(pasta, { args: ARGS }).saida ?? '');
+    // A memória do Go é a menor de três execuções, pelo degrau de cima.
+    const execucoes = Array.from({ length: 3 }, () => numeros(rodarNoGo(pasta, { args: ARGS }).saida ?? ''));
+    const real = { ...execucoes[0], memoria: Math.min(...execucoes.map(e => e.memoria)) };
     const sim = numeros(goRun({ ...PASTA, 'main.go': emBytes(BUSCA_EM_GO) }, { arquivos: DADOS, args: ARGS }).saida ?? '');
-    // Os KiB a mais que o GC do começo às vezes ainda não recolheu entram na folga.
     expect(perto(sim.memoria, real.memoria, 0.03)).toBe(true);
     expect(sim.carga).toBeGreaterThan(real.carga / 2);
     expect(sim.carga).toBeLessThan(real.carga * 2);
