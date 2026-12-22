@@ -60,6 +60,16 @@ export function normalizarDocker(t: string, dir?: string): string {
   r = r.replace(/^(#\d+) resolve (.*)\n\1 CACHED$/gm, '$1 resolve $2\n$1 DONE <T>');
   r = r.split('\n').filter(l => !/^#\d+ extracting sha256/.test(l) && !/\[notice\]|Could not fetch URL/.test(l)).join('\n');
   /*
+    Num runner lento o BuildKit escreve o que tem a cada intervalo: um pedaço
+    vazio do log do RUN ("#8 0.512 " sem nada depois) e a linha do resolve
+    antes e depois de terminar. As duas são o mesmo passo visto mais vezes, e
+    saem.
+  */
+  {
+    const ls = r.split('\n');
+    r = ls.filter((l, i) => !/^#\d+ <T> $/.test(l) && ls[i + 1] !== `${l} done`).join('\n');
+  }
+  /*
     Quando a imagem ainda não foi desempacotada, o FROM volta repetido em
     volta das linhas de "extracting", e o "exporting layers" sai em duas: a
     repetição sai, e o que sobra é o que um daemon que já tinha a imagem
@@ -131,6 +141,21 @@ export function normalizarDocker(t: string, dir?: string): string {
   /* Postgres */
   r = r.replace(/\d{4}-\d\d-\d\d \d\d:\d\d:\d\d(\.\d+)? UTC/g, '<DATA>');
   r = r.replace(/(waiting for server to (?:start|shut down))\.*/g, '$1...').replace(/^\.(<DATA>)/gm, '$1');
+  /*
+    O "waiting for server to ..." é do pg_ctl e os logs são do servidor, dois
+    processos no mesmo terminal: conforme a pressa de cada um, o aviso cai na
+    frente da primeira linha de log ou de outra. Ele volta para a frente da
+    primeira, que é onde sai quase sempre.
+  */
+  for (const [aviso, primeira] of [['waiting for server to start...', 'LOG:  starting PostgreSQL'], ['waiting for server to shut down...', 'LOG:  received fast shutdown request']]) {
+    const ls = r.split('\n');
+    const onde = ls.findIndex(l => l.startsWith(aviso));
+    const alvo = ls.findIndex(l => l.includes(primeira));
+    if (onde < 0 || alvo < 0 || onde === alvo) continue;
+    ls[onde] = ls[onde].slice(aviso.length);
+    ls[alvo] = aviso + ls[alvo];
+    r = ls.filter((l, i) => !(i === onde && l === '')).join('\n');
+  }
   r = r.replace(/\[\d+\] LOG/g, '[<PID>] LOG').replace(/\(PID \d+\)/g, '(PID <PID>)');
   r = r.replace(/lsn=[0-9A-F/]+, redo lsn=[0-9A-F/]+/g, 'lsn=<LSN>');
   r = r.replace(/total=\d\.\d+ s/g, 'total=<T> s').replace(/(write|sync)=\d\.\d+ s/g, '$1=<T> s').replace(/longest=\d\.\d+ s, average=\d\.\d+ s/g, 'longest=<T> s, average=<T> s');

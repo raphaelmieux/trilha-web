@@ -50,6 +50,18 @@ describe('o simulador de Docker escreve o que o Docker escreve', () => {
   }
 });
 
+describe('a normalização do Docker de verdade', () => {
+  it('tira o que o runner lento escreve a mais, que é o mesmo passo visto de novo', () => {
+    const lento = '#8 [4/5] RUN pip install x\n#8 0.512 aviso\n#8 0.613 \n#8 DONE 0.7s\n\n#4 resolve docker.io/library/python:3.12-slim@sha256:' + 'a'.repeat(64) + '\n#4 resolve docker.io/library/python:3.12-slim@sha256:' + 'a'.repeat(64) + ' 0.0s done';
+    expect(normalizarDocker(lento)).toBe('#8 [4/5] RUN pip install x\n#8 <T> aviso\n#8 DONE <T>\n\n#4 resolve docker.io/library/python:3.12-slim@sha256:<H> done');
+  });
+
+  it('põe o aviso do pg_ctl na frente da primeira linha de log, onde quer que ele tenha caído', () => {
+    const lento = '\n2026-12-22 15:16:00.123 UTC [61] LOG:  received fast shutdown request\nwaiting for server to shut down....2026-12-22 15:16:00.124 UTC [61] LOG:  aborting any active transactions\n';
+    expect(normalizarDocker(lento)).toBe('\nwaiting for server to shut down...<DATA> [<PID>] LOG:  received fast shutdown request\n<DATA> [<PID>] LOG:  aborting any active transactions\n');
+  });
+});
+
 describe.runIf(dockerDisponivel())('o Docker de verdade escreve o que os casos dizem', () => {
   beforeAll(() => limparDocker(), 60_000);
   for (const c of CASOS_DOCKER) {
