@@ -235,6 +235,21 @@ export function ehComparavel(t: Tipo): boolean {
   return true;
 }
 
+/**
+ * Se o tipo guarda ponteiro: o alocador separa os objetos que o GC precisa
+ * percorrer dos que não precisa, e desde o Go 1.22 os primeiros, acima de
+ * 512 bytes, levam um cabeçalho de 8 bytes que muda a classe de tamanho.
+ */
+export function temPonteiros(t: Tipo): boolean {
+  const s = subjacente(t);
+  switch (s.k) {
+    case 'basico': return s.nome === 'string';
+    case 'array': return s.tam > 0 && temPonteiros(s.el);
+    case 'struct': return s.campos.some(c => temPonteiros(c.tipo));
+    default: return true;
+  }
+}
+
 /** O tamanho em bytes de cada elemento, que é o que decide a capacidade nova do append. */
 export function tamanhoDe(t: Tipo): number {
   const s = subjacente(t);

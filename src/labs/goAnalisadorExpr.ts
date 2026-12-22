@@ -6,7 +6,7 @@ import {
   type Tipo, type TipoFunc, type MetodoGo,
 } from './goTipos';
 import {
-  Escopo, exportado, verificarCorpo, contar, textoDaAmostra,
+  Escopo, exportado, verificarCorpo, contar, textoDaAmostra, ErroForaGo,
   type Verificador, type ValorConst, type ObjVar, type FuncInfo, type Selecao,
 } from './goAnalisador';
 
@@ -577,6 +577,9 @@ function selecao(v: Verificador, e: Expr & { k: 'sel' }, esc: Escopo): Operando 
       v.erro(e.pNome, `${textoDe(e)} undefined (cannot refer to unexported field ${e.nome})`);
       return inv;
     }
+    if (dono.k === 'nomeado' && dono.pacote === 'runtime' && dono.nome === 'MemStats' && !CAMPOS_MEDIDOS.has(e.nome)) {
+      throw new ErroForaGo(`[simulador] O campo ${e.nome} existe no runtime.MemStats do Go, mas este simulador só calcula ${[...CAMPOS_MEDIDOS].join(', ')}.`);
+    }
     v.anot.selecoes.set(e, sel);
     const enderecavel = x.modo === 'variavel' || sel.ptrs.some(p => p) || x.tipo.k === 'ptr';
     return { modo: enderecavel ? 'variavel' : 'valor', tipo: tc };
@@ -641,6 +644,13 @@ function indice(v: Verificador, e: Expr & { k: 'indice' }, esc: Escopo): Operand
   v.erro(e.x.p, `invalid operation: cannot index ${descreverOperando(v, x, e.x)}`);
   return inv;
 }
+
+/**
+ * Os campos do `runtime.MemStats` que o simulador calcula. Os outros existem
+ * no Go e são declarados, para o struct ter a forma de verdade, mas lê-los
+ * daria zero, que é um número plausível e errado: a leitura é recusada.
+ */
+const CAMPOS_MEDIDOS = new Set(['Alloc', 'HeapAlloc', 'HeapObjects', 'NumForcedGC']);
 
 function fatia(v: Verificador, e: Expr & { k: 'fatia' }, esc: Escopo): Operando {
   const x = umValor(v, e.x, esc);

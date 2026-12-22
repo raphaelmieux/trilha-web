@@ -28,6 +28,8 @@ export interface ProgramaGo {
   pacotes: Pacote[];
   /** Os arquivos que entraram, para o executor escrever os caminhos da pilha. */
   arquivos: string[];
+  /** Os pacotes que o programa importa: são eles que pesam no heap do começo. */
+  importados?: string[];
 }
 
 export interface CompilacaoGo {
@@ -104,7 +106,7 @@ export function compilarGo(pasta: PastaGo, arquivos?: string[]): CompilacaoGo {
       const ds = ordenarDiagnosticos(v.diags);
       return { ok: false, texto: textoDe(ds), diags: ds };
     }
-    return { ok: true, texto: '', diags: [], programa: { anot, pacotes: [...lib.lista, pkg], arquivos: nomes } };
+    return { ok: true, texto: '', diags: [], programa: { anot, pacotes: [...lib.lista, pkg], arquivos: nomes, importados: [...new Set(lidos.flatMap(l => l.imports.map(i => i.caminho)))] } };
   } catch (e) {
     if (e instanceof ForaDoSimuladorGo || e instanceof ErroForaGo) {
       return { ok: false, texto: `${e.message}\n`, diags: [], foraDoSimulador: e.message };
@@ -114,7 +116,7 @@ export function compilarGo(pasta: PastaGo, arquivos?: string[]): CompilacaoGo {
 }
 
 export function executarGo(prog: ProgramaGo, op: OpcoesDaExecucaoGo = {}): ResultadoDaExecucaoGo & { foraDoSimulador?: string } {
-  const x = new ExecutorGo(prog.anot, prog.pacotes, op);
+  const x = new ExecutorGo(prog.anot, prog.pacotes, { importados: prog.importados, ...op });
   try {
     return x.executar();
   } catch (e) {

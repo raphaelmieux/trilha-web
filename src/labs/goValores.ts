@@ -1,7 +1,7 @@
 import { ForaDoSimuladorGo } from './goLexico';
 import { naoCabeNoNumero } from './inteirosGrandes';
 import {
-  subjacente, textoDoTipo, ehInterface, metodosDe, ehInteiro, ehSemSinal, tamanhoDe,
+  subjacente, textoDoTipo, ehInterface, metodosDe, ehInteiro, ehSemSinal, tamanhoDe, temPonteiros,
   type Tipo, type MetodoGo,
 } from './goTipos';
 
@@ -369,8 +369,19 @@ export function capacidadeNova(antiga: number, precisa: number, el: Tipo): numbe
     while (nova < precisa) nova += (nova + 3 * 256) >> 2;
   }
   const tam = Math.max(1, tamanhoDe(el));
-  const bytes = arredondarClasse(nova * tam);
+  const bytes = tamanhoAlocado(nova * tam, temPonteiros(el));
   return Math.floor(bytes / tam);
+}
+
+/**
+ * Quanto do pedido de n bytes o programa pode usar, pelo `roundupsize` do Go
+ * 1.22 em diante: a classe de tamanho, menos o cabeçalho de 8 bytes que o
+ * objeto com ponteiros acima de 512 bytes carrega. É ele que faz uma fatia de
+ * structs de 48 bytes crescer para 18 depois de 8, e não para 16.
+ */
+export function tamanhoAlocado(n: number, comPonteiros: boolean): number {
+  const cabecalho = comPonteiros && n > 512 && n <= 32768 - 8 ? 8 : 0;
+  return arredondarClasse(n + cabecalho) - cabecalho;
 }
 
 const CLASSES = [
@@ -380,11 +391,35 @@ const CLASSES = [
   27264, 28672, 32768,
 ];
 
-function arredondarClasse(n: number): number {
+/** O tamanho que o alocador do Go dá a um pedido de n bytes: a classe de tamanho, ou páginas de 8 KiB acima de 32 KiB. */
+export function arredondarClasse(n: number): number {
   if (n <= 32768) {
     for (const c of CLASSES) if (c >= n) return c;
   }
   return Math.ceil(n / 8192) * 8192;
 }
+
+/**
+ * O que a biblioteca e o alocador custam por dentro, que a conta de
+ * instruções não vê: medido no Go 1.24.7, fase por fase, lendo as quatro mil
+ * fichas do campori (o Scan, o Split, o Atoi, o append das fichas e o dos
+ * baldes). Sem eles, carregar as fichas saía três vezes mais rápido que o Go,
+ * e a comparação com o Python da CC-SI005 diria a razão errada.
+ */
+export const CUSTOS_DA_BIBLIOTECA_GO = {
+  /** Um pedido pequeno ao alocador, o `mallocgc`. */
+  pedido: 25,
+  /** Cada byte de memória nova: zerar a página e, no append que cresce, copiar o que havia. */
+  porByteAlocado: 0.2,
+  /** Uma linha do `Scanner.Scan`, mais cada byte que ele percorre procurando o fim dela. */
+  leitura: 15,
+  porByteLido: 0.5,
+  /** Cada pedaço que o `strings.Split` devolve. */
+  pedaco: 15,
+  atoi: 6,
+  /** Comparar dois textos com `==`: o `memequal` só olha os bytes quando os tamanhos batem. */
+  comparacao: 4,
+  porByteComparado: 1,
+};
 
 export { ehInteiro, ehSemSinal };

@@ -111,7 +111,14 @@ describe('o Android de verdade', () => {
     if (!diferencas.length && !r.ok) diferencas.push(`o build falhou fora dos programas: ${r.saida.split('\n').filter(l => /error|fail|What went wrong/i.test(l)).slice(0, 8).join(' | ')}`);
 
     const ruins = compilarNoAndroid(RECUSADOS.map(x => ({ [ATIVIDADE]: x.fonte })));
-    RECUSADOS.forEach((x, i) => { if (!ruins.erros[i].length) diferencas.push(`recusado que o Kotlin aceitou: ${x.nome}`); });
+    // Um build que falha antes de compilar não escreve linha `e:` nenhuma, e cada
+    // recusado pareceria aceito: aí o que se relata é o que derrubou o build.
+    const semErro = RECUSADOS.filter((_, i) => !ruins.erros[i].length);
+    if (semErro.length === RECUSADOS.length && !ruins.ok) {
+      diferencas.push(`o build dos recusados falhou fora dos programas: ${ruins.saida.split('\n').filter(l => /error|fail|What went wrong|Exception/i.test(l)).slice(0, 8).join(' | ')}`);
+    } else {
+      for (const x of semErro) diferencas.push(`recusado que o Kotlin aceitou: ${x.nome}`);
+    }
 
     if (diferencas.length) console.log(`::error title=Android de verdade::${diferencas.join('%0A')}`);
     expect(diferencas).toEqual([]);

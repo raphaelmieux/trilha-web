@@ -1,6 +1,6 @@
 import type { Bloco, CasoSwitch, Expr, Instr } from './goSintaxe';
 import {
-  ANY, INT, STRING, identicos, subjacente, ehInterface, ehInteiro, ehFlutuante, ehTexto, faltaParaImplementar, metodosDe,
+  ANY, INT, STRING, identicos, subjacente, ehInterface, ehInteiro, ehFlutuante, ehTexto, faltaParaImplementar, metodosDe, tamanhoDe,
   type Tipo, type MetodoGo,
 } from './goTipos';
 import type { Anotacoes, FuncInfo, ObjVar, Pacote, ValorConst } from './goAnalisador';
@@ -11,6 +11,8 @@ import {
   type QuadroDeRelatorio, type Formatador,
 } from './goValores';
 import { NATIVOS_GO, type ContextoNativo } from './goNativos';
+import { CUSTOS_DA_BIBLIOTECA_GO } from './goValores';
+import { OrigensDeTexto, medirHeapGo, HEAP_DO_RUNTIME, HEAP_DOS_PACOTES, type MedidaDoHeap } from './goHeap';
 
 /**
  * O executor do simulador de Go da CC-SI003: as rotinas leves, os canais e
@@ -45,6 +47,8 @@ const INICIO_NS = 1797771600_000_000_000;
 
 export interface OpcoesDaExecucaoGo {
   args?: string[];
+  /** Os pacotes que o programa importa, para a medida do heap do começo. */
+  importados?: string[];
   entrada?: string;
   corrida?: boolean;
   arquivos?: Record<string, string>;
@@ -137,6 +141,15 @@ export class ExecutorGo implements ContextoNativo, Formatador {
   rotinas: Rotina[] = [];
   atual!: Rotina;
   globais = new Map<ObjVar, Celula>();
+  /** O tipo de elemento de cada fatia, para a medida do heap saber quanto cada lugar ocupa. */
+  tipoDaBase = new WeakMap<Celula[], Tipo>();
+  /** Os textos que são constantes do programa: moram no executável, e não no heap. */
+  textosEstaticos = new Set<string>();
+  /** De que linha saiu cada pedaço que o Split e os seus irmãos devolveram. */
+  origens = new OrigensDeTexto();
+  /** Quantas vezes o programa chamou `runtime.GC()`. */
+  gcsForcados = 0;
+  importados: string[] = [];
   arquivos: Record<string, string>;
   ambiente: Record<string, string>;
   entrada: string;
@@ -180,11 +193,37 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     this.diretorio = op.diretorio ?? '/home/desbravador/projeto';
     this.programa = op.programa ?? './clube';
     this.args = op.args ?? [];
+    this.importados = op.importados ?? [];
     this.sorteio = op.semente ?? 20261220;
     // as rotinas do runtime (coletor de lixo, temporizadores) ficam com os números baixos
     this.proximaRotinaUsuario = this.corrida ? 7 : 6;
     const n = Number(this.ambiente.GOMAXPROCS);
     if (Number.isInteger(n) && n > 0) this.mudarNucleos(n);
+  }
+
+  /**
+   * O heap como o `runtime.ReadMemStats` o vê logo depois de um GC: o runtime
+   * e os pacotes, mais o que as rotinas vivas e as globais do programa
+   * alcançam. As globais da biblioteca já estão dentro da medida dos pacotes.
+   */
+  medirHeap(): MedidaDoHeap {
+    const celulas: Celula[] = [];
+    const daBiblioteca = new Set(this.pacotes.filter(p => p.biblioteca).map(p => p.nome));
+    for (const [o, c] of this.globais) if (!daBiblioteca.has(o.pacote)) celulas.push(c);
+    const valores: Valor[] = [];
+    for (const r of this.rotinas) {
+      if (r.estado === 'fim') continue;
+      for (const q of r.pilha) {
+        celulas.push(...q.act.filter(Boolean), ...q.retornos);
+        if (q.fn) valores.push(q.fn);
+        for (const d of q.defers) valores.push(d.f, ...d.args);
+      }
+    }
+    celulas.push(...valores.map(v => ({ v })));
+    const m = medirHeapGo({ celulas, tipoDaBase: this.tipoDaBase, estaticos: this.textosEstaticos, origens: this.origens });
+    let base = HEAP_DO_RUNTIME;
+    for (const p of this.importados) base += HEAP_DOS_PACOTES[p] ?? 0;
+    return { bytes: base + m.bytes, objetos: m.objetos };
   }
 
   /** O `runtime.GOMAXPROCS(n)`: devolve quantos eram, e com n > 0 passa a usar n. */
@@ -208,6 +247,10 @@ export class ExecutorGo implements ContextoNativo, Formatador {
   }
 
   gastar(ns: number) { this.atual.gasto += ns; }
+  /** Comparar dois textos: o tamanho primeiro, e os bytes só quando o tamanho bate. */
+  private gastarComparacao(a: string, b: string) {
+    this.gastar(CUSTOS_DA_BIBLIOTECA_GO.comparacao + (a.length === b.length ? CUSTOS_DA_BIBLIOTECA_GO.porByteComparado * a.length : 0));
+  }
 
   /** O instante do relógio simulado, em nanossegundos desde 1970: é o que o `time.Now` e o `log` leem. */
   agoraNs(): number { return INICIO_NS + this.relogio + (this.atual?.gasto ?? 0); }
@@ -849,7 +892,7 @@ export class ExecutorGo implements ContextoNativo, Formatador {
         const s = subjacente(t);
         return s.k === 'basico' && s.nome === 'float32' ? Math.fround(c.v) : c.v;
       }
-      case 'str': return c.v;
+      case 'str': this.textosEstaticos.add(c.v); return c.v;
       case 'bool': return c.v;
     }
   }
@@ -998,6 +1041,7 @@ export class ExecutorGo implements ContextoNativo, Formatador {
       const n = s.k === 'array' ? s.tam : itens.length;
       const base: Celula[] = Array.from({ length: n }, (_, k) => ({ v: setados[k] ? itens[k] : zero(s.el) }));
       if (s.k === 'array') return { k: 'arr', c: base };
+      this.tipoDaBase.set(base, s.el);
       return { k: 'fatia', base, ini: 0, len: n, cap: n };
     }
     if (s.k === 'map') {
@@ -1141,7 +1185,9 @@ export class ExecutorGo implements ContextoNativo, Formatador {
       const fim = (b as number | null) ?? by.length;
       if (fim > by.length) throw this.panicoRuntime(`slice bounds out of range [:${fim}] with length ${by.length}`);
       if (ini > fim) throw this.panicoRuntime(`slice bounds out of range [${ini}:${fim}]`);
-      return textoDeBytes(by.subarray(ini, fim));
+      const pedaco = textoDeBytes(by.subarray(ini, fim));
+      this.origens.registrar(x as string, [pedaco]);
+      return pedaco;
     }
     if (s.k === 'ptr') { x = (x as Ptr).c.v; s = subjacente(s.el); }
     if (s.k === 'array') {
@@ -1202,8 +1248,8 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     const ta = this.tipoDe(e.a);
     const op = e.op;
     switch (op) {
-      case '==': return iguais(a, b);
-      case '!=': return !iguais(a, b);
+      case '==': if (typeof a === 'string') this.gastarComparacao(a, b as string); return iguais(a, b);
+      case '!=': if (typeof a === 'string') this.gastarComparacao(a, b as string); return !iguais(a, b);
       case '<': return (a as number) < (b as number);
       case '<=': return (a as number) <= (b as number);
       case '>': return (a as number) > (b as number);
@@ -1439,7 +1485,9 @@ export class ExecutorGo implements ContextoNativo, Formatador {
           const c = (args[2] as number | undefined) ?? n;
           if (n < 0) throw this.panicoRuntime('makeslice: len out of range');
           if (c < n) throw this.panicoRuntime('makeslice: cap out of range');
-          return [{ k: 'fatia', base: Array.from({ length: c }, () => ({ v: zero(s.el) })), ini: 0, len: n, cap: c }];
+          const base = Array.from({ length: c }, () => ({ v: zero(s.el) }));
+          this.tipoDaBase.set(base, s.el);
+          return [{ k: 'fatia', base, ini: 0, len: n, cap: c }];
         }
         if (s.k === 'map') return [{ k: 'mapa', m: new Map() }];
         if (s.k === 'chan') return [this.novoCanal((args[1] as number | undefined) ?? 0)];
@@ -1517,7 +1565,8 @@ export class ExecutorGo implements ContextoNativo, Formatador {
     for (let i = 0; i < len; i++) base[i] = { v: f!.base[f!.ini + i].v };
     for (let i = 0; i < novos.length; i++) base[len + i] = { v: copiar(novos[i]) };
     for (let i = precisa; i < novaCap; i++) base[i] = { v: zero(el) };
-    this.gastar(novaCap);
+    this.gastar(novaCap + CUSTOS_DA_BIBLIOTECA_GO.pedido + CUSTOS_DA_BIBLIOTECA_GO.porByteAlocado * novaCap * tamanhoDe(el));
+    this.tipoDaBase.set(base, el);
     return { k: 'fatia', base, ini: 0, len: precisa, cap: novaCap };
   }
 
