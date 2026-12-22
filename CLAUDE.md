@@ -9100,6 +9100,54 @@ dobro do tempo da outra. E `cargo build --release` deixa
 O nome do pacote saiu do `Cargo.toml`: era `clube` escrito no terminal, e a
 CC-SI005 chama o executável de `busca` nas três linguagens.
 
+**O simulador de C++ abre arquivo, recebe argumentos e mede o pico.** A
+busca da CC-SI005 lê as fichas com `std::ifstream`, escolhe o que fazer pela
+linha de comando e se mede no DHAT. O `ifstream` pede o que a glibc pede — 472
+bytes do `FILE` ao abrir, e 8 KiB de buffer só se abriu —, o `main` com dois
+parâmetros recebe o `argv` no alto da pilha, como o Linux o põe, e o terminal
+entende `-O2` e `valgrind --tool=dhat`. O pico sai da `Memoria` (`vivos` e
+`pico`), que conta também os blocos da biblioteca: o DHAT os conta.
+`cppMedicao.test.ts` compara a busca com o g++ e o Valgrind de verdade, linha a
+linha no memcheck e nas três linhas do DHAT.
+
+**O temporário que se rouba é o que a expressão produziu.** O executor movia
+toda célula marcada como temporária, e um `const Ficha& f` ligado ao
+`Ficha{...}` de quem chamou é a célula do temporário com nome de lvalue: o
+`fichas.push_back(f)` movia em vez de copiar, e o Valgrind contava uma cópia
+de texto a menos por ficha do que o g++ — 25.718 pedidos onde o de verdade fez
+32.444. `temporarioDe` pergunta a categoria da expressão, e o que uma conversão
+acabou de criar conta como temporário mesmo vindo de um lvalue: é o
+`"texto"` que vira `std::string`.
+
+**A conta de 64 bits que passaria de 2^53 para, e diz.** O `unsigned long`
+mora num número do JavaScript, que guarda 53 bits: o djb2 em 64 bits perdia os
+bits de baixo no terceiro caractere, e são eles que decidem o `% 1024`. As
+quatro mil fichas caíam no balde zero, a tabela parecia lenta, e nada na tela
+dizia por quê. Hoje a conta inteira de 8 bytes cujo resultado exato passa de
+2^53 é `[simulador]`, e o recado manda fazer a dispersão em `std::uint32_t`,
+que dá a volta igual no g++ e aqui. A busca de referência é escrita assim.
+O simulador de Go tem a mesma guarda, na conta e no deslocamento à esquerda
+(`deslocarAEsquerda`), com o recado do `uint32`. A pergunta é de exatidão
+(`naoCabeNoNumero`), e não de faixa segura: uma potência de dois grande cabe
+inteira no número, e `int64(-1) << 63` continua dando o menor int64.
+
+**O nome do arquivo na linha "Command:" do Valgrind é escapado como ele
+escapa.** O espaço vira `\ `, a barra invertida vira `\\`, e todo byte fora do
+ASCII imprimível vira `_` — um por byte, então o "ã" de Kauã vira `__`. As
+aspas ficam como estão. É uma regra só para C, C++ e Rust
+(`argumentoNaLinhaDoValgrind`), porque é o Valgrind quem escreve a linha.
+
+**O relógio do C++ cobra a biblioteca do texto, e tem duas tabelas.** Com os
+custos da CC-SI002, que foram medidos em laços de inteiros e num `std::set`, a
+busca saía três a onze vezes mais rápida que o g++ -O0 em tudo o que mexe com
+`std::string`. Cada pedido ao heap, cada acréscimo e cada comparação de
+textos, o `stoi`, o objeto que um vetor muda de buffer e o `getline` ganharam
+custo próprio, medidos um a um no g++ -O0, e o nó novo do conjunto desceu de
+60 para 44 porque o pedido dele passou a ser cobrado à parte: as duas lições
+de tempo da CC-SI002 continuam saindo onde saíam. O `-O2` tem a sua tabela
+(`CUSTOS_DO_O2`): o passo quase some, e o malloc e o `getline` custam o mesmo,
+porque a glibc e a libstdc++ são as mesmas nos dois.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9809,6 +9857,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeRust.test.tsx` | lição da CC-SI004 impossível de vencer pelos botões, lição sem `Cargo.toml`, ou executável rodando o código do editor em vez do compilado |
 | `src/curriculum/exemplosDeRust.test.ts` | exemplo de Rust da teoria cujo terminal não é o que a lição mostra, segunda execução que recompila, ou que o cargo de verdade escreve diferente |
 | `src/labs/rustValgrind.test.ts` | heap do simulador de Rust contando outros blocos, outros bytes ou outro pico que o Valgrind 3.22 sobre o cargo 1.97, ou bloco perdido com outros quadros do programa |
+| `src/labs/cppMedicao.test.ts` | busca do campori em C++ que o memcheck ou o DHAT do simulador escrevem diferente do Valgrind de verdade, ou cujo relógio sai da ordem de grandeza do g++ -O0 e do -O2 |
+| `src/labs/terminalDoCpp.test.ts` | programa de C++ que não recebe os argumentos nem abre o arquivo da pasta, `-O2` que não marca o executável, ou `--tool=dhat` sem o pico |
+| `src/labs/cppSimulado.test.ts` | conta de 64 bits que passa de 2^53 respondendo um número em vez de parar com `[simulador]` |
+| `src/labs/goExecucao.test.ts` | conta ou deslocamento de 64 bits que passa de 2^53 respondendo um número, ou o menor int64 recusado |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |

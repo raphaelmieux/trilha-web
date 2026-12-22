@@ -153,7 +153,7 @@ export interface UnidadeCpp {
  * `chrono::steady_clock::now` é função; `chrono::steady_clock::time_point` é tipo.
  */
 export const TIPOS_STD = new Set([
-  'string', 'vector', 'map', 'set', 'pair', 'unique_ptr', 'shared_ptr', 'size_t', 'ostream', 'istream',
+  'string', 'vector', 'map', 'set', 'pair', 'unique_ptr', 'shared_ptr', 'size_t', 'ostream', 'istream', 'ifstream',
   'exception', 'runtime_error', 'out_of_range', 'invalid_argument', 'logic_error', 'initializer_list',
   'int64_t', 'int32_t', 'uint64_t', 'uint32_t', 'uint8_t',
   'chrono::steady_clock::time_point', 'chrono::high_resolution_clock::time_point', 'chrono::system_clock::time_point',

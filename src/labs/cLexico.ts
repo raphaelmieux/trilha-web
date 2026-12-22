@@ -176,7 +176,7 @@ export const CABECALHOS_DA_BIBLIOTECA = ['stdio.h', 'stdlib.h', 'string.h', 'std
  * `__null` do g++, que é o zero que vira ponteiro.
  */
 export const CABECALHOS_CPP = [
-  'iostream', 'string', 'vector', 'map', 'set', 'memory', 'algorithm', 'numeric', 'chrono', 'iomanip',
+  'iostream', 'fstream', 'string', 'vector', 'map', 'set', 'memory', 'algorithm', 'numeric', 'chrono', 'iomanip',
   'utility', 'stdexcept', 'cmath', 'cstdlib', 'cstdio', 'climits', 'cstddef', 'cstdint', 'cctype', 'cstring',
   ...CABECALHOS_DA_BIBLIOTECA,
 ];

@@ -1,5 +1,6 @@
 import { compilarC, executarProgramaC, type PastaC } from './cSimulado';
 import { ForaDoSimulador } from './cLexico';
+import { argumentoNaLinhaDoValgrind } from './linhaDoValgrind';
 import { palavras } from './terminalDoJava';
 
 /**
@@ -45,10 +46,31 @@ export interface Compilador {
   /** A linguagem, para o recado de arquivo errado. */
   linguagem: string;
   compilar(pasta: PastaC, arquivos: string[], diretorio: string): { texto: string; ok: boolean; avisos: number; programa?: unknown };
-  executar(programa: unknown, op: { entrada: string; valgrind: boolean; completo: boolean; limiteDePassos: number; comando: string; pid: number }): ResultadoDoRodar;
+  executar(programa: unknown, op: OpcoesDoRodar): ResultadoDoRodar;
+  /** Entende `-O2` e o `--tool=dhat`: o g++ da CC-SI005 mede o executável otimizado e o pico de memória. */
+  mede?: boolean;
+}
+
+export interface OpcoesDoRodar {
+  entrada: string;
+  valgrind: boolean;
+  completo: boolean;
+  limiteDePassos: number;
+  /** A linha inteira, como o Valgrind a escreve em "Command:". */
+  comando: string;
+  pid: number;
+  /** O que vem depois do nome do programa: é o argv. */
+  args: string[];
+  /** O nome com que o programa foi chamado: é o argv[0]. */
+  programa: string;
+  /** A pasta, que o programa abre com o ifstream. */
+  arquivos: PastaC;
+  otimizado: boolean;
+  dhat: boolean;
 }
 
 export interface ResultadoDoRodar {
+  heap?: Omit<HeapDaExecucaoC, 'ferramenta'>;
   pedacos: { canal: 'out' | 'err'; texto: string }[];
   terminal: string;
   saida: string;
@@ -73,6 +95,8 @@ export const DIRETORIO_C = '/home/desbravador/projeto';
 
 export interface ExecutavelC {
   programa: unknown;
+  /** Compilado com `-O2`. */
+  otimizado?: boolean;
   /** As fontes de quando foi compilado: é a versão que ele roda. */
   fontes: string;
 }
@@ -106,8 +130,22 @@ export interface ExecucaoDoC {
   sinal?: string;
   /** No valgrind: com `--leak-check=full`. */
   completo?: boolean;
+  /** No valgrind e no `./`: o que o heap viu. */
+  heap?: HeapDaExecucaoC;
+  /** O executável rodado foi compilado com `-O2`. */
+  otimizado?: boolean;
   /** O programa passou do teto de passos e foi interrompido. */
   limite?: boolean;
+}
+
+export interface HeapDaExecucaoC {
+  ferramenta: 'nenhuma' | 'memcheck' | 'memcheck-full' | 'dhat';
+  pedidos: number;
+  devolvidos: number;
+  bytes: number;
+  emUsoNoFim: number;
+  perdidoDeVez: number;
+  picoBytes: number;
 }
 
 export interface LinhaDoTerminalC { k: 'out' | 'err'; t: string }
@@ -190,6 +228,7 @@ function compilar(args: string[], ctx: ContextoDoTerminalC, comp: Compilador): A
   let saidaNome = 'a.out';
   let wall = false;
   let g = false;
+  let otimizado = false;
   const arquivos: string[] = [];
   for (let i = 0; i < args.length; i++) {
     const a = args[i];
@@ -198,6 +237,7 @@ function compilar(args: string[], ctx: ContextoDoTerminalC, comp: Compilador): A
       saidaNome = args[++i];
     } else if (a === '-Wall') wall = true;
     else if (a === '-g') g = true;
+    else if (comp.mede && (a === '-O2' || a === '-O0')) otimizado = a === '-O2';
     else if (a.startsWith('-')) {
       return so(estado, `[simulador] Este terminal só entende ${n} -Wall -g -o nome arquivos${comp.extensao}. A opção ${a} existe no ${n} de verdade, mas o simulador não a imita.\n`, 1, 'err');
     } else arquivos.push(a);
@@ -232,28 +272,31 @@ function compilar(args: string[], ctx: ContextoDoTerminalC, comp: Compilador): A
     texto = `[simulador] ${e.message}\n`;
   }
   const execucao: ExecucaoDoC = { comando: 'gcc', argumentos: args, fontes, compilou: ok, avisos, saida: texto, saidaDoPrograma: '', codigo: ok ? 0 : 1 };
-  const novo = ok && programa ? { ...estado, executaveis: { ...estado.executaveis, [saidaNome]: { programa, fontes } } } : estado;
+  const novo = ok && programa ? { ...estado, executaveis: { ...estado.executaveis, [saidaNome]: { programa, fontes, ...(otimizado ? { otimizado } : {}) } } } : estado;
   return so(novo, texto, ok ? 0 : 1, 'err', execucao);
 }
 
 function valgrind(args: string[], ctx: ContextoDoTerminalC, comp: Compilador): AcaoDoC {
   let completo = false;
+  let dhat = false;
   let i = 0;
   for (; i < args.length && args[i].startsWith('-'); i++) {
     if (args[i] === '--leak-check=full') completo = true;
+    else if (comp.mede && args[i] === '--tool=dhat') dhat = true;
+    else if (comp.mede && args[i] === '--tool=memcheck') { /* o padrão */ }
     else return so(ctx.estado, `[simulador] Este terminal só entende valgrind ./programa e valgrind --leak-check=full ./programa. A opção ${args[i]} existe no Valgrind de verdade, mas o simulador não a imita.\n`, 1, 'err');
   }
   const alvo = args[i];
   if (!alvo) return so(ctx.estado, 'valgrind: no program specified\nvalgrind: Use --help for more information.\n', 1, 'err');
-  return rodar(alvo, args.slice(i + 1), ctx, true, completo, comp);
+  return rodar(alvo, args.slice(i + 1), ctx, true, completo, comp, dhat);
 }
 
-function rodar(alvo: string, argumentos: string[], ctx: ContextoDoTerminalC, comValgrind: boolean, completo: boolean, comp: Compilador): AcaoDoC {
+function rodar(alvo: string, argumentos: string[], ctx: ContextoDoTerminalC, comValgrind: boolean, completo: boolean, comp: Compilador, dhat = false): AcaoDoC {
   const { estado } = ctx;
   const nome = alvo.replace(/^\.\//, '');
   const fontes = fontesDoC(ctx.arquivos);
   const exe = estado.executaveis[nome];
-  const args = comValgrind ? [...(completo ? ['--leak-check=full'] : []), alvo, ...argumentos] : argumentos;
+  const args = comValgrind ? [...(completo ? ['--leak-check=full'] : []), ...(dhat ? ['--tool=dhat'] : []), alvo, ...argumentos] : argumentos;
   if (!exe) {
     if (nome in ctx.arquivos) {
       const t = comValgrind
@@ -268,9 +311,11 @@ function rodar(alvo: string, argumentos: string[], ctx: ContextoDoTerminalC, com
     return so(estado, `valgrind: ${alvo}: command not found\n[simulador] Escreva ./${nome}: o Valgrind procura o programa como o bash procura.\n`, 127, 'err');
   }
   const r = comp.executar(exe.programa, {
-    entrada: ctx.entrada ?? '', valgrind: comValgrind, completo, limiteDePassos: ctx.limiteDePassos ?? 2_000_000,
-    comando: alvo, pid: estado.pid,
+    entrada: ctx.entrada ?? '', valgrind: comValgrind && !dhat, completo, limiteDePassos: ctx.limiteDePassos ?? 2_000_000,
+    comando: [alvo, ...argumentos].map(argumentoNaLinhaDoValgrind).join(' '), pid: estado.pid,
+    args: argumentos, programa: alvo, arquivos: ctx.arquivos, otimizado: !!exe.otimizado, dhat,
   });
+  const heap: HeapDaExecucaoC | undefined = r.heap && { ...r.heap, ferramenta: !comValgrind ? 'nenhuma' : dhat ? 'dhat' : completo ? 'memcheck-full' : 'memcheck' };
   const terminal: LinhaDoTerminalC[] = r.pedacos.map(p => ({ k: p.canal, t: p.texto }));
   if (r.limite) terminal.push({ k: 'err', t: `${r.terminal.endsWith('\n') ? '' : '\n'}[simulador] O programa passou do limite de passos e foi interrompido: deve haver um laço que não termina, ou que demora demais.\n` });
   if (r.mensagemDoShell) terminal.push({ k: 'err', t: `${r.mensagemDoShell}\n` });
@@ -278,6 +323,7 @@ function rodar(alvo: string, argumentos: string[], ctx: ContextoDoTerminalC, com
     comando: comValgrind ? 'valgrind' : 'rodar', argumentos: args, fontes, rodou: exe.fontes,
     compilou: true, avisos: 0, saida: r.terminal, saidaDoPrograma: r.saida, codigo: r.codigo,
     ...(r.sinal ? { sinal: r.sinal } : {}), ...(comValgrind ? { completo } : {}), ...(r.limite ? { limite: true } : {}),
+    ...(heap ? { heap } : {}), ...(exe.otimizado ? { otimizado: true } : {}),
   };
   return { terminal, codigo: r.codigo, estado: { ...estado, pid: estado.pid + 1 + (comValgrind ? 2 : 0) }, execucao };
 }

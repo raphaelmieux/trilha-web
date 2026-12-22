@@ -1,6 +1,7 @@
 import type { Expr, Bloco, Padrao, Condicao } from './rustSintaxe';
 import type { Programa, InfoFn, Local, Resolucao } from './rustAnalisador';
 import { ForaDoSimuladorRust, type Fonte } from './rustLexico';
+import { argumentoNaLinhaDoValgrind } from './linhaDoValgrind';
 import { limites, ehInteiro, type Tipo } from './rustTipos';
 import { HeapRust, STD_ANTES, tamanhoDe, CABECALHO_DO_MEMCHECK, CABECALHO_DO_DHAT, resumoDoMemcheck, resumoDoDhat } from './rustHeap';
 import {
@@ -226,8 +227,8 @@ export class ExecutorRust {
     let fim: 'normal' | 'exit' = 'normal';
     const P = `==${this.op.idDaThread ?? 2741}==`;
     const vg = this.op.valgrind;
-    // a linha "Command:" é o argv do jeito que o Valgrind o escreve: espaço dentro de um argumento vira "\\ "
-    const argv = [this.op.programa ?? './target/debug/clube', ...(this.op.args ?? [])].map(a => a.replace(/ /g, '\\ ')).join(' ');
+    // a linha "Command:" é o argv do jeito que o Valgrind o escreve
+    const argv = [this.op.programa ?? './target/debug/clube', ...(this.op.args ?? [])].map(argumentoNaLinhaDoValgrind).join(' ');
     if (vg) this.escrever('erro', (vg === 'dhat' ? CABECALHO_DO_DHAT : CABECALHO_DO_MEMCHECK)(P, this.op.comando ?? argv));
     try {
       const main = this.p.fns.get('main')!;

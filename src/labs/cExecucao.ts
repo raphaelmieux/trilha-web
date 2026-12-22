@@ -372,7 +372,7 @@ class Processo {
 
   /** A glibc devolve os buffers da saída e da entrada quando o processo termina direito. */
   liberarInternos(): void {
-    for (const b of this.mem.blocos) if (b.interno && !b.livre) { b.livre = true; this.mem.frees++; }
+    for (const b of this.mem.blocos) if (b.interno) this.mem.liberarInterno(b);
   }
 
   morteNoValgrind(s: Sinal): void {

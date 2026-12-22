@@ -246,7 +246,8 @@ export class AnalisadorCpp extends Analisador {
     switch (t.nome) {
       case 'string':
         switch (nome) {
-          case 'size': case 'length': this.quantos(e, nome, 0); return { tipo: tamanhoDe(t), cat: 'pr' };
+          case 'size': case 'length': case 'capacity': this.quantos(e, nome, 0); return { tipo: tamanhoDe(t), cat: 'pr' };
+          case 'reserve': this.quantos(e, nome, 1); conv(0, SIZE_T); return { tipo: VOID, cat: 'pr' };
           case 'empty': this.quantos(e, nome, 0); return { tipo: BOOL, cat: 'pr' };
           case 'substr': this.quantos(e, nome, 1, 2); conv(0, SIZE_T); if (n > 1) conv(1, SIZE_T); return { tipo: STRING, cat: 'pr' };
           case 'find': case 'rfind':
@@ -340,8 +341,13 @@ export class AnalisadorCpp extends Analisador {
       case 'istream':
         switch (nome) {
           case 'ignore': this.quantos(e, nome, 0, 2); if (n) conv(0, LONG); if (n > 1) conv(1, INT); return { tipo: t, cat: 'l' };
-          case 'fail': case 'eof': this.quantos(e, nome, 0); return { tipo: BOOL, cat: 'pr' };
+          case 'fail': case 'eof': case 'good': this.quantos(e, nome, 0); return { tipo: BOOL, cat: 'pr' };
           case 'clear': this.quantos(e, nome, 0); return { tipo: VOID, cat: 'pr' };
+        }
+        if (t.sub === 'ifstream') switch (nome) {
+          case 'is_open': this.quantos(e, nome, 0); return { tipo: BOOL, cat: 'pr' };
+          case 'close': this.quantos(e, nome, 0); return { tipo: VOID, cat: 'pr' };
+          case 'open': this.quantos(e, nome, 1); if (!ehTextoC((e.args[0] as E).tipo!)) conv(0, STRING); return { tipo: VOID, cat: 'pr' };
         }
         return fora();
       case 'ostream':

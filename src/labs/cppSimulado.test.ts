@@ -57,3 +57,13 @@ describe.runIf(gppDisponivel())('o g++ e o Valgrind de verdade escrevem o que os
     }, 180000);
   }
 });
+
+describe('o que o simulador de C++ não imita, ele diz', () => {
+  it('a conta de 64 bits que passaria de 2^53 para, em vez de perder os bits de baixo', () => {
+    const fonte = '#include <iostream>\n#include <string>\nunsigned long dispersao(const std::string& s) {\n    unsigned long h = 5381;\n    for (unsigned char c : s) h = h * 33 ^ c;\n    return h;\n}\nint main() {\n    std::cout << dispersao("Tiago Castro Moura") % 1024 << "\\n";\n    return 0;\n}\n';
+    const r = compilarERodarCpp({ 'main.cpp': fonte }, ['main.cpp'], { entrada: '', saidaEhTerminal: false, diretorio: DIR });
+    expect(r.execucao!.saida).toBe('');
+    expect(r.execucao!.erro).toMatch(/^\[simulador\] .*2\^53.*std::uint32_t/);
+    expect(r.execucao!.codigo).toBe(1);
+  });
+});
