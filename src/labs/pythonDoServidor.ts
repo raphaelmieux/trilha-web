@@ -64,6 +64,7 @@ def __trilha_instalar_servidor():
         ('SyntaxError', ProgrammingError, '42601'), ('DuplicateTable', ProgrammingError, '42P07'),
         ('DatatypeMismatch', ProgrammingError, '42804'), ('UndefinedObject', ProgrammingError, '42704'),
         ('InvalidTextRepresentation', DataError, '22P02'), ('InFailedSqlTransaction', InternalError, '25P02'),
+        ('NumericValueOutOfRange', DataError, '22003'),
     ]:
         c = classe(nome, base, 'psycopg.errors')
         setattr(erros, nome, c)

@@ -171,6 +171,9 @@ const TIPOS: Record<string, ColunaPg['tipo']> = {
 };
 
 const INTEIROS = new Set(['integer', 'bigint', 'smallint']);
+const FAIXA: Record<string, [number, number]> = {
+  smallint: [-32768, 32767], integer: [-2147483648, 2147483647], bigint: [Number.MIN_SAFE_INTEGER, Number.MAX_SAFE_INTEGER],
+};
 
 function erroDeSintaxe(t: Token): never {
   return falha({ severidade: 'ERROR', codigo: '42601', mensagem: t.tipo === 'fim' ? 'syntax error at end of input' : `syntax error at or near "${t.tipo === 'str' ? `'${t.texto}'` : t.texto}"`, posicao: t.pos + 1 });
@@ -365,8 +368,22 @@ export class SessaoPg {
     else erroDeSintaxe(t);
     if (v === null || v === undefined) return null;
     if (INTEIROS.has(col.tipo)) {
-      if (typeof v === 'number' && Number.isInteger(v)) return v;
-      if (typeof v === 'string' && /^\s*-?\d+\s*$/.test(v)) return Number(v);
+      /*
+        O número que não cabe no tipo é recusado, e o texto do erro depende
+        de como ele chegou: o literal e o parâmetro numérico dizem só
+        "integer out of range"; o texto convertido diz o valor e a posição.
+        É o código de barras digitado no campo da quantidade.
+      */
+      const [min, max] = FAIXA[col.tipo];
+      if (typeof v === 'number' && Number.isInteger(v)) {
+        if (v < min || v > max) falha({ severidade: 'ERROR', codigo: '22003', mensagem: `${col.tipo} out of range` });
+        return v;
+      }
+      if (typeof v === 'string' && /^\s*-?\d+\s*$/.test(v)) {
+        const n = Number(v);
+        if (n < min || n > max) falha({ severidade: 'ERROR', codigo: '22003', mensagem: `value "${v}" is out of range for type ${col.tipo}`, posicao: t.tipo === 'param' ? undefined : t.pos + 1 });
+        return n;
+      }
       if (typeof v === 'boolean') falha({ severidade: 'ERROR', codigo: '42804', mensagem: `column "${col.nome}" is of type ${col.tipo} but expression is of type boolean`, posicao: t.pos + 1 });
       falha({ severidade: 'ERROR', codigo: '22P02', mensagem: `invalid input syntax for type ${col.tipo}: "${String(v)}"`, posicao: t.tipo === 'param' ? undefined : t.pos + 1 });
     }

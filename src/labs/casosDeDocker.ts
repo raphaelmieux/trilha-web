@@ -313,6 +313,16 @@ export const CASOS_DOCKER: CasoDeDocker[] = [
     { linha: 'curl -s localhost:8000' },
     { linha: 'docker compose down -v' },
   ] },
+  { nome: 'o código de barras no lugar da quantidade', arquivos: ALMOXARIFADO_WEB, passos: [
+    { linha: 'docker compose up -d --build --wait', espera: 2000 },
+    { linha: 'curl -s -d nome=Lanterna -d quantidade=7891000315507 localhost:8000; echo "codigo $?"' },
+    { linha: 'curl -s -d nome=Lanterna -d quantidade=4 localhost:8000' },
+    { linha: 'docker compose logs web' },
+    { linha: "docker compose logs banco | grep -E 'ERROR|STATEMENT' | sed -E 's/^banco-1 +\\| //'" },
+    { linha: "docker compose exec banco psql -U clube -d almoxarifado -c \"INSERT INTO materiais (nome, quantidade) VALUES ('Corda', 7891000315507)\"" },
+    { linha: "docker compose exec banco psql -U clube -d almoxarifado -c \"INSERT INTO materiais (nome, quantidade) VALUES ('Corda', '7891000315507')\"" },
+    { linha: 'docker compose down -v' },
+  ] },
   { nome: 'o aplicativo que sobe antes do banco', arquivos: {
     ...ALMOXARIFADO_WEB,
     'compose.yaml': ALMOXARIFADO_WEB['compose.yaml'].replace('    depends_on:\n      banco:\n        condition: service_healthy\n', '    depends_on:\n      - banco\n'),

@@ -379,6 +379,8 @@ function servindo(d: Docker, lido: Lido, sis: Sistema): string[] {
       linhaDeLog(ts(d), 'info', 'http.auto_https', 'server is listening only on the HTTPS port but has no TLS connection policies; adding one to enable TLS', { server_name: 'srv0', https_port: 443 }),
       linhaDeLog(ts(d), 'info', 'http.auto_https', 'enabling automatic HTTP->HTTPS redirects', { server_name: 'srv0' }),
       linhaDeLog(ts(d), 'info', 'http', 'enabling HTTP/3 listener', { addr: ':443' }),
+      /* O HTTP/3 pede um buffer de UDP maior que o que o kernel do Ubuntu dá de fábrica. */
+      linhaDeLog(ts(d), 'info', null, 'failed to sufficiently increase receive buffer size (was: 208 kiB, wanted: 7168 kiB, got: 416 kiB). See https://github.com/quic-go/quic-go/wiki/UDP-Buffer-Sizes for details.'),
       linhaDeLog(ts(d), 'info', 'http.log', 'server running', { name: 'srv0', protocols: ['h1', 'h2', 'h3'] }),
       ...semTls(),
       linhaDeLog(ts(d), 'info', 'http.log', 'server running', { name: 'remaining_auto_https_redirects', protocols: ['h1', 'h2', 'h3'] }),

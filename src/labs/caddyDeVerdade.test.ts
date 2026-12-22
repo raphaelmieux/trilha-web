@@ -130,6 +130,8 @@ export function eventosDoLog(texto: string): string[] {
     const j = JSON.parse(l) as Record<string, unknown>;
     const msg = String(j.msg).replace(/GOMAXPROCS=\d+/, 'GOMAXPROCS=N');
     if (CORRIDAS.has(msg)) continue;
+    /* O aviso do buffer de UDP depende do kernel de quem roda: aparece no Ubuntu de fábrica e some onde o buffer já é grande. */
+    if (msg.startsWith('failed to sufficiently increase receive buffer size')) continue;
     if (DESAFIO.test(msg)) {
       if (linhas[linhas.length - 1]?.msg !== 'desafios') linhas.push({ msg: 'desafios', texto: '(as tentativas de desafio)' });
       continue;
