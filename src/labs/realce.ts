@@ -760,3 +760,60 @@ export function realcarLinhasR(codigo: string): string[] {
   }
   return saida.split('\n');
 }
+
+const CHAVES_BASH = new Set([
+  'if', 'then', 'elif', 'else', 'fi', 'for', 'in', 'do', 'done', 'while', 'until', 'case', 'esac',
+  'function', 'return', 'exit', 'continue', 'break', 'export', 'local',
+]);
+
+/**
+ * O realce do Bash: o comentário, o texto entre aspas, a variável com cifrão e
+ * as palavras de controle. O `#` só abre comentário no começo de uma palavra —
+ * em `$#` e em `a#b` ele é parte do que está escrito, como o bash o lê.
+ */
+export function realcarLinhasBash(codigo: string): string[] {
+  let saida = '';
+  let i = 0;
+  while (i < codigo.length) {
+    const resto = codigo.slice(i);
+    const c = resto[0];
+    const inicioDePalavra = i === 0 || /\s/.test(codigo[i - 1]);
+    if (c === '#' && inicioDePalavra) {
+      const fim = codigo.indexOf('\n', i);
+      const ate = fim === -1 ? codigo.length : fim;
+      saida += pinta('com', codigo.slice(i, ate));
+      i = ate;
+      continue;
+    }
+    if (c === '"' || c === "'") {
+      let j = i + 1;
+      while (j < codigo.length && codigo[j] !== c) j += c === '"' && codigo[j] === '\\' ? 2 : 1;
+      const ate = Math.min(j + 1, codigo.length);
+      saida += pinta('val', codigo.slice(i, ate));
+      i = ate;
+      continue;
+    }
+    const variavel = /^\$(?:\{[^}]*\}|[A-Za-z_]\w*|[0-9#?@$!*])/.exec(resto);
+    if (variavel) {
+      saida += pinta('attr', variavel[0]);
+      i += variavel[0].length;
+      continue;
+    }
+    const palavra = /^[A-Za-z_][\w.-]*/.exec(resto);
+    if (palavra) {
+      const p = palavra[0];
+      saida += pinta(inicioDePalavra && CHAVES_BASH.has(p) ? 'tag' : 'txt', p);
+      i += p.length;
+      continue;
+    }
+    const operador = /^(?:&&|\|\||>>|2>&1|2>|>&2|[|;&<>()[\]{}=])/.exec(resto);
+    if (operador) {
+      saida += pinta('pon', operador[0]);
+      i += operador[0].length;
+      continue;
+    }
+    saida += pinta('txt', c);
+    i += 1;
+  }
+  return saida.split('\n');
+}

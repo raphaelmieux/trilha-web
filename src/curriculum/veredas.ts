@@ -8,6 +8,7 @@ import { MODULOS_DE_C } from './c';
 import { MODULOS_DE_CPP } from './cpp';
 import { MODULOS_DE_GO } from './go';
 import { MODULOS_DE_RUST } from './rust';
+import { MODULOS_DE_BASH } from './bash';
 import { MODULOS_DE_PANDAS } from './pandas';
 import { MODULOS_DE_R } from './linguagemR';
 import { MODULOS_DE_DART } from './dart';
@@ -139,7 +140,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c' | 'cpp' | 'go' | 'rust';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c' | 'cpp' | 'go' | 'rust' | 'bash';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -1162,6 +1163,21 @@ export type LicaoDeVereda =
     titulo: string;
     resumo: string;
     licao: import('../labs/metasDaCcSi004').LicaoDaCcSi004;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O Linux da CC-IE001, com o bash: o terminal sobre o computador do
+      clube, um editor para os scripts e, nas lições de agendar, o relógio
+      que faz o cron rodar. Quem diz de que estado do computador se parte e
+      o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'bash';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcIe001').LicaoDaCcIe001;
     /** Os ids das metas, na lista daquela lição. */
     verificacoes: string[];
   }
@@ -2366,8 +2382,23 @@ export const VEREDAS: Vereda[] = [
   },
 
   /* ── Infraestrutura ── */
-  anunciada('CC-IE001', 'Bash', 'Infraestrutura',
-    'Automatizar no terminal o que ninguém quer repetir à mão todo dia.'),
+  {
+    id: 'cc-ie001',
+    code: 'CC-IE001',
+    name: 'Bash',
+    familia: 'Infraestrutura',
+    description: 'Automatizar no terminal o que ninguém quer repetir à mão todo dia.',
+    /*
+      O requisito 1 pede a CC003 Terminal e Git, onde o terminal apareceu
+      para andar entre pastas e versionar. Aqui ele vira ferramenta: o cano,
+      a expressão regular, o script e o cron. O id é o que o cartão
+      anunciado já tinha.
+    */
+    origem: 'CC003',
+    preRequisitos: ['cc003'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_BASH,
+  },
   anunciada('CC-IE002', 'Docker', 'Infraestrutura',
     'Empacotar o programa com tudo de que ele precisa, para rodar igual em qualquer lugar.'),
   anunciada('CC-IE003', 'Projeto de Implantação', 'Infraestrutura',

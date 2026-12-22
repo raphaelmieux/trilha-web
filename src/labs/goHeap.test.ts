@@ -188,9 +188,17 @@ describe.runIf(goDisponivel())('o heap do simulador de Go contra o Go de verdade
 
   it('a memória viva da busca do campori, nos dois', () => {
     const pasta = { ...PASTA, 'main.go': emBytes(BUSCA_EM_GO), ...DADOS };
-    // A memória do Go é a menor de três execuções, pelo degrau de cima.
+    // A memória do Go é a menor de três execuções, pelo degrau de cima. O tempo
+    // também: a máquina ocupada só acrescenta tempo, nunca tira, e o job que
+    // roda isto corre ao lado de outros compiladores. Com a primeira execução
+    // só, o CI de main ficou vermelho com o Go levando 2,6 ms onde a mediana é
+    // 1,2 — o simulador certo, e a régua torta.
     const execucoes = Array.from({ length: 3 }, () => numeros(rodarNoGo(pasta, { args: ARGS }).saida ?? ''));
-    const real = { ...execucoes[0], memoria: Math.min(...execucoes.map(e => e.memoria)) };
+    const real = {
+      ...execucoes[0],
+      memoria: Math.min(...execucoes.map(e => e.memoria)),
+      carga: Math.min(...execucoes.map(e => e.carga)),
+    };
     const sim = numeros(goRun({ ...PASTA, 'main.go': emBytes(BUSCA_EM_GO) }, { arquivos: DADOS, args: ARGS }).saida ?? '');
     expect(perto(sim.memoria, real.memoria, 0.03)).toBe(true);
     expect(sim.carga).toBeGreaterThan(real.carga / 2);

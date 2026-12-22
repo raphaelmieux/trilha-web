@@ -14,6 +14,7 @@ import { LICOES_DA_CC_SI001 } from '../labs/metasDaCcSi001';
 import { LICOES_DA_CC_SI002 } from '../labs/metasDaCcSi002';
 import { LICOES_DA_CC_SI003 } from '../labs/metasDaCcSi003';
 import { LICOES_DA_CC_SI004 } from '../labs/metasDaCcSi004';
+import { LICOES_DA_CC_IE001 } from '../labs/metasDaCcIe001';
 import { PROJETO_DA_CC_SI003 } from '../labs/projetoDaCcSi003';
 import { LICOES_DA_CC_BE004 } from '../labs/metasDaCcBe004';
 import { LICOES_DA_CC_BE005 } from '../labs/metasDaCcBe005';
@@ -653,6 +654,8 @@ describe('os modelos dos laboratórios da vereda', () => {
             .map(m => [m.id, m.passos]));
         case 'rust': return Object.fromEntries(
           LICOES_DA_CC_SI004[l.licao].metas.map(m => [m.id, m.passos]));
+        case 'bash': return Object.fromEntries(
+          LICOES_DA_CC_IE001[l.licao].metas.map(m => [m.id, m.passos]));
         case 'rstudio': return Object.fromEntries(
           LICOES_DA_CC_BE005[l.licao].metas.map(m => [m.id, m.passos]));
         /* A CC-BE006 escreve cada passo uma vez por linguagem: as cinco precisam existir. */
