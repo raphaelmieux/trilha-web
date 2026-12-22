@@ -37,6 +37,7 @@ import LaboratorioDeCpp from '../components/LaboratorioDeCpp';
 import LaboratorioDeGo from '../components/LaboratorioDeGo';
 import LaboratorioDeRust from '../components/LaboratorioDeRust';
 import LaboratorioDeBash from '../components/LaboratorioDeBash';
+import LaboratorioDeDocker from '../components/LaboratorioDeDocker';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
@@ -678,6 +679,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'bash' && profile?.id) {
     return (
       <LaboratorioDeBash vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-IE002: o terminal com o Docker, a pasta do projeto e o que o daemon tem. */
+  if (licaoAberta?.tipo === 'docker' && profile?.id) {
+    return (
+      <LaboratorioDeDocker vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

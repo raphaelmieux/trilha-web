@@ -8,7 +8,7 @@
  * resposta do Express é montada de uma vez — então a conta é feita aqui.
  */
 
-function sha1(bytes: Uint8Array): Uint8Array {
+export function sha1(bytes: Uint8Array): Uint8Array {
   const ml = bytes.length * 8;
   const tamanho = (((bytes.length + 8) >> 6) + 1) * 64;
   const m = new Uint8Array(tamanho);

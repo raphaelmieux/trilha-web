@@ -2,6 +2,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
+import { IMAGENS_DO_CI } from './dockerImagens';
 
 /**
  * As mesmas linhas no Docker de verdade, para as travas compararem.
@@ -22,8 +23,7 @@ import { join, dirname } from 'node:path';
 export const CASA = '/home/desbravador';
 export const PROJETO = `${CASA}/projeto`;
 
-/** As imagens que o simulador traz e que o CI puxa antes. */
-export const IMAGENS_DO_CI = ['hello-world:latest', 'python:3.12-slim', 'nginx:1.27-alpine', 'postgres:16'];
+export { IMAGENS_DO_CI };
 
 export function dockerDisponivel(): boolean {
   const v = spawnSync('docker', ['version', '--format', '{{.Server.Version}}'], { encoding: 'utf8' });

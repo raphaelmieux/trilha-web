@@ -276,6 +276,19 @@ jobs:
       - run: npx vitest run src/labs/dockerSimulado.test.ts
         env:
           EXIGE_DOCKER: '1'
+      # The git in the CC-IE002 terminal imitates the one Ubuntu 24.04 ships,
+      # 2.43.0. The runner image brings a newer git from another archive, so
+      # this goes back to the one from noble before comparing. Checkout has
+      # already run: nothing after this needs the newer git.
+      - name: Use the git that Ubuntu 24.04 ships
+        run: |
+          V=$(apt-cache madison git | awk '$3 ~ /^1:2\.43\.0-/ {print $3; exit}')
+          test -n "$V"
+          sudo apt-get install -y -q --allow-downgrades "git=$V" "git-man=$V"
+          git --version | tee /dev/stderr | grep -qx 'git version 2.43.0'
+      - run: npx vitest run src/labs/gitNoBash.test.ts
+        env:
+          EXIGE_GIT: '1'
 
   c:
     runs-on: ubuntu-24.04

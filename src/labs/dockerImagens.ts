@@ -225,3 +225,10 @@ For more examples and ideas, visit:
  https://docs.docker.com/get-started/
 
 `;
+
+/**
+ * As imagens que o computador da CC-IE002 traz e que o CI puxa antes. Mora
+ * aqui, e não ao lado de quem fala com o Docker de verdade, porque a tela a
+ * lê: aquele arquivo importa o processo do Node, que não vai ao navegador.
+ */
+export const IMAGENS_DO_CI = ['hello-world:latest', 'python:3.12-slim', 'nginx:1.27-alpine', 'postgres:16'];

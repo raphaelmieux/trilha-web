@@ -7,6 +7,7 @@ import { programasDoDocker } from './dockerSimulado';
 import type { MotorSqlJs } from './sqliteNoNode';
 import type { PythonDoContainer } from './pythonNoContainer';
 import { ESPERADOS_DO_DOCKER } from './casosDeDockerEsperados';
+import { ALMOXARIFADO_WEB } from './computadorDaCcIe002';
 
 /**
  * Os casos do Docker da CC-IE002, com o que o Docker 29.9.3 de verdade
@@ -63,17 +64,6 @@ volumes:
   dados:
 `;
 
-
-/* O almoxarifado na web, que a CC-IE002 empacota: o http.server do Python falando com o Postgres pelo psycopg. */
-const APP_DO_ALMOXARIFADO = "import os\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nfrom urllib.parse import parse_qs\n\nimport psycopg\n\n\ndef conectar():\n    return psycopg.connect(\n        host=os.environ[\"BANCO_HOST\"],\n        dbname=os.environ[\"POSTGRES_DB\"],\n        user=os.environ[\"POSTGRES_USER\"],\n        password=os.environ[\"POSTGRES_PASSWORD\"],\n    )\n\n\ndef criar_tabela():\n    with conectar() as con:\n        con.execute(\n            \"CREATE TABLE IF NOT EXISTS materiais (\"\n            \"id SERIAL PRIMARY KEY, nome TEXT NOT NULL UNIQUE, quantidade INTEGER NOT NULL)\"\n        )\n\n\nclass Almoxarifado(BaseHTTPRequestHandler):\n    def responder(self, codigo, texto):\n        corpo = texto.encode(\"utf-8\")\n        self.send_response(codigo)\n        self.send_header(\"Content-Type\", \"text/plain; charset=utf-8\")\n        self.send_header(\"Content-Length\", str(len(corpo)))\n        self.end_headers()\n        self.wfile.write(corpo)\n\n    def do_GET(self):\n        with conectar() as con:\n            linhas = con.execute(\"SELECT nome, quantidade FROM materiais ORDER BY nome\").fetchall()\n        if not linhas:\n            self.responder(200, \"Nenhum material cadastrado.\\n\")\n        else:\n            self.responder(200, \"\".join(f\"{nome}: {qtd}\\n\" for nome, qtd in linhas))\n\n    def do_POST(self):\n        tamanho = int(self.headers.get(\"Content-Length\", 0))\n        dados = parse_qs(self.rfile.read(tamanho).decode(\"utf-8\"))\n        nome = dados.get(\"nome\", [\"\"])[0].strip()\n        quantidade = dados.get(\"quantidade\", [\"\"])[0]\n        if not nome or not quantidade.isdigit():\n            self.responder(400, \"Informe o nome e a quantidade.\\n\")\n            return\n        try:\n            with conectar() as con:\n                con.execute(\"INSERT INTO materiais (nome, quantidade) VALUES (%s, %s)\", (nome, int(quantidade)))\n        except psycopg.errors.UniqueViolation:\n            self.responder(409, f\"{nome} já está cadastrado.\\n\")\n            return\n        self.responder(201, f\"Cadastrado: {nome} ({quantidade})\\n\")\n\n\ncriar_tabela()\nprint(\"Almoxarifado na porta 8000\", flush=True)\nHTTPServer((\"0.0.0.0\", 8000), Almoxarifado).serve_forever()\n";
-
-const ALMOXARIFADO_WEB: Record<string, string> = {
-  'app.py': APP_DO_ALMOXARIFADO,
-  'requirements.txt': 'psycopg[binary]==3.2.3\ntyping-extensions==4.16.0\n',
-  Dockerfile: 'FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\nCMD ["python", "app.py"]\n',
-  'compose.yaml': "services:\n  web:\n    build: .\n    ports:\n      - \"8000:8000\"\n    environment:\n      BANCO_HOST: banco\n      POSTGRES_DB: almoxarifado\n      POSTGRES_USER: clube\n      POSTGRES_PASSWORD: ${SENHA_DO_BANCO}\n    depends_on:\n      banco:\n        condition: service_healthy\n  banco:\n    image: postgres:16\n    environment:\n      POSTGRES_DB: almoxarifado\n      POSTGRES_USER: clube\n      POSTGRES_PASSWORD: ${SENHA_DO_BANCO}\n    volumes:\n      - dados:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD\", \"pg_isready\", \"-U\", \"clube\", \"-d\", \"almoxarifado\"]\n      interval: 2s\n      retries: 10\nvolumes:\n  dados:\n",
-  '.env': 'SENHA_DO_BANCO=segredo\n',
-};
 
 export const CASOS_DOCKER: CasoDeDocker[] = [
   { nome: 'o hello-world', passos: [{ linha: 'docker run hello-world' }] },
