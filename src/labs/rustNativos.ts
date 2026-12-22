@@ -335,7 +335,18 @@ export const NATIVOS_RUST: Record<string, N> = {
   'Option::get_or_insert': (_x, rec, [v]) => { const o = enumv(rec); if (o.v === 'None') { o.v = 'Some'; o.campos = [v]; } return ref(o.campos, 0, true); },
   'Option::iter': (_x, rec) => { const o = enumv(rec); return deLista(o.v === 'Some' ? [ref(o.campos, 0)] : []); },
   'Option::clone': (_x, rec) => clonar(abrirTudo(rec)),
-  'Option::as_deref': (_x, rec) => { const o = enumv(rec); if (o.v !== 'Some') return None; const v = abrirTudo(o.campos[0]); return Some(ehObj(v) && v.k === 'S' ? v.s : ref(o.campos, 0)); },
+  'Option::as_deref': (_x, rec) => {
+    const o = enumv(rec);
+    if (o.v !== 'Some') return None;
+    const v = abrirTudo(o.campos[0]);
+    if (ehObj(v) && v.k === 'S') return Some(v.s);
+    // Option<Box<T>> vira Option<&T>: a referência é ao que está dentro da Box, e não à Box.
+    // O abrirTudo atravessa a Box também, então ela se procura andando só pelas referências.
+    let w = o.campos[0];
+    while (ehObj(w) && w.k === 'R') w = w.lugar.ler();
+    if (ehObj(w) && w.k === 'B') return Some({ k: 'R', lugar: lugarDe(w as unknown as { [k: string]: unknown }, 'v'), mut: false });
+    return Some(ref(o.campos, 0));
+  },
   'Option::cloned': (_x, rec) => { const o = enumv(rec); return o.v === 'Some' ? Some(clonar(abrir(o.campos[0]))) : None; },
   'Option::copied': (_x, rec) => { const o = enumv(rec); return o.v === 'Some' ? Some(clonar(abrir(o.campos[0]))) : None; },
   'Ordering::then': (_x, rec, [o]) => (enumv(rec).v === 'Equal' ? o : rec),

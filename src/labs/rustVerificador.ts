@@ -1070,7 +1070,8 @@ export class Corpo {
       const proprios = fn.genericos.filter(g => !(fn.dono?.impl?.genericos ?? []).some(x => x.nome === g.nome) && !g.nome.startsWith('impl#'));
       e.turbo.forEach((t, i) => { const g = proprios[i]; if (g) this.u.unificar(m.get(g.nome)!, this.g.tipoDeAst(t, this.ps)); });
     }
-    if (esp && fn.genericos.length) this.u.unificar(ret, esp);
+    // o retorno que o std ajusta depois (as_deref, cloned) não se casa com o esperado antes do ajuste
+    if (esp && fn.genericos.length && !AJUSTADOS_DEPOIS.has(fn.chave)) this.u.unificar(ret, esp);
     let autoref: 'ref' | 'mut' | undefined;
     const passo = this.passosDeDeref(tr)[achado.derefs];
     const passoR = this.u.raso(passo);
@@ -2082,6 +2083,9 @@ function nomeia(t: unknown, nome: string): boolean {
   if (Array.isArray(seg) && seg.some(s => s.nome === nome)) return true;
   return Object.values(t as Record<string, unknown>).some(v => (Array.isArray(v) ? v.some(x => nomeia(x, nome)) : v && typeof v === 'object' && !('arq' in v) && nomeia(v, nome)));
 }
+
+/** Os métodos do std cujo retorno `ajustarRetornoDoStd` troca depois de instanciar. */
+const AJUSTADOS_DEPOIS = new Set(['Option::as_deref', 'Option::cloned', 'Option::copied']);
 
 const ITERADOR = new Set(['map', 'filter', 'rev', 'step_by', 'enumerate', 'take', 'skip', 'for_each', 'fold', 'any', 'all', 'count', 'max', 'min', 'find', 'position', 'zip', 'chain', 'last', 'nth', 'filter_map', 'max_by_key', 'min_by_key', 'next', 'sum', 'collect', 'product']);
 

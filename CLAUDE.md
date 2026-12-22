@@ -8940,6 +8940,101 @@ depois, porque a ordem em que as rotinas terminam muda de uma execução para
 outra, e o exemplo da main que não espera faz a rotina dormir antes de
 escrever: sem isso, o Go de verdade às vezes a deixa escrever.
 
+**A CC-SI004 roda num simulador de Rust, e o CI o confere contra o Rust
+1.97.0.** É o caminho das veredas de C, de C++ e de Go, pela escolha do dono
+da plataforma: um interpretador do pedaço da linguagem que a vereda ensina
+(`rustLexico.ts`, `rustSintaxe.ts`, `rustAnalisador.ts`, `rustVerificador.ts`
+para os tipos, `rustEmprestimo.ts` para o verificador de empréstimos,
+`rustLints.ts` para os avisos, `rustExecucao.ts`, `rustNativos.ts` e
+`rustValores.ts`, juntados em `rustSimulado.ts` e `rustCompilador.ts`), e a
+biblioteca escrita em Rust por cima (`rustBiblioteca.ts`): as assinaturas são
+Rust, e o executor atende os corpos pelo nome. `casosDeRust.ts` foi tirado do
+cargo de verdade, e `rustSimulado.test.ts` roda cada caso nos dois — no job
+`c` do `ci.yml`, que instala o 1.97.0 pelo `rustup` e liga `EXIGE_RUST`
+(fora do CI, `RUST_LOCAL`). A versão é fixa porque as mensagens do rustc e do
+verificador são o que as lições ensinam, e mudam de uma versão para outra.
+
+O programa é um arquivo só, o `src/main.rs`: `mod` sai como `[simulador]`. E
+método da biblioteca que existe no Rust e não está aqui sai como limite do
+simulador, em português (`rustMembrosReais.ts`), e não como o E0599 de um
+erro de digitação.
+
+Quatro regras do rustc erram calado se escritas do jeito óbvio, e todas foram
+medidas nele:
+
+- **a struct não é "never constructed" se o código vivo nomeia o tipo** — numa
+  assinatura de função viva, no corpo, ou no campo de outra struct viva, em
+  cadeia. O campo que ninguém lê continua avisando;
+- **o E0277 de um limite de genérico aponta três lugares**: o argumento
+  ("unsatisfied trait bound"), o tipo sem o `impl` e o limite que pediu. O que
+  vem no meio depende de quantos `impl` o traço tem: nenhum ("this trait has
+  no implementations"), um (aponta o cabeçalho dele) ou vários (lista os
+  tipos);
+- **o Display de uma referência nomeia o tipo de dentro**, com a nota
+  "required for `&T` to implement `std::fmt::Display`";
+- **o pânico de uma função da biblioteca aponta para dentro dela**, no
+  caminho `/rustc/<commit>/library/...` da versão fixa — o `split_at` no meio
+  de um "ã" diz em que bytes do texto a letra está.
+
+**O cargo guarda o que compilou, e o terminal mostra isso.**
+`terminalDoRust.ts` imita o `cargo init` (que mantém um `src/main.rs` que já
+existe e escreve o `.gitignore` com `/target`), o `cargo build`, o `cargo
+check` e o `cargo run`, com as mensagens copiadas do cargo de verdade em
+`terminalDoRust.test.ts`. Build sem mudança não compila de novo: o cargo
+repete os avisos que já tinha dado, sem a linha "Compiling" — e build que
+falhou compila de novo na vez seguinte. O pânico sai com o código 101, e o
+`cargo run` não acrescenta nada quando o programa sai com outro código que
+zero. O `./target/debug/clube` roda o executável do último build, e não o
+código do editor, que é a primeira lição: mudar e rodar sem compilar roda a
+versão de antes.
+
+**Os oito laboratórios da CC-SI004 são um terminal de Linux com o cargo.**
+`LaboratorioDeRust` é o editor com o `Cargo.toml` e o `src/main.rs`, e o
+terminal embaixo. Os modelos moram em `modelosDaCcSi004.ts`, as referências
+em `referenciasDaCcSi004.ts` (lidas pela trava de motor e pela que clica), e
+as tarefas em `metasDaCcSi004.ts`, que compilam e rodam o código de agora com
+uma **variante** de entrada ou de `main` — o mural escrito à mão acerta a
+lição e erra a variante. `referenciasDaCcSi004.test.ts` roda cada modelo e
+cada referência, com toda entrada que as tarefas usam, no rustc de verdade.
+
+Três decisões erram calado se invertidas:
+
+- **toda lição traz o `Cargo.toml`.** Sem ele o cargo de verdade responde
+  "could not find `Cargo.toml`", e a trava de motor não sente — ela monta a
+  pasta sozinha. Quem achou foi a trava que clica;
+- **as três recusas do módulo 6 se veem pelo código do erro**, os três num
+  `cargo check` só (E0382, E0502 e E0597), e o conserto se confere pelo
+  programa escrevendo as mesmas três linhas de antes. Consertar não basta para
+  o requisito 4.5, que pede explicar cada um: a `EXPLICACAO.md` tem uma seção
+  por erro, e cada seção precisa falar do motivo daquela recusa — a posse, o
+  empréstimo, até onde o valor vive. No módulo 2 é o contrário: o `.clone()`
+  é recusado, porque copiar a lista inteira cala o compilador sem ensinar o
+  empréstimo;
+- **a lista de chamada do módulo 7 é a do módulo 8 da CC-SI001**, reescrita
+  com `Option<Box<No>>`. O requisito 5 pede comparar a gestão de memória, e a
+  comparação é a `COMPARACAO.md` ao lado do código, com as seções Em C, Em
+  Rust e O que muda para quem escreve, citando o malloc e o free de lá e a
+  Box e o drop daqui.
+
+**O exemplo da teoria da CC-SI004 é o terminal do cargo, com a cantina.**
+`exemploComo: 'rust'` mostra o `src/main.rs` do pacote `cantina` e o que o
+terminal escreve no `cargo run` — ou nos comandos que o tópico escrever em
+`exemploPedidos`, como `cargo check` ou `cargo run -- pastel 3`. Com erro de
+compilação, nada roda depois. Os quadros saem de `exemploDeRust.ts`, que
+guarda o que já compilou como o cargo — a segunda execução não escreve
+"Compiling" —, e `exemplosDeRust.test.ts` roda os mesmos comandos no cargo de
+verdade, num pacote chamado `cantina`. O que muda de máquina para máquina sai
+normalizado dos dois lados: a pasta, o tempo do "Finished", o número da
+thread do pânico e o "Blocking waiting for file lock on package cache", que o
+cargo escreve quando várias compilações correm juntas. Essa última custou um
+`ci.yml` vermelho com todos os programas certos.
+
+Escrever os exemplos achou um defeito do simulador: o `as_deref` de um
+`Option<Box<T>>` devolvia a própria Box, e o `match` sobre o resultado
+quebrava o executor. O tipo esperado unificava cedo demais com o retorno
+genérico, antes do ajuste que a biblioteca faz (`AJUSTADOS_DEPOIS`, em
+`rustVerificador.ts`), e o nativo não atravessava a Box.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9642,6 +9737,12 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/goServidor.test.ts` | servidor do simulador de Go respondendo outro código, outra ordem de cabeçalhos, outro corpo, outra mensagem de JSON ou outro terminal que o `net/http` do Go 1.24.7, ou padrão de rota que o Go recusa registrado sem pânico |
 | `src/labs/projetoDaCcSi003.test.ts` | tarefa do projeto da CC-SI003 que abre feita, que a referência pelo terminal e pelo cliente de testes não fecha, que o Go 1.24.7 de verdade responderia diferente, ou caminho errado — lista escrita à mão, arquivo fora da opção, resumo alfabético, panic no arquivo que falta, linha com defeito que derruba as outras, lista que sai null, http.Error sem return, porta errada, vagas que não acabam, README sem uma opção ou rota do código — passando |
 | `src/curriculum/exemplosDeGo.test.ts` | exemplo de Go da teoria cujo terminal não é o que a lição mostra, ou que o Go 1.24.7 de verdade escreve ou responde diferente |
+| `src/labs/rustSimulado.test.ts` | simulador de Rust escrevendo outra mensagem do rustc 1.97.0, outra saída, outro pânico ou outro código de saída que o cargo de verdade, ou o cargo de verdade deixando de escrever o que o caso diz |
+| `src/labs/terminalDoRust.test.ts` | cargo que recompila sem mudança, que não recompila depois de uma falha, ou `cargo init` que sobrescreve o `src/main.rs` |
+| `src/labs/metasDaCcSi004.test.ts` | tarefa da CC-SI004 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — o valor usado depois de movido, o unwrap que cai, o mural escrito à mão, o clone que cala o verificador, a lista sem Box — passando |
+| `src/labs/referenciasDaCcSi004.test.ts` | modelo ou referência da CC-SI004 que o rustc de verdade compila ou roda diferente do simulador, com alguma entrada que as tarefas usam |
+| `src/components/LaboratorioDeRust.test.tsx` | lição da CC-SI004 impossível de vencer pelos botões, lição sem `Cargo.toml`, ou executável rodando o código do editor em vez do compilado |
+| `src/curriculum/exemplosDeRust.test.ts` | exemplo de Rust da teoria cujo terminal não é o que a lição mostra, segunda execução que recompila, ou que o cargo de verdade escreve diferente |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |
