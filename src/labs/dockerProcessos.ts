@@ -181,7 +181,27 @@ function coletarPastas(no: NoSh, caminho: string, mapa: Map<string, NoSh>) {
   if (no.tipo === 'pasta') for (const [n, f] of Object.entries(no.filhos ?? {})) coletarPastas(f, `${caminho}/${n}`, mapa);
 }
 
-function rodarPython(ctx: Contexto, sis: Sistema, cwd: string, env: Record<string, string>, args: string[], entrada: string | null, escrever: (fd: 1 | 2, t: string) => void): number {
+/**
+ * Os nomes que o contêiner acha na rede: os vizinhos pelo nome do serviço e
+ * do contêiner, que é o DNS que a rede de um projeto do compose dá. Na bridge
+ * de fábrica ninguém tem nome — é por isso que dois \`docker run\` não se
+ * acham pelo nome, e dois serviços do mesmo compose se acham.
+ */
+export function nomesDaRede(d: Docker, c: Container): Record<string, string> {
+  const hosts: Record<string, string> = { localhost: '127.0.0.1' };
+  const meu = c.redes?.[0]?.ip;
+  if (meu) hosts[c.id.slice(0, 12)] = meu;
+  for (const l of c.redes ?? []) {
+    for (const x of d.containers) {
+      if (x.estado !== 'running' && x !== c) continue;
+      const dele = x.redes?.find(y => y.rede === l.rede);
+      if (dele) for (const a of dele.apelidos) hosts[a] = dele.ip;
+    }
+  }
+  return hosts;
+}
+
+function rodarPython(ctx: Contexto, sis: Sistema, cwd: string, env: Record<string, string>, args: string[], entrada: string | null, escrever: (fd: 1 | 2, t: string) => void, hosts: Record<string, string> = {}): number {
   if (!ctx.python) {
     escrever(2, '[simulador] o Python deste laboratório ainda não carregou. Espere a mensagem de pronto e rode de novo.\n');
     return 1;
@@ -189,12 +209,19 @@ function rodarPython(ctx: Contexto, sis: Sistema, cwd: string, env: Record<strin
   const raizes = raizesDoPython(sis, cwd);
   const { arquivos, binarios } = arquivosDasRaizes(sis, raizes);
   const r = rodarPythonNoContainer(ctx.python, {
-    argumentos: args, arquivos, binarios, raizes, cwd, ambiente: env, entrada, versao: versaoDoPython(Object.entries(env).map(([k, v]) => `${k}=${v}`)),
+    argumentos: args, arquivos, binarios, raizes, cwd, ambiente: env, entrada, versao: versaoDoPython(Object.entries(env).map(([k, v]) => `${k}=${v}`)), hosts,
   });
   escrever(1, r.saida);
   escrever(2, r.erro);
   devolverRaizes(sis, raizes, r.arquivos, r.binarios);
   return r.codigo;
+}
+
+/** O pg_isready do Postgres: aceita assim que o servidor está de pé, que no simulador é logo depois de subir. */
+function pgIsready(c: Container, escrever: (fd: 1 | 2, t: string) => void): number {
+  const pronto = c.estado === 'running' && c.servico === 'postgres';
+  escrever(1, `/var/run/postgresql:5432 - ${pronto ? 'accepting connections' : 'no response'}\n`);
+  return pronto ? 0 : 2;
 }
 
 /* ── O que a imagem sabe rodar ────────────────────────────────────────────── */
@@ -214,7 +241,7 @@ export function existeNaImagem(tipoDaImagem: string, argv0: string): 'sim' | 'na
     if (n === 'python' || n === 'python3' || n === 'pip' || n === 'bash') return 'nao';
   }
   if (tipoDaImagem === 'postgres') {
-    if (['postgres', 'docker-entrypoint.sh', 'psql'].includes(n)) return 'sim';
+    if (['postgres', 'docker-entrypoint.sh', 'psql', 'pg_isready'].includes(n)) return 'sim';
     if (NOMES_DO_PYTHON.has(n) || NOMES_DO_PIP.has(n)) return 'nao';
   }
   if (NOMES_DO_PYTHON.has(n) || NOMES_DO_PIP.has(n) || n === 'hostname') return tipoDaImagem === 'debian-python' ? 'sim' : 'nao';
@@ -273,11 +300,14 @@ export function executar(d: Docker, c: Container, tipoDaImagem: string, p: Pedid
   const externos: NonNullable<Shell['externos']> = {};
   const viaShell = (fn: (args: string[], entrada: string | null, esc: (fd: 1 | 2, t: string) => void, shCwd: string) => number) =>
     (args: string[], fds: Fds, sh: Shell) => fn(args, fds[0].resto(), (fd, t) => fds[fd].escrever(t), sh.cwd);
-  for (const nome of NOMES_DO_PYTHON) externos[nome] = viaShell((args, ent, esc, shCwd) => rodarPython(ctx, sis, shCwd, env, args, ent, esc));
+  const hosts = nomesDaRede(d, c);
+  for (const nome of NOMES_DO_PYTHON) externos[nome] = viaShell((args, ent, esc, shCwd) => rodarPython(ctx, sis, shCwd, env, args, ent, esc, hosts));
+  externos.pg_isready = viaShell((_a, _e, esc) => pgIsready(c, esc));
   for (const nome of NOMES_DO_PIP) externos[nome] = viaShell((args, _e, esc, shCwd) => pipNoContainer(sis, shCwd, args, esc));
   externos.hostname = viaShell((_a, _e, esc) => { esc(1, `${c.id.slice(0, 12)}\n`); return 0; });
 
-  if (NOMES_DO_PYTHON.has(n)) codigo = rodarPython(ctx, sis, cwd, env, argv.slice(1), p.entrada, escrever);
+  if (NOMES_DO_PYTHON.has(n)) codigo = rodarPython(ctx, sis, cwd, env, argv.slice(1), p.entrada, escrever, hosts);
+  else if (n === 'pg_isready' && tipoDaImagem === 'postgres') codigo = pgIsready(c, escrever);
   else if (NOMES_DO_PIP.has(n)) codigo = pipNoContainer(sis, cwd, argv.slice(1), escrever);
   else if (n === 'hostname') { escrever(1, `${c.id.slice(0, 12)}\n`); codigo = 0; }
   else {

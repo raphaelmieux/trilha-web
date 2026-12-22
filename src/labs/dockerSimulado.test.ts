@@ -4,7 +4,7 @@ import { bashC, digitar, novoTerminal } from './bashSimulado';
 import { CASOS_DOCKER, dockerDoCaso, esperadoDe, rodarNoSimulador, sistemaDoCasoDocker } from './casosDeDocker';
 import { dockerDisponivel, limparDocker, normalizarDocker, PROJETO, rodarNoDocker } from './dockerDeVerdade';
 import { tabela, tamanhoHumano, duracaoHumana } from './dockerEstado';
-import { andarRelogio, interromperPrimeiroPlano, programasDoDocker } from './dockerSimulado';
+import { andarRelogio, interromperCompose, interromperPrimeiroPlano, programasDoDocker } from './dockerSimulado';
 import { carregarPyodide } from './pyodideDeTeste';
 import type { PythonDoContainer } from './pythonNoContainer';
 
@@ -131,6 +131,21 @@ describe('o terminal preso a um contêiner', () => {
     expect(c?.nome).toBe('site');
     expect(d.primeiroPlano).toBeUndefined();
     expect(digitar(sh, "docker ps -a --format '{{.Names}} {{.Status}}'", { externos }).saida).toMatch(/^site Exited \(0\)/);
+  });
+
+  it('o compose up sem -d prende o terminal, e o Ctrl+C para os contêineres', () => {
+    const sis = sistemaDoCasoDocker({ arquivos: { 'compose.yaml': 'services:\n  site:\n    image: nginx:1.27-alpine\n' } });
+    const d = dockerDoCaso(sis);
+    const externos = programasDoDocker(d, { python: py });
+    const sh = novoTerminal(sis, PROJETO);
+    const r = digitar(sh, 'docker compose up', { externos });
+    expect(r.saida).toMatch(/^Attaching to site-1\nsite-1 {2}\| \/docker-entrypoint\.sh: /);
+    expect(r.erro).toContain(' Container projeto-site-1 Started \nsite-1  | ');
+    expect(d.composeNaFrente).toBeDefined();
+    let erro = '';
+    expect(interromperCompose(d, { escrever: (_fd, t) => { erro += t; } })).toBe(true);
+    expect(erro).toBe(' Compose Stopping Gracefully Stopping... press Ctrl+C again to force\n Container projeto-site-1 Stopping \n Container projeto-site-1 Stopped \n\n');
+    expect(digitar(sh, 'docker compose ps -a', { externos }).saida).toMatch(/Exited \(0\)/);
   });
 
   it('o sleep de um contêiner acaba quando o tempo dele passa', () => {

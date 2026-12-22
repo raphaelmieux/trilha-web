@@ -79,6 +79,25 @@ export interface Container {
   acordaEm?: number;
   /** O contêiner que serve: o nginx ouve a porta 80. */
   servico?: 'nginx' | 'postgres' | 'sleep';
+  /** As redes em que ele está, com o endereço que cada uma deu e os nomes pelos quais os vizinhos o acham. */
+  redes?: LigacaoDeRede[];
+  /** O serviço de um projeto do compose a que ele pertence. */
+  projeto?: { nome: string; servico: string; numero: number; assinatura: string; umaVez?: boolean };
+  saude?: Saude;
+}
+
+export interface LigacaoDeRede { rede: string; ip: string; apelidos: string[] }
+
+/** O healthcheck: o comando, de quanto em quanto tempo, e quantas falhas seguidas o fazem "unhealthy". */
+export interface Saude { teste: string[]; intervalo: number; tentativas: number }
+
+export interface Rede {
+  nome: string;
+  id: string;
+  /** O terceiro número do endereço: 17 é a bridge, 18 a primeira rede que alguém criou. */
+  faixa: number;
+  criada: number;
+  proximo: number;
 }
 
 export interface Volume { nome: string; criado: number; dados: NoSh }
@@ -87,6 +106,8 @@ export interface Docker {
   imagens: Imagem[];
   containers: Container[];
   volumes: Volume[];
+  /** As redes que alguém criou; a bridge, a host e a none existem sempre e não moram aqui. */
+  redes: Rede[];
   /** Segundos desde 1970: cada comando anda um pouco, como anda a mão de quem digita. */
   agora: number;
   semente: number;
@@ -94,18 +115,21 @@ export interface Docker {
   host: Sistema;
   /** O contêiner que prendeu o terminal: um servidor rodado sem `-d`, até o Ctrl+C. */
   primeiroPlano?: string;
+  /** O `docker compose up` sem `-d` que prendeu o terminal, e os contêineres que ele para no Ctrl+C. */
+  composeNaFrente?: { projeto: string; containers: string[] };
 }
 
 export function novoDocker(host: Sistema, imagens: Imagem[] = []): Docker {
-  return { imagens, containers: [], volumes: [], agora: host.agora, semente: 0x9e3779b9, host };
+  return { imagens, containers: [], volumes: [], redes: [], agora: host.agora, semente: 0x9e3779b9, host };
 }
 
 export function clonarDocker(d: Docker): Docker {
   return {
     ...d,
     imagens: d.imagens.map(i => ({ ...i, referencias: [...i.referencias] })),
-    containers: d.containers.map(c => ({ ...c, disco: clonarNo(c.disco), logs: [...c.logs], portas: [...c.portas], montagens: [...c.montagens] })),
+    containers: d.containers.map(c => ({ ...c, disco: clonarNo(c.disco), logs: [...c.logs], portas: [...c.portas], montagens: [...c.montagens], redes: c.redes?.map(r => ({ ...r, apelidos: [...r.apelidos] })) })),
     volumes: d.volumes.map(v => ({ ...v, dados: clonarNo(v.dados) })),
+    redes: d.redes.map(r => ({ ...r })),
     host: { ...d.host, disco: clonarNo(d.host.disco), correio: [...d.host.correio] },
   };
 }
