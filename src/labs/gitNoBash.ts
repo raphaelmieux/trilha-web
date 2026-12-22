@@ -96,6 +96,8 @@ export interface RepositorioNoGit {
   acompanha?: { remoto: string; ramo: string };
   /** O que se sabe do remoto: ramo → commit, como o origin/main do git. */
   doRemoto: Record<string, string>;
+  /** Nasceu de um clone: o log decorado mostra também o origin/HEAD. */
+  clonado?: boolean;
 }
 
 /** Um repositório do GitHub: o que chegou nele, e a pasta de onde se clona. */
@@ -451,6 +453,7 @@ function log(r: RepositorioNoGit, args: string[], s: Saidas): number {
     const m: string[] = [];
     if (h === r.cabeca) m.push(`HEAD -> ${r.ramo}`);
     for (const [ramo, c] of Object.entries(r.doRemoto)) if (c === h) m.push(`origin/${ramo}`);
+    if (r.clonado && r.doRemoto.main === h) m.push('origin/HEAD');
     return decorar && m.length ? ` (${m.join(', ')})` : '';
   };
   const out: string[] = [];
@@ -497,6 +500,7 @@ function remote(g: EstadoDoGit, r: RepositorioNoGit, args: string[], s: Saidas):
 
 function push(g: EstadoDoGit, r: RepositorioNoGit, args: string[], s: Saidas): number {
   const montante = args.includes('-u') || args.includes('--set-upstream');
+  const quieto = args.includes('-q') || args.includes('--quiet');
   const posicionais = args.filter(a => !a.startsWith('-'));
   let remoto = posicionais[0];
   let ramo = posicionais[1];
@@ -527,8 +531,8 @@ function push(g: EstadoDoGit, r: RepositorioNoGit, args: string[], s: Saidas): n
   }
   const antes = destino.ramos[ramo] ?? null;
   if (antes === r.cabeca) {
-    s.err('Everything up-to-date\n');
-    if (montante) { r.acompanha = { remoto, ramo }; s.out(`branch '${ramo}' set up to track '${remoto}/${ramo}'.\n`); }
+    if (!quieto) s.err('Everything up-to-date\n');
+    if (montante) { r.acompanha = { remoto, ramo }; if (!quieto) s.out(`branch '${ramo}' set up to track '${remoto}/${ramo}'.\n`); }
     return 0;
   }
   /* Só se empurra o que continua a história do remoto: o commit dele precisa estar na corrente daqui. */
@@ -541,8 +545,8 @@ function push(g: EstadoDoGit, r: RepositorioNoGit, args: string[], s: Saidas): n
   for (let h: string | null = r.cabeca; h && h !== antes; h = r.commits[h].pai) destino.commits[h] = r.commits[h];
   destino.ramos[ramo] = r.cabeca;
   r.doRemoto[ramo] = r.cabeca;
-  s.err(`To ${url}\n${antes ? `   ${curto(antes)}..${curto(r.cabeca)}  ${ramo} -> ${ramo}` : ` * [new branch]      ${ramo} -> ${ramo}`}\n`);
-  if (montante) { r.acompanha = { remoto, ramo }; s.out(`branch '${ramo}' set up to track '${remoto}/${ramo}'.\n`); }
+  if (!quieto) s.err(`To ${url}\n${antes ? `   ${curto(antes)}..${curto(r.cabeca)}  ${ramo} -> ${ramo}` : ` * [new branch]      ${ramo} -> ${ramo}`}\n`);
+  if (montante) { r.acompanha = { remoto, ramo }; if (!quieto) s.out(`branch '${ramo}' set up to track '${remoto}/${ramo}'.\n`); }
   g.aoEmpurrar?.({ remoto: destino, ramo, antes, depois: r.cabeca });
   return 0;
 }
@@ -564,6 +568,166 @@ function rmCached(sis: Sistema, r: RepositorioNoGit, cwd: string, args: string[]
   return 0;
 }
 
+/* ── clone e pull, para o servidor da CC-IE003 ─────────────────────────────── */
+
+/** O endereço como o git o mostra no "From": sem o ".git" do fim. */
+const semPontoGit = (url: string) => url.replace(/\.git$/, '');
+
+function remotoDe(g: EstadoDoGit, url: string): RepositorioRemoto | undefined {
+  return g.remotos[url] ?? g.remotos[`${url}.git`] ?? g.remotos[url.replace(/\.git$/, '')];
+}
+
+/** Escreve uma árvore numa pasta, criando as pastas do caminho. */
+function escreverArquivo(sis: Sistema, raiz: string, rel: string, a: ArquivoNoGit) {
+  let pasta = raiz;
+  for (const p of rel.split('/').slice(0, -1)) {
+    pasta += `/${p}`;
+    if (!acharSh(sis.disco, pasta)) porNo(sis, pasta, pastaSh({}, sis.agora));
+  }
+  porNo(sis, `${raiz}/${rel}`, { ...arquivoSh(a.conteudo, sis.agora, a.modo === '100755' ? 0o755 : 0o644), binario: a.binario });
+}
+
+function apagarArquivo(sis: Sistema, raiz: string, rel: string) {
+  const partes = rel.split('/');
+  const pai = acharSh(sis.disco, [raiz, ...partes.slice(0, -1)].join('/'));
+  if (pai?.filhos) delete pai.filhos[partes[partes.length - 1]];
+  /* A pasta que ficou vazia sai junto: o git não guarda pasta. */
+  for (let i = partes.length - 1; i > 0; i--) {
+    const caminho = [raiz, ...partes.slice(0, i)].join('/');
+    const no = acharSh(sis.disco, caminho);
+    if (!no || Object.keys(no.filhos ?? {}).length) break;
+    const avo = acharSh(sis.disco, [raiz, ...partes.slice(0, i - 1)].join('/'));
+    if (avo?.filhos) delete avo.filhos[partes[i - 1]];
+  }
+}
+
+/**
+ * O `git clone` de um repositório do GitHub simulado. A pasta nasce com os
+ * arquivos do último commit e já acompanha o origin/main — que é o que faz o
+ * `git pull` do servidor funcionar sem configurar nada.
+ */
+function clone(g: EstadoDoGit, sis: Sistema, cwd: string, args: string[], s: Saidas): number {
+  const quieto = args.includes('-q') || args.includes('--quiet');
+  const [url, dir] = args.filter(a => !a.startsWith('-'));
+  if (!url) { s.err('fatal: You must specify a repository to clone.\n\nusage: git clone [<options>] [--] <repo> [<dir>]\n'); return 129; }
+  const nome = dir ?? semPontoGit(url).replace(/\/+$/, '').split('/').pop()!;
+  const alvo = absoluto(cwd, nome);
+  const ja = acharSh(sis.disco, alvo);
+  if (ja && (ja.tipo !== 'pasta' || Object.keys(ja.filhos ?? {}).length)) {
+    s.err(`fatal: destination path '${nome}' already exists and is not an empty directory.\n`);
+    return 128;
+  }
+  if (!quieto) s.err(`Cloning into '${nome}'...\n`);
+  const remoto = remotoDe(g, url);
+  if (!remoto) {
+    /* O GitHub responde ao repositório que não existe como responde ao privado: pedindo login. */
+    const m = /^(https:\/\/[^/]+)/.exec(url);
+    s.err(m ? `fatal: could not read Username for '${m[1]}': terminal prompts disabled\n` : `fatal: repository '${url}' does not exist\n`);
+    return 128;
+  }
+  porNo(sis, alvo, pastaSh({}, sis.agora));
+  porNo(sis, `${alvo}/.git`, pastaSh({ HEAD: arquivoSh('ref: refs/heads/main\n', sis.agora) }, sis.agora));
+  const cabeca = remoto.ramos.main ?? null;
+  const r: RepositorioNoGit = {
+    raiz: alvo, ramo: 'main', cabeca, commits: { ...remoto.commits }, indice: {}, remotos: { origin: url },
+    acompanha: cabeca ? { remoto: 'origin', ramo: 'main' } : undefined, doRemoto: cabeca ? { main: cabeca } : {}, clonado: true,
+  };
+  g.repositorios.push(r);
+  if (!cabeca) { s.err('warning: You appear to have cloned an empty repository.\n'); return 0; }
+  const arvore = remoto.commits[cabeca].arquivos;
+  for (const [rel, a] of Object.entries(arvore)) escreverArquivo(sis, alvo, rel, a);
+  r.indice = { ...arvore };
+  return 0;
+}
+
+/** O diffstat do merge: o nome, o número de linhas e a barrinha de + e -. */
+function diffstat(antes: Arvore, depois: Arvore): string[] {
+  const caminhos = [...new Set([...Object.keys(antes), ...Object.keys(depois)])]
+    .filter(p => antes[p]?.hash !== depois[p]?.hash || antes[p]?.modo !== depois[p]?.modo).sort(porByte);
+  const conta = (x?: ArquivoNoGit) => (x && !x.binario ? x.conteudo : '');
+  const mud = caminhos.map(p => ({ p, ...mudancas(conta(antes[p]), conta(depois[p])) }));
+  const largNome = Math.max(...caminhos.map(p => p.length));
+  const maior = Math.max(...mud.map(m => m.mais + m.menos));
+  const largNum = String(maior).length;
+  const barra = Math.min(40, 80 - largNome - largNum - 6);
+  const escala = (n: number) => (maior > barra && n ? Math.max(1, Math.floor((n * barra) / maior)) : n);
+  const out = mud.map(m => {
+    const total = m.mais + m.menos;
+    const g = `${'+'.repeat(escala(m.mais))}${'-'.repeat(escala(m.menos))}`;
+    return ` ${m.p.padEnd(largNome)} | ${String(total).padStart(largNum)}${g ? ` ${g}` : ''}`;
+  });
+  const mais = mud.reduce((n, m) => n + m.mais, 0), menos = mud.reduce((n, m) => n + m.menos, 0);
+  const partes = [plural(caminhos.length, 'file changed', 'files changed')];
+  if (mais || !menos) partes.push(plural(mais, 'insertion(+)', 'insertions(+)'));
+  if (menos || !mais) partes.push(plural(menos, 'deletion(-)', 'deletions(-)'));
+  out.push(` ${partes.join(', ')}`);
+  for (const p of caminhos) {
+    if (!antes[p]) out.push(` create mode ${depois[p].modo} ${p}`);
+    else if (!depois[p]) out.push(` delete mode ${antes[p].modo} ${p}`);
+  }
+  return out;
+}
+
+/**
+ * O `git pull` de quem só recebe: busca o que chegou no GitHub e avança, se
+ * der para avançar. O servidor nunca faz commit, então o caso de verdade é o
+ * avanço — e os dois tropeços que param ele: o arquivo do repositório mexido
+ * à mão no servidor, e o arquivo novo do repositório com o mesmo nome de um
+ * que alguém criou ali sem commitar. Os dois param antes de mexer em nada,
+ * como no git: o arquivo de configuração que ninguém acompanha (o `.env`)
+ * fica onde está.
+ */
+function pull(g: EstadoDoGit, sis: Sistema, r: RepositorioNoGit, s: Saidas): number {
+  if (!r.acompanha) {
+    s.err(`There is no tracking information for the current branch.\nPlease specify which branch you want to merge with.\nSee git-pull(1) for details.\n\n    git pull <remote> <branch>\n\nIf you wish to set tracking information for this branch you can do so with:\n\n    git branch --set-upstream-to=origin/<branch> ${r.ramo}\n\n`);
+    return 1;
+  }
+  const url = r.remotos[r.acompanha.remoto];
+  const remoto = url ? remotoDe(g, url) : undefined;
+  if (!remoto) {
+    s.err(`remote: Repository not found.\nfatal: repository '${semPontoGit(url ?? '')}/' not found\n`);
+    return 128;
+  }
+  const novo = remoto.ramos[r.acompanha.ramo] ?? null;
+  const conhecido = r.doRemoto[r.acompanha.ramo] ?? null;
+  if (novo && novo !== conhecido) {
+    for (const [h, c] of Object.entries(remoto.commits)) r.commits[h] ??= c;
+    s.err(`From ${semPontoGit(url)}\n   ${conhecido ? curto(conhecido) : '0000000'}..${curto(novo)}  ${r.acompanha.ramo.padEnd(10)} -> ${r.acompanha.remoto}/${r.acompanha.ramo}\n`);
+    r.doRemoto[r.acompanha.ramo] = novo;
+  }
+  if (!novo || novo === r.cabeca) { s.out('Already up to date.\n'); return 0; }
+  let avanca = !r.cabeca;
+  for (let h: string | null = novo; h && !avanca; h = r.commits[h].pai) if (h === r.cabeca) avanca = true;
+  if (!avanca) {
+    s.err(['hint: You have divergent branches and need to specify how to reconcile them.', 'hint: You can do so by running one of the following commands sometime before', 'hint: your next pull:', 'hint:', 'hint:   git config pull.rebase false  # merge', 'hint:   git config pull.rebase true   # rebase', 'hint:   git config pull.ff only       # fast-forward only', 'hint:', 'hint: You can replace "git config" with "git config --global" to set a default', 'hint: preference for all repositories. You can also pass --rebase, --no-rebase,', 'hint: or --ff-only on the command line to override the configured default per', 'hint: invocation.', 'fatal: Need to specify how to reconcile divergent branches.'].join('\n') + '\n');
+    return 128;
+  }
+  const antes = arvoreDaCabeca(r);
+  const depois = remoto.commits[novo].arquivos;
+  const atualizando = `Updating ${r.cabeca ? curto(r.cabeca) : '0000000'}..${curto(novo)}\n`;
+  const { arquivos: naPasta } = trabalho(sis, r);
+  const mudam = [...new Set([...Object.keys(antes), ...Object.keys(depois)])].filter(p => antes[p]?.hash !== depois[p]?.hash).sort(porByte);
+  const mexidos = mudam.filter(p => antes[p] && (naPasta[p]?.hash !== antes[p].hash || r.indice[p]?.hash !== antes[p].hash));
+  const atropelados = mudam.filter(p => !antes[p] && naPasta[p] && naPasta[p].hash !== depois[p]?.hash);
+  if (mexidos.length || atropelados.length) {
+    /* Num cano o "Updating" sai depois do erro: a saída padrão espera o buffer, e a de erro não. */
+    if (s.terminal) s.out(atualizando);
+    if (mexidos.length) s.err(`error: Your local changes to the following files would be overwritten by merge:\n${mexidos.map(p => `\t${p}\n`).join('')}Please commit your changes or stash them before you merge.\n`);
+    if (atropelados.length) s.err(`error: The following untracked working tree files would be overwritten by merge:\n${atropelados.map(p => `\t${p}\n`).join('')}Please move or remove them before you merge.\n`);
+    s.err('Aborting\n');
+    if (!s.terminal) s.out(atualizando);
+    return 1;
+  }
+  for (const p of mudam) {
+    if (depois[p]) escreverArquivo(sis, r.raiz, p, depois[p]);
+    else apagarArquivo(sis, r.raiz, p);
+  }
+  r.cabeca = novo;
+  r.indice = { ...depois };
+  s.out(`${atualizando}Fast-forward\n${diffstat(antes, depois).join('\n')}\n`);
+  return 0;
+}
+
 const USO = `usage: git [-v | --version] [-h | --help] [-C <path>] [-c <name>=<value>]
            [--exec-path[=<path>]] [--html-path] [--man-path] [--info-path]
            [-p | --paginate | -P | --no-pager] [--no-replace-objects] [--bare]
@@ -579,8 +743,9 @@ export function programaGit(g: EstadoDoGit, casa: string): (args: string[], fds:
     if (!sub) { s.out(USO); return 1; }
     if (sub === '--version' || sub === 'version') { s.out('git version 2.43.0\n'); return 0; }
     if (sub === 'init') return init(g, sh.sis, sh.cwd, resto, s, casa);
+    if (sub === 'clone') return clone(g, sh.sis, sh.cwd, resto, s);
     const r = acharRepositorio(g, sh.cwd);
-    const precisa = ['status', 'add', 'commit', 'log', 'remote', 'push', 'rm'];
+    const precisa = ['status', 'add', 'commit', 'log', 'remote', 'push', 'rm', 'pull'];
     if (precisa.includes(sub) && !r) { s.err(FORA_DE_REPOSITORIO); return 128; }
     switch (sub) {
       case 'status': return status(sh.sis, r!, sh.cwd, resto, s);
@@ -590,8 +755,9 @@ export function programaGit(g: EstadoDoGit, casa: string): (args: string[], fds:
       case 'remote': return remote(g, r!, resto, s);
       case 'push': return push(g, r!, resto, s);
       case 'rm': return rmCached(sh.sis, r!, sh.cwd, resto, s);
+      case 'pull': return pull(g, sh.sis, r!, s);
       default:
-        if (['diff', 'pull', 'fetch', 'clone', 'checkout', 'switch', 'branch', 'merge', 'restore', 'reset', 'show', 'stash', 'tag', 'config', 'rebase'].includes(sub)) {
+        if (['diff', 'fetch', 'checkout', 'switch', 'branch', 'merge', 'restore', 'reset', 'show', 'stash', 'tag', 'config', 'rebase'].includes(sub)) {
           s.err(`[simulador] o "git ${sub}" existe no git de verdade, mas ainda não neste laboratório.\n`);
           return 1;
         }

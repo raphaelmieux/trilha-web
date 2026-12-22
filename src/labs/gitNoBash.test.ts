@@ -93,6 +93,37 @@ const CASOS: Caso[] = [
     { linha: 'git log --oneline --decorate' },
     { linha: 'git status' },
   ] },
+  { nome: 'o clone e o pull do servidor', passos: [
+    { linha: 'git init -q' },
+    { arquivo: 'app.py', conteudo: 'a\nb\nc\n' },
+    { arquivo: 'b.txt', conteudo: 'x\n' },
+    { arquivo: '.gitignore', conteudo: '.env\n' },
+    { linha: 'git add .' },
+    { linha: 'git commit -q -m "Um"' },
+    { linha: `git remote add origin ${URL}` },
+    { linha: 'git push -q -u origin main' },
+    { linha: `(cd .. && git clone ${URL} servidor)` },
+    { linha: `(cd .. && git clone ${URL} servidor)` },
+    { linha: '(cd .. && git clone https://github.com/pioneiros/nada.git)' },
+    { arquivo: '../servidor/.env', conteudo: 'SENHA=x\n' },
+    { linha: '(cd ../servidor && git pull && git status && git log --oneline --decorate)' },
+    { arquivo: 'app.py', conteudo: 'a\nB\nc\nd\n' },
+    { apagar: 'b.txt' },
+    { arquivo: 'novo/c.txt', conteudo: 'novo\n' },
+    { linha: 'git add -A' },
+    { linha: 'git commit -q -m "Dois"' },
+    { linha: 'git push -q' },
+    { linha: '(cd ../servidor && git pull && ls -a && cat .env && git log --oneline --decorate)' },
+    { arquivo: 'app.py', conteudo: 'a\nB\nc\nd\ne\n' },
+    { arquivo: 'segredo.txt', conteudo: 'do repositório\n' },
+    { linha: 'git add -A' },
+    { linha: 'git commit -q -m "Três"' },
+    { linha: 'git push -q' },
+    { arquivo: '../servidor/app.py', conteudo: 'mexido no servidor\n' },
+    { arquivo: '../servidor/segredo.txt', conteudo: 'feito à mão\n' },
+    { linha: '(cd ../servidor && git pull)' },
+    { linha: '(cd ../servidor && git status --short)' },
+  ] },
   { nome: 'o ramo padrão que ninguém configurou', semRamoPadrao: true, passos: [{ linha: 'git init' }, { linha: 'git status' }] },
 ];
 
@@ -156,7 +187,7 @@ function deVerdade(c: Caso): string[] {
     for (const p of c.passos) {
       if ('linha' in p) {
         const r = spawnSync('bash', ['-c', `${p.linha} 2>&1`], { cwd: projeto, env, encoding: 'utf8' });
-        const texto = r.stdout.split(t).join('').split(`file:///remoto.git`).join(URL);
+        const texto = r.stdout.split(t).join('').split(`file:///remoto.git`).join(URL).split('file:///remoto').join(URL.replace(/\.git$/, ''));
         saidas.push(`${texto}[${r.status}]`);
       } else if ('arquivo' in p) {
         const caminho = join(projeto, p.arquivo);

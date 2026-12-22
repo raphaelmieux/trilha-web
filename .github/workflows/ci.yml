@@ -281,6 +281,15 @@ jobs:
       - run: npx vitest run src/curriculum/exemplosDeDocker.test.ts
         env:
           EXIGE_DOCKER: '1'
+      # The ssh of CC-IE003 against the OpenSSH of Ubuntu 24.04: a client and a
+      # server built from the same image, with password login off like a
+      # cloud machine.
+      - name: Build the OpenSSH rig
+        run: |
+          for t in 1 2 3; do docker build -q -t trilha-openssh .github/rigs/openssh && break; sleep 10; done
+      - run: npx vitest run src/labs/sshDeVerdade.test.ts
+        env:
+          EXIGE_SSH: '1'
       # The git in the CC-IE002 terminal imitates the one Ubuntu 24.04 ships,
       # 2.43.0. The runner image brings a newer git from another archive, so
       # this goes back to the one from noble before comparing. Checkout has
