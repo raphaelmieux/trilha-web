@@ -173,9 +173,13 @@ describe.runIf(goDisponivel())('o heap do simulador de Go contra o Go de verdade
     expect(real.fichas).toBe(NO_GO.fichas);
     expect(real.inteiros).toBe(NO_GO.inteiros);
     const sim = lerMedidas(goRun({ 'go.mod': MOD, 'main.go': MEDIDAS }).saida ?? '');
-    expect(perto(sim.pedacos, real.pedacos, 0.02)).toBe(true);
-    expect(perto(sim.mapaDeInt, real.mapaDeInt, 0.03)).toBe(true);
-    expect(perto(sim.mapaDeTexto, real.mapaDeTexto, 0.03)).toBe(true);
+    // O Go às vezes ainda não devolveu, na hora da medida, uns 5 KiB que o
+    // runtime pede sozinho no começo: a mesma medida sai 64.440 numa execução e
+    // 69.688 na seguinte. A folga é esse tanto, mais 1%.
+    const folga = (a: number, b: number) => Math.abs(a - b) <= 6 * 1024 + 0.01 * b;
+    expect(folga(sim.pedacos, real.pedacos), `${sim.pedacos} e ${real.pedacos}`).toBe(true);
+    expect(folga(sim.mapaDeInt, real.mapaDeInt), `${sim.mapaDeInt} e ${real.mapaDeInt}`).toBe(true);
+    expect(folga(sim.mapaDeTexto, real.mapaDeTexto), `${sim.mapaDeTexto} e ${real.mapaDeTexto}`).toBe(true);
   }, 120000);
 
   it('a memória viva da busca do campori, nos dois', () => {
