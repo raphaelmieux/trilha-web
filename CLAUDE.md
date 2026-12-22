@@ -9306,6 +9306,67 @@ programa se sai mal, com "nenhuma" recusada. A leitura mora fora da do
 servidor porque a pasta da busca tem o `busca.py`, e lida por lá ela seria um
 fluxo de dados em Python.
 
+**A CC-IE001 roda num simulador de bash, e o CI o confere contra o bash
+5.2.21.** É o caminho das veredas de C, de Go e de Rust, pela escolha do dono
+da plataforma, e não um Linux inteiro emulado: dezenas de megabytes e um boot
+no computador do clube para mostrar a mesma tela. São sete arquivos —
+`bashSintaxe.ts` (a leitura), `bashPadrao.ts` (curinga e expressão regular),
+`bashSistema.ts` (o disco com dono, permissão e hora), `bashExecucao.ts` (o
+shell), `bashUtilitarios.ts` (o coreutils, o grep, o sed e o find), `bashCron.ts`
+e a porta, `bashSimulado.ts`. `casosDeBash.ts` foi tirado do bash, do coreutils
+9.4, do grep 3.11 e do sed 4.9 do Ubuntu 24.04, e `bashSimulado.test.ts` roda
+cada caso nos dois — no job `c` do `ci.yml`, com `EXIGE_BASH` (fora do CI,
+`BASH_LOCAL`).
+
+O terminal é um Linux em `C.UTF-8`, pela decisão das veredas de sistema, e as
+mensagens saem em inglês, com as aspas de cada programa: o GNU escreve
+`mkdir: cannot create directory ‘x’` com aspas curvas e `ls: cannot access 'x'`
+com retas, e copiar uma regra só para os dois erra metade. A conferência roda
+como `nobody` quando a máquina é root: o root lê o arquivo sem permissão de
+leitura, e o runner do CI não é root — gerar os casos como root daria ao
+requisito 4.4 a resposta errada.
+
+Seis coisas do bash erram calado se escritas do jeito óbvio, e todas foram
+medidas nele:
+
+- **ele lê uma linha e roda antes de ler a seguinte.** O script com um `if` sem
+  `fi` na linha 4 escreve o que as linhas 1 a 3 mandaram, e só então reclama
+  da linha 5. Lido de uma vez, o erro do fim impediria o começo de rodar;
+- **o erro da conta abandona a linha, e não o script.** `$((10/0))` desiste do
+  resto da linha em que está e segue para a seguinte; o `set -u` com variável
+  vazia sai do shell, com 127 num `-c` e 1 num script;
+- **a atribuição na frente de um comando de dentro vale no shell enquanto ele
+  roda.** `IFS=, read a b` grava `a` e `b` no shell de quem chamou, e a
+  atribuição volta ao que era depois. Posta num shell de cópia, como a de um
+  programa de fora, o `read` gravaria num shell que já não existe;
+- **o `>` trunca antes de o comando rodar.** `sort lista > lista` deixa o
+  arquivo vazio, sem erro nenhum, e é o primeiro desastre de redirecionamento
+  de todo mundo;
+- **o script com a quebra de linha do Windows não roda**, e o bash 5.2 diz só
+  `cannot execute: required file not found`, com 127: o `\r` gruda no nome do
+  interpretador;
+- **cada lado do cano é um subshell.** `cat arquivo | while read` conta dentro
+  do laço e perde a conta na saída, e `while read ... done < arquivo` guarda.
+
+O que não se imita, e as travas sabem: a ordem em que `find` e `grep -r` andam
+uma pasta (no disco de verdade é a da tabela da pasta, e aqui a alfabética; os
+casos marcam `ordenar`), o dono e a hora do `ls -l` (trocados por USUARIO e
+DATA dos dois lados), e o `ls` em colunas, que depende da largura do terminal.
+O `awk` ficou de fora: o Ubuntu traz o mawk e o runner, o gawk.
+
+**O cron não se confere contra o de verdade, e o que dele se conferiu foi
+medido à mão.** É um serviço, e esperar um dia não cabe numa trava. As
+mensagens do `crontab` são as do cron 3.0pl1 do Ubuntu 24.04, com o número de
+linha estranho dele — conta as quebras que já passaram, então o erro no meio da
+linha 1 sai como linha 0 —, e `bashCron.test.ts` as cobra. O tempo do
+laboratório anda quando se pede (`passarTempo`), e cada minuto marcado roda o
+comando como o cron roda: na casa, com o PATH curto, pelo `/bin/sh`, que no
+Ubuntu é o dash e escreve `/bin/sh: 1: backup.sh: not found`. E o `%` corta a
+linha: `date +%F` funciona no terminal e, no crontab, vira o comando `date +`
+com o resto na entrada. A saída que ninguém redirecionou vai para o correio,
+que ninguém lê, e o laboratório a mostra quando a pessoa pergunta por que
+nada aconteceu.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10030,6 +10091,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |
 | `src/curriculum/exemplosDeCpp.test.ts` | exemplo de C++ da teoria cujo terminal não é o que a lição mostra, ou que o g++ e o Valgrind de verdade escrevem diferente |
+| `src/labs/bashSimulado.test.ts` | simulador de bash escrevendo outra saída, outro erro, outro código ou outro disco que o bash 5.2.21, o coreutils 9.4, o grep 3.11 e o sed 4.9 de verdade, ou eles deixando de escrever o que o caso diz |
+| `src/labs/bashCron.test.ts` | crontab que aceita o que o do Ubuntu recusa ou com outro número de linha, linha que roda fora da hora, `%` que não corta o comando, ou cron que acha o script sem caminho |
+| `src/labs/bashTerminal.test.ts` | terminal interativo com o número de linha do `-c`, que esquece o `cd` de uma linha para a outra, ou laço sem fim que trava em vez de ser interrompido |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |
