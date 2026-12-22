@@ -56,6 +56,10 @@ describe('a normalização do Docker de verdade', () => {
     expect(normalizarDocker(lento)).toBe('#8 [4/5] RUN pip install x\n#8 <T> aviso\n#8 DONE <T>\n\n#4 resolve docker.io/library/python:3.12-slim@sha256:<H> done');
   });
 
+  it('lê a porta ocupada no IPv6 como a do IPv4', () => {
+    expect(normalizarDocker('Bind for :::8080 failed: port is already allocated')).toBe('Bind for 0.0.0.0:8080 failed: port is already allocated');
+  });
+
   it('põe o aviso do pg_ctl na frente da primeira linha de log, onde quer que ele tenha caído', () => {
     const lento = '\n2026-12-22 15:16:00.123 UTC [61] LOG:  received fast shutdown request\nwaiting for server to shut down....2026-12-22 15:16:00.124 UTC [61] LOG:  aborting any active transactions\n';
     expect(normalizarDocker(lento)).toBe('\nwaiting for server to shut down...<DATA> [<PID>] LOG:  received fast shutdown request\n<DATA> [<PID>] LOG:  aborting any active transactions\n');

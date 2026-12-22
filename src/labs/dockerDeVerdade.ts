@@ -130,6 +130,8 @@ export function normalizarDocker(t: string, dir?: string): string {
   /* As tabelas e as durações. */
   r = r.replace(/Less than a second|About a minute|\d+ seconds?|\d+ minutes/g, '<TEMPO>');
   r = r.replace(/, \[::\]:\d+->\d+\/\w+/g, '');
+  /* Com IPv6, a porta ocupada recusa no IPv4 ou no IPv6, conforme qual o daemon tenta primeiro. */
+  r = r.replace(/Bind for :::(\d+) failed/g, 'Bind for 0.0.0.0:$1 failed');
   r = r.split('\n').map(l => (/ {3,}/.test(l) && /^(CONTAINER ID|IMAGE|DRIVER|<ID>|[\w.:/-]+ {3,}<ID>|local )/.test(l) ? l.replace(/ {2,}/g, '  ').replace(/ +$/, '') : l)).join('\n');
   /* nginx */
   r = r.replace(/\d{4}\/\d\d\/\d\d \d\d:\d\d:\d\d/g, '<DATA>');
