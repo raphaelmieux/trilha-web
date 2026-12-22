@@ -155,11 +155,17 @@ describe('os números do MEDICAO.md da história', () => {
     expect(m.tempos.slice(-1)[0].cargaUs).toBe(ref.cargaUs);
     expect(m.tempos.slice(-1)[0].consultasUs).toBe(ref.consultasUs);
     expect(Math.round(m.memorias.slice(-1)[0].bytes / 1024)).toBe(ref.kib);
-    /* O Python mede o relógio, e muda: a história traz uma execução de verdade, e a folga é de duas vezes. */
+    /* O Python mede o relógio, e o relógio é da máquina: no runner do CI, com os outros
+       arquivos de teste correndo ao lado, a mesma busca levou de 2,5 a 7,7 vezes o tempo
+       da história, e nem a razão entre carregar e consultar se segura — com a máquina
+       ocupada ela foi de 4,2 a 14,3, porque a carga chega aos trancos. O que se segura é
+       o sentido: máquina ocupada só deixa mais lento, então o Python não sai mais rápido
+       que a metade da história, e continua mais lento que o lado compilado. */
     const p = MEDIDAS_DE_REFERENCIA.python;
     const pyT = m.temposDoPython.slice(-1)[0];
+    expect(pyT.cargaUs).toBeGreaterThan(p.cargaUs / 2);
     expect(pyT.consultasUs).toBeGreaterThan(p.consultasUs / 2);
-    expect(pyT.consultasUs).toBeLessThan(p.consultasUs * 2);
+    expect(pyT.consultasUs).toBeGreaterThan(ref.consultasUs);
     expect(m.memoriasDoPython.slice(-1)[0].bytes / 1024).toBe(p.kib);
   }, 180_000);
 });
