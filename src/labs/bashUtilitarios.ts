@@ -864,8 +864,10 @@ function copiarOuMover(qual: 'cp' | 'mv'): Utilitario {
       const no = acharSh(ctx.sis.disco, caminho);
       if (!no) { erro(ctx, `${qual}: cannot stat '${nome}': ${ERRO[motivoDaFalta(ctx.sis.disco, caminho)]}\n`); codigo = 1; continue; }
       if (qual === 'cp' && no.tipo === 'pasta' && !recursivo) { erro(ctx, `cp: -r not specified; omitting directory '${nome}'\n`); codigo = 1; continue; }
-      const alvo = noDest?.tipo === 'pasta' ? `${caminhoDest === '/' ? '' : caminhoDest}/${nomeDoCaminho(caminho)}` : caminhoDest;
-      if (alvo === caminho || alvo.startsWith(`${caminho}/`)) {
+      /* `pasta/.` é o conteúdo da pasta, e não ela: o cp põe o que há dentro direto no destino. */
+      const soConteudo = qual === 'cp' && no.tipo === 'pasta' && /(^|\/)\.\/?$/.test(nome);
+      const alvo = noDest?.tipo === 'pasta' && !soConteudo ? `${caminhoDest === '/' ? '' : caminhoDest}/${nomeDoCaminho(caminho)}` : caminhoDest;
+      if ((alvo === caminho && !soConteudo) || alvo.startsWith(`${caminho}/`)) {
         /* O GNU copia o que a pasta tinha antes de descobrir que entrou nela mesma. */
         if (qual === 'cp' && alvo !== caminho && !acharSh(ctx.sis.disco, alvo)) {
           const copia = clonarNo(no);

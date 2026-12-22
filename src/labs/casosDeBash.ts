@@ -140,5 +140,6 @@ export const CASOS_BASH: CasoDeBash[] = [
   { nome: 'aspas no meio da palavra e escape', comando: 'echo a"b c"d; echo a\\ b; echo "a\\$b \\"x\\""; echo \'it\'\\\'\'s\'; echo $\'tab\\tfim\'', saida: "ab cd\na b\na$b \"x\"\nit's\ntab\tfim\n", erro: "", codigo: 0, depois: {} },
   { nome: 'mkdir -p e touch -d', comando: 'mkdir -p a/b/c; touch -d "2026-01-02 03:04" a/b/c/f; ls -l a/b/c | wc -l; find a -type f; date -r a/b/c/f +%F_%H%M', saida: "2\na/b/c/f\n2026-01-02_0304\n", erro: "", codigo: 0, depois: {"a/b/c/f": ""} },
   { nome: 'expansão em atribuição não divide', comando: 'x="a   b"; y=$x; echo "[$y]"; z=*; echo "[$z]"; n=$(printf "um\\ndois"); echo "$n"; echo $n', saida: "[a   b]\n[*]\num\ndois\num dois\n", erro: "", codigo: 0, depois: {} },
+  { nome: 'cp do conteúdo de uma pasta', arquivos: { 'f/a.csv': 'x\n', 'f/b.csv': 'y\n' }, pastas: ['existe'], comando: 'cp -r f/. novo; ls novo; cp -r f/. existe; cp -r f/. existe; ls existe; cp f/. outro; echo $?; cp -r f existe; ls existe', saida: "a.csv\nb.csv\na.csv\nb.csv\n1\na.csv\nb.csv\nf\n", erro: "cp: -r not specified; omitting directory 'f/.'\n", codigo: 0, depois: {"existe/a.csv": "x\n", "existe/b.csv": "y\n", "existe/f/a.csv": "x\n", "existe/f/b.csv": "y\n", "f/a.csv": "x\n", "f/b.csv": "y\n", "novo/a.csv": "x\n", "novo/b.csv": "y\n"} },
 ];
 

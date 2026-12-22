@@ -86,7 +86,13 @@ export function rodarNoBash(arquivos: Arquivos, comando: string, entrada = '', p
         const r2 = rel ? `${rel}/${nome}` : nome;
         const st = statSync(join(dir, r2));
         if (st.isDirectory()) andar(r2);
-        else { depois[r2] = readFileSync(join(dir, r2), 'utf8'); modos[r2] = st.mode & 0o777; }
+        else {
+          /* O caso pode ter tirado a leitura do arquivo, e quem lê o disco agora não é root:
+             devolve a leitura ao dono antes, e guarda o modo de antes. */
+          modos[r2] = st.mode & 0o777;
+          if (!(st.mode & 0o400)) chmodSync(join(dir, r2), modos[r2] | 0o400);
+          depois[r2] = readFileSync(join(dir, r2), 'utf8');
+        }
       }
     };
     andar('');
