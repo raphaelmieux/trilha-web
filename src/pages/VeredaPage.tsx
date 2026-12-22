@@ -35,6 +35,7 @@ import LaboratorioDeJava from '../components/LaboratorioDeJava';
 import LaboratorioDeC from '../components/LaboratorioDeC';
 import LaboratorioDeCpp from '../components/LaboratorioDeCpp';
 import LaboratorioDeGo from '../components/LaboratorioDeGo';
+import LaboratorioDeRust from '../components/LaboratorioDeRust';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
@@ -658,6 +659,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'go' && profile?.id) {
     return (
       <LaboratorioDeGo vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-SI004: o editor e o terminal do Rust — cargo init, cargo check, cargo build, cargo run e o executável. */
+  if (licaoAberta?.tipo === 'rust' && profile?.id) {
+    return (
+      <LaboratorioDeRust vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }

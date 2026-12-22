@@ -263,7 +263,7 @@ jobs:
       # runner image ships rustup with whatever stable is current.
       - run: rustup toolchain install 1.97.0 --profile minimal && rustup default 1.97.0
       - run: rustc --version | tee /dev/stderr | grep -q '^rustc 1\.97\.0 '
-      - run: npx vitest run src/labs/rustSimulado.test.ts
+      - run: npx vitest run src/labs/rustSimulado.test.ts src/labs/referenciasDaCcSi004.test.ts
         env:
           EXIGE_RUST: '1'
 

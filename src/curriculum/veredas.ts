@@ -1134,6 +1134,21 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O Linux da CC-SI004, com o Rust e o cargo: o editor com a pasta e o
+      terminal do cargo init, do cargo check, do cargo build, do cargo run e
+      do ./target/debug/clube. Quem diz de que programa se parte, que botões
+      a barra tem e o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'rust';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcSi004').LicaoDaCcSi004;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       O caderno da CC-BE004: um Jupyter com o pandas e o matplotlib de
       verdade, sobre os dados do IBGE. Quem diz de que caderno se parte, que
       arquivos ficam na pasta e o que se cobra é \`licao\`.

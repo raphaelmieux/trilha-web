@@ -9,6 +9,7 @@ import {
   type InfoFn, type InfoAdt, type Local, type Anotacoes, type AlvoDoMetodo, type Resolucao, type InfoImpl, type Limite,
 } from './rustAnalisador';
 import { CAMINHOS_DO_STD } from './rustBiblioteca';
+import { MEMBROS_REAIS, cabecaDoTipo } from './rustMembrosReais';
 
 /**
  * A verificação dos tipos dentro das funções.
@@ -34,7 +35,11 @@ type Contexto =
 
 interface Laco { rotulo?: string; quebra?: Tipo; ehLoop: boolean; quebrou: boolean }
 
-interface Obrigacao { tipo: Tipo; traco: string; t: Trecho; rotulo?: string; formato?: Trecho }
+interface Obrigacao {
+  tipo: Tipo; traco: string; t: Trecho; rotulo?: string; formato?: Trecho;
+  /** O limite de um genérico numa chamada: o rustc aponta o argumento, a função e o limite. */
+  chamada?: { fn: InfoFn; gen: string; tCallee: Trecho; tArg: Trecho };
+}
 
 export class Corpo {
   u: Unificador;
@@ -914,9 +919,12 @@ export class Corpo {
     for (const gen of fn.genericos) {
       const t = m.get(gen.nome);
       if (!t) continue;
+      // o argumento que traz o genérico: é ele que o rustc sublinha
+      const i = fn.item?.params.findIndex(p => nomeia(p.tipo, gen.nome)) ?? -1;
+      const tArg = i >= 0 && args[i] ? args[i].t : e.t;
       for (const l of gen.limites) {
         if (l.sig) continue;
-        this.obrigacoes.push({ tipo: t, traco: l.traco, t: e.t });
+        this.obrigacoes.push({ tipo: t, traco: l.traco, t: e.t, chamada: { fn, gen: gen.nome, tCallee, tArg } });
       }
     }
   }
@@ -1245,6 +1253,13 @@ export class Corpo {
         rotulos[0].texto = 'field, not a method';
       }
       if (a && !a.std && a.item) rotulos.unshift({ trecho: { ...a.item.t, hi: a.item.tNome.hi }, texto: `method \`${e.nome}\` not found for this ${a.tipo}` });
+    }
+    // o método existe no std e só o simulador não tem: não é erro do programa
+    for (const p of this.passosDeDeref(t)) {
+      const cab = cabecaDoTipo(this.nome(p));
+      if (MEMBROS_REAIS[cab]?.includes(e.nome)) {
+        throw new ErroForaRust(`[simulador] O método ${e.nome} de ${cab} existe no Rust, mas não faz parte deste simulador.`);
+      }
     }
     // nome parecido
     const nomes = new Set<string>();
@@ -1998,9 +2013,13 @@ export class Corpo {
           else filhos.push(ajuda(`the trait \`std::fmt::Display\` is not implemented for \`${nomeBase}\``));
           filhos.push(nota('in format strings you may be able to use `{:?}` (or {:#?} for pretty-print) instead'));
           if (base.k === 'adt' && ['Vec', 'Option', 'Result', 'HashMap'].includes(base.nome)) filhos.splice(0, filhos.length, ajuda(`the trait \`std::fmt::Display\` is not implemented for \`${nomeBase}\``), nota('in format strings you may be able to use `{:?}` (or {:#?} for pretty-print) instead'));
-          this.erro('E0277', `\`${nomeT}\` doesn't implement \`std::fmt::Display\``, [
+          // a referência a um tipo do programa: o rustc nomeia o tipo, e diz numa nota que o & pede o mesmo impl
+          const doPrograma = t.k === 'ref' && !!a?.item && !a.std;
+          if (doPrograma) filhos.push(nota(`required for \`${nomeT}\` to implement \`std::fmt::Display\``));
+          const nomeDito = doPrograma ? nomeBase : nomeT;
+          this.erro('E0277', `\`${nomeDito}\` doesn't implement \`std::fmt::Display\``, [
             ...(o.formato ? [{ trecho: o.formato, texto: 'required by this formatting parameter' }] : []),
-            { trecho: o.t, texto: `\`${nomeT}\` cannot be formatted with the default formatter`, primario: true },
+            { trecho: o.t, texto: `\`${nomeDito}\` cannot be formatted with the default formatter`, primario: true },
           ], filhos);
         } else {
           if (a?.item && !a.std) {
@@ -2017,9 +2036,51 @@ export class Corpo {
         }
         continue;
       }
+      const tr = this.g.tracos.get(o.traco);
+      if (o.chamada && tr?.item && !tr.std) {
+        this.limiteNaoSatisfeito(o, t, nomeT, tr.item);
+        continue;
+      }
       this.erro('E0277', `the trait bound \`${nomeT}: ${o.traco}\` is not satisfied`, [{ trecho: o.t, texto: `the trait \`${o.traco}\` is not implemented for \`${nomeT}\``, primario: true }]);
     }
   }
+
+  /**
+   * O traço do programa que falta para um genérico, como o rustc 1.97 o
+   * escreve: o argumento, a função que pediu, o tipo sem o impl, quem já tem
+   * o impl (ou que ninguém tem) e o limite que exigiu.
+   */
+  limiteNaoSatisfeito(o: Obrigacao, t: Tipo, nomeT: string, traco: { nome: string; t: Trecho; tNome: Trecho }) {
+    const c = o.chamada!;
+    const base = (() => { let x: Tipo = t; while (x.k === 'ref') x = x.alvo; return x; })();
+    const a = base.k === 'adt' ? this.g.adts.get(base.nome) : undefined;
+    const filhos: Filho[] = [];
+    if (a?.item && !a.std) filhos.push({ nivel: 'help', msg: `the trait \`${o.traco}\` is not implemented for \`${nomeT}\``, rotulos: [{ trecho: { ...a.item.t, hi: a.item.tNome.hi }, texto: '', primario: true }] });
+    else filhos.push(ajuda(`the trait \`${o.traco}\` is not implemented for \`${nomeT}\``));
+    const impls = this.g.impls.filter(im => im.traco === o.traco && im.item && !im.std);
+    if (!impls.length) {
+      filhos.push({ nivel: 'help', msg: 'this trait has no implementations, consider adding one', rotulos: [{ trecho: { ...traco.t, hi: traco.tNome.hi }, texto: '', primario: true }] });
+    } else if (impls.length === 1) {
+      filhos.push({ nivel: 'help', msg: `the trait \`${o.traco}\` is implemented for \`${this.nome(impls[0].alvo)}\``, rotulos: [{ trecho: impls[0].item!.tCabeca, texto: '', primario: true }] });
+    } else {
+      filhos.push({ nivel: 'help', msg: `the following other types implement trait \`${o.traco}\``, rotulos: impls.map(im => ({ trecho: im.item!.tCabeca, texto: `\`${this.nome(im.alvo)}\``, primario: true })) });
+    }
+    const gen = c.fn.item?.genericos.tipos.find(g => g.nome === c.gen);
+    const limite = gen?.limites.find(l => l.seg[l.seg.length - 1]?.nome === o.traco);
+    if (limite) filhos.push({ nivel: 'note', msg: `required by a bound in \`${c.fn.nome}\``, rotulos: [{ trecho: limite.t, texto: `required by this bound in \`${c.fn.nome}\``, primario: true }] });
+    this.erro('E0277', `the trait bound \`${nomeT}: ${o.traco}\` is not satisfied`, [
+      { trecho: c.tCallee, texto: 'required by a bound introduced by this call' },
+      { trecho: c.tArg, texto: 'unsatisfied trait bound', primario: true },
+    ], filhos);
+  }
+}
+
+/** O tipo escrito nomeia o genérico: `&[T]`, `Vec<T>`, `T`. */
+function nomeia(t: unknown, nome: string): boolean {
+  if (!t || typeof t !== 'object') return false;
+  const seg = (t as { seg?: { nome: string }[] }).seg;
+  if (Array.isArray(seg) && seg.some(s => s.nome === nome)) return true;
+  return Object.values(t as Record<string, unknown>).some(v => (Array.isArray(v) ? v.some(x => nomeia(x, nome)) : v && typeof v === 'object' && !('arq' in v) && nomeia(v, nome)));
 }
 
 const ITERADOR = new Set(['map', 'filter', 'rev', 'step_by', 'enumerate', 'take', 'skip', 'for_each', 'fold', 'any', 'all', 'count', 'max', 'min', 'find', 'position', 'zip', 'chain', 'last', 'nth', 'filter_map', 'max_by_key', 'min_by_key', 'next', 'sum', 'collect', 'product']);
