@@ -366,6 +366,8 @@ def __trilha_container(entrada_json):
                 exec(compile(args[1] if len(args) > 1 else '', '<string>', 'exec'), principal.__dict__)
             except SystemExit as exc:
                 codigo = sair(exc)
+            except srv['Servindo'] as exc:
+                servindo = exc.servidor
             except BaseException as exc:
                 rastro(exc, True)
                 codigo = 1

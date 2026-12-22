@@ -240,9 +240,12 @@ function rodarPython(ctx: Contexto, sis: Sistema, cwd: string, env: Record<strin
     cid: c.id, pacotes: pacotesInstalados(sis).map(p => p.nome), agora: d.agora,
     pg: ponteDoBanco(d, c, ctx.sqlite, hosts, discoDe(d)),
   });
+  /* Os arquivos voltam antes da saída: com o redirecionamento para resumo.txt no shell, o arquivo
+     que o Python viu é o que o shell acabou de esvaziar, e devolvê-lo depois
+     apagaria o que a saída acabou de escrever nele. */
+  devolverRaizes(sis, raizes, r.arquivos, r.binarios);
   escrever(1, r.saida);
   escrever(2, r.erro);
-  devolverRaizes(sis, raizes, r.arquivos, r.binarios);
   if (r.servindo) extra.ouve = r.servindo;
   return r.codigo;
 }

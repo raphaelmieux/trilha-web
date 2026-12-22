@@ -9,6 +9,7 @@ import { MODULOS_DE_CPP } from './cpp';
 import { MODULOS_DE_GO } from './go';
 import { MODULOS_DE_RUST } from './rust';
 import { MODULOS_DE_BASH } from './bash';
+import { MODULOS_DE_DOCKER } from './docker';
 import { MODULOS_DE_PANDAS } from './pandas';
 import { MODULOS_DE_R } from './linguagemR';
 import { MODULOS_DE_DART } from './dart';
@@ -140,7 +141,7 @@ export interface TopicoDeVereda {
    * `'blocos'` desenha a pilha do Scratch, com a cor da categoria; `'texto'` é
    * um algoritmo ou uma tabela, e não tem resultado nenhum a mostrar.
    */
-  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c' | 'cpp' | 'go' | 'rust' | 'bash';
+  exemploComo?: 'html' | 'css' | 'blocos' | 'texto' | 'python' | 'sql' | 'javascript' | 'dom' | 'typescript' | 'react' | 'dart' | 'flutter' | 'kotlin' | 'android' | 'swift' | 'swiftui' | 'servidor' | 'csharp' | 'aspnet' | 'xunit' | 'java' | 'maven' | 'pandas' | 'r' | 'c' | 'cpp' | 'go' | 'rust' | 'bash' | 'docker';
   /**
    * Só para `'flutter'` e `'android'`: os textos que o aplicativo do exemplo mostra na tela
    * nos três primeiros segundos — ao abrir, ou depois de a resposta chegar. O exemplo roda no celular ao lado do código, e
@@ -193,7 +194,7 @@ export interface TopicoDeVereda {
    * o da cantina, de `exemploDeJava.ts`, e os comandos do terminal moram em
    * `exemploPedidos`, um por linha.
    */
-  exemploArquivo?: 'pom.xml' | 'App.java';
+  exemploArquivo?: 'pom.xml' | 'App.java' | 'Dockerfile' | '.dockerignore' | 'compose.yaml';
   /**
    * Só para `'c'` e `'cpp'`: o exemplo roda pelo `valgrind --leak-check=full`, e o
    * terminal mostra o relatório de memória — é como os tópicos de memória
@@ -2413,8 +2414,23 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_BASH,
   },
-  anunciada('CC-IE002', 'Docker', 'Infraestrutura',
-    'Empacotar o programa com tudo de que ele precisa, para rodar igual em qualquer lugar.'),
+  {
+    id: 'cc-ie002',
+    code: 'CC-IE002',
+    name: 'Docker',
+    familia: 'Infraestrutura',
+    description: 'Empacotar o programa com tudo de que ele precisa, para rodar igual em qualquer lugar.',
+    /*
+      O requisito 1 pede a CC006, onde se escreveu o almoxarifado, e a
+      CC-IE001, onde o terminal virou ferramenta. Aqui o almoxarifado vai numa
+      imagem, ganha um banco ao lado, é conferido a cada push e chega a outra
+      pessoa que só tem o Docker. O id é o que o cartão anunciado já tinha.
+    */
+    origem: 'CC-IE001',
+    preRequisitos: ['cc006', 'cc-ie001'],
+    mostraResultado: true,
+    modulos: MODULOS_DE_DOCKER,
+  },
   anunciada('CC-IE003', 'Projeto de Implantação', 'Infraestrutura',
     'Pôr no ar o que foi construído, e mantê-lo no ar quando alguém usar.'),
 ];

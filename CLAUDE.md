@@ -9574,6 +9574,84 @@ acento, porque no 3.12 a posição dele é a instrução inteira, e o `KeyError`
 como estão: regravar os cinquenta e tantos casos para acrescentar um levava a
 máquina inteira e mudava esperados que ninguém tinha mexido.
 
+**Os nove laboratórios da CC-IE002 são um computador só, com o Docker e o
+git.** `LaboratorioDeDocker` é o terminal do bash da CC-IE001 com o Docker e o
+git ligados como programas (`externos`), o editor ao lado e uma guia GitHub.
+Cada lição parte de um estado do computador do clube (`computadorDaCcIe002.ts`),
+com o almoxarifado da CC006 na pasta: o módulo 6 recebe o Dockerfile do 2
+pronto, o 7 recebe um projeto montado às pressas com quatro defeitos. O relógio
+anda com o da página entre um comando e outro, porque o Postgres leva segundos
+para atender e é nesses segundos que o `depends_on` sem condição cai.
+
+As tarefas (`metasDaCcIe002.ts`) leem o que o Docker tem agora e o que a pessoa
+fez: o contêiner de pé, o volume com o banco, o `docker logs` lido antes de
+mexer. O que o projeto faz se confere **construindo de novo numa sessão
+limpa**, com a pasta de agora: a imagem construída e o Dockerfile apagado
+depois não valem, porque é o Dockerfile que vai para outra pessoa. A
+conferência é guardada pela impressão da pasta, senão cada tecla reconstruiria
+a imagem.
+
+**O git do terminal é o 2.43 do Ubuntu 24.04, com os hashes de verdade.**
+`gitNoBash.ts` calcula o SHA-1 do blob, da árvore e do commit como o git, e
+`gitNoBash.test.ts` compara com o git de verdade: o job `docker` do `ci.yml`
+volta antes ao git do noble, porque a imagem do runner traz um mais novo, de
+outro arquivo, que escreve o `status` de outro jeito. O bloco de progresso do
+push sai, porque depende da rede.
+
+**O GitHub Actions da lição de integração roda de verdade, no simulador.**
+`esteiraDoGithub.ts` lê os fluxos de `.github/workflows` a cada push, roda cada
+`run:` no bash com `set -eo pipefail` numa máquina nova
+(`/home/runner/work/almoxarifado/almoxarifado`) e marca o commit com o sinal.
+Três decisões erram calado se invertidas:
+
+- **a máquina chega vazia**: sem o `actions/checkout`, o build não acha o
+  Dockerfile, como no GitHub;
+- **o fluxo que só constrói fica verde**, e a tarefa reprova assim mesmo: ela
+  roda o fluxo duas vezes, com o código como está e com o `banco.py` quebrado
+  de propósito, e só fecha se a segunda reprovar;
+- **o `python` solto na máquina do runner** ganha uma dica `[simulador]`: o
+  Python que se confere é o da imagem, e um fluxo que rodasse os testes fora
+  dela conferiria outro programa.
+
+**Empacotar para outra pessoa se confere no computador dela.** A última tarefa
+clona o que foi enviado ao GitHub, e não a pasta, e roda os comandos do README
+um por um: o Dockerfile salvo e nunca commitado, o `-v` esquecido e o `-i` de
+um programa que pergunta reprovam ali, cada um com o motivo dele.
+
+**O exemplo da teoria é a cantina, e o terminal é o do laboratório.**
+`exemploComo: 'docker'` mostra as linhas digitadas na pasta da cantina, ou o
+arquivo do exemplo — o Dockerfile, o compose.yaml, o .dockerignore — e as
+linhas digitadas depois de salvá-lo. As saídas não se escrevem à mão:
+`saidasDosExemplosDeDocker.ts` sai do simulador
+(`GERAR_EXEMPLOS_DOCKER=1 npx vitest run src/curriculum/exemplosDeDocker.test.ts`),
+e `exemplosDeDocker.test.ts` cobra que ele continue escrevendo o mesmo e, no
+job `docker`, que o Docker de verdade escreva o mesmo, normalizado. São dois
+passos do job, e não um: os dois arquivos limpam o Docker de verdade entre um
+caso e outro, e o vitest os rodaria ao mesmo tempo.
+
+A pasta da cantina mora em `cantinaNoDocker.ts`, sem o motor: a lição importa
+dali o Dockerfile e o compose que cita, e importar o simulador da lição o
+levaria ao pacote de toda tela. Ficam em texto o YAML, que se lê e não se
+roda, a máquina virtual e a esteira, que só roda depois de um push.
+
+Escrever os exemplos achou três defeitos do simulador, os três calados:
+
+- **a saída do Python redirecionada pelo `sh` do contêiner sumia.** O arquivo
+  que o Python viu ao começar era o que o shell tinha acabado de esvaziar, e
+  devolvê-lo depois da saída apagava o que ela tinha escrito nele: o
+  `python total.py > resumo.txt` deixava o arquivo vazio. Os arquivos voltam
+  antes da saída agora;
+- **o `serve_forever` de um `python -c` derrubava o contêiner** em vez de
+  deixá-lo de pé, e o servidor que a lição manda ouvir em 127.0.0.1 nem
+  chegava a ouvir;
+- **o `grep -A`, `-B` e `-C` não faziam nada**, sem erro: a opção era lida e
+  ignorada. Elas escrevem o contexto agora, com o `-` no lugar do `:` e o `--`
+  entre os grupos e entre os arquivos, conferidas contra o grep 3.11.
+
+E a conferência achou um sorteio do BuildKit: o FROM e o "load build context"
+correm juntos, e qualquer um dos dois sai primeiro. `normalizarDocker` põe o
+contexto na frente, dos dois lados, antes de refazer os números dos blocos.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10308,6 +10386,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou |
 | `src/labs/dockerSimulado.test.ts` | `docker compose` escrevendo outra saída que o Compose 5.7.1, YAML recusado com outra mensagem que a do go-yaml, `compose up` sem `-d` que devolve o prompt, ou Ctrl+C que não para os contêineres |
 | `src/labs/dockerSimulado.test.ts` | almoxarifado na web respondendo, logando ou guardando diferente do http.server, do psycopg 3.2.3 e do Postgres 16 de verdade; aplicativo que acha o banco antes de ele aceitar conexão; senha errada sem o FATAL no log do banco; servidor do 127.0.0.1 alcançado de fora |
+| `src/labs/metasDaCcIe002.test.ts` | tarefa da CC-IE002 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — o Dockerfile apagado depois do build, o COPY antes do pip, o volume na pasta errada, o JSON no compose.yaml, o aplicativo que chega antes do banco, a senha no compose, o fluxo que só constrói, o README sem o volume, o Dockerfile nunca enviado — passando |
+| `src/labs/gitNoBash.test.ts` | git do terminal escrevendo outro status, outro log ou outro hash que o git 2.43 do Ubuntu 24.04 |
+| `src/components/LaboratorioDeDocker.test.tsx` | lição da CC-IE002 impossível de vencer pelo terminal, push que não aparece na guia GitHub, ou editor que salva calado numa pasta que não existe |
+| `src/curriculum/exemplosDeDocker.test.ts` | exemplo de Docker da teoria cujo terminal não é o que a lição mostra, ou que o Docker 29.9.3 de verdade escreve diferente |
 | `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |

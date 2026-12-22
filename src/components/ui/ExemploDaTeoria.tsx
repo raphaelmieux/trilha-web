@@ -543,6 +543,35 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
     );
   }
 
+  if (como === 'docker') {
+    /*
+      O Docker da CC-IE002: o terminal na pasta da cantina, com o que cada
+      linha escreveu embaixo dela. Com exemploArquivo, o exemplo é aquele
+      arquivo da pasta — o Dockerfile, o compose.yaml —, e o terminal mostra as
+      linhas digitadas depois de salvá-lo. exemplosDeDocker.test.ts confere o
+      terminal no simulador e, no CI, no Docker de verdade.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    const arquivo = topico.exemploArquivo;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">{arquivo ? `Você escreve, no ${arquivo}` : 'Você digita, na pasta cantina'}</p>
+            <Codigo linhas={realcarLinhasBash(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o terminal mostra</p>
+              <pre className="ex-saida">{topico.exemploSaida}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
   if (como === 'java' || como === 'maven') {
     /*
       O Java da CC-BE003. O de um arquivo só mostra os dois comandos, o javac
