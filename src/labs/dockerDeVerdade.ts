@@ -59,6 +59,8 @@ export function normalizarDocker(t: string, dir?: string): string {
   /* O FROM sai DONE ou CACHED conforme o que o BuildKit já tinha resolvido, sem regra que se leia de fora. */
   r = r.replace(/^(#\d+) resolve (.*)\n\1 CACHED$/gm, '$1 resolve $2\n$1 DONE <T>');
   r = r.replace(/ [\d.]+ [kM]B\/s eta /g, ' <VELOCIDADE> eta ');
+  /* A chave do \restrict que o pg_dump sorteia a cada cópia. */
+  r = r.replace(/^\\(un)?restrict [A-Za-z0-9]+$/gm, '\\$1restrict <CHAVE>');
   /* A data do log do http.server, e a porta de onde o curl pede, que é a que o sistema sorteia. */
   r = r.replace(/\[\d\d\/[A-Z][a-z]{2}\/\d{4} \d\d:\d\d:\d\d\]/g, '[<DATA>]');
   r = r.replace(/\('(172\.\d+\.0\.1)', \d+\)/g, "('$1', <PORTA>)");

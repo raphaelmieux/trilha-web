@@ -9723,6 +9723,36 @@ certificado para o nome recusa o aperto de mão com `(35)`, e pedir pelo IP
 nunca acha certificado. `pedirNaRede` é a mesma porta para o navegador do
 laboratório.
 
+**A esteira publica pelo ssh, e as três armadilhas acontecem nela.** O
+GitHub Actions simulado entende `${{ secrets.X }}` e `${{ github.sha }}`, o
+`needs:` (o trabalho que espera um que falhou é pulado) e põe o runner na
+internet simulada, de onde o passo de publicar entra no servidor. O segredo
+sai como `***` no log, linha a linha. A chave escrita com `echo` num arquivo
+novo fica em 0644 e o ssh a ignora; sem o `ssh-keyscan` no known_hosts, o
+runner não tem a quem perguntar e o ssh recusa; e o contexto escrito errado
+(`secret.X`) reprova o arquivo inteiro com a linha, como no GitHub — sem isso
+ele viraria texto vazio e o erro apareceria lá na frente, com cara de chave
+errada.
+
+**O erro de produção da vereda é um código de barras.** O almoxarifado só
+confere que a quantidade é dígito, e `7891000315507` é dígito: o Postgres
+recusa com "integer out of range", o psycopg levanta `NumericValueOutOfRange`,
+ninguém apanha, e o handler cai — o visitante vê uma resposta vazia e o
+`docker compose logs` mostra o traceback. O número que não cabe sai com as
+duas frases do Postgres: o literal e o parâmetro dizem só "integer out of
+range"; o texto convertido diz o valor e a posição.
+
+**O pg_dump e o restauro são os do Postgres 16.16, byte a byte.** `pgDump.ts`
+escreve o formato de texto com o `\restrict` de chave sorteada, o `COPY` dos
+dados, o `setval` com o número gasto (e não com o maior id) e as restrições
+só no fim. O `psql < backup.sql` lê o roteiro como o de verdade: o COPY leva
+as linhas até o `\.`, a linha que falha leva o COPY inteiro com o
+`CONTEXT:  COPY materiais, line 1`, e o psql **segue** depois de cada erro e
+sai com zero. Isso arma a pegadinha do restauro: com o aplicativo já de pé, a
+tabela vazia existe, e o restauro diz "already exists" em quase tudo e ainda
+assim copia os dados — quem lê só o fim acha que falhou, e quem lê só o
+código de saída acha que tudo deu certo.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10465,6 +10495,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/sshDeVerdade.test.ts` | ssh, scp, ssh-keygen ou ssh-keyscan escrevendo diferente do OpenSSH 9.6 do Ubuntu 24.04 |
 | `src/labs/caddySimulado.test.ts` | certificado pedido de novo com o volume em /data, sexto certificado da semana emitido, porta 80 que serve em vez de redirecionar, ou porta do 127.0.0.1 alcançada de fora |
 | `src/labs/caddyDeVerdade.test.ts` | Caddy simulado escrevendo outra sequência de log, outro redirecionamento ou outra resposta que o Caddy 2.10.2 com o Pebble, ou curl escrevendo diferente do 8.5.0 |
+| `src/labs/esteiraDeDeploy.test.ts` | segredo que aparece no log, chave sem chmod aceita pelo ssh, runner sem known_hosts que entra assim mesmo, trabalho do `needs:` que roda depois de o outro falhar, ou contexto escrito errado virando texto vazio |
 | `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |

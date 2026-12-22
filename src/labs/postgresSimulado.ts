@@ -52,6 +52,8 @@ export interface ErroPg {
   detalhe?: string;
   /** A posição do erro no comando, contada em caracteres a partir de 1. */
   posicao?: number;
+  /** Onde, dentro do comando, o erro aconteceu: a linha do COPY. */
+  contexto?: string;
 }
 
 export interface ColunaDoResultado { nome: string; tipo: string }
@@ -160,6 +162,11 @@ function tokens(sql: string): Token[] {
   return r;
 }
 
+/** O `public.` que o pg_dump põe na frente de tudo, tirado fora das aspas: é o único esquema que este banco tem. */
+function semEsquemaPublico(sql: string): string {
+  return sql.split("'").map((p, k) => (k % 2 ? p.replace(/^public\.(\w+)$/i, '$1') : p.replace(/\bpublic\.(?=["a-z_])/gi, ''))).join("'");
+}
+
 const nome = (t: Token) => (t.tipo === 'idq' ? t.texto : t.texto.toLowerCase());
 const palavra = (t: Token | undefined, p: string) => t?.tipo === 'id' && t.texto.toUpperCase() === p;
 
@@ -233,7 +240,7 @@ export class SessaoPg {
 
   /** Roda um comando; o erro sai como `FalhaPg`, e o que o servidor escreveria no log vai para `log`. */
   executar(sql: string, params: unknown[] = []): ResultadoPg {
-    const texto = sql.trim().replace(/;\s*$/, '');
+    const texto = semEsquemaPublico(sql.trim().replace(/;\s*$/, ''));
     if (!texto) return { tag: 'EMPTY', avisos: [] };
     const ts = tokens(texto);
     const primeira = ts[0].texto.toUpperCase();
@@ -261,6 +268,7 @@ export class SessaoPg {
   private registrar(e: ErroPg, sql: string) {
     this.log.push(`${e.severidade}:  ${e.mensagem}${e.posicao ? ` at character ${e.posicao}` : ''}`);
     if (e.detalhe) this.log.push(`DETAIL:  ${e.detalhe}`);
+    if (e.contexto) this.log.push(`CONTEXT:  ${e.contexto}`);
     this.log.push(`STATEMENT:  ${sql}`);
   }
 
@@ -276,9 +284,137 @@ export class SessaoPg {
     if (p === 'CREATE' && palavra(ts[1], 'TABLE')) return this.criarTabela(ts);
     if (p === 'DROP' && palavra(ts[1], 'TABLE')) return this.apagarTabela(ts);
     if (p === 'INSERT') return this.inserir(ts, params);
+    if (p === 'SET') return { tag: 'SET', avisos: [] };
+    if (p === 'CREATE' && palavra(ts[1], 'SEQUENCE')) return this.criarSequencia(sql);
+    if (p === 'ALTER' && palavra(ts[1], 'SEQUENCE')) return this.alterarSequencia(sql);
+    if (p === 'ALTER' && palavra(ts[1], 'TABLE')) return this.alterarTabela(sql);
+    if (p === 'SELECT' && /^SELECT\s+pg_catalog\.(set_config|setval)\s*\(/i.test(sql)) return this.doCatalogo(sql);
     if (['SELECT', 'UPDATE', 'DELETE', 'WITH'].includes(p)) return this.noSqlite(sql, ts, params);
     if (ts[0].tipo !== 'id') erroDeSintaxe(ts[0]);
     return falha({ severidade: 'ERROR', codigo: '42601', mensagem: `syntax error at or near "${ts[0].texto}"`, posicao: ts[0].pos + 1 });
+  }
+
+  /* ── O que o pg_dump escreve, para o psql poder ler de volta ─────────────── */
+
+  /** Uma relação com esse nome já existe? Tabela, sequência e restrição dividem o mesmo espaço de nomes. */
+  private relacaoExiste(n: string): boolean {
+    return this.esquema.tabelas.some(t => t.nome === n) || n in this.esquema.sequencias || this.restricoes().some(r => r.nome === n);
+  }
+
+  private restricoes(): { nome: string; tabela: string }[] {
+    return this.esquema.tabelas.flatMap(t => t.colunas.flatMap(c => (c.chave ? [{ nome: `${t.nome}_pkey`, tabela: t.nome }] : c.unica ? [{ nome: `${t.nome}_${c.nome}_key`, tabela: t.nome }] : [])));
+  }
+
+  private criarSequencia(sql: string): ResultadoPg {
+    const m = /^CREATE\s+SEQUENCE\s+(IF\s+NOT\s+EXISTS\s+)?"?(\w+)"?/i.exec(sql);
+    if (!m) return falha({ severidade: 'ERROR', codigo: '42601', mensagem: 'syntax error at or near "SEQUENCE"' });
+    const n = m[2].toLowerCase();
+    if (this.relacaoExiste(n)) {
+      if (m[1]) return { tag: 'CREATE SEQUENCE', avisos: [`relation "${n}" already exists, skipping`] };
+      falha({ severidade: 'ERROR', codigo: '42P07', mensagem: `relation "${n}" already exists` });
+    }
+    this.esquema.sequencias[n] = 0;
+    return { tag: 'CREATE SEQUENCE', avisos: [] };
+  }
+
+  private alterarSequencia(sql: string): ResultadoPg {
+    const n = (/^ALTER\s+SEQUENCE\s+"?(\w+)"?/i.exec(sql)?.[1] ?? '').toLowerCase();
+    if (!(n in this.esquema.sequencias)) falha({ severidade: 'ERROR', codigo: '42P01', mensagem: `relation "${n}" does not exist` });
+    return { tag: 'ALTER SEQUENCE', avisos: [] };
+  }
+
+  /* ALTER TABLE [ONLY] tabela OWNER TO | ALTER COLUMN c SET DEFAULT nextval(...) | ADD CONSTRAINT n UNIQUE|PRIMARY KEY (c) */
+  private alterarTabela(sql: string): ResultadoPg {
+    const m = /^ALTER\s+TABLE\s+(?:ONLY\s+)?"?(\w+)"?\s+([\s\S]*)$/i.exec(sql);
+    if (!m) return falha({ severidade: 'ERROR', codigo: '42601', mensagem: 'syntax error at end of input' });
+    const tab = this.esquema.tabelas.find(t => t.nome === m[1].toLowerCase());
+    if (!tab) return falha({ severidade: 'ERROR', codigo: '42P01', mensagem: `relation "${m[1].toLowerCase()}" does not exist` });
+    const resto = m[2].trim();
+    const coluna = (n: string): ColunaPg => {
+      const c = tab.colunas.find(x => x.nome === n.toLowerCase());
+      return c ?? falha({ severidade: 'ERROR', codigo: '42703', mensagem: `column "${n.toLowerCase()}" of relation "${tab.nome}" does not exist` });
+    };
+    if (/^OWNER\s+TO\s+/i.test(resto)) return { tag: 'ALTER TABLE', avisos: [] };
+    const padrao = /^ALTER\s+COLUMN\s+"?(\w+)"?\s+SET\s+DEFAULT\s+nextval\('(\w+)'(?:::regclass)?\)$/i.exec(resto);
+    if (padrao) {
+      const c = coluna(padrao[1]);
+      const seq = padrao[2].toLowerCase();
+      if (!(seq in this.esquema.sequencias)) falha({ severidade: 'ERROR', codigo: '42P01', mensagem: `relation "${seq}" does not exist` });
+      c.serial = true;
+      return { tag: 'ALTER TABLE', avisos: [] };
+    }
+    const restricao = /^ADD\s+CONSTRAINT\s+"?(\w+)"?\s+(UNIQUE|PRIMARY\s+KEY)\s*\(\s*"?(\w+)"?\s*\)$/i.exec(resto);
+    if (restricao) {
+      const nomeR = restricao[1].toLowerCase();
+      const chave = /^PRIMARY/i.test(restricao[2]);
+      const c = coluna(restricao[3]);
+      /* A segunda chave primária é recusada antes de o nome ser conferido, como no Postgres. */
+      if (chave && tab.colunas.some(x => x.chave)) falha({ severidade: 'ERROR', codigo: '42P16', mensagem: `multiple primary keys for table "${tab.nome}" are not allowed` });
+      if (this.relacaoExiste(nomeR)) falha({ severidade: 'ERROR', codigo: '42P07', mensagem: `relation "${nomeR}" already exists` });
+      const st = this.abrir().prepare(`SELECT "${c.nome}" FROM "${tab.nome}" GROUP BY "${c.nome}" HAVING COUNT(*) > 1 LIMIT 1`);
+      const repetido = st.step() ? st.get()[0] : undefined;
+      st.free();
+      if (repetido !== undefined && repetido !== null) {
+        falha({ severidade: 'ERROR', codigo: '23505', mensagem: `could not create unique index "${nomeR}"`, detalhe: `Key (${c.nome})=(${String(repetido)}) is duplicated.` });
+      }
+      c.unica = true;
+      if (chave) { c.chave = true; c.naoNulo = true; }
+      return { tag: 'ALTER TABLE', avisos: [] };
+    }
+    return falha({ severidade: 'ERROR', codigo: '0A000', mensagem: `[simulador] este ALTER TABLE não faz parte deste laboratório: ${resto.split(/\s+/).slice(0, 3).join(' ')}` });
+  }
+
+  /** O set_config e o setval do catálogo, os dois que o pg_dump escreve. */
+  private doCatalogo(sql: string): ResultadoPg {
+    if (/set_config/i.test(sql)) return { tag: 'SELECT 1', colunas: [{ nome: 'set_config', tipo: 'text' }], linhas: [['']], avisos: [] };
+    const m = /setval\s*\(\s*'(\w+)'\s*,\s*(\d+)\s*(?:,\s*(true|false)\s*)?\)/i.exec(sql);
+    if (!m) return falha({ severidade: 'ERROR', codigo: '42601', mensagem: 'syntax error at end of input' });
+    const seq = m[1].toLowerCase();
+    if (!(seq in this.esquema.sequencias)) falha({ severidade: 'ERROR', codigo: '42P01', mensagem: `relation "${seq}" does not exist` });
+    const n = Number(m[2]);
+    /* Com o terceiro argumento falso, o próximo número é o próprio n, e não o seguinte. */
+    this.esquema.sequencias[seq] = m[3]?.toLowerCase() === 'false' ? n - 1 : n;
+    return { tag: 'SELECT 1', colunas: [{ nome: 'setval', tipo: 'bigint' }], linhas: [[n]], avisos: [] };
+  }
+
+  /**
+   * O `COPY tabela (colunas) FROM stdin` do pg_dump, com as linhas que vêm
+   * depois dele. É um comando só: a linha que falha leva as outras junto, e
+   * o erro diz em que linha foi.
+   */
+  copiar(sql: string, dados: string[]): ResultadoPg {
+    const texto = semEsquemaPublico(sql.trim().replace(/;\s*$/, ''));
+    if (this.abortada) {
+      const e: ErroPg = { severidade: 'ERROR', codigo: '25P02', mensagem: 'current transaction is aborted, commands ignored until end of transaction block' };
+      this.registrar(e, sql);
+      throw new FalhaPg(e);
+    }
+    if (!this.opcoes.autocommit) this.emTransacao = true;
+    try {
+      const m = /^COPY\s+"?(\w+)"?\s*\(([^)]*)\)\s+FROM\s+stdin$/i.exec(texto)
+        ?? falha({ severidade: 'ERROR', codigo: '0A000', mensagem: '[simulador] o COPY deste laboratório é o que o pg_dump escreve: COPY tabela (colunas) FROM stdin' });
+      const tab = this.esquema.tabelas.find(t => t.nome === m[1].toLowerCase())
+        ?? falha({ severidade: 'ERROR', codigo: '42P01', mensagem: `relation "${m[1].toLowerCase()}" does not exist` });
+      const cols = m[2].split(',').map(x => x.trim().replace(/"/g, ''));
+      const ins = tokens(`INSERT INTO "${tab.nome}" (${cols.map(c => `"${c}"`).join(', ')}) VALUES (${cols.map((_, k) => `$${k + 1}`).join(', ')})`);
+      const fuga: Record<string, string> = { t: '\t', n: '\n', r: '\r', '\\': '\\' };
+      dados.forEach((linha, k) => {
+        const valores = linha.split('\t').map(v => (v === '\\N' ? null : v.replace(/\\(.)/g, (_, ch: string) => fuga[ch] ?? ch)));
+        try {
+          this.inserir(ins, valores);
+        } catch (e) {
+          if (e instanceof FalhaPg) e.erro.contexto = `COPY ${tab.nome}, line ${k + 1}`;
+          throw e;
+        }
+      });
+      if (!this.emTransacao) { this.gravar(); this.descartar(); }
+      return { tag: `COPY ${dados.length}`, avisos: [] };
+    } catch (e) {
+      if (!(e instanceof FalhaPg)) throw e;
+      this.registrar(e.erro, sql);
+      if (this.emTransacao) this.abortada = true; else this.descartar();
+      throw e;
+    }
   }
 
   /* CREATE TABLE [IF NOT EXISTS] nome (coluna tipo restrições, ...) */
