@@ -9,7 +9,7 @@ import {
   type Container, type Docker, type Imagem, type Montagem, type PortaPublicada,
 } from './dockerEstado';
 import { IMAGENS_PUBLICAS } from './dockerImagens';
-import { executar, garantirPasta, visaoDoContainer, type Contexto } from './dockerProcessos';
+import { atenderNoPython, executar, garantirPasta, visaoDoContainer, type Contexto } from './dockerProcessos';
 import { atenderNoNginx } from './dockerServicos';
 import { compose } from './dockerCompose';
 export { interromperCompose } from './dockerCompose';
@@ -475,7 +475,7 @@ export function programasDoDocker(d: Docker, ctx: Contexto): NonNullable<Shell['
   });
   return {
     docker: (args, fds, sh) => { d.host = sh.sis; return docker(d, args, saidas(fds, sh), ctx); },
-    curl: (args, fds, sh) => { d.host = sh.sis; return curl(d, args, saidas(fds, sh)); },
+    curl: (args, fds, sh) => { d.host = sh.sis; return curl(d, args, saidas(fds, sh), ctx); },
   };
 }
 
@@ -484,14 +484,23 @@ export function programasDoDocker(d: Docker, ctx: Contexto): NonNullable<Shell['
 const MEDIDOR = '  % Total    % Received % Xferd  Average Speed   Time    Time     Time  Current\n                                 Dload  Upload   Total   Spent    Left  Speed\n';
 const LINHA_ZERADA = '  0     0    0     0    0     0      0      0 --:--:-- --:--:-- --:--:--     0';
 
-function curl(d: Docker, args: string[], s: Saidas): number {
+const portasDoCliente = new WeakMap<Docker, number>();
+
+function curl(d: Docker, args: string[], s: Saidas, ctx: Contexto): number {
   let silencioso = false;
   let cabecalhos = false;
+  let metodo: string | undefined;
+  const dados: string[] = [];
+  const extras: string[] = [];
   let url = '';
-  for (const a of args) {
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
     if (a === '-s' || a === '--silent') silencioso = true;
     else if (a === '-i' || a === '--include') cabecalhos = true;
     else if (a === '-si' || a === '-is') { silencioso = true; cabecalhos = true; }
+    else if (a === '-X' || a === '--request') metodo = args[++i];
+    else if (a === '-d' || a === '--data') dados.push(args[++i] ?? '');
+    else if (a === '-H' || a === '--header') extras.push(args[++i] ?? '');
     else if (a.startsWith('-')) { s.escrever(2, `[simulador] a opção ${a} do curl não faz parte deste laboratório.\n`); return 2; }
     else url = a;
   }
@@ -499,17 +508,51 @@ function curl(d: Docker, args: string[], s: Saidas): number {
   if (!m) { s.escrever(2, `[simulador] o curl deste laboratório só fala com localhost.\n`); return 6; }
   const porta = Number(m[2] ?? 80);
   const caminho = m[3] ?? '/';
-  const c = d.containers.find(x => x.estado === 'running' && x.portas.some(p => p.host === porta));
-  const alvo = c?.portas.find(p => p.host === porta);
-  if (!c || !alvo || c.servico !== 'nginx' || alvo.container !== '80/tcp') {
+  const falhou = (codigo: number, texto: string) => {
     /* Fora de um terminal, o curl desenha o medidor de progresso no erro antes de desistir. */
     if (!silencioso && !s.terminal) s.escrever(2, `${MEDIDOR}\r${LINHA_ZERADA}\r${LINHA_ZERADA}\n`);
-    if (!silencioso) s.escrever(2, `curl: (7) Failed to connect to ${m[1]} port ${porta} after 0 ms: Couldn't connect to server\n`);
-    return 7;
+    if (!silencioso) s.escrever(2, `curl: (${codigo}) ${texto}\n`);
+    return codigo;
+  };
+  const c = d.containers.find(x => x.estado === 'running' && x.portas.some(p => p.host === porta));
+  const alvo = c?.portas.find(p => p.host === porta);
+  if (!c || !alvo) return falhou(7, `Failed to connect to ${m[1]} port ${porta} after 0 ms: Couldn't connect to server`);
+  const corpoDoPedido = dados.join('&');
+  const verbo = metodo ?? (dados.length ? 'POST' : 'GET');
+  if (c.servico === 'nginx' && alvo.container === '80/tcp' && verbo === 'GET') {
+    const r = atenderNoNginx(d, c, visaoDoContainer(d, c), caminho, m[1], porta);
+    if (cabecalhos) s.escrever(1, r.cabecalhos.replace(/\n/g, '\r\n'));
+    s.escrever(1, r.corpo);
+    return 0;
   }
-  const r = atenderNoNginx(d, c, visaoDoContainer(d, c), caminho, m[1], porta);
-  if (cabecalhos) s.escrever(1, r.cabecalhos.replace(/\n/g, '\r\n'));
-  s.escrever(1, r.corpo);
+  /*
+    O Docker aceita a conexão na porta publicada e a entrega ao contêiner; se
+    lá dentro ninguém ouve naquela porta — ou o servidor ouve só no 127.0.0.1
+    de dentro dele —, a conexão é derrubada, e o curl diz que o outro lado a
+    fechou. É o "funciona no contêiner e não no navegador" de quem esqueceu o
+    0.0.0.0.
+  */
+  const ouve = c.ouve;
+  const portaDeDentro = Number(alvo.container.split('/')[0]);
+  if (c.servico !== 'python' || !ouve || ouve.porta !== portaDeDentro || ['127.0.0.1', 'localhost'].includes(ouve.endereco)) {
+    return falhou(56, 'Recv failure: Connection reset by peer');
+  }
+  const linhas = [`${verbo} ${caminho} HTTP/1.1`, `Host: ${m[1]}:${porta}`, 'User-Agent: curl/8.5.0', 'Accept: */*'];
+  const corpoBytes = new TextEncoder().encode(corpoDoPedido);
+  if (dados.length) linhas.push(`Content-Length: ${corpoBytes.length}`, 'Content-Type: application/x-www-form-urlencoded');
+  linhas.push(...extras);
+  const cabeca = new TextEncoder().encode(`${linhas.join('\r\n')}\r\n\r\n`);
+  const pedido = new Uint8Array(cabeca.length + corpoBytes.length);
+  pedido.set(cabeca);
+  pedido.set(corpoBytes, cabeca.length);
+  const ip = c.redes?.[0]?.ip ?? '172.17.0.2';
+  const portaDoCliente = (portasDoCliente.get(d) ?? 36902) + 2;
+  portasDoCliente.set(d, portaDoCliente);
+  const resposta = atenderNoPython(d, c, ctx, pedido, [ip.replace(/\.\d+$/, '.1'), portaDoCliente]);
+  if (!resposta || !resposta.length) return falhou(52, 'Empty reply from server');
+  const texto = new TextDecoder().decode(resposta);
+  const fim = texto.indexOf('\r\n\r\n');
+  s.escrever(1, cabecalhos || fim < 0 ? texto : texto.slice(fim + 4));
   return 0;
 }
 

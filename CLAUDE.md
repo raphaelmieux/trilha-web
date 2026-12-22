@@ -9515,6 +9515,65 @@ Quatro decisões do compose erram calado se invertidas, e foram medidas nele:
 O Python de dentro do contêiner resolve nomes pela tabela que a rede dá
 (`nomesDaRede`, em `dockerProcessos.ts`), trocada no `socket` a cada execução.
 
+**O almoxarifado na web é o http.server do Python falando com o Postgres pelo
+psycopg, e os três são conferidos contra o Docker de verdade.** O aplicativo
+que a vereda empacota com o banco ao lado é o da CC006 virado servidor, e não
+tem framework nenhum: o `http.server` da biblioteca padrão e o `psycopg` 3.2.3.
+Nada disso roda como processo — o Pyodide é um só, e síncrono —, e o que se
+simula é o que fica de fora dele:
+
+- **o `serve_forever` não termina, e o contêiner fica de pé.** O
+  `TCPServer` não abre soquete nenhum; o `serve_forever` levanta uma exceção
+  própria que o harness pega e guarda o servidor pelo id do contêiner
+  (`pythonDoServidor.ts`). Cada `curl` vira os bytes de um pedido entregues
+  ao handler (`atenderNoPython`), e o que ele escreve volta como a resposta;
+- **o `print` sem `flush` de um servidor nunca chega ao `docker logs`**, nem
+  depois do `stop`: fora de um terminal a saída do Python vai num bloco de 8
+  KiB, e o servidor que ficou de pé guarda o bloco. É o mesmo do Docker de
+  verdade, e é por isso que o aplicativo de referência escreve `flush=True`;
+- **o handler que cai escreve o bloco do socketserver no log e não responde
+  nada** — o curl diz `(52) Empty reply from server`. Os seis quadros do
+  socketserver e do http.server do 3.12 são fixos (`QUADROS_DO_HANDLER`);
+- **o servidor que ouve no 127.0.0.1 de dentro do contêiner não é alcançado
+  de fora**: o Docker aceita na porta publicada e a conexão cai, e o curl diz
+  `(56) Recv failure: Connection reset by peer`. É o "funciona no contêiner e
+  não no navegador" de quem esqueceu o 0.0.0.0.
+
+O `psycopg` é um calço em Python (`pythonDoServidor.ts`) que atravessa para
+`dockerBanco.ts` em JSON, e lá o nome do serviço vira o endereço do vizinho
+pela rede do projeto. As classes de exceção são as do pacote, escolhidas pelo
+SQLSTATE, e as linhas de dentro dele que o traceback de verdade mostra vão
+junto (`_trilha_quadros`). Três coisas do banco erram calado se invertidas:
+
+- **o Postgres recusa a conexão enquanto inicializa** (`prontoEm`: dois
+  segundos na primeira vez, um quando o volume já tem banco). Durante o
+  `initdb` o servidor só ouve o soquete de dentro, e o aplicativo que sobe
+  junto cai com `Connection refused` — é o `depends_on` sem `service_healthy`,
+  e o `pg_isready` do healthcheck responde pela mesma conta;
+- **a senha errada é FATAL do lado de lá**, e só o log do banco diz o porquê,
+  com a linha do `pg_hba.conf`. O aplicativo diz que falhou; o banco diz onde
+  procurar;
+- **o cluster mora no arquivo da pasta dos dados**, lido uma vez por subida e
+  gravado a cada comando: duas conexões abertas veem o mesmo, e é ele que
+  sobrevive no volume ao `down`.
+
+O `pip` passou a resolver dependências e extras como o de verdade: em
+largura, com o caminho de cada pedido no "from", a barra de progresso da roda
+de mais de um megabyte, a instalação de quem é pedido antes de quem pede e o
+resumo em ordem de nome. O `typing-extensions` é fixado no
+`requirements.txt` do aplicativo, porque sem versão o pip traria a mais nova
+e o esperado mudaria sozinho.
+
+O traceback desenha o acento a partir da linha **como está no arquivo**, com o
+recuo, e não da linha que o 3.14 devolve já aparada: aparada, todo acento de
+dentro de uma função saía quatro colunas para a direita. O `raise` não leva
+acento, porque no 3.12 a posição dele é a instrução inteira, e o `KeyError` do
+`os.environ` mostra o quadro `<frozen os>` do 3.12, sem a linha.
+
+`GERAR_SO="nome|outro"` refaz só os esperados desses casos e guarda os outros
+como estão: regravar os cinquenta e tantos casos para acrescentar um levava a
+máquina inteira e mudava esperados que ninguém tinha mexido.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10248,6 +10307,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/dockerSimulado.test.ts` | simulador de Docker escrevendo outra saída, outro erro ou outro código que o Docker 29.9.3 de verdade numa linha dos casos, ou o Docker de verdade deixando de escrever o que o caso guarda |
 | `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou |
 | `src/labs/dockerSimulado.test.ts` | `docker compose` escrevendo outra saída que o Compose 5.7.1, YAML recusado com outra mensagem que a do go-yaml, `compose up` sem `-d` que devolve o prompt, ou Ctrl+C que não para os contêineres |
+| `src/labs/dockerSimulado.test.ts` | almoxarifado na web respondendo, logando ou guardando diferente do http.server, do psycopg 3.2.3 e do Postgres 16 de verdade; aplicativo que acha o banco antes de ele aceitar conexão; senha errada sem o FATAL no log do banco; servidor do 127.0.0.1 alcançado de fora |
+| `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

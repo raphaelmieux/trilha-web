@@ -6,8 +6,10 @@ import type { Fds, Shell } from './bashExecucao';
 import { UTILITARIOS } from './bashUtilitarios';
 import type { Container, Docker, Linha } from './dockerEstado';
 import { TEXTO_DO_HELLO, versaoDoPython } from './dockerImagens';
-import { pipNoContainer } from './dockerPip';
-import { rodarPythonNoContainer, raizValida, type PythonDoContainer } from './pythonNoContainer';
+import { aceita, ponteDoBanco, psql, type DiscoDoContainer } from './dockerBanco';
+import { pacotesInstalados, pipNoContainer } from './dockerPip';
+import type { MotorSqlJs } from './sqliteNoNode';
+import { atenderNoContainer, rodarPythonNoContainer, raizValida, type PythonDoContainer } from './pythonNoContainer';
 
 /**
  * Os programas de dentro de um contêiner da CC-IE002.
@@ -49,7 +51,9 @@ export interface Execucao {
   linhas: Linha[];
   codigo: number;
   /** O programa não terminou e o contêiner ficou de pé. */
-  servindo?: 'nginx' | 'postgres' | 'sleep';
+  servindo?: 'nginx' | 'postgres' | 'sleep' | 'python';
+  /** O servidor do Python: onde ele ficou ouvindo. */
+  ouve?: { endereco: string; porta: number };
   acordaEm?: number;
   /** O executável não existe: o contêiner fica "Created", e o código é 127. */
   naoAchou?: string;
@@ -57,7 +61,12 @@ export interface Execucao {
 
 export interface Contexto {
   python: PythonDoContainer | null;
+  /** O SQLite do sql.js, que é o motor do Postgres simulado. */
+  sqlite?: MotorSqlJs;
 }
+
+/** O disco de um contêiner com os volumes no lugar, para quem não pode importar este arquivo. */
+export const discoDe = (d: Docker): DiscoDoContainer => ({ ver: c => visaoDoContainer(d, c), guardar: (c, sis) => guardarVisao(d, c, sis) });
 
 const escreverEm = (linhas: Linha[]) => (fd: 1 | 2, texto: string) => {
   if (!texto) return;
@@ -201,25 +210,65 @@ export function nomesDaRede(d: Docker, c: Container): Record<string, string> {
   return hosts;
 }
 
-function rodarPython(ctx: Contexto, sis: Sistema, cwd: string, env: Record<string, string>, args: string[], entrada: string | null, escrever: (fd: 1 | 2, t: string) => void, hosts: Record<string, string> = {}): number {
+interface ExtraDoPython {
+  hosts: Record<string, string>;
+  /** O contêiner em que o Python roda: o servidor que ficar de pé fica guardado por ele. */
+  d: Docker;
+  c: Container;
+  /** Onde o servidor ficou ouvindo, se ficou. */
+  ouve?: { endereco: string; porta: number };
+}
+
+function rodarPython(ctx: Contexto, sis: Sistema, cwd: string, env: Record<string, string>, args: string[], entrada: string | null, escrever: (fd: 1 | 2, t: string) => void, extra: ExtraDoPython): number {
   if (!ctx.python) {
     escrever(2, '[simulador] o Python deste laboratório ainda não carregou. Espere a mensagem de pronto e rode de novo.\n');
     return 1;
   }
   const raizes = raizesDoPython(sis, cwd);
   const { arquivos, binarios } = arquivosDasRaizes(sis, raizes);
+  const { d, c, hosts } = extra;
   const r = rodarPythonNoContainer(ctx.python, {
     argumentos: args, arquivos, binarios, raizes, cwd, ambiente: env, entrada, versao: versaoDoPython(Object.entries(env).map(([k, v]) => `${k}=${v}`)), hosts,
+    cid: c.id, pacotes: pacotesInstalados(sis).map(p => p.nome), agora: d.agora,
+    pg: ponteDoBanco(d, c, ctx.sqlite, hosts, discoDe(d)),
   });
   escrever(1, r.saida);
   escrever(2, r.erro);
   devolverRaizes(sis, raizes, r.arquivos, r.binarios);
+  if (r.servindo) extra.ouve = r.servindo;
   return r.codigo;
 }
 
-/** O pg_isready do Postgres: aceita assim que o servidor está de pé, que no simulador é logo depois de subir. */
-function pgIsready(c: Container, escrever: (fd: 1 | 2, t: string) => void): number {
-  const pronto = c.estado === 'running' && c.servico === 'postgres';
+/**
+ * Um pedido HTTP ao servidor do Python que ficou de pé no contêiner: o handler
+ * roda com o disco do contêiner, e o que ele escreve vai para o log. A
+ * resposta são os bytes que ele mandou — vazia quando o handler caiu.
+ */
+export function atenderNoPython(d: Docker, c: Container, ctx: Contexto, pedido: Uint8Array, cliente: [string, number]): Uint8Array | null {
+  if (!ctx.python) return null;
+  const sis = visaoDoContainer(d, c);
+  const env = ambienteDoContainer(c);
+  const raizes = raizesDoPython(sis, c.workdir);
+  const { arquivos, binarios } = arquivosDasRaizes(sis, raizes);
+  const hosts = nomesDaRede(d, c);
+  const r = atenderNoContainer(ctx.python, {
+    arquivos, binarios, raizes, cwd: c.workdir, ambiente: env, hosts, cid: c.id,
+    pacotes: pacotesInstalados(sis).map(p => p.nome), agora: d.agora, pg: ponteDoBanco(d, c, ctx.sqlite, hosts, discoDe(d)),
+    pedido, cliente,
+  });
+  const linhas: Linha[] = [];
+  const escrever = escreverEm(linhas);
+  escrever(1, r.saida);
+  escrever(2, r.erro);
+  c.logs.push(...linhas);
+  devolverRaizes(sis, raizes, r.arquivos, r.binarios);
+  guardarVisao(d, c, sis);
+  return r.resposta ?? new Uint8Array();
+}
+
+/** O pg_isready do Postgres: aceita quando o servidor já passou da inicialização e ouve de verdade. */
+function pgIsready(d: Docker, c: Container, escrever: (fd: 1 | 2, t: string) => void): number {
+  const pronto = aceita(d, c);
   escrever(1, `/var/run/postgresql:5432 - ${pronto ? 'accepting connections' : 'no response'}\n`);
   return pronto ? 0 : 2;
 }
@@ -300,14 +349,21 @@ export function executar(d: Docker, c: Container, tipoDaImagem: string, p: Pedid
   const externos: NonNullable<Shell['externos']> = {};
   const viaShell = (fn: (args: string[], entrada: string | null, esc: (fd: 1 | 2, t: string) => void, shCwd: string) => number) =>
     (args: string[], fds: Fds, sh: Shell) => fn(args, fds[0].resto(), (fd, t) => fds[fd].escrever(t), sh.cwd);
-  const hosts = nomesDaRede(d, c);
-  for (const nome of NOMES_DO_PYTHON) externos[nome] = viaShell((args, ent, esc, shCwd) => rodarPython(ctx, sis, shCwd, env, args, ent, esc, hosts));
-  externos.pg_isready = viaShell((_a, _e, esc) => pgIsready(c, esc));
+  const extra: ExtraDoPython = { hosts: nomesDaRede(d, c), d, c };
+  for (const nome of NOMES_DO_PYTHON) externos[nome] = viaShell((args, ent, esc, shCwd) => rodarPython(ctx, sis, shCwd, env, args, ent, esc, extra));
+  externos.pg_isready = viaShell((_a, _e, esc) => pgIsready(d, c, esc));
+  if (tipoDaImagem === 'postgres') externos.psql = viaShell((args, ent, esc) => { guardarVisao(d, c, sis); const r = psql(d, c, args, ent, ctx.sqlite, discoDe(d), esc); const nova = visaoDoContainer(d, c); sis.disco = nova.disco; return r; });
   for (const nome of NOMES_DO_PIP) externos[nome] = viaShell((args, _e, esc, shCwd) => pipNoContainer(sis, shCwd, args, esc));
   externos.hostname = viaShell((_a, _e, esc) => { esc(1, `${c.id.slice(0, 12)}\n`); return 0; });
 
-  if (NOMES_DO_PYTHON.has(n)) codigo = rodarPython(ctx, sis, cwd, env, argv.slice(1), p.entrada, escrever, hosts);
-  else if (n === 'pg_isready' && tipoDaImagem === 'postgres') codigo = pgIsready(c, escrever);
+  if (NOMES_DO_PYTHON.has(n)) codigo = rodarPython(ctx, sis, cwd, env, argv.slice(1), p.entrada, escrever, extra);
+  else if (n === 'pg_isready' && tipoDaImagem === 'postgres') codigo = pgIsready(d, c, escrever);
+  else if (n === 'psql' && tipoDaImagem === 'postgres') {
+    /* O psql fala com o servidor, e o servidor guarda no disco dele: o que esta visão tinha fica para trás. */
+    guardarVisao(d, c, sis);
+    codigo = psql(d, c, argv.slice(1), p.entrada, ctx.sqlite, discoDe(d), escrever);
+    return { linhas, codigo };
+  }
   else if (NOMES_DO_PIP.has(n)) codigo = pipNoContainer(sis, cwd, argv.slice(1), escrever);
   else if (n === 'hostname') { escrever(1, `${c.id.slice(0, 12)}\n`); codigo = 0; }
   else {
@@ -317,6 +373,8 @@ export function executar(d: Docker, c: Container, tipoDaImagem: string, p: Pedid
     sis.disco = r.sistema.disco;
   }
   guardarVisao(d, c, sis);
+  /* O programa que chamou o serve_forever não terminou: o contêiner fica de pé, servindo. */
+  if (extra.ouve && !p.exec) return { linhas, codigo: 0, servindo: 'python', ouve: extra.ouve };
   return { linhas, codigo, servindo: tipo === 'finito' ? undefined : tipo, acordaEm };
 }
 

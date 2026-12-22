@@ -84,8 +84,13 @@ function montagensDoServico(d: Docker, p: ProjetoDoCompose, sv: ServicoDoCompose
   return ms;
 }
 
-function criarContainer(d: Docker, p: ProjetoDoCompose, sv: ServicoDoCompose, img: Imagem, s: Saidas, umaVez?: { comando?: string[] }): Container {
-  const env = ambienteDoServico(d, p, sv, img, s);
+function criarContainer(d: Docker, p: ProjetoDoCompose, sv: ServicoDoCompose, img: Imagem, s: Saidas, umaVez?: { comando?: string[]; env?: string[] }): Container {
+  let env = ambienteDoServico(d, p, sv, img, s);
+  /* O -e do run vale por cima do que o arquivo diz, só para este contêiner. */
+  for (const e of umaVez?.env ?? []) {
+    const k = e.split('=')[0];
+    env = [...env.filter(x => x.split('=')[0] !== k), e.includes('=') ? e : `${e}=${s.ambiente[e] ?? ''}`];
+  }
   const portas: PortaPublicada[] = [];
   if (!umaVez) {
     for (const t of sv.portas) {
@@ -407,9 +412,19 @@ function statusComSaude(d: Docker, c: Container, ctx: Contexto): string {
   return `${base} (${e === 'starting' ? 'health: starting' : e})`;
 }
 
-function ps(d: Docker, nome: string, todos: boolean, quieto: boolean, s: Saidas, ctx: Contexto): number {
+function ps(d: Docker, nome: string, todos: boolean, quieto: boolean, s: Saidas, ctx: Contexto, formato?: string): number {
   const cs = doProjeto(d, nome).filter(c => (todos || c.estado === 'running') && !c.projeto!.umaVez).sort((a, b) => (a.nome < b.nome ? -1 : 1));
   if (quieto) { s.escrever(1, cs.map(c => `${c.id}\n`).join('')); return 0; }
+  if (formato !== undefined) {
+    const campos: Record<string, (c: Container) => string> = {
+      Name: c => c.nome, Service: c => c.projeto!.servico, State: c => c.estado, Image: c => c.imagemRef,
+      Status: c => statusComSaude(d, c, ctx), Ports: c => portasMostradas(c, d), ID: c => c.id.slice(0, 12),
+    };
+    for (const c of cs) {
+      s.escrever(1, `${formato.replace(/\{\{\s*\.(\w+)\s*\}\}/g, (m, k: string) => (campos[k] ? campos[k](c) : m))}\n`);
+    }
+    return 0;
+  }
   const linhas = [['NAME', 'IMAGE', 'COMMAND', 'SERVICE', 'CREATED', 'STATUS', 'PORTS']];
   for (const c of cs) {
     const criado = d.agora - c.criado;
@@ -442,7 +457,7 @@ function exec(d: Docker, p: ProjetoDoCompose, servico: string, argv: string[], s
   return r.codigo;
 }
 
-function run(d: Docker, p: ProjetoDoCompose, servico: string, comando: string[], rm: boolean, s: Saidas, ctx: Contexto): number {
+function run(d: Docker, p: ProjetoDoCompose, servico: string, comando: string[], rm: boolean, s: Saidas, ctx: Contexto, envs: string[] = []): number {
   const sv = p.servicos.find(x => x.nome === servico);
   if (!sv) { s.escrever(2, `no such service: ${servico}\n`); return 1; }
   const deps = p.servicos.filter(x => sv.dependeDe.some(y => y.servico === x.nome));
@@ -469,7 +484,7 @@ function run(d: Docker, p: ProjetoDoCompose, servico: string, comando: string[],
     criarRede(d, `${p.nome}_default`);
     linha(s, 'Network', `${p.nome}_default`, 'Created');
   }
-  const c = criarContainer(d, p, sv, img, s, { comando });
+  const c = criarContainer(d, p, sv, img, s, { comando, env: envs });
   linha(s, 'Container', c.nome, 'Creating');
   linha(s, 'Container', c.nome, 'Created');
   const r = iniciar(d, c, img, s, ctx, true, s.entrada || null);
@@ -527,7 +542,10 @@ export function compose(d: Docker, args: string[], s: Saidas, ctx: Contexto): nu
     case 'up':
       return up(d, p, { detach: flags.has('-d') || flags.has('--detach'), wait: flags.has('--wait'), build: flags.has('--build'), servicos: posicionais }, s, ctx);
     case 'down': return down(d, p, flags.has('-v') || flags.has('--volumes'), s);
-    case 'ps': return ps(d, p.nome, flags.has('-a') || flags.has('--all'), flags.has('-q') || flags.has('--quiet'), s, ctx);
+    case 'ps': {
+      const f = resto.indexOf('--format');
+      return ps(d, p.nome, flags.has('-a') || flags.has('--all'), flags.has('-q') || flags.has('--quiet'), s, ctx, f >= 0 ? resto[f + 1] : undefined);
+    }
     case 'logs': return logs(d, p, posicionais, s);
     case 'stop': return pararTodos(d, p, s);
     case 'start': return iniciarTodos(d, p, s, ctx, false);
@@ -542,9 +560,19 @@ export function compose(d: Docker, args: string[], s: Saidas, ctx: Contexto): nu
       return exec(d, p, resto[k], resto.slice(k + 1), s, ctx);
     }
     case 'run': {
-      const k = resto.findIndex(x => !x.startsWith('-'));
-      if (k < 0) { s.escrever(2, `"docker compose run" requires at least 1 argument.\n`); return 1; }
-      return run(d, p, resto[k], resto.slice(k + 1), resto.slice(0, k).includes('--rm'), s, ctx);
+      let rm = false;
+      const envs: string[] = [];
+      let k = 0;
+      for (; k < resto.length; k++) {
+        const a = resto[k];
+        if (a === '--rm') rm = true;
+        else if (a === '-e' || a === '--env') envs.push(resto[++k] ?? '');
+        else if (a === '-T' || a === '--no-TTY' || a === '-i' || a === '--interactive') continue;
+        else if (a.startsWith('-')) { s.escrever(2, `[simulador] a opção ${a} do docker compose run não faz parte deste laboratório.\n`); return 1; }
+        else break;
+      }
+      if (k >= resto.length) { s.escrever(2, `"docker compose run" requires at least 1 argument.\n`); return 1; }
+      return run(d, p, resto[k], resto.slice(k + 1), rm, s, ctx, envs);
     }
     default: return 1;
   }

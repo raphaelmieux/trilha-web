@@ -77,8 +77,12 @@ export interface Container {
   rm: boolean;
   /** Até quando o `sleep` do contêiner dorme. */
   acordaEm?: number;
-  /** O contêiner que serve: o nginx ouve a porta 80. */
-  servico?: 'nginx' | 'postgres' | 'sleep';
+  /** O contêiner que serve: o nginx ouve a porta 80, e o Python ouve onde o programa mandou. */
+  servico?: 'nginx' | 'postgres' | 'sleep' | 'python';
+  /** O endereço e a porta em que o servidor do Python ficou ouvindo. */
+  ouve?: { endereco: string; porta: number };
+  /** A hora em que o Postgres passa a aceitar conexões: antes dela, quem tenta é recusado. */
+  prontoEm?: number;
   /** As redes em que ele está, com o endereço que cada uma deu e os nomes pelos quais os vizinhos o acham. */
   redes?: LigacaoDeRede[];
   /** O serviço de um projeto do compose a que ele pertence. */

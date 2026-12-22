@@ -7,6 +7,8 @@ import { tabela, tamanhoHumano, duracaoHumana } from './dockerEstado';
 import { andarRelogio, interromperCompose, interromperPrimeiroPlano, programasDoDocker } from './dockerSimulado';
 import { carregarPyodide } from './pyodideDeTeste';
 import type { PythonDoContainer } from './pythonNoContainer';
+import type { MotorSqlJs } from './sqliteNoNode';
+import initSqlJs from 'sql.js';
 
 /*
   O Docker da CC-IE002, conferido duas vezes — pela razão do bash, do gcc e
@@ -20,10 +22,15 @@ import type { PythonDoContainer } from './pythonNoContainer';
 
   Para refazer os esperados numa máquina com o Docker e as imagens do CI:
   GERAR_DOCKER=1 DOCKER_LOCAL=1 npx vitest run src/labs/dockerSimulado.test.ts
+  Com GERAR_SO="nome|outro", só os casos cujo nome começa por um desses são refeitos.
 */
 
 let py: PythonDoContainer;
-beforeAll(async () => { py = await carregarPyodide() as unknown as PythonDoContainer; }, 60_000);
+let sqlite: MotorSqlJs;
+beforeAll(async () => {
+  py = await carregarPyodide() as unknown as PythonDoContainer;
+  sqlite = (await initSqlJs()) as unknown as MotorSqlJs;
+}, 60_000);
 
 describe('o simulador de Docker escreve o que o Docker escreve', () => {
   it('tem casos de run, de build, de volume, de rede e de erro', () => {
@@ -37,7 +44,7 @@ describe('o simulador de Docker escreve o que o Docker escreve', () => {
 
   for (const c of CASOS_DOCKER) {
     it(c.nome, () => {
-      const r = rodarNoSimulador(c, py);
+      const r = rodarNoSimulador(c, py, sqlite);
       const e = esperadoDe(c)!;
       expect(r.length).toBe(e.length);
       r.forEach((p, i) => {
@@ -84,8 +91,10 @@ describe.runIf(dockerDisponivel())('o Docker de verdade escreve o que os casos d
   it.runIf(!!process.env.GERAR_DOCKER)('gera os esperados', () => {
     const arquivo = 'src/labs/casosDeDockerEsperados.ts';
     const cab = readFileSync(arquivo, 'utf8').split('export const')[0];
+    /* GERAR_SO="nome|outro" refaz só os casos que começam por esses nomes, e guarda os outros como estão. */
+    const so = process.env.GERAR_SO?.split('|');
     const corpo = CASOS_DOCKER.map(c => {
-      const r = rodarNoDocker(c.arquivos ?? {}, c.passos, c.pastas);
+      const r = so && !so.some(n => c.nome.startsWith(n)) ? esperadoDe(c)! : rodarNoDocker(c.arquivos ?? {}, c.passos, c.pastas);
       return `  ${JSON.stringify(c.nome)}: [\n${r.map(p => `    { saida: ${JSON.stringify(p.saida)}, erro: ${JSON.stringify(p.erro)}, codigo: ${p.codigo} },`).join('\n')}\n  ],`;
     }).join('\n');
     writeFileSync(arquivo, `${cab}export const ESPERADOS_DO_DOCKER: Record<string, PassoFeito[]> = {\n${corpo}\n};\n`);
