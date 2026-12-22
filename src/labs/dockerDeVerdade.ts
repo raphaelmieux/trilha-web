@@ -113,6 +113,17 @@ export function normalizarDocker(t: string, dir?: string): string {
   */
   {
     const bs = r.split('\n\n');
+    /*
+      O FROM e o "load build context" também correm juntos, e qualquer um dos
+      dois pode sair primeiro. O contexto vai na frente, e os números se refazem
+      logo abaixo.
+    */
+    for (let i = 0; i + 1 < bs.length; i++) {
+      if (/^#\d+ \[1\/\d+\] FROM /.test(bs[i]) && /^#\d+ \[internal\] load build context\n/.test(bs[i + 1])) {
+        [bs[i], bs[i + 1]] = [bs[i + 1], bs[i]];
+        i++;
+      }
+    }
     const soCache = (b: string) => /^#\d+ \[(\d+)\/\d+\] .*\n#\d+ CACHED$/.test(b);
     for (let i = 0; i < bs.length; i++) {
       if (!soCache(bs[i])) continue;
