@@ -9404,6 +9404,76 @@ uma linha para a outra. O prompt entre as linhas é um `printf`, e ele mudaria o
 depois, e a primeira execução sem isso achou o zero onde o bash diz 2. Os três
 tópicos do cron ficam em texto, pelo motivo do cron acima.
 
+**A CC-IE002 roda num simulador de Docker, e o CI o confere contra o Docker
+29.9.3.** É o caminho da CC-IE001, pela escolha do dono da plataforma: o
+daemon, as imagens, o `docker build` e os volumes em TypeScript
+(`dockerEstado.ts`, `dockerImagens.ts`, `dockerfile.ts`, `dockerBuild.ts`,
+`dockerProcessos.ts`, `dockerServicos.ts`, `dockerCli.ts`, juntados em
+`dockerSimulado.ts`), e o `docker` é um programa do bash da CC-IE001, ligado
+pelo gancho `externos` do shell. Por isso o `-v "$PWD:/app"` se expande, o
+`docker ps | grep` funciona e o `&&` encadeia. O que roda dentro do contêiner
+é o bash da CC-IE001 (o `/bin/sh` de uma Debian é o dash) e o CPython do
+Pyodide (`pythonNoContainer.ts`), que é o Python do almoxarifado da CC006.
+
+O motor é síncrono, de propósito: o Pyodide é síncrono por dentro, e um
+`python` chamado do meio de um `sh -c` precisa voltar antes de o shell seguir.
+No navegador o motor inteiro mora num worker junto do Pyodide; nas travas, na
+mesma thread.
+
+`casosDeDocker.ts` tem cinquenta casos — linhas digitadas numa pasta de
+projeto —, e `casosDeDockerEsperados.ts` o que o Docker de verdade deu para
+cada linha, gerado rodando os casos nele (o comando está no topo de
+`dockerSimulado.test.ts`). O job `docker` do `ci.yml` instala o 29.9.3 por apt,
+porque o 28 da imagem do runner escreve o `docker images` e o fim do `docker
+build` de outro jeito, e puxa as quatro imagens por digest do espelho do Google
+(`mirror.gcr.io`): o Docker Hub limita quem puxa sem conta, e foi ele que
+recusou com "429 Too Many Requests" no meio da medida. `EXIGE_DOCKER` torna a
+conferência obrigatória; fora do CI, `DOCKER_LOCAL`.
+
+`normalizarDocker` tira dos dois lados o que muda de máquina para máquina, e
+três coisas dela não são cosmética. O BuildKit resolve os passos do cache em
+paralelo e os escreve na ordem em que ficam prontos — a mesma construção sai
+com o COPY antes do WORKDIR —, então os blocos só de CACHED se ordenam pelo
+passo e os números dos blocos se refazem. O FROM de uma imagem que ainda não
+foi desempacotada volta repetido em volta das linhas de "extracting". E o
+Postgres escreve os pontos do "waiting for server to start" conforme o tempo.
+A normalização tem de ser idempotente, e uma trava cobra: os esperados guardados
+já passaram por ela.
+
+Seis coisas do Docker que erram calado se escritas do jeito óbvio, todas medidas
+nele:
+
+- **o `run` prende o terminal ao servidor.** O nginx rodado sem `-d` não volta
+  para o prompt: o motor marca `primeiroPlano`, e quem solta é o Ctrl+C
+  (`interromperPrimeiroPlano`);
+- **sem `-i`, a entrada está fechada.** O primeiro `input()` do almoxarifado
+  cai com `EOFError`, e a pergunta sai antes da queda. O `input()` do Pyodide se
+  acha num terminal e a pergunta se perdia; o harness o troca pelo de quem não
+  está num terminal, e escreve a saída em bytes, porque o modo de linhas só
+  entregava a linha que acabou;
+- **o Pyodide é o Python 3.14 e a imagem é a 3.12.16.** O 3.14 desenha os `^` do
+  traceback por outra regra; o harness desenha pela do 3.12, com as âncoras de
+  operação e de índice e nenhuma de chamada. E o errno de um arquivo que falta é
+  o 44 do Emscripten, que vira o 2 do Linux;
+- **o `sleep` é o processo 1 e ignora o SIGTERM.** O `docker stop` espera dez
+  segundos e mata, e o contêiner sai com 137, e não com 0;
+- **volume novo recebe o que a imagem tem no lugar.** É por isso que o Postgres
+  acha a pasta dos dados pronta na primeira vez e um banco na segunda, e o
+  `PG_VERSION` é o que o entrypoint confere para pular a inicialização. O VOLUME
+  que a imagem declara e ninguém montou vira volume anônimo, como no Docker;
+- **o `transferring dockerfile` não é o tamanho do arquivo.** É o tamanho mais o
+  cabeçalho com o nome, mais o tamanho escrito duas vezes em varint: 37 bytes a
+  mais num Dockerfile pequeno, 39 num de mais de 127.
+
+E a tabela do `docker ps` é o `tabwriter` do Go com largura mínima 10: é por isso
+que a coluna PORTS vazia ocupa dez caracteres e o "DRIVER" do `docker volume ls`
+ganha quatro espaços.
+
+O que o simulador ainda não faz, e diz com `[simulador]`: o `docker compose`, a
+rede entre contêineres, o `inspect`, o `push` e o programa que a Debian tem e o
+laboratório não roda. O `curl` do computador só fala com um contêiner publicado.
+O índice do `pip` é guardado, pela razão da BrasilAPI.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10134,6 +10204,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcIe001.test.ts` | tarefa da CC-IE001 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — a contagem escrita à mão, o cabeçalho contado, o `>` que apaga o relatório, o script sem o caso de nenhum arquivo, o `chmod 777`, o cron com o script sem caminho, o backup que copia para dentro da cópia ou que não apaga as velhas — passando |
 | `src/components/LaboratorioDeBash.test.tsx` | lição da CC-IE001 impossível de vencer pelo terminal, editor que tira o x do script ao salvar, ou relógio que aparece fora das lições de agendar |
 | `src/curriculum/exemplosDeBash.test.ts` | exemplo de Bash da teoria cujo terminal não é o que a lição mostra, ou que o bash 5.2.21 de verdade escreve diferente |
+| `src/labs/dockerSimulado.test.ts` | simulador de Docker escrevendo outra saída, outro erro ou outro código que o Docker 29.9.3 de verdade numa linha dos casos, ou o Docker de verdade deixando de escrever o que o caso guarda |
+| `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

@@ -22,6 +22,11 @@ export interface NoSh {
   modo: number;
   /** A hora da última mudança, em segundos desde 1970. */
   mtime: number;
+  /**
+   * O conteúdo é de bytes, um por caractere: o banco do almoxarifado que o
+   * Python gravou dentro de um contêiner da CC-IE002. Texto não tem a marca.
+   */
+  binario?: boolean;
 }
 
 export interface Sistema {
