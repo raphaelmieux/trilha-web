@@ -2,7 +2,7 @@ import type { ExecutorGo, Rotina } from './goExecucao';
 import { nativosDaWeb, globalDaWeb, escreverNoWriter, type AjudantesDaWeb } from './goNativosWeb';
 import { subjacente, ehInteiro, ehFlutuante, ehTexto, ehInterface, ehSemSinal, identicos, faltaParaImplementar, type Tipo } from './goTipos';
 import {
-  zero, copiar, bytesDe, textoDeBytes, formatarV, nomeDoTipoRuntime, textoDoFloat, iguais, ajustarInteiro, textoDoInteiro,
+  CUSTOS_DA_BIBLIOTECA_GO, zero, copiar, bytesDe, textoDeBytes, formatarV, nomeDoTipoRuntime, textoDoFloat, iguais, ajustarInteiro, textoDoInteiro,
   type Valor, type Caixa, type Fatia, type Ptr, type Struct, type Funcao, type Canal, type Celula,
 } from './goValores';
 
@@ -25,6 +25,17 @@ type Nativo = (x: ExecutorGo, args: Valor[], recv?: Valor) => Valor[] | Ger<Valo
 
 const txt = (v: Valor) => v as string;
 const num = (v: Valor) => v as number;
+
+/**
+ * Os pedaços que a biblioteca do Go devolve sem copiar: eles apontam para
+ * dentro do texto de origem, e guardar um deles guarda o texto inteiro. A
+ * medida do heap precisa saber disso (`OrigensDeTexto`, em `goHeap.ts`).
+ */
+function pedacos(x: ExecutorGo, origem: string, partes: string[]): string[] {
+  x.origens.registrar(origem, partes);
+  if (partes.length > 1) x.gastar(CUSTOS_DA_BIBLIOTECA_GO.pedido + CUSTOS_DA_BIBLIOTECA_GO.pedaco * partes.length + CUSTOS_DA_BIBLIOTECA_GO.porByteLido * origem.length);
+  return partes;
+}
 
 function itensDe(v: Valor): Valor[] {
   const f = v as Fatia | null;
@@ -683,22 +694,22 @@ const funcoes: Record<string, Nativo> = {
   'strings.HasSuffix': (_x, a) => [txt(a[0]).endsWith(txt(a[1]))],
   'strings.Index': (_x, a) => { const i = txt(a[0]).indexOf(txt(a[1])); return [i < 0 ? -1 : bytesDe(txt(a[0]).slice(0, i)).length]; },
   'strings.LastIndex': (_x, a) => { const i = txt(a[0]).lastIndexOf(txt(a[1])); return [i < 0 ? -1 : bytesDe(txt(a[0]).slice(0, i)).length]; },
-  'strings.Split': (_x, a) => {
+  'strings.Split': (x, a) => {
     const s = txt(a[0]), sep = txt(a[1]);
-    return [fatiaDe(sep === '' ? Array.from(s) : s.split(sep))];
+    return [fatiaDe(pedacos(x, s, sep === '' ? Array.from(s) : s.split(sep)))];
   },
-  'strings.SplitN': (_x, a) => {
+  'strings.SplitN': (x, a) => {
     const s = txt(a[0]), sep = txt(a[1]), n = num(a[2]);
     if (n === 0) return [null];
     const partes = s.split(sep);
-    if (n < 0 || partes.length <= n) return [fatiaDe(partes)];
-    return [fatiaDe([...partes.slice(0, n - 1), partes.slice(n - 1).join(sep)])];
+    if (n < 0 || partes.length <= n) return [fatiaDe(pedacos(x, s, partes))];
+    return [fatiaDe(pedacos(x, s, [...partes.slice(0, n - 1), partes.slice(n - 1).join(sep)]))];
   },
   'strings.Join': (_x, a) => [itensDe(a[0]).join(txt(a[1]))],
-  'strings.Fields': (_x, a) => { const t = txt(a[0]).trim(); return [t ? fatiaDe(t.split(/\s+/)) : fatiaDe([])]; },
+  'strings.Fields': (x, a) => { const t = txt(a[0]).trim(); return [t ? fatiaDe(pedacos(x, txt(a[0]), t.split(/\s+/))) : fatiaDe([])]; },
   'strings.ToUpper': (_x, a) => [txt(a[0]).toUpperCase()],
   'strings.ToLower': (_x, a) => [txt(a[0]).toLowerCase()],
-  'strings.TrimSpace': (_x, a) => [txt(a[0]).trim()],
+  'strings.TrimSpace': (x, a) => pedacos(x, txt(a[0]), [txt(a[0]).trim()]),
   'strings.Trim': (_x, a) => [aparar(txt(a[0]), txt(a[1]), true, true)],
   'strings.TrimLeft': (_x, a) => [aparar(txt(a[0]), txt(a[1]), true, false)],
   'strings.TrimRight': (_x, a) => [aparar(txt(a[0]), txt(a[1]), false, true)],
@@ -719,9 +730,9 @@ const funcoes: Record<string, Nativo> = {
   'strings.Count': (_x, a) => [txt(a[1]) === '' ? Array.from(txt(a[0])).length + 1 : txt(a[0]).split(txt(a[1])).length - 1],
   'strings.EqualFold': (_x, a) => [txt(a[0]).toLowerCase() === txt(a[1]).toLowerCase()],
   'strings.Title': (_x, a) => [txt(a[0]).replace(/(^|[^\p{L}])(\p{L})/gu, (_m, p, l) => p + l.toUpperCase())],
-  'strings.Cut': (_x, a) => {
+  'strings.Cut': (x, a) => {
     const i = txt(a[0]).indexOf(txt(a[1]));
-    return i < 0 ? [txt(a[0]), '', false] : [txt(a[0]).slice(0, i), txt(a[0]).slice(i + txt(a[1]).length), true];
+    return i < 0 ? [txt(a[0]), '', false] : [...pedacos(x, txt(a[0]), [txt(a[0]).slice(0, i), txt(a[0]).slice(i + txt(a[1]).length)]), true];
   },
   'strings.NewReader': (x, a) => [{ k: 'ptr', c: { v: struct(x, 'strings', 'Reader', [a[0]]) } }],
   'strings.(*Reader).Read': (x, a, r) => {
@@ -738,6 +749,7 @@ const funcoes: Record<string, Nativo> = {
 
   // strconv
   'strconv.Atoi': (x, a) => {
+    x.gastar(CUSTOS_DA_BIBLIOTECA_GO.atoi);
     const s = txt(a[0]);
     const limpo = s;
     if (!/^[+-]?\d+$/.test(limpo)) return [0, erroDeNumero(x, 'Atoi', s)];
@@ -901,9 +913,14 @@ const funcoes: Record<string, Nativo> = {
     const l = proximaLinha(x, e);
     if (l === null) { e.fim = true; e.atual = ''; return [false]; }
     e.atual = l.replace(/\r?\n$/, '');
+    x.gastar(CUSTOS_DA_BIBLIOTECA_GO.leitura + CUSTOS_DA_BIBLIOTECA_GO.porByteLido * l.length);
     return [true];
   },
-  'bufio.(*Scanner).Text': (_x, _a, r) => [(((r as Ptr).c.v as Struct).nativo as EstadoDoLeitor).atual],
+  'bufio.(*Scanner).Text': (x, _a, r) => {
+    const t = (((r as Ptr).c.v as Struct).nativo as EstadoDoLeitor).atual;
+    x.gastar(CUSTOS_DA_BIBLIOTECA_GO.pedido + CUSTOS_DA_BIBLIOTECA_GO.porByteAlocado * t.length);
+    return [t];
+  },
   'bufio.(*Scanner).Err': () => [null],
   'bufio.NewReader': (x, a) => {
     const s = struct(x, 'bufio', 'Reader', [a[0]]);
@@ -962,6 +979,21 @@ const funcoes: Record<string, Nativo> = {
   'runtime.GOMAXPROCS': (x, a) => [x.mudarNucleos(Number(a[0]))],
   'runtime.NumGoroutine': x => [x.rotinas.filter(r => r.estado !== 'fim').length],
   'runtime.Gosched': function* (x): Ger<Valor[]> { if (x.concorrente) yield 'pausa'; return []; },
+  'runtime.GC': x => { x.gcsForcados++; return []; },
+  'runtime.KeepAlive': () => [],
+  'runtime.ReadMemStats': (x, a) => {
+    const m = (a[0] as Ptr | null);
+    if (!m) throw x.panicoRuntime('invalid memory address or nil pointer dereference', 'SIGSEGV');
+    const st = m.c.v as Struct;
+    const h = x.medirHeap();
+    const campos = (subjacente(st.t) as { campos: { nome: string }[] }).campos;
+    const escrever = (nome: string, v: number) => { st.c[campos.findIndex(c => c.nome === nome)].v = v; };
+    escrever('Alloc', h.bytes);
+    escrever('HeapAlloc', h.bytes);
+    escrever('HeapObjects', h.objetos);
+    escrever('NumForcedGC', x.gcsForcados);
+    return [];
+  },
 };
 
 const INICIO = 1797771600_000_000_000;

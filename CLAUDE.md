@@ -9148,6 +9148,49 @@ de tempo da CC-SI002 continuam saindo onde saíam. O `-O2` tem a sua tabela
 (`CUSTOS_DO_O2`): o passo quase some, e o malloc e o `getline` custam o mesmo,
 porque a glibc e a libstdc++ são as mesmas nos dois.
 
+**O `HeapAlloc` do simulador de Go é o que se alcança, e não o que se
+pediu.** O Go não conta bloco nenhum que o programa veja; depois de um
+`runtime.GC()`, o `runtime.ReadMemStats` diz a soma dos objetos vivos, cada um
+na classe de tamanho do alocador. `goHeap.ts` faz essa conta: percorre o que as
+rotinas vivas e as globais do programa alcançam, e soma o runtime e os pacotes
+importados como medidos no Go 1.24.7 (86.816 bytes, e o `net/http` acrescenta
+47.944). A busca do campori sai a 527.360 bytes, e no Go a 528.776 a 534.024, conforme a
+execução. Quatro coisas erram calado se feitas do jeito óbvio:
+
+- **o pedaço guarda a linha inteira.** O `strings.Split` devolve fatias da
+  linha, e não cópias: o nome de uma ficha segura os trinta bytes da linha de
+  onde saiu. O texto do JavaScript não tem identidade, então os pedaços se
+  registram pelo conteúdo, com a fila das linhas de onde saíram
+  (`OrigensDeTexto`), e o pedaço vivo prefere a linha que outro pedaço já
+  segura — sem isso, um nome repetido em duas fichas puxaria a linha da outra.
+  Contando cada pedaço por si, a busca dava 8% a menos;
+- **o objeto com ponteiros acima de 512 bytes leva um cabeçalho de 8.** É do
+  Go 1.22 em diante, e muda a classe: uma fatia de fichas de 48 bytes cresce
+  para 18 depois de 8, e para em 4.266 e não em 5.120. O `capacidadeNova` errava
+  isso, e com ele o `cap()` que o programa imprime;
+- **o mapa é uma tabela suíça**, de oito lugares por grupo e até 1024 por
+  tabela, e cada pedaço dele se arredonda sozinho — arredondar a soma contava
+  5% a mais;
+- **o campo que o simulador não calcula é recusado.** O `MemStats` é declarado
+  inteiro, para ter a forma de verdade, e ler `TotalAlloc` ou `Mallocs` sai
+  como `[simulador]`: zero seria um número plausível e errado.
+
+O que fica de fora, e por isso o número sai perto e não igual: a vivacidade das
+variáveis (no Go, a que o resto da função não usa já não segura nada) e a
+análise de escape. A trava, `goHeap.test.ts`, compara o crescimento das
+fatias byte a byte, os pedaços e os mapas a 1% e 2%, e a busca a 2% e, com o Go
+na máquina, a 3% dele.
+
+**O relógio do Go cobra a biblioteca, como o do C++.** Sem custo nenhum fora
+das instruções, carregar as fichas saía três vezes mais rápido que o Go. O
+`Scan`, o `Text`, o `Split`, o `Atoi`, o pedido ao alocador, cada byte de
+memória nova e a comparação de textos ganharam custo próprio
+(`CUSTOS_DA_BIBLIOTECA_GO`, em `goValores.ts`, e não em `goExecucao.ts`: o
+`goNativos.ts` o importa, e o laço de ESM devolveria `undefined`). Medidos fase
+por fase no Go 1.24.7: a busca sai a 1.294 µs para carregar e 451 para as duas
+mil consultas, e no Go, na mediana de quinze execuções, a 1.208 e 452. As lições
+de tempo da CC-SI003 continuam onde estavam.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9861,6 +9904,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/terminalDoCpp.test.ts` | programa de C++ que não recebe os argumentos nem abre o arquivo da pasta, `-O2` que não marca o executável, ou `--tool=dhat` sem o pico |
 | `src/labs/cppSimulado.test.ts` | conta de 64 bits que passa de 2^53 respondendo um número em vez de parar com `[simulador]` |
 | `src/labs/goExecucao.test.ts` | conta ou deslocamento de 64 bits que passa de 2^53 respondendo um número, ou o menor int64 recusado |
+| `src/labs/goHeap.test.ts` | fatia que cresce com outra capacidade que o Go, pedaço do Split que não segura a linha, mapa ou busca do campori com outro `HeapAlloc` ou outro tempo que o Go 1.24.7, ou campo do `MemStats` que o simulador não calcula lido como zero |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |
