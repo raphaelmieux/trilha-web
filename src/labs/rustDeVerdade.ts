@@ -89,7 +89,8 @@ export function rodarNoRust(pasta: Record<string, string>, op: { args?: string[]
     for (const [nome, c] of Object.entries(op.arquivos ?? {})) writeFileSync(join(projeto, nome), c);
     const c = spawnSync('cargo', ['build', '--offline', ...(op.release ? ['--release'] : [])], { cwd: projeto, encoding: 'utf8', env, timeout: 180000 });
     const compilacao = normalizarRust(`${c.stdout ?? ''}${c.stderr ?? ''}`, projeto);
-    const relativo = `./target/${op.release ? 'release' : 'debug'}/clube`;
+    const pacote = /^name = "([\w-]+)"/m.exec(pasta['Cargo.toml'] ?? CARGO_TOML)?.[1] ?? 'clube';
+    const relativo = `./target/${op.release ? 'release' : 'debug'}/${pacote}`;
     const exe = join(projeto, relativo);
     if (c.status !== 0 || !existsSync(exe)) return { compilacao };
     const vg = op.valgrind === 'dhat' ? ['valgrind', '--tool=dhat'] : op.valgrind === 'memcheck-full' ? ['valgrind', '--leak-check=full'] : op.valgrind ? ['valgrind'] : [];

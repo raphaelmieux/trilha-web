@@ -26,7 +26,9 @@ import { pedirNaRede, type ModoDaRede } from './redeExterna';
  * erradas: os módulos do projeto em `sys.modules` (o teste importaria o
  * `fluxo.py` de antes), os manipuladores do `logging` (o `basicConfig` da
  * segunda execução não faz nada, e o log passaria a ir para o arquivo da
- * primeira) e o diretório de trabalho. As três se refazem aqui.
+ * primeira) e o diretório de trabalho. As três se refazem aqui, e o
+ * `tracemalloc` também: ligado por uma execução, deixaria a seguinte mais
+ * lenta, o que estraga a medida de tempo da CC-SI005.
  *
  * O rastro de erro fica só com as linhas da pasta do projeto, mais a última
  * linha: as de dentro do `urllib`, do `runpy` e deste harness não são as do
@@ -129,6 +131,13 @@ def __trilha_rodar(argumentos_json, arquivos_json, binarios_json, ambiente_json)
             for h in lg.handlers[:]:
                 h.close()
                 lg.removeHandler(h)
+
+    # O tracemalloc ligado por uma execução continuaria ligado na seguinte, e
+    # deixaria o Python dela mais lento sem ninguém ter pedido: um processo novo
+    # nasce sem ele. O lixo da anterior sai junto, senão entra no pico medido.
+    import tracemalloc, gc
+    tracemalloc.stop()
+    gc.collect()
 
     os.environ.clear()
     os.environ.update({'HOME': '/home/desbravador', 'PATH': '/usr/local/bin:/usr/bin:/bin', 'LANG': 'pt_BR.UTF-8'})

@@ -57,7 +57,8 @@ export function normalizarGo(texto: string, dir?: string): string {
     .replace(/0x[0-9a-f]{12}\b/g, '0x000000000000');
 }
 
-export function rodarNoGo(pasta: Record<string, string>, op: { args?: string[]; entrada?: string; corrida?: boolean } = {}): ResultadoDoGo {
+export function rodarNoGo(pasta: Record<string, string>, op: { args?: string[]; entrada?: string; corrida?: boolean; binario?: string } = {}): ResultadoDoGo {
+  const binario = op.binario ?? 'clube';
   const d = realpathSync(mkdtempSync(join(tmpdir(), 'go-')));
   try {
     for (const [nome, fonte] of Object.entries(pasta)) {
@@ -65,10 +66,10 @@ export function rodarNoGo(pasta: Record<string, string>, op: { args?: string[]; 
       writeFileSync(join(d, nome), fonte);
     }
     const env = { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', GOFLAGS: '-buildvcs=false', GOTOOLCHAIN: 'local', CGO_ENABLED: op.corrida ? '1' : '0' };
-    const c = spawnSync('go', ['build', ...(op.corrida ? ['-race'] : []), '-o', 'clube', '.'], { cwd: d, encoding: 'utf8', env, timeout: 180000 });
+    const c = spawnSync('go', ['build', ...(op.corrida ? ['-race'] : []), '-o', binario, '.'], { cwd: d, encoding: 'utf8', env, timeout: 180000 });
     const compilacao = normalizarGo(`${c.stdout ?? ''}${c.stderr ?? ''}`, d);
-    if (!existsSync(join(d, 'clube'))) return { compilacao };
-    const r = spawnSync('./clube', op.args ?? [], { cwd: d, encoding: 'utf8', env, input: op.entrada ?? '', timeout: 60000 });
+    if (!existsSync(join(d, binario))) return { compilacao };
+    const r = spawnSync(`./${binario}`, op.args ?? [], { cwd: d, encoding: 'utf8', env, input: op.entrada ?? '', timeout: 60000 });
     return { compilacao, saida: r.stdout ?? '', erro: normalizarGo(r.stderr ?? '', d), codigo: r.status ?? -1 };
   } finally {
     rmSync(d, { recursive: true, force: true });
