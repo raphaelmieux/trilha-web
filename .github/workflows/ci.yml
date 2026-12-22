@@ -230,6 +230,51 @@ jobs:
   # 13.3 and Valgrind 3.22. It is a job of its own because ubuntu-latest moved to
   # gcc 15 under the check job, which failed the pin on a PR that had not
   # changed anything about C.
+  # The Docker of CC-IE002 is a simulator, checked against the real Docker
+  # 29.9.3: what the lessons teach is the messages, and Docker 29 writes
+  # `docker images` and the end of `docker build` differently from the 28 the
+  # runner image ships, so the version is pinned here. The images come from
+  # Google's Docker Hub mirror by digest: Docker Hub rate-limits anonymous
+  # pulls per address, and a runner shares its address with many others.
+  docker:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Install Docker 29.9.3
+        run: |
+          for p in $(dpkg-query -W -f '${Package}\n' 'moby-*' 2>/dev/null); do sudo apt-get remove -y -q "$p"; done
+          sudo install -m 0755 -d /etc/apt/keyrings
+          curl -fsSL https://download.docker.com/linux/ubuntu/gpg | sudo gpg --batch --yes --dearmor -o /etc/apt/keyrings/docker-ci.gpg
+          echo "deb [arch=amd64 signed-by=/etc/apt/keyrings/docker-ci.gpg] https://download.docker.com/linux/ubuntu noble stable" | sudo tee /etc/apt/sources.list.d/docker-ci.list > /dev/null
+          sudo apt-get update -q
+          V='5:29.9.3-1~ubuntu.24.04~noble'
+          sudo apt-get install -y -q --allow-downgrades "docker-ce=$V" "docker-ce-cli=$V" containerd.io docker-buildx-plugin
+          f=/etc/docker/daemon.json
+          [ -s "$f" ] || echo '{}' | sudo tee "$f" > /dev/null
+          jq '.features["containerd-snapshotter"] = true' "$f" | sudo tee "$f.novo" > /dev/null && sudo mv "$f.novo" "$f"
+          sudo systemctl restart docker
+          docker version --format '{{.Server.Version}}' | tee /dev/stderr | grep -qx '29.9.3'
+      - name: Pull the images by digest
+        run: |
+          puxar() {
+            for t in 1 2 3; do docker pull -q "mirror.gcr.io/library/$1@$2" && break; sleep 10; done
+            docker tag "mirror.gcr.io/library/$1@$2" "$3"
+            docker rmi "mirror.gcr.io/library/$1@$2" > /dev/null
+          }
+          puxar hello-world sha256:8c1bdbe92e92a6c632bd8ece95b3547a40c7607df1e44fd91f649a030a4abdd1 hello-world:latest
+          puxar python sha256:d348349087e79cfc52b4a3eda389c62ff9cee8f71f01cafb9e0f4e3e7eb70c14 python:3.12-slim
+          puxar nginx sha256:65645c7bb6a0661892a8b03b89d0743208a18dd2f3f17a54ef4b76fb8e2f2a10 nginx:1.27-alpine
+          puxar postgres sha256:ecbbbb0453093dc78b6b392958709fe7a7c631c1e860f0123ef4938c2c5246ea postgres:16
+          docker images
+      - run: npx vitest run src/labs/dockerSimulado.test.ts
+        env:
+          EXIGE_DOCKER: '1'
+
   c:
     runs-on: ubuntu-24.04
     steps:

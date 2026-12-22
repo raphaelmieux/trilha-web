@@ -553,7 +553,9 @@ const cut: Utilitario = (args, ctx) => {
 
 function conjunto(spec: string): string[] {
   const r: string[] = [];
-  const t = spec.replace(/\\n/g, '\n').replace(/\\t/g, '\t').replace(/\\\\/g, '\\');
+  /* As barras do tr: \n, \t, \r, \f, \v, \a, \b, \\ e o octal \NNN, como o GNU entende. */
+  const ESC: Record<string, string> = { n: '\n', t: '\t', r: '\r', f: '\f', v: '\v', a: '\x07', b: '\b', '\\': '\\' };
+  const t = spec.replace(/\\([0-7]{1,3}|.)/g, (_m, x: string) => (/^[0-7]+$/.test(x) ? String.fromCharCode(parseInt(x, 8)) : ESC[x] ?? x));
   const classes: Record<string, string> = {
     '[:lower:]': 'abcdefghijklmnopqrstuvwxyz', '[:upper:]': 'ABCDEFGHIJKLMNOPQRSTUVWXYZ', '[:digit:]': '0123456789',
     '[:space:]': ' \t\n\r\f\v', '[:blank:]': ' \t', '[:alpha:]': 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz',

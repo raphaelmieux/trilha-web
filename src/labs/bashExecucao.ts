@@ -130,6 +130,12 @@ export interface Shell {
    * dele começam por `/bin/sh: 1:` e dizem só "not found".
    */
   dash?: boolean;
+  /**
+   * Os programas que o computador tem e o bash não sabe rodar sozinho: o
+   * `python` de dentro de um contêiner da CC-IE002. Quem os traz é quem monta
+   * o shell, e eles valem para os shells filhos também.
+   */
+  externos?: Record<string, (args: string[], fds: Fds, sh: Shell) => number>;
 }
 
 export function novoShell(sis: Sistema, cwd: string, modo: Modo, nome0 = 'bash', posicionais: string[] = [], env?: Record<string, string>): Shell {
@@ -1545,6 +1551,8 @@ export function chamar(sh: Shell, nome: string, args: string[], fds: Fds): numbe
   }
   if (nome.includes('/')) return rodarArquivo(sh, nome, args, fds);
   if (nome === 'bash' || nome === 'sh') return rodarBashFilho(sh, nome, args, fds);
+  const ext = sh.externos?.[nome];
+  if (ext) return ext(args, fds, sh);
   const u = UTILITARIOS[nome];
   if (u) {
     const ctx = { sis: sh.sis, cwd: sh.cwd, env: ambiente(sh), fds, executar: (n: string, a: string[], f: Fds) => chamar(filho(sh), n, a, f) };
@@ -1559,6 +1567,8 @@ function rodarBashFilho(sh: Shell, nome: string, args: string[], fds: Fds): numb
   if (args[0] === '-c') {
     const novo = novoShell(sh.sis, sh.cwd, 'c', args[2] ?? nome, args.slice(3), ambiente(sh));
     novo.passos = sh.passos;
+    novo.externos = sh.externos;
+    if (nome === 'sh' && sh.externos) novo.dash = true;
     return rodarProtegido(novo, args[1] ?? '', fds);
   }
   let i = 0;
@@ -1572,6 +1582,7 @@ function rodarBashFilho(sh: Shell, nome: string, args: string[], fds: Fds): numb
   const novo = novoShell(sh.sis, sh.cwd, 'script', args[i], args.slice(i + 1), ambiente(sh));
   Object.assign(novo.opcoes, opc);
   novo.passos = sh.passos;
+  novo.externos = sh.externos;
   return rodarProtegido(novo, no.conteudo ?? '', fds);
 }
 
@@ -1603,6 +1614,7 @@ function rodarArquivo(sh: Shell, nome: string, args: string[], fds: Fds): number
     }
   }
   const novo = novoShell(sh.sis, sh.cwd, 'script', nome, args, ambiente(sh));
+  novo.externos = sh.externos;
   novo.passos = sh.passos;
   return rodarProtegido(novo, texto, fds);
 }

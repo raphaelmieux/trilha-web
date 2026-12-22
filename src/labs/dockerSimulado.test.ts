@@ -1,0 +1,146 @@
+import { describe, it, expect, beforeAll } from 'vitest';
+import { writeFileSync, readFileSync } from 'node:fs';
+import { bashC, digitar, novoTerminal } from './bashSimulado';
+import { CASOS_DOCKER, dockerDoCaso, esperadoDe, rodarNoSimulador, sistemaDoCasoDocker } from './casosDeDocker';
+import { dockerDisponivel, limparDocker, normalizarDocker, PROJETO, rodarNoDocker } from './dockerDeVerdade';
+import { tabela, tamanhoHumano, duracaoHumana } from './dockerEstado';
+import { andarRelogio, interromperPrimeiroPlano, programasDoDocker } from './dockerSimulado';
+import { carregarPyodide } from './pyodideDeTeste';
+import type { PythonDoContainer } from './pythonNoContainer';
+
+/*
+  O Docker da CC-IE002, conferido duas vezes — pela razão do bash, do gcc e
+  dos outros simuladores.
+
+  Cada caso de `casosDeDocker.ts` diz o que o Docker 29.9.3 escreve em cada
+  linha: a saída, o erro e o código, já sem o que muda de máquina para
+  máquina. O simulador tem de escrever o mesmo — e o Docker de verdade
+  também, rodando as mesmas linhas no CI. Se discordam, a lição ensina a
+  reconhecer uma mensagem que o computador do clube não vai mostrar.
+
+  Para refazer os esperados numa máquina com o Docker e as imagens do CI:
+  GERAR_DOCKER=1 DOCKER_LOCAL=1 npx vitest run src/labs/dockerSimulado.test.ts
+*/
+
+let py: PythonDoContainer;
+beforeAll(async () => { py = await carregarPyodide() as unknown as PythonDoContainer; }, 60_000);
+
+describe('o simulador de Docker escreve o que o Docker escreve', () => {
+  it('tem casos de run, de build, de volume, de rede e de erro', () => {
+    expect(CASOS_DOCKER.length).toBeGreaterThanOrEqual(45);
+    const linhas = CASOS_DOCKER.flatMap(c => c.passos.map(p => p.linha));
+    for (const sub of ['docker run', 'docker build', 'docker volume', 'docker exec', 'docker logs', 'curl', '-v ', '-p ']) {
+      expect(linhas.some(l => l.includes(sub)), sub).toBe(true);
+    }
+    for (const c of CASOS_DOCKER) expect(esperadoDe(c), c.nome).toBeDefined();
+  });
+
+  for (const c of CASOS_DOCKER) {
+    it(c.nome, () => {
+      const r = rodarNoSimulador(c, py);
+      const e = esperadoDe(c)!;
+      expect(r.length).toBe(e.length);
+      r.forEach((p, i) => {
+        const nome = `${c.nome} [${c.passos[i].linha}]`;
+        expect(p.saida, nome).toBe(e[i].saida);
+        expect(p.erro, nome).toBe(e[i].erro);
+        expect(p.codigo, nome).toBe(e[i].codigo);
+      });
+    });
+  }
+});
+
+describe.runIf(dockerDisponivel())('o Docker de verdade escreve o que os casos dizem', () => {
+  beforeAll(() => limparDocker(), 60_000);
+  for (const c of CASOS_DOCKER) {
+    it(c.nome, () => {
+      const r = rodarNoDocker(c.arquivos ?? {}, c.passos, c.pastas);
+      const e = esperadoDe(c)!;
+      r.forEach((p, i) => {
+        const nome = `${c.nome} [${c.passos[i].linha}]`;
+        expect(p.saida, nome).toBe(e[i].saida);
+        expect(p.erro, nome).toBe(e[i].erro);
+        expect(p.codigo, nome).toBe(e[i].codigo);
+      });
+    }, 180_000);
+  }
+
+  it.runIf(!!process.env.GERAR_DOCKER)('gera os esperados', () => {
+    const arquivo = 'src/labs/casosDeDockerEsperados.ts';
+    const cab = readFileSync(arquivo, 'utf8').split('export const')[0];
+    const corpo = CASOS_DOCKER.map(c => {
+      const r = rodarNoDocker(c.arquivos ?? {}, c.passos, c.pastas);
+      return `  ${JSON.stringify(c.nome)}: [\n${r.map(p => `    { saida: ${JSON.stringify(p.saida)}, erro: ${JSON.stringify(p.erro)}, codigo: ${p.codigo} },`).join('\n')}\n  ],`;
+    }).join('\n');
+    writeFileSync(arquivo, `${cab}export const ESPERADOS_DO_DOCKER: Record<string, PassoFeito[]> = {\n${corpo}\n};\n`);
+  }, 900_000);
+});
+
+/* ── O que só o simulador tem, e por isso só ele confere ──────────────────── */
+
+describe('as contas que a tela faz como o Docker', () => {
+  it('a tabela do docker ps tem três espaços de folga e a última coluna solta', () => {
+    /* Um docker ps -a de verdade, copiado como saiu: a tabela das travas normaliza os espaços, esta não. */
+    const real = 'CONTAINER ID   IMAGE               COMMAND                  CREATED        STATUS                              PORTS     NAMES\n'
+      + '20efb7431480   python:3.12-slim    "echo fim"               1 second ago   Exited (0) Less than a second ago             feito\n'
+      + '0fab3cdf2b00   nginx:1.27-alpine   "/docker-entrypoint.…"   1 second ago   Exited (0) Less than a second ago             web\n';
+    expect(tabela([
+      ['CONTAINER ID', 'IMAGE', 'COMMAND', 'CREATED', 'STATUS', 'PORTS', 'NAMES'],
+      ['20efb7431480', 'python:3.12-slim', '"echo fim"', '1 second ago', 'Exited (0) Less than a second ago', '', 'feito'],
+      ['0fab3cdf2b00', 'nginx:1.27-alpine', '"/docker-entrypoint.…"', '1 second ago', 'Exited (0) Less than a second ago', '', 'web'],
+    ])).toBe(real);
+  });
+
+  it('o tamanho e a duração são os do go-units', () => {
+    expect(tamanhoHumano(25_900)).toBe('25.9kB');
+    expect(tamanhoHumano(180_000_000)).toBe('180MB');
+    expect(tamanhoHumano(9_490)).toBe('9.49kB');
+    expect(duracaoHumana(0)).toBe('Less than a second');
+    expect(duracaoHumana(1)).toBe('1 second');
+    expect(duracaoHumana(45)).toBe('45 seconds');
+    expect(duracaoHumana(70)).toBe('About a minute');
+  });
+});
+
+describe('o terminal preso a um contêiner', () => {
+  it('o nginx sem -d prende o terminal até o Ctrl+C, e o Ctrl+C o para', () => {
+    const sis = sistemaDoCasoDocker({});
+    const d = dockerDoCaso(sis);
+    const externos = programasDoDocker(d, { python: py });
+    const sh = novoTerminal(sis, PROJETO);
+    const r = digitar(sh, 'docker run --name site -p 8080:80 nginx:1.27-alpine', { externos });
+    expect(r.saida).toContain('Configuration complete; ready for start up');
+    expect(d.primeiroPlano).toBeDefined();
+    const c = interromperPrimeiroPlano(d);
+    expect(c?.nome).toBe('site');
+    expect(d.primeiroPlano).toBeUndefined();
+    expect(digitar(sh, "docker ps -a --format '{{.Names}} {{.Status}}'", { externos }).saida).toMatch(/^site Exited \(0\)/);
+  });
+
+  it('o sleep de um contêiner acaba quando o tempo dele passa', () => {
+    const sis = sistemaDoCasoDocker({});
+    const d = dockerDoCaso(sis);
+    const externos = programasDoDocker(d, { python: py });
+    bashC(sis, PROJETO, 'docker run -d --name dorme python:3.12-slim sleep 30', { externos });
+    andarRelogio(d, 40);
+    expect(d.containers.find(c => c.nome === 'dorme')?.estado).toBe('exited');
+    expect(d.containers.find(c => c.nome === 'dorme')?.codigo).toBe(0);
+  });
+
+  it('o terminal interativo aceita o -it, e o -i leva a entrada ao programa', () => {
+    const sis = sistemaDoCasoDocker({});
+    const d = dockerDoCaso(sis);
+    const externos = programasDoDocker(d, { python: py });
+    const sh = novoTerminal(sis, PROJETO);
+    const r = digitar(sh, "docker run --rm -it python:3.12-slim python -c 'print(input(\"Nome: \"))'", { externos, entrada: 'Ana\n' });
+    expect(r.erro).toBe('');
+    expect(r.saida).toBe('Nome: Ana\n');
+  });
+
+  it('a normalização não muda o que já está normalizado', () => {
+    for (const c of CASOS_DOCKER) for (const p of esperadoDe(c)!) {
+      expect(normalizarDocker(p.saida)).toBe(p.saida);
+      expect(normalizarDocker(p.erro)).toBe(p.erro);
+    }
+  });
+});

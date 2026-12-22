@@ -10,8 +10,8 @@
 
 import { clonarSistema, type Sistema } from './bashSistema';
 import {
-  Balde, Entrada, LimiteDePassos, Saiu, Terminal, executarTexto, novoShell, rodarProtegido,
-  type Shell, type Trecho,
+  Balde, Entrada, LimiteDePassos, Saiu, Terminal, chamar, executarTexto, novoShell, rodarProtegido,
+  type Fds, type Shell, type Trecho,
 } from './bashExecucao';
 
 export interface ResultadoDoBash {
@@ -32,11 +32,14 @@ export interface OpcoesDoBash {
   /** A saída vai para um terminal (o `ls` em colunas) ou para um cano (um por linha). */
   terminal?: boolean;
   limiteDePassos?: number;
+  /** Os programas que o computador tem além dos do bash: o `docker` da CC-IE002. */
+  externos?: Shell['externos'];
 }
 
 function rodar(sh: Shell, src: string, op: OpcoesDoBash): ResultadoDoBash {
   const term = new Terminal(op.terminal ?? false);
   const fds = { 0: new Entrada(op.entrada ?? '', op.terminal ?? false), 1: term.saida, 2: term.erro };
+  if (op.externos) sh.externos = op.externos;
   if (op.limiteDePassos) sh.passos = { n: 0, max: op.limiteDePassos };
   else sh.passos = { n: 0, max: sh.passos.max };
   let codigo: number;
@@ -71,6 +74,42 @@ export function digitar(sh: Shell, linha: string, op: OpcoesDoBash = {}): Result
   sh.sis = clonarSistema(sh.sis);
   const r = rodar(sh, linha, { terminal: true, ...op });
   return r;
+}
+
+/**
+ * Um programa rodado direto, sem shell em volta: o comando de um contêiner da
+ * CC-IE002. O `docker run imagem cat /x` não passa por bash nenhum, e por isso
+ * o erro é o do `cat`, sem "bash: line 1:" na frente. O `sh -c` de dentro de
+ * uma Debian é o dash, como o `/bin/sh` do cron.
+ */
+export function executarArgv(
+  sis: Sistema, cwd: string, env: Record<string, string>, argv: string[],
+  op: { entrada?: string | null; limiteDePassos?: number; externos?: Shell['externos'] } = {},
+): ResultadoDoBash {
+  const term = new Terminal(false);
+  const fds: Fds = { 0: new Entrada(op.entrada ?? '', false), 1: term.saida, 2: term.erro };
+  const ehSh = argv[0] === 'sh' || argv[0] === '/bin/sh' || argv[0] === '/usr/bin/sh';
+  const sh = ehSh && argv[1] === '-c'
+    ? novoShell(sis, cwd, 'c', argv[3] ?? argv[0], argv.slice(4), env)
+    : novoShell(sis, cwd, 'c', 'bash', [], env);
+  if (ehSh) sh.dash = true;
+  /* Sem shell em volta, ninguém define o PWD: o `env` de um contêiner não o mostra. */
+  else sh.vars.delete('PWD');
+  sh.externos = op.externos;
+  sh.passos = { n: 0, max: op.limiteDePassos ?? 200_000 };
+  let codigo: number;
+  let interrompido = false;
+  try {
+    codigo = ehSh && argv[1] === '-c' ? rodarProtegido(sh, argv[2] ?? '', fds) : chamar(sh, argv[0], argv.slice(1), fds);
+  } catch (e) {
+    if (e instanceof Saiu) codigo = e.codigo;
+    else if (e instanceof LimiteDePassos) {
+      interrompido = true;
+      codigo = 130;
+      term.erro.escrever('[simulador] o comando não terminou: um laço que não para, ou trabalho demais para o simulador. Ele foi interrompido.\n');
+    } else throw e;
+  }
+  return { saida: term.textoDaSaida, erro: term.textoDoErro, codigo, trechos: term.trechos, sistema: sis, shell: sh, interrompido };
 }
 
 export { Balde };
