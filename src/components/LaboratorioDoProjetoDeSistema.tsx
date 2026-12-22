@@ -13,7 +13,13 @@ import {
   argumentosDaLinha, estadoInicialDoSistema, executaveisDe, interpretarNoSistema, PASTA_DO_TERMINAL, type EstadoDoTerminalDoSistema,
 } from '../labs/terminalDoSistema';
 import { medirPython } from '../labs/medicaoDoSistema';
-import { LINGUAGENS_DA_CC_SI005, licaoDoSistema, type LicaoDaCcSi005 } from '../labs/metasDaCcSi005';
+import { LINGUAGENS_DA_CC_SI005, licaoDoSistema, type LicaoDaCcSi005, type LicaoDoProjetoDeSistema } from '../labs/metasDaCcSi005';
+import LaboratorioDeTerminal from './LaboratorioDeTerminal';
+import { CadernoDoProjetoDeSistema } from '../labs/cadernoDoProjetoDeSistema';
+import {
+  contextoDoCadernoDaCcSi005, metasDoCadernoDaCcSi005, type ContextoDoCadernoDaCcSi005, type LicaoDoCadernoDaCcSi005,
+} from '../labs/propostaDoSistema';
+import { VERIFICACOES_DO_REPOSITORIO_DO_SISTEMA } from '../labs/repositorioDoSistema';
 import { motorNoNavegador, type MotorDoFluxo } from '../labs/fluxoRuntime';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
 import { useRascunhoLocal } from '../hooks/useRascunhoLocal';
@@ -71,7 +77,7 @@ function guardarEscolha(userId: string, l: LinguagemDoSistema) {
 
 type Props = {
   vereda: Vereda;
-  licao: { id: string; titulo: string; licao: LicaoDaCcSi005 };
+  licao: { id: string; titulo: string; resumo?: string; licao: LicaoDoProjetoDeSistema };
   userId: string;
   /** As linguagens cujas veredas a pessoa concluiu: o requisito 1. */
   liberadas: LinguagemDoSistema[];
@@ -81,7 +87,50 @@ type Props = {
   motorDoPython?: () => MotorDoFluxo;
 };
 
+/**
+ * A proposta e a apresentação são tela da plataforma, e a mesma para as três
+ * linguagens: não perguntam a escolha, e não imitam programa nenhum.
+ */
+function CadernoDaVereda({ vereda, licao, caderno, liberadas, aoVencer, aoSair }: Omit<Props, 'userId' | 'motorDoPython'> & { caderno: LicaoDoCadernoDaCcSi005 }) {
+  const inicial = () => contextoDoCadernoDaCcSi005(liberadas);
+  const [ctx, setCtx] = useState<ContextoDoCadernoDaCcSi005>(inicial);
+  const [vida, setVida] = useState(0);
+  const [salvando, setSalvando] = useState(false);
+  const tarefas = useMemo(
+    () => metasDoCadernoDaCcSi005(caderno).map(m => ({ id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(ctx) })),
+    [caderno, ctx],
+  );
+  const tudoFeito = tarefas.every(t => t.feita);
+  const acoes = (
+    <div className="flex flex-col gap-2">
+      <button onClick={async () => { setSalvando(true); await aoVencer(); aoSair(); }} disabled={!tudoFeito || salvando}
+        className="btn-primary text-sm w-full justify-center disabled:opacity-50">
+        {tudoFeito ? 'Concluir a lição' : `Faltam ${tarefas.filter(t => !t.feita).length}`}
+      </button>
+      <button onClick={() => { setCtx(inicial()); setVida(v => v + 1); }}
+        className="btn-ghost text-sm w-full inline-flex items-center justify-center gap-1.5">
+        <RotateCcw className="w-3.5 h-3.5" /> Recomeçar
+      </button>
+    </div>
+  );
+  return (
+    <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`} titulo={licao.titulo}
+      programa="projeto-de-sistema" imitaPrograma={false} tarefas={tarefas} acoes={acoes} rodape={0}>
+      {/* O fim da lista sobe acima da cápsula da plataforma, que mora no canto de baixo. */}
+      <div className="p-4 sm:p-6 pb-24 overflow-auto h-full">
+        <CadernoDoProjetoDeSistema key={vida} ctx={ctx} mudar={setCtx} licao={caderno} />
+      </div>
+    </LaboratorioEmTelaCheia>
+  );
+}
+
 export default function LaboratorioDoProjetoDeSistema(props: Props) {
+  const l = props.licao.licao;
+  if (l === 'proposta' || l === 'apresentacao') return <CadernoDaVereda {...props} caderno={l} />;
+  return <EscolhaDaLinguagem {...props} />;
+}
+
+function EscolhaDaLinguagem(props: Props) {
   const { userId, liberadas, aoSair } = props;
   const [escolhida, setEscolhida] = useState<LinguagemDoSistema | null>(() => lerEscolha(userId));
   /* A escolha guardada de uma linguagem que deixou de estar liberada volta à pergunta. */
@@ -119,7 +168,24 @@ export default function LaboratorioDoProjetoDeSistema(props: Props) {
       </div>
     );
   }
-  return <LaboratorioNaLinguagem key={linguagem} {...props} linguagem={linguagem} trocar={() => setEscolhida(null)} />;
+  const trocar = () => setEscolhida(null);
+  const l = props.licao.licao;
+  /* As versões e o README são do repositório da linguagem escolhida, no terminal da CC003. */
+  if (l === 'versoes') {
+    const nome = LINGUAGENS_DA_CC_SI005.find(x => x.id === linguagem)!.nome;
+    const terminal = {
+      id: `${props.licao.id}-${linguagem}`, tipo: 'terminal' as const, titulo: props.licao.titulo, resumo: props.licao.resumo ?? '',
+      computador: `sistema-${linguagem}` as const, verificacoes: VERIFICACOES_DO_REPOSITORIO_DO_SISTEMA,
+    };
+    const extra = (
+      <button onClick={trocar} className="btn-ghost w-full text-sm inline-flex items-center justify-center gap-1.5">
+        <Cpu className="w-3.5 h-3.5" /> Trocar de linguagem ({nome})
+      </button>
+    );
+    return <LaboratorioDeTerminal key={linguagem} vereda={props.vereda} licao={terminal} aoVencer={props.aoVencer} aoSair={aoSair} extra={extra} />;
+  }
+  if (l === 'proposta' || l === 'apresentacao') return null;
+  return <LaboratorioNaLinguagem key={linguagem} {...props} licao={{ ...props.licao, licao: l }} linguagem={linguagem} trocar={trocar} />;
 }
 
 interface Guardado { arquivos: Record<string, string> }
@@ -133,7 +199,7 @@ const iguais = (a: Record<string, string>, b: Record<string, string>) =>
 /** O ícone de cada botão: o martelo compila, o medidor mede, o play roda. */
 const iconeDo = (cmd: string) => (/^(g\+\+|go build|cargo build)/.test(cmd) ? Hammer : /valgrind|python|--memoria/.test(cmd) ? Gauge : Play);
 
-function LaboratorioNaLinguagem({ vereda, licao, userId, aoVencer, aoSair, motorDoPython, linguagem, trocar }: Props & { linguagem: LinguagemDoSistema; trocar: () => void }) {
+function LaboratorioNaLinguagem({ vereda, licao, userId, aoVencer, aoSair, motorDoPython, linguagem, trocar }: Omit<Props, 'licao'> & { licao: { id: string; titulo: string; licao: LicaoDaCcSi005 }; linguagem: LinguagemDoSistema; trocar: () => void }) {
   const montado = useMontado();
   const agendar = useAgendar();
   const definicao = useMemo(() => licaoDoSistema(licao.licao, linguagem), [licao.licao, linguagem]);

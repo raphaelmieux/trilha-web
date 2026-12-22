@@ -8,7 +8,7 @@ import type { Vereda } from '../curriculum/veredas';
 import { programaDaEtapa, ARQUIVO_DO_PROGRAMA, type LinguagemDoSistema } from '../labs/buscaDoSistema';
 import { COMPILAR } from '../labs/terminalDoSistema';
 import { MEDIR, PYTHON_MEMORIA, PYTHON_TEMPO } from '../labs/medicaoDoSistema';
-import type { LicaoDaCcSi005 } from '../labs/metasDaCcSi005';
+import type { LicaoDoProjetoDeSistema } from '../labs/metasDaCcSi005';
 import { motorNaMesmaThread } from '../labs/fluxoRuntime';
 import { carregarPyodide } from '../labs/pyodideDeTeste';
 import type { PythonDoFluxo } from '../labs/fluxoDePython';
@@ -28,6 +28,8 @@ declare global {
   var IS_REACT_ACT_ENVIRONMENT: boolean;
 }
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
+/* O terminal da lição das versões rola até a última linha, e o jsdom não rola nada. */
+Element.prototype.scrollIntoView ??= function scrollIntoView() {};
 
 const vereda = { id: 'cc-si005', code: 'CC-SI005', name: 'Projeto de Sistema' } as unknown as Vereda;
 
@@ -38,7 +40,7 @@ let container: HTMLDivElement;
 let root: Root;
 
 const assentar = async (ms = 10) => { await act(async () => { await new Promise(r => setTimeout(r, ms)); }); };
-const desenhar = async (licao: LicaoDaCcSi005, liberadas: LinguagemDoSistema[], aoVencer = vi.fn()) => {
+const desenhar = async (licao: LicaoDoProjetoDeSistema, liberadas: LinguagemDoSistema[], aoVencer = vi.fn()) => {
   act(() => {
     root.render(
       <MemoryRouter>
@@ -181,5 +183,52 @@ Conclusão: o Go procura ${(pyT / goT).toFixed(1).replace('.', ',')} vezes mais 
     await act(async () => { linha.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); });
     await assentar();
     expect(terminal()).toMatch(/can't open file 'busca\.py'/);
+  });
+
+  /* As três lições que não são do editor: o caderno duas vezes e o terminal da CC003. */
+  const campo = (rotulo: string) => (container.querySelector(`[aria-label="${rotulo}"]`) ?? document.getElementById(rotulo)) as HTMLInputElement | HTMLTextAreaElement;
+  const marcar = async (grupo: string, rotulo: RegExp) => {
+    const g = container.querySelector(`[aria-label="${grupo}"]`)!;
+    await clicar([...g.querySelectorAll('label')].find(l => rotulo.test(l.textContent ?? ''))!.querySelector('input'));
+  };
+
+  it('as versões abrem o terminal no repositório da busca na linguagem escolhida', async () => {
+    window.localStorage.setItem('trilha:cc-si005:linguagem:teste', 'rust');
+    await desenhar('versoes', ['rust']);
+    expect(container.textContent).toContain('~/busca');
+    expect(botao(/Trocar de linguagem \(Rust\)/)).toBeDefined();
+  });
+
+  it('a proposta não pergunta a linguagem, devolve "a linguagem que eu sei" e se conclui pelo caderno', async () => {
+    const aoVencer = await desenhar('proposta', ['go']);
+    expect(container.textContent).not.toContain('Em que linguagem');
+    await marcar('A linguagem', /^Go/);
+    setar(campo('problema'), 'No campori, a secretaria procura cada desbravador numa planilha de mil e quinhentas fichas, e a fila para.');
+    await marcar('O que o problema exige', /que eu já sei/);
+    setar(campo('A justificativa'), 'A busca roda no computador velho da entrada e precisa responder depressa, em menos de um segundo, para centenas de nomes.');
+    await clicar(botao(/Enviar para aprovação/));
+    expect(container.textContent).toContain('devolveu');
+    await marcar('O que o problema exige', /que eu já sei/);
+    await marcar('O que o problema exige', /^Desempenho/);
+    await clicar(botao(/Enviar para aprovação/));
+    expect(container.textContent).toContain('Proposta aprovada');
+    await clicar(botao(/Começar a programar/));
+    await clicar(botao(/Concluir a lição/));
+    expect(aoVencer).toHaveBeenCalled();
+  });
+
+  it('a apresentação não se conclui com a tabela pronta, e se conclui com a medição na hora', async () => {
+    const aoVencer = await desenhar('apresentacao', ['cpp']);
+    for (const [parte, min] of [['O problema, e por que ele pede uma linguagem de sistema', '2'], ['O programa rodando: as opções, o arquivo e o erro tratado', '5'], ['A medição, rodada na hora, contra a versão em Python', '5']]) {
+      setar(campo(`Minutos: ${parte}`), min);
+    }
+    await marcar('Como mostrar a medição', /tabela do MEDICAO/);
+    setar(campo('Os comandos da medição'), 'g++ -Wall -g -O2 -o busca busca.cpp\n./busca --arquivo fichas.csv --consultas nomes.txt\npython busca.py --arquivo fichas.csv --consultas nomes.txt');
+    setar(campo('O que o número mostra'), 'A busca em C++ procura setenta vezes mais depressa e ocupa menos memória, porque é compilada e a tabela olha um balde só.');
+    await assentar();
+    expect(botao(/Concluir a lição/)).toBeUndefined();
+    await marcar('Como mostrar a medição', /na frente do examinador/);
+    await clicar(botao(/Concluir a lição/));
+    expect(aoVencer).toHaveBeenCalled();
   });
 });

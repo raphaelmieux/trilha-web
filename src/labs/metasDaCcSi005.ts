@@ -2,6 +2,9 @@ import { programaDaEtapa, ETAPAS_DO_SISTEMA, ARQUIVO_DO_PROGRAMA, type EtapaDoSi
 import { DADOS_DA_PASTA, DADOS_DO_SISTEMA, METAS_DO_SISTEMA, NOME_DO_CLUBE, type LicaoDoSistema, type MetaDoSistema } from './projetoDeSistema';
 import { BUSCA_EM_PYTHON, METAS_DA_MEDICAO, MEDIR, PYTHON_MEMORIA, PYTHON_TEMPO, medicaoInicial } from './medicaoDoSistema';
 import { COMPILAR, EXECUTAVEL } from './terminalDoSistema';
+import { VERIFICACOES_DO_REPOSITORIO_DO_SISTEMA } from './repositorioDoSistema';
+import { metasDoCadernoDaCcSi005 } from './propostaDoSistema';
+import { PASSOS_DO_TERMINAL } from './passosDeTerminal';
 
 /**
  * As lições de construção da CC-SI005, na linguagem que a pessoa escolheu:
@@ -15,6 +18,14 @@ import { COMPILAR, EXECUTAVEL } from './terminalDoSistema';
  */
 
 export type LicaoDaCcSi005 = LicaoDoSistema | 'medicao';
+
+/**
+ * As nove lições da vereda: as seis de construção, que abrem no laboratório
+ * da linguagem; a das versões, que abre no terminal com o repositório da
+ * linguagem; e a proposta e a apresentação, que são caderno e as mesmas para
+ * as três.
+ */
+export type LicaoDoProjetoDeSistema = LicaoDaCcSi005 | 'proposta' | 'versoes' | 'apresentacao';
 
 export const LINGUAGENS_DA_CC_SI005: { id: LinguagemDoSistema; nome: string; vereda: string; descricao: string }[] = [
   { id: 'cpp', nome: 'C++', vereda: 'cc-si002', descricao: 'O g++ e o Valgrind, como na CC-SI002.' },
@@ -76,3 +87,22 @@ export function licaoDoSistema(licao: LicaoDaCcSi005, l: LinguagemDoSistema): De
 }
 
 export const LICOES_DA_CC_SI005: LicaoDaCcSi005[] = ['opcoes', 'leitura', 'erros', 'estrutura', 'vazamentos', 'medicao'];
+
+const ehDeConstrucao = (l: LicaoDoProjetoDeSistema): l is LicaoDaCcSi005 => (LICOES_DA_CC_SI005 as string[]).includes(l);
+
+/** As tarefas de cada lição, pelos ids: as mesmas nas três linguagens. */
+export function verificacoesDoProjetoDeSistema(l: LicaoDoProjetoDeSistema): string[] {
+  if (ehDeConstrucao(l)) return (l === 'medicao' ? METAS_DA_MEDICAO : METAS_DO_SISTEMA[l]).map(m => m.id);
+  if (l === 'versoes') return VERIFICACOES_DO_REPOSITORIO_DO_SISTEMA;
+  return metasDoCadernoDaCcSi005(l).map(m => m.id);
+}
+
+/** O passo a passo de cada tarefa, das três linguagens juntas: a trava cobra que nenhuma fique sem. */
+export function passosDoProjetoDeSistema(l: LicaoDoProjetoDeSistema): Record<string, string[]> {
+  if (ehDeConstrucao(l)) {
+    const metas = l === 'medicao' ? METAS_DA_MEDICAO : METAS_DO_SISTEMA[l];
+    return Object.fromEntries(metas.map(m => [m.id, [...m.passos.cpp, ...m.passos.go, ...m.passos.rust]]));
+  }
+  if (l === 'versoes') return PASSOS_DO_TERMINAL;
+  return Object.fromEntries(metasDoCadernoDaCcSi005(l).map(m => [m.id, m.passos]));
+}

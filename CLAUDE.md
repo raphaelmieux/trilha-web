@@ -9260,6 +9260,52 @@ fontes daquela hora; mudar uma letra a deixa velha, e a tarefa manda conferir
 de novo. O que só acontece no terminal — o build, o diagnóstico, as medidas —
 fica no registro, e cada um vale só para o código de quando foi feito.
 
+**A CC-SI005 pede uma das três, e nenhuma de todo mundo.** O requisito 1 é
+"no mínimo uma" entre a CC-SI002, a CC-SI003 e a CC-SI004, sem obrigatória ao
+lado. As três vão em `umaDestas`, `preRequisitos` fica de fora, e a origem é a
+CC-SI001, de onde as três saem. É o campo da CC-BE006 sem a metade de cima, e
+`preRequisitoDaVeredaCumprido` já dava conta: lista vazia de obrigatórias não
+tranca nada, e nenhuma das três tranca tudo.
+
+**A justificativa é do problema, e não da pessoa.** O requisito 2 pede por que
+o problema exige uma linguagem de sistema — desempenho, memória, concorrência
+ou o aparelho. "É a linguagem que eu sei" e "é a mais usada" estão na lista,
+porque são a primeira resposta de todo mundo, e a proposta as devolve: elas
+respondem por que esta das três, e não por que uma das três. E a razão marcada
+precisa estar escrita na justificativa, com o vocabulário dela; marcar
+"memória" e escrever sobre tempo não justifica a memória
+(`propostaDoSistema.ts`).
+
+**A medição da apresentação roda na hora, e é o requisito 8 inteiro.** "Executando
+a medição durante a apresentação" exclui a tabela do `MEDICAO.md`, a captura de
+tela e o executável de depuração, que compila mais depressa — os três aparecem
+como opções porque são o que se faz quando o tempo aperta. Os comandos do
+roteiro são conferidos: a compilação otimizada, o executável dela, o `busca.py`,
+e o mesmo `--arquivo` nos dois, senão a diferença de tempo pode ser do arquivo.
+E a leitura do número diz quantas vezes, de tempo e de memória, e por quê.
+
+**O repositório das versões é a busca da pessoa, e o MEDICAO.md da história é
+medido.** Os quinze commits trazem o programa de cada etapa das lições, o
+ESTRUTURA.md e o MEDICAO.md como a referência os escreve
+(`referenciasDaCcSi005.ts`, de onde a trava das metas também os lê), e as
+cinco mudanças do quinto dia são as mesmas nas três linguagens. Uma tabela de
+números na história seria o "número que ninguém mediu" que a lição da medição
+recusa, então `repositorioDoSistema.test.ts` mede de novo: o lado compilado
+sai igual, porque o simulador conta passos, e o do Python entra numa folga de
+duas vezes, porque o relógio do Pyodide muda. O executável fica no
+`.gitignore` desde o segundo commit: distribui-se o binário, e versiona-se o
+que o produz.
+
+**O README de um programa de sistema diz como compilar, como usar e o que ele
+não faz.** É o requisito 7, e cada parte é cobrada contra o código
+(`leituraDoRepositorioDoSistema.ts`): a compilação traz o comando da versão
+otimizada, porque é a que se distribui e a que se mediu; o uso explica cada
+opção que o programa lê — `opcao(..., "--x")` no C++ e no Rust, `flag.String`
+no Go —; e as limitações são pelo menos duas, cada uma dizendo quando o
+programa se sai mal, com "nenhuma" recusada. A leitura mora fora da do
+servidor porque a pasta da busca tem o `busca.py`, e lida por lá ela seria um
+fluxo de dados em Python.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9977,7 +10023,9 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/metasDaCcSi005.test.ts` | tarefa da CC-SI005 que o programa de partida já fecha, que a referência não fecha, ou armadilha que não acontece — a lista que não demora mais com mais fichas, a linguagem que não tem passo a passo |
 | `src/labs/referenciasDaCcSi005.test.ts` | etapa da busca da CC-SI005 que o g++ e o Valgrind, o Go ou o cargo de verdade escrevem diferente do simulador, em algum cenário da conferência |
 | `src/labs/medicaoDoSistema.test.ts` | tempo do executável de depuração valendo, tempo medido debaixo do Valgrind ou com o tracemalloc, ou número na tabela que nenhuma execução deu |
-| `src/components/LaboratorioDoProjetoDeSistema.test.tsx` | linguagem da CC-SI005 liberada sem a vereda dela, conferência que não envelhece quando o código muda, ou `python` do terminal que não chega ao CPython |
+| `src/components/LaboratorioDoProjetoDeSistema.test.tsx` | linguagem da CC-SI005 liberada sem a vereda dela, conferência que não envelhece quando o código muda, `python` do terminal que não chega ao CPython, ou as versões, a proposta e a apresentação que não abrem ou não se concluem pela tela |
+| `src/labs/propostaDoSistema.test.ts` | proposta da CC-SI005 aprovada com a linguagem cuja vereda falta, com "a linguagem que eu sei" como justificativa, ou programar antes da aprovação; apresentação com a tabela pronta no lugar da medição, comandos sem o otimizado ou com arquivos diferentes, ou o número sem o porquê |
+| `src/labs/repositorioDoSistema.test.ts` | git add . das cinco mudanças chegando a vinte commits, README que compila a versão de depuração, esquece uma opção do código ou diz "nenhuma" limitação, executável num commit, ou MEDICAO.md da história com números que o simulador e o Python não dão |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |

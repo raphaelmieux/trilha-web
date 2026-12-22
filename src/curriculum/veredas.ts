@@ -16,6 +16,7 @@ import { MODULOS_DE_KOTLIN } from './kotlin';
 import { MODULOS_DE_SWIFT } from './swift';
 import { MODULOS_DO_PROJETO_MOBILE } from './projetoMobile';
 import { MODULOS_DO_PROJETO_DE_SERVIDOR } from './projetoDeServidor';
+import { MODULOS_DO_PROJETO_DE_SISTEMA } from './projetoDeSistema';
 import { MODULOS_DE_DOM } from './dom';
 import { MODULOS_DE_TYPESCRIPT } from './typescript';
 import { MODULOS_DE_REACT } from './react';
@@ -1028,6 +1029,22 @@ export type LicaoDeVereda =
     resumo: string;
     licao: import('../labs/metasDaCcBe006').LicaoDaCcBe006;
     /** Os ids das metas das duas modalidades, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
+      O laboratório do projeto da CC-SI005. Nas seis lições de construção a
+      pessoa escolhe a linguagem — C++, Go ou Rust — e abre o laboratório dela
+      com a busca na etapa daquela lição (`metasDaCcSi005.ts`); a proposta e
+      a apresentação são caderno, e as versões são o terminal no repositório
+      da linguagem.
+    */
+    id: string;
+    tipo: 'sistema-projeto';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcSi005').LicaoDoProjetoDeSistema;
+    /** Os ids das metas, os mesmos nas três linguagens. */
     verificacoes: string[];
   }
   | {
@@ -2329,8 +2346,24 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_RUST,
   },
-  anunciada('CC-SI005', 'Projeto de Sistema', 'Sistemas',
-    'Um programa que roda perto da máquina e resolve algo real, medido e ajustado.'),
+  {
+    id: 'cc-si005',
+    code: 'CC-SI005',
+    name: 'Projeto de Sistema',
+    familia: 'Sistemas',
+    description: 'Um programa que roda perto da máquina e resolve algo real, medido e ajustado.',
+    /*
+      O requisito 1 pede uma das três veredas compiladas — a CC-SI002 C++, a
+      CC-SI003 Go ou a CC-SI004 Rust —, e a linguagem do projeto é a da que a
+      pessoa concluiu. As três vão em `umaDestas`, e nenhuma é obrigatória de
+      todo mundo, então a origem é a CC-SI001 C, de onde as três saem. O id é
+      o que o cartão anunciado já tinha.
+    */
+    origem: 'CC-SI001',
+    umaDestas: ['cc-si002', 'cc-si003', 'cc-si004'],
+    mostraResultado: false,
+    modulos: MODULOS_DO_PROJETO_DE_SISTEMA,
+  },
 
   /* ── Infraestrutura ── */
   anunciada('CC-IE001', 'Bash', 'Infraestrutura',

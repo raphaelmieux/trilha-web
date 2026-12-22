@@ -5,6 +5,7 @@ import {
   CENARIOS_DO_SISTEMA, razaoDoCrescimento, type ContextoDoSistema, type LicaoDoSistema,
 } from './projetoDeSistema';
 import { RODAR_NO_SIMULADOR } from './sistemaNoSimulador';
+import { ESTRUTURA_DE_REFERENCIA } from './referenciasDaCcSi005';
 
 /*
  * As tarefas da CC-SI005 nas três linguagens: o programa de onde cada lição
@@ -14,19 +15,6 @@ import { RODAR_NO_SIMULADOR } from './sistemaNoSimulador';
  */
 
 const LINGUAGENS: LinguagemDoSistema[] = ['cpp', 'go', 'rust'];
-
-/** O texto do ESTRUTURA.md da referência: diz o que é, por que, e o que se mediu. */
-export const ESTRUTURA_DE_REFERENCIA = `# A estrutura da busca
-
-As fichas ficam numa tabela de dispersão com 1024 baldes. Cada balde guarda as
-posições das fichas cujo nome cai nele pela conta da dispersão, a do djb2 em 32
-bits. Procurar um nome é fazer a conta uma vez e olhar só o balde dele, e não a
-lista inteira.
-
-Escolhi a tabela porque a busca é sempre pelo nome exato: não preciso das fichas
-em ordem, só de achar depressa. Antes, com a lista, as 200 consultas no arquivo
-grande demoravam 4 vezes mais que no pequeno; com a tabela, quase o mesmo.
-`;
 
 const partidaDe = (licao: LicaoDoSistema): EtapaDoSistema => ETAPAS_DO_SISTEMA[ETAPAS_DO_SISTEMA.indexOf(licao) - 1];
 
