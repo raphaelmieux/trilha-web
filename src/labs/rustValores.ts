@@ -28,9 +28,9 @@ export type Valor =
   | { k: 'B'; v: Valor }
   | { k: 'R'; lugar: Lugar; mut: boolean }
   | { k: 'M'; ordenado: boolean; conjunto?: boolean; chaves: Valor[]; valores: Valor[] }
-  | { k: 'I'; prox: () => Valor | undefined }
+  | { k: 'I'; prox: () => Valor | undefined; fonte?: Valor; dica?: { inf: number; exato: boolean } }
   | { k: 'Rg'; a?: bigint; b?: bigint; inclusivo: boolean; tipo: string }
-  | { k: 'F'; chamar: (args: Valor[]) => Valor; nome?: string }
+  | { k: 'F'; chamar: (args: Valor[]) => Valor; nome?: string; amb?: { celulas: Map<unknown, { v: unknown }> } }
   | { k: 'Fmt'; buf: string[]; alternado: boolean }
   | { k: 'Stdin' } | { k: 'Stdout' }
   | { k: 'Entrada'; mapa: { k: 'M' } & Extract<Valor, { k: 'M' }>; chave: Valor }
@@ -237,6 +237,35 @@ const escaparTexto = (s: string) => {
 };
 const escaparLetra = (c: string) => (c === "'" ? "\\'" : c === '\\' ? '\\\\' : c === '\n' ? '\\n' : c === '\t' ? '\\t' : c === '\r' ? '\\r' : c === '\0' ? '\\0' : c);
 
+/**
+ * O `{:?}` de um Duration: a maior unidade em que a parte inteira não é
+ * zero, e a fração sem zeros à direita — "764.123µs", "2.5s", "40ns". Com
+ * precisão (`{:.2?}`), a fração é arredondada para aquelas casas.
+ */
+export function debugDaDuracao(ns: bigint, prec?: number): string {
+  const [inteiro, resto, casas, unidade] =
+    ns >= 1_000_000_000n ? [ns / 1_000_000_000n, ns % 1_000_000_000n, 9, 's']
+    : ns >= 1_000_000n ? [ns / 1_000_000n, ns % 1_000_000n, 6, 'ms']
+    : ns >= 1000n ? [ns / 1000n, ns % 1000n, 3, 'µs']
+    : [ns, 0n, 0, 'ns'];
+  let i = inteiro as bigint;
+  let frac = (resto as bigint).toString().padStart(casas as number, '0');
+  if (prec !== undefined) {
+    if (prec < (casas as number)) {
+      const base = 10n ** BigInt((casas as number) - prec);
+      let r = resto as bigint;
+      const sobra = r % base;
+      r = r / base;
+      if (sobra * 2n >= base) r += 1n;
+      if (r >= 10n ** BigInt(prec)) { r -= 10n ** BigInt(prec); i += 1n; }
+      frac = prec ? r.toString().padStart(prec, '0') : '';
+    } else frac = frac.padEnd(prec, '0');
+    return `${i}${frac ? '.' + frac : ''}${unidade}`;
+  }
+  frac = frac.replace(/0+$/, '');
+  return `${i}${frac ? '.' + frac : ''}${unidade}`;
+}
+
 export function debug(v: Valor, alt: boolean, escritor: Escritor, prec?: number, nivel = 0): string {
   v = abrir(v);
   const ind = (n: number) => '    '.repeat(n);
@@ -276,6 +305,7 @@ export function debug(v: Valor, alt: boolean, escritor: Escritor, prec?: number,
       return alt ? `ParseIntError {\n${ind(nivel + 1)}kind: ${kind},\n${ind(nivel)}}` : `ParseIntError { kind: ${kind} }`;
     }
     case 'T': case 'E': {
+      if (v.k === 'T' && v.adt === 'Duration') return debugDaDuracao(v.campos[0] as bigint, prec);
       const proprio = escritor(v, 'Debug', alt);
       if (proprio !== undefined) return proprio;
       const nome = v.k === 'T' ? v.adt : v.v;

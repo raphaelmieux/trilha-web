@@ -2,6 +2,7 @@ import type { Expr, Bloco, Padrao, Condicao } from './rustSintaxe';
 import type { Programa, InfoFn, Local, Resolucao } from './rustAnalisador';
 import { ForaDoSimuladorRust, type Fonte } from './rustLexico';
 import { limites, ehInteiro, type Tipo } from './rustTipos';
+import { HeapRust, STD_ANTES, tamanhoDe, CABECALHO_DO_MEMCHECK, CABECALHO_DO_DHAT, resumoDoMemcheck, resumoDoDhat } from './rustHeap';
 import {
   Letra, UNIDADE, MOVIDO, lugarDe, ehObj, abrir, abrirTudo, texto, itensDe, formatar, display, debug, igual, comparar, clonar, decimalDisplay,
   type Valor, type Lugar, type Especificacao,
@@ -31,6 +32,16 @@ export interface OpcoesDaExecucaoRust {
   limiteDePassos?: number;
   /** O número da thread que o pânico escreve (`thread 'main' (N)`). */
   idDaThread?: number;
+  /** O caminho do executável, que é o primeiro de `env::args()`. */
+  programa?: string;
+  /** O perfil do executável: o otimizado anda bem mais depressa no relógio. */
+  perfil?: 'dev' | 'release';
+  /** O nome do pacote, que é o do crate nos quadros que o Valgrind escreve. */
+  pacote?: string;
+  /** Rodar debaixo do Valgrind: o memcheck (com ou sem `--leak-check=full`) ou o DHAT. */
+  valgrind?: 'memcheck' | 'memcheck-full' | 'dhat';
+  /** O que o terminal digitou depois do `valgrind`, para a linha "Command:". */
+  comando?: string;
 }
 
 export interface ResultadoDaExecucaoRust {
@@ -42,6 +53,21 @@ export interface ResultadoDaExecucaoRust {
   passos: number;
   limite: boolean;
 }
+
+/**
+ * O relógio do `Instant`: quanto custa um passo do executor e quanto custa
+ * um pedido ao heap, no executável de depuração e no otimizado. Medidos
+ * contra o cargo 1.97 na busca das fichas do campori da CC-SI005, nas duas
+ * metades dela — carregar o arquivo, que pede um bloco a cada texto, e
+ * buscar, que quase não pede nenhum —, e é por isso que são dois números, e
+ * não um: com um só, uma das metades sairia com o dobro do tempo da outra.
+ * O número absoluto é da máquina; o que a lição compara é a razão entre dois
+ * trechos e entre duas linguagens.
+ */
+export const RELOGIO_RUST = {
+  dev: { passo: 0.93, pedido: 131 },
+  release: { passo: 0.37, pedido: 35 },
+};
 
 export class ForaDoSimuladorRustExec extends ForaDoSimuladorRust {}
 class Panico extends Error {}
@@ -67,6 +93,17 @@ export class ExecutorRust {
   fontes: Map<string, Fonte>;
   consts = new Map<string, Valor>();
   idDaThread: number;
+  /** O heap que o Rust pediria: conta para o Valgrind e para o relógio. */
+  heap: HeapRust;
+  /** Os quadros vivos, que são as raízes da varredura do heap. */
+  quadrosVivos: Quadro[] = [];
+  /** O que só um laço segura (a fonte de um `for`), também raiz da varredura. */
+  raizesExtras: Valor[] = [];
+  /** As funções em andamento, para os quadros do Valgrind: o nome e a expressão em que cada uma está. */
+  chamadas: { nome: string; e?: Expr }[] = [];
+  dentroDeNativo = 0;
+  exprAtual?: Expr;
+  fechos = new WeakMap<object, number>();
 
   constructor(public p: Programa, fontes: Map<string, Fonte>, public op: OpcoesDaExecucaoRust = {}) {
     this.fontes = fontes;
@@ -76,6 +113,96 @@ export class ExecutorRust {
     this.entrada = e === '' ? [] : e.split(/(?<=\n)/);
     this.temDrops = p.impls.some(i => i.traco === 'Drop' && !i.std);
     this.idDaThread = op.idDaThread ?? 2741;
+    this.heap = new HeapRust(() => this.pilhaDoValgrind());
+  }
+
+  /** Os quadros do Valgrind, do mais de dentro para o de fora: `<clube::Tabela>::inserir (main.rs:34)`. */
+  pilhaDoValgrind(): string[] {
+    const r: string[] = [];
+    for (let i = this.chamadas.length - 1; i >= 0; i--) {
+      const c = this.chamadas[i];
+      const e = i === this.chamadas.length - 1 ? (this.exprAtual ?? c.e) : c.e;
+      const lin = e ? this.fontes.get(e.t.arq)?.linhaDe(e.t.lo) ?? 1 : 1;
+      r.push(`${c.nome} (main.rs:${lin})`);
+    }
+    return r;
+  }
+
+  nomeDoQuadro(fn: InfoFn): string {
+    const crate = this.op.pacote ?? 'clube';
+    const dono = fn.dono ? this.p.u.raso(fn.dono.tipo) : undefined;
+    if (dono && dono.k === 'adt') return `<${crate}::${dono.nome}>::${fn.nome}`;
+    return `${crate}::${fn.nome}`;
+  }
+
+  /** O que o executor sabe registrar no heap: texto, vetor, mapa e caixa. */
+  private ehDoHeap(v: Valor): v is Extract<Valor, { k: 'S' | 'V' | 'M' | 'B' }> {
+    return ehObj(v) && (v.k === 'S' || v.k === 'V' || v.k === 'M' || v.k === 'B');
+  }
+
+  /** O tamanho de um tipo no Rust de verdade. */
+  tamanho(t: Tipo | undefined): number {
+    if (!t) return 8;
+    return tamanhoDe(t, this.p.u, this.p.adts).tam;
+  }
+
+  /** Os argumentos de tipo de um `Vec<T>`, `HashMap<K, V>` ou `Box<T>`. */
+  private argsDe(t: Tipo | undefined): Tipo[] {
+    if (!t) return [];
+    let r = this.p.u.raso(t);
+    while (r.k === 'ref') r = this.p.u.raso(r.alvo);
+    return r.k === 'adt' ? r.args : [];
+  }
+
+  /**
+   * Um objeto que acabou de sair de uma expressão sem ninguém o ter
+   * registrado: feito de uma vez, no tamanho exato — `to_string`, `clone`,
+   * `vec![]`. Os que nascem de outro jeito (`format!`, `collect`, o
+   * crescimento) registram antes de sair.
+   */
+  registrarExato(v: Valor, t: Tipo | undefined, fundo = 0) {
+    if (!this.ehDoHeap(v) || this.heap.conhece(v) || fundo > 6) return;
+    const args = this.argsDe(t);
+    switch (v.k) {
+      case 'S': this.heap.registrar(v, 'texto', bytesDe(v.s), 1); return;
+      case 'V': {
+        this.heap.registrar(v, 'vetor', v.itens.length, this.tamanho(args[0]));
+        for (const i of v.itens) this.registrarExato(i, args[0], fundo + 1);
+        return;
+      }
+      case 'M': {
+        const par = { k: 'tupla', itens: [args[0], args[1] ?? { k: 'tupla', itens: [] }] } as unknown as Tipo;
+        const p = this.heap.registrar(v, 'mapa', 0, v.conjunto ? this.tamanho(args[0]) : this.tamanho(par));
+        void p;
+        this.heap.crescerAte(v, v.chaves.length);
+        for (const k of v.chaves) this.registrarExato(k, args[0], fundo + 1);
+        if (!v.conjunto) for (const x of v.valores) this.registrarExato(x, args[1], fundo + 1);
+        return;
+      }
+      case 'B': {
+        this.heap.registrar(v, 'caixa', 1, this.tamanho(args[0]));
+        this.registrarExato(v.v, args[0], fundo + 1);
+        return;
+      }
+    }
+  }
+
+  /** Depois de um nativo: o que ele mudou cresce, se não coube. */
+  conferirCrescimento(v: Valor) {
+    const x = abrirTudo(v);
+    if (!ehObj(x)) return;
+    if (x.k === 'S') this.heap.crescerAte(x, bytesDe(x.s));
+    else if (x.k === 'V') this.heap.crescerAte(x, x.itens.length);
+    else if (x.k === 'M') this.heap.crescerAte(x, x.chaves.length);
+    else if (x.k === 'Entrada') this.heap.crescerAte(x.mapa, x.mapa.chaves.length);
+  }
+
+  /** A varredura do heap, entre uma instrução e outra, quando já se pediu bastante desde a última. */
+  talvezVarrer() {
+    if (!this.heap.horaDeVarrer() || this.dentroDeNativo) return;
+    const raizes: Valor[] = [...this.raizesExtras, ...this.consts.values()];
+    for (const q of this.quadrosVivos) for (let x: Quadro | undefined = q; x; x = x.pai) for (const c of x.celulas.values()) if (c.v !== MOVIDO) raizes.push(c.v);
+    this.heap.varrer(raizes);
   }
 
   escrever(canal: 'saida' | 'erro', t: string) {
@@ -87,9 +214,21 @@ export class ExecutorRust {
 
   passo() { if (++this.passos > this.limite) throw new LimiteRust(); }
 
+  /** O relógio do `Instant`: os passos dados, vezes o custo de um passo no perfil do executável. */
+  relogioNs(): bigint {
+    const c = RELOGIO_RUST[this.op.perfil === 'release' ? 'release' : 'dev'];
+    return BigInt(Math.round(this.passos * c.passo + (this.heap.allocs - STD_ANTES.allocs) * c.pedido));
+  }
+
   executar(): ResultadoDaExecucaoRust {
     let codigo = 0;
     let limite = false;
+    let fim: 'normal' | 'exit' = 'normal';
+    const P = `==${this.op.idDaThread ?? 2741}==`;
+    const vg = this.op.valgrind;
+    // a linha "Command:" é o argv do jeito que o Valgrind o escreve: espaço dentro de um argumento vira "\\ "
+    const argv = [this.op.programa ?? './target/debug/clube', ...(this.op.args ?? [])].map(a => a.replace(/ /g, '\\ ')).join(' ');
+    if (vg) this.escrever('erro', (vg === 'dhat' ? CABECALHO_DO_DHAT : CABECALHO_DO_MEMCHECK)(P, this.op.comando ?? argv));
     try {
       const main = this.p.fns.get('main')!;
       const r = this.chamarFn(main, []);
@@ -100,9 +239,14 @@ export class ExecutorRust {
       }
     } catch (e) {
       if (e instanceof Panico) codigo = 101;
-      else if (e instanceof Sair || e instanceof SairDoNativo) codigo = e.codigo;
+      else if (e instanceof Sair || e instanceof SairDoNativo) { codigo = e.codigo; fim = 'exit'; }
       else if (e instanceof LimiteRust) { limite = true; codigo = -1; }
       else throw e;
+    }
+    if (!limite) {
+      this.heap.terminar(fim);
+      if (vg === 'dhat') this.escrever('erro', resumoDoDhat(this.heap, P, this.op.pacote ?? 'clube'));
+      else if (vg) this.escrever('erro', resumoDoMemcheck(this.heap, P, vg === 'memcheck-full', `/home/desbravador/${this.op.pacote ?? 'clube'}/${(this.op.programa ?? 'target/debug/clube').replace(/^\.\//, '')}`));
     }
     const saida = this.partes.filter(x => x.canal === 'saida').map(x => x.texto).join('');
     const erro = this.partes.filter(x => x.canal === 'erro').map(x => x.texto).join('');
@@ -141,6 +285,9 @@ export class ExecutorRust {
     if (fn.std || !fn.item?.corpo) return this.nativo(fn.chave, args[0], args.slice(1), quem, fn);
     const it = fn.item;
     const q: Quadro = { celulas: new Map() };
+    if (this.chamadas.length) this.chamadas[this.chamadas.length - 1].e = quem ?? this.exprAtual;
+    this.chamadas.push({ nome: this.nomeDoQuadro(fn) });
+    this.quadrosVivos.push(q);
     const params: Local[] = [];
     let k = 0;
     if (it.eu) {
@@ -160,6 +307,8 @@ export class ExecutorRust {
       throw e;
     } finally {
       this.sairDeCena(params, q, true);
+      this.quadrosVivos.pop();
+      this.chamadas.pop();
     }
   }
 
@@ -174,9 +323,11 @@ export class ExecutorRust {
   bloco(b: Bloco, q: Quadro): Valor {
     const declarados: Local[] = [];
     let saindoNormal = false;
+    this.quadrosVivos.push(q);
     try {
       for (const s of b.stmts) {
         this.passo();
+        this.talvezVarrer();
         if (s.k === 'let') {
           if (!s.init) {
             const ls = this.declararSemValor(s.pat, q);
@@ -206,6 +357,7 @@ export class ExecutorRust {
     } finally {
       void saindoNormal;
       this.sairDeCena(declarados, q, false);
+      this.quadrosVivos.pop();
     }
   }
 
@@ -354,6 +506,17 @@ export class ExecutorRust {
   // ---------------- expressões ----------------
 
   valor(e: Expr, q: Quadro): Valor {
+    const r = this.valorBruto(e, q);
+    if (this.ehDoHeap(r) && !this.heap.conhece(r)) {
+      const antes = this.exprAtual;
+      this.exprAtual = e;
+      this.registrarExato(r, this.p.anot.tipos.get(e.id));
+      this.exprAtual = antes;
+    }
+    return r;
+  }
+
+  valorBruto(e: Expr, q: Quadro): Valor {
     this.passo();
     switch (e.k) {
       case 'lit': return this.literal(e);
@@ -778,7 +941,13 @@ export class ExecutorRust {
   }
 
   para(e: Extract<Expr, { k: 'para' }>, q: Quadro): Valor {
-    const it = this.iterador(this.valor(e.iter, q), e.iter);
+    const fonte = this.valor(e.iter, q);
+    const it = this.iterador(fonte, e.iter);
+    this.raizesExtras.push(fonte);
+    try { return this.paraCom(e, q, it); } finally { this.raizesExtras.pop(); }
+  }
+
+  paraCom(e: Extract<Expr, { k: 'para' }>, q: Quadro, it: () => Valor | undefined): Valor {
     for (;;) {
       this.passo();
       const x = it();
@@ -844,19 +1013,35 @@ export class ExecutorRust {
       }
       ambiente = { celulas, pai: q };
     }
+    const dentro = this.chamadas[this.chamadas.length - 1]?.nome ?? `${this.op.pacote ?? 'clube'}::main`;
+    if (!this.fechos.has(e)) {
+      const n = this.contagemDeFechos.get(dentro) ?? 0;
+      this.contagemDeFechos.set(dentro, n + 1);
+      this.fechos.set(e, n);
+    }
+    const nome = `${dentro}::{closure#${this.fechos.get(e)}}`;
     return {
       k: 'F',
+      amb: e.mover ? (ambiente as unknown as { celulas: Map<unknown, { v: unknown }> }) : undefined,
       chamar: args => {
         const q2: Quadro = { celulas: new Map(), pai: ambiente };
         const ls: Local[] = [];
+        if (this.chamadas.length) this.chamadas[this.chamadas.length - 1].e = this.exprAtual;
+        this.chamadas.push({ nome });
+        this.quadrosVivos.push(q2);
         e.params.forEach((p, i) => { const r = this.casar(p.pat, args[i], undefined, q2, 'valor'); if (r) ls.push(...r); });
+        const fora = this.dentroDeNativo;
+        this.dentroDeNativo = 0;
         try { return this.valor(e.corpo, q2); } catch (x) {
           if (x instanceof Retorna) return x.valor;
           throw x;
-        } finally { this.sairDeCena(ls, q2, false); }
+        } finally { this.sairDeCena(ls, q2, false); this.quadrosVivos.pop(); this.chamadas.pop(); this.dentroDeNativo = fora; }
       },
     };
   }
+
+  /** Quantos fechos já nasceram dentro da mesma função: é o número do `{closure#N}`. */
+  private contagemDeFechos = new Map<string, number>();
 
   estrutura(e: Extract<Expr, { k: 'estrutura' }>, q: Quadro): Valor {
     const t = this.tipoDe(e)!;
@@ -996,13 +1181,48 @@ export class ExecutorRust {
     return (fmt as { buf: string[] }).buf.join('');
   };
 
-  formatarTexto(e: Extract<Expr, { k: 'macro' }>, q: Quadro, primeiro = 0): string {
+  /**
+   * O bloco de um `format!`. Com todos os argumentos literais e sem
+   * especificação, o rustc os põe dentro do texto e o resultado é exato.
+   * Senão o Rust estima: o dobro dos pedaços literais, ou zero quando o
+   * texto começa por um argumento e os pedaços somam menos de 16 bytes — e
+   * cresce a cada escrita que não cabe, pela regra de sempre.
+   */
+  registrarFormat(v: Extract<Valor, { k: 'S' }>, e: Extract<Expr, { k: 'macro' }>, pedacos: string[]) {
+    const fmt = e.fmt;
+    const partes = fmt?.partes ?? [];
+    const literais = partes.filter(p => 'lit' in p).map(p => (p as { lit: string }).lit);
+    const soma = literais.reduce((t, l) => t + bytesDe(l), 0);
+    const temArgs = partes.some(p => !('lit' in p));
+    const todosLiterais = temArgs && partes.every(p => 'lit' in p || (p.nome === undefined && p.arg !== undefined && e.args[p.arg]?.k === 'lit' && !p.debug && p.largura === undefined && p.precisao === undefined));
+    if (!temArgs || todosLiterais) { this.heap.registrar(v, 'texto', bytesDe(v.s), 1); return; }
+    const primeiroVazio = !partes.length || !('lit' in partes[0]) || (partes[0] as { lit: string }).lit === '';
+    const cap0 = primeiroVazio && soma < 16 ? 0 : soma * 2;
+    this.heap.registrar(v, 'texto', cap0, 1);
+    let len = 0;
+    for (const p of pedacos) {
+      len += bytesDe(p);
+      this.heap.crescerAte(v, len);
+    }
+  }
+
+  formatarTexto(e: Extract<Expr, { k: 'macro' }>, q: Quadro, primeiro = 0, pedacos?: string[]): string {
     const fmt = e.fmt;
     if (!fmt) return '';
     const args = e.args.slice(primeiro).map(a => this.valorSemMover(a, q));
     let s = '';
     for (const parte of fmt.partes) {
-      if ('lit' in parte) { s += parte.lit; continue; }
+      const antes = s.length;
+      this.formatarParte(parte, args, q, x => { s += x; });
+      if (pedacos && s.length > antes) pedacos.push(s.slice(antes));
+    }
+    return s;
+  }
+
+  private formatarParte(parte: NonNullable<Extract<Expr, { k: 'macro' }>['fmt']>['partes'][number], args: Valor[], q: Quadro, juntar: (x: string) => void) {
+    let s = '';
+    try {
+      if ('lit' in parte) { s += parte.lit; return; }
       let v: Valor;
       if (parte.nome !== undefined) {
         const l = this.p.anot.formatos.get(`${parte.tNome!.lo}`)!;
@@ -1020,20 +1240,26 @@ export class ExecutorRust {
       const bruto = abrirTudo(v);
       if (ehObj(bruto) && (bruto.k === 'T' || bruto.k === 'E') && this.p.impls.some(i => i.traco === (esp.debug ? 'Debug' : 'Display') && !i.std && this.adtDe(i.alvo) === bruto.adt)) {
         s += this.escritor(bruto, esp.debug ? 'Debug' : 'Display', esp.alternado)!;
-        continue;
+        return;
       }
       s += formatar(v, esp, this.escritor);
-    }
-    return s;
+    } finally { juntar(s); }
   }
 
   macro(e: Extract<Expr, { k: 'macro' }>, q: Quadro): Valor {
     switch (e.nome) {
-      case 'println': this.escrever('saida', this.formatarTexto(e, q) + '\n'); return UNIDADE;
-      case 'print': this.escrever('saida', this.formatarTexto(e, q)); return UNIDADE;
+      case 'println': this.heap.escreveuNaSaida(); this.escrever('saida', this.formatarTexto(e, q) + '\n'); return UNIDADE;
+      case 'print': this.heap.escreveuNaSaida(); this.escrever('saida', this.formatarTexto(e, q)); return UNIDADE;
       case 'eprintln': this.escrever('erro', this.formatarTexto(e, q) + '\n'); return UNIDADE;
       case 'eprint': this.escrever('erro', this.formatarTexto(e, q)); return UNIDADE;
-      case 'format': return { k: 'S', s: this.formatarTexto(e, q) };
+      case 'format': {
+        const pedacos: string[] = [];
+        const s = this.formatarTexto(e, q, 0, pedacos);
+        const v: Valor = { k: 'S', s };
+        this.exprAtual = e;
+        this.registrarFormat(v, e, pedacos);
+        return v;
+      }
       case 'panic': return this.panico(this.onde(e), e.fmt ? this.formatarTexto(e, q) : 'explicit panic');
       case 'unreachable': return this.panico(this.onde(e), e.fmt ? `internal error: entered unreachable code: ${this.formatarTexto(e, q)}` : 'internal error: entered unreachable code');
       case 'todo': return this.panico(this.onde(e), e.fmt ? `not yet implemented: ${this.formatarTexto(e, q)}` : 'not yet implemented');
@@ -1127,7 +1353,16 @@ export class ExecutorRust {
       if (t !== undefined) return t;
     }
     if (!f) throw new ForaDoSimuladorRustExec(`[simulador] ${chave.replace('slice::', '[T]::')} não faz parte deste simulador.`);
-    return f(this, rec, args, e, fn);
+    const antes = this.exprAtual;
+    if (e) this.exprAtual = e;
+    this.dentroDeNativo++;
+    try {
+      const r = f(this, rec, args, e, fn);
+      if (ehObj(r) && r.k === 'I' && !r.dica) r.dica = dicaDoIterador(chave, rec, args);
+      this.conferirCrescimento(rec);
+      for (const a of args) this.conferirCrescimento(a);
+      return r;
+    } finally { this.dentroDeNativo--; this.exprAtual = antes; }
   }
 
   lerLinha(): string | undefined {
@@ -1143,6 +1378,9 @@ export class ExecutorRust {
 }
 
 // ---------------- auxiliares ----------------
+
+const codificador = new TextEncoder();
+const bytesDe = (s: string) => codificador.encode(s).length;
 
 function abrir1(v: Valor): Valor { return v; }
 function abrirTudoParaPadrao(v: Valor): Valor { return abrirTudo(v); }
@@ -1188,6 +1426,6 @@ function iteradorDeFaixa(r: Extract<Valor, { k: 'Rg' }>): () => Valor | undefine
 export { iteradorDeFaixa, display, decimalDisplay };
 
 type Nativo = (x: ExecutorRust, rec: Valor, args: Valor[], e: Expr | undefined, fn?: InfoFn) => Valor;
-import { NATIVOS_RUST, SairDoNativo, nativoDeTraco, nativoDePrimitivo } from './rustNativos';
+import { NATIVOS_RUST, SairDoNativo, nativoDeTraco, nativoDePrimitivo, dicaDoIterador } from './rustNativos';
 const NATIVOS: Record<string, Nativo> = NATIVOS_RUST as unknown as Record<string, Nativo>;
 export type { Nativo };

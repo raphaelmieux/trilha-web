@@ -56,7 +56,24 @@ export function normalizarRust(texto: string, dir?: string): string {
     .replace(/thread '([^']*)' \(\d+\) panicked/g, "thread '$1' (N) panicked");
 }
 
-export function rodarNoRust(pasta: Record<string, string>, op: { args?: string[]; entrada?: string } = {}): ResultadoDoRust {
+/**
+ * O Valgrind dos dois lados, reduzido ao que o simulador escreve: o
+ * cabeçalho, os resumos, e de cada bloco perdido a linha do `malloc` e os
+ * quadros do programa. Os quadros de dentro do std (`alloc::raw_vec::...`),
+ * os endereços, o número do processo e as leituras e escritas do DHAT, que
+ * o simulador não conta, saem.
+ */
+export function normalizarValgrind(texto: string): string {
+  return texto
+    .replace(/==\d+==/g, '==N==')
+    .split('\n')
+    .filter(l => !/^==N== {3,}by 0x[0-9A-F]+: /.test(l) || /: <?clube::|: main \(in /.test(l))
+    .filter(l => !/^==N== (Reads|Writes):/.test(l) && !/\[simulador\] As leituras/.test(l))
+    .map(l => l.replace(/0x[0-9A-F]+/g, '0xA').replace(/dhat\.out\.\d+/, 'dhat.out.N').replace(/\(in \/[^)]*\/target\//, '(in /home/desbravador/clube/target/'))
+    .join('\n');
+}
+
+export function rodarNoRust(pasta: Record<string, string>, op: { args?: string[]; entrada?: string; arquivos?: Record<string, string>; release?: boolean; valgrind?: 'memcheck' | 'memcheck-full' | 'dhat' } = {}): ResultadoDoRust {
   const d = realpathSync(mkdtempSync(join(tmpdir(), 'rust-')));
   const projeto = join(d, 'clube');
   try {
@@ -69,11 +86,15 @@ export function rodarNoRust(pasta: Record<string, string>, op: { args?: string[]
     }
     const env = { ...process.env, LANG: 'C.UTF-8', LC_ALL: 'C.UTF-8', CARGO_TERM_COLOR: 'never', CARGO_TERM_PROGRESS_WHEN: 'never', RUST_BACKTRACE: '0' };
     delete (env as Record<string, string | undefined>).RUSTFLAGS;
-    const c = spawnSync('cargo', ['build', '--offline'], { cwd: projeto, encoding: 'utf8', env, timeout: 180000 });
+    for (const [nome, c] of Object.entries(op.arquivos ?? {})) writeFileSync(join(projeto, nome), c);
+    const c = spawnSync('cargo', ['build', '--offline', ...(op.release ? ['--release'] : [])], { cwd: projeto, encoding: 'utf8', env, timeout: 180000 });
     const compilacao = normalizarRust(`${c.stdout ?? ''}${c.stderr ?? ''}`, projeto);
-    const exe = join(projeto, 'target', 'debug', 'clube');
+    const relativo = `./target/${op.release ? 'release' : 'debug'}/clube`;
+    const exe = join(projeto, relativo);
     if (c.status !== 0 || !existsSync(exe)) return { compilacao };
-    const r = spawnSync(exe, op.args ?? [], { cwd: projeto, encoding: 'utf8', env, input: op.entrada ?? '', timeout: 60000 });
+    const vg = op.valgrind === 'dhat' ? ['valgrind', '--tool=dhat'] : op.valgrind === 'memcheck-full' ? ['valgrind', '--leak-check=full'] : op.valgrind ? ['valgrind'] : [];
+    const [cmd, ...resto] = [...vg, relativo, ...(op.args ?? [])];
+    const r = spawnSync(cmd, resto, { cwd: projeto, encoding: 'utf8', env, input: op.entrada ?? '', timeout: 120000 });
     return { compilacao, saida: r.stdout ?? '', erro: normalizarRust(r.stderr ?? '', projeto), codigo: r.status ?? -1 };
   } finally {
     rmSync(d, { recursive: true, force: true });

@@ -35,8 +35,11 @@ import { palavras } from './terminalDoJava';
 
 export const PASTA_DO_TERMINAL_RUST = 'clube';
 export const DIRETORIO_RUST = '/home/desbravador/clube';
-const BINARIO = 'target/debug/clube';
-const BINARIO_RELEASE = 'target/release/clube';
+/** O nome do pacote, que é o do executável: o `name` do `Cargo.toml`, e `clube` antes de haver um. */
+export function pacoteDe(pasta: PastaDoRust): string {
+  return pasta['Cargo.toml']?.match(/^\s*name\s*=\s*"([^"]+)"/m)?.[1] ?? 'clube';
+}
+const binario = (pasta: PastaDoRust, release = false) => `target/${release ? 'release' : 'debug'}/${pacoteDe(pasta)}`;
 
 export const CARGO_TOML_DO_CLUBE = `[package]
 name = "clube"
@@ -60,7 +63,7 @@ export interface ExecutavelRust {
 interface Guardado { fontes: string; avisos: string }
 
 export interface EstadoDoRust {
-  executaveis: Partial<Record<typeof BINARIO | typeof BINARIO_RELEASE, ExecutavelRust>>;
+  executaveis: Record<string, ExecutavelRust>;
   build?: Guardado;
   release?: Guardado;
   check?: Guardado;
@@ -69,8 +72,19 @@ export interface EstadoDoRust {
 export const estadoInicialRust = (): EstadoDoRust => ({ executaveis: {} });
 
 /** O que um comando fez, para as tarefas lerem. */
+/** O que o Valgrind contou: as tarefas leem daqui, e não do texto. */
+export interface HeapDaExecucao {
+  ferramenta: 'memcheck' | 'memcheck-full' | 'dhat';
+  pedidos: number;
+  devolvidos: number;
+  bytes: number;
+  emUsoNoFim: number;
+  perdidoDeVez: number;
+  picoBytes: number;
+}
+
 export interface ExecucaoDoRust {
-  comando: 'init' | 'build' | 'check' | 'run' | 'rodar';
+  comando: 'init' | 'build' | 'check' | 'run' | 'rodar' | 'valgrind';
   argumentos: string[];
   /** As fontes da pasta na hora do comando. */
   fontes: string;
@@ -92,6 +106,10 @@ export interface ExecucaoDoRust {
   erroDoPrograma: string;
   codigo: number;
   limite?: boolean;
+  /** Debaixo do Valgrind: o que ele contou. */
+  heap?: HeapDaExecucao;
+  /** O executável que rodou (`target/release/busca`). */
+  executavel?: string;
 }
 
 export interface LinhaDoTerminalRust { k: 'out' | 'err'; t: string }
@@ -125,7 +143,9 @@ const AJUDA = [
   '  cargo check                     confere o código sem gerar o executável',
   '  cargo build                     compila e deixa o executável em target/debug/clube',
   '  cargo run                       compila o que mudou e roda (cargo run -- a b passa argumentos)',
+  '  cargo build --release           compila o executável otimizado, em target/release',
   '  ./target/debug/clube            roda o executável que o último build deixou',
+  '  valgrind ./target/debug/clube   roda debaixo do Valgrind (--leak-check=full, --tool=dhat)',
   '  ls, cat, pwd, clear',
   '',
 ].join('\n');
@@ -154,8 +174,9 @@ export function interpretarRust(linha: string, ctx: ContextoDoTerminalRust): Aca
     return so(estado, '[simulador] O rustc sozinho compila um arquivo e não sabe do pacote: neste laboratório quem chama o rustc é o cargo. Use cargo build ou cargo run.\n', 1, 'err');
   }
   if (cmd.startsWith('./') || cmd.startsWith('target/')) return rodarBinario(cmd, args, ctx);
-  if (cmd === 'clube') {
-    return so(estado, 'clube: command not found\n[simulador] O executável mora em target/debug: escreva ./target/debug/clube, ou use cargo run.\n', 127, 'err');
+  if (cmd === 'valgrind') return valgrind(args, ctx);
+  if (cmd === pacoteDe(ctx.arquivos)) {
+    return so(estado, `${cmd}: command not found\n[simulador] O executável mora em target/debug: escreva ./target/debug/${cmd}, ou use cargo run.\n`, 127, 'err');
   }
   return so(estado, `${cmd}: command not found\n`, 127, 'err');
 }
@@ -226,7 +247,7 @@ function init(args: string[], ctx: ContextoDoTerminalRust): AcaoDoRust {
     comando: 'init', argumentos: args, fontes, compilou: false, erros: [], avisos: 0, saida, saidaDoPrograma: '', erroDoPrograma: '', codigo,
   });
   if (args.length) {
-    return so(estado, '[simulador] Este terminal só imita o cargo init sem opções: o pacote se chama clube, como a pasta.\n', 1, 'err');
+    return so(estado, `[simulador] Este terminal só imita o cargo init sem opções: o pacote se chama ${pacoteDe(ctx.arquivos)}, como a pasta.\n`, 1, 'err');
   }
   if ('Cargo.toml' in ctx.arquivos) {
     const t = '    Creating binary (application) package\nerror: `cargo init` cannot be run on existing Cargo packages\nhelp: use `cargo new` to create a package in a new subdirectory\n';
@@ -274,14 +295,14 @@ function compilar(comando: 'build' | 'check' | 'run', args: string[], ctx: Conte
   let compilou: boolean;
   let recompilou: boolean;
   let novo: EstadoDoRust = estado;
-  const alvo = release ? BINARIO_RELEASE : BINARIO;
+  const alvo = binario(ctx.arquivos, release);
   if (guardado && guardado.fontes === fontes && (comando === 'check' || estado.executaveis[alvo]?.fontes === fontes)) {
     /* Nada mudou: o cargo repete o que o rustc disse, sem compilar. */
     texto = guardado.avisos + FINISHED(perfil);
     compilou = true;
     recompilou = false;
   } else {
-    const b = cargoBuild(ctx.arquivos);
+    const b = cargoBuild(ctx.arquivos, pacoteDe(ctx.arquivos));
     recompilou = true;
     compilou = b.ok;
     const verbo = comando === 'check' ? 'Checking' : 'Compiling';
@@ -303,7 +324,7 @@ function compilar(comando: 'build' | 'check' | 'run', args: string[], ctx: Conte
   }
   const linhaRunning = `     Running \`${alvo}${argumentos.length ? ` ${argumentos.join(' ')}` : ''}\`\n`;
   const exe = novo.executaveis[alvo]!;
-  const r = executar(exe, argumentos, ctx);
+  const r = executar(exe, argumentos, ctx, { programa: alvo, perfil });
   const terminal: LinhaDoTerminalRust[] = [{ k: 'err', t: texto + linhaRunning }, ...r.terminal];
   const saida = texto + linhaRunning + r.terminal.map(x => x.t).join('');
   return {
@@ -315,28 +336,71 @@ function compilar(comando: 'build' | 'check' | 'run', args: string[], ctx: Conte
 function rodarBinario(cmd: string, args: string[], ctx: ContextoDoTerminalRust): AcaoDoRust {
   const { estado } = ctx;
   const nome = cmd.replace(/^\.\//, '');
-  const exe = estado.executaveis[nome as typeof BINARIO];
+  const exe = estado.executaveis[nome];
   if (!exe) {
     if (nome in ctx.arquivos) {
       return so(estado, `bash: ${cmd}: Permission denied\n[simulador] ${nome} é ${nome.endsWith('.rs') ? 'o código-fonte' : 'um arquivo de texto'}, e não um programa: compile com cargo build e rode o executável que ele deixar em target/debug.\n`, 126, 'err');
     }
     return so(estado, `bash: ${cmd}: No such file or directory\n`, 127, 'err');
   }
-  const r = executar(exe, args, ctx);
+  const r = executar(exe, args, ctx, { programa: cmd, perfil: nome.startsWith('target/release/') ? 'release' : 'dev' });
   const fontes = fontesDoRust(ctx.arquivos);
   return {
     terminal: r.terminal, codigo: r.codigo, estado, ...(r.arquivos ? { arquivos: r.arquivos } : {}),
     execucao: {
-      comando: 'rodar', argumentos: args, fontes, rodou: exe.fontes, compilou: true, erros: [], avisos: 0,
+      comando: 'rodar', argumentos: args, fontes, rodou: exe.fontes, compilou: true, erros: [], avisos: 0, executavel: nome,
       saida: r.terminal.map(x => x.t).join(''), saidaDoPrograma: r.saida, erroDoPrograma: r.erro, codigo: r.codigo, ...(r.limite ? { limite: true } : {}),
     },
   };
 }
 
-function executar(exe: ExecutavelRust, args: string[], ctx: ContextoDoTerminalRust) {
+/**
+ * O Valgrind na frente do executável: o memcheck (o padrão), com ou sem
+ * `--leak-check=full`, e o DHAT. Ele escreve no canal de erro, antes e
+ * depois do que o programa escreve.
+ */
+function valgrind(args: string[], ctx: ContextoDoTerminalRust): AcaoDoRust {
+  const { estado } = ctx;
+  let ferramenta: HeapDaExecucao['ferramenta'] = 'memcheck';
+  let cheio = false;
+  let i = 0;
+  for (; i < args.length && args[i].startsWith('-'); i++) {
+    const a = args[i];
+    if (a === '--leak-check=full' || a === '--leak-check=yes') cheio = true;
+    else if (a === '--tool=dhat') ferramenta = 'dhat';
+    else if (a === '--tool=memcheck' || a === '--leak-check=summary') { /* o padrão */ }
+    else return so(estado, `[simulador] Este terminal imita o valgrind com --leak-check=full e com --tool=dhat, e não o ${a}.\n`, 1, 'err');
+  }
+  if (ferramenta !== 'dhat' && cheio) ferramenta = 'memcheck-full';
+  const [cmd, ...resto] = args.slice(i);
+  if (!cmd) return so(estado, 'valgrind: no program specified\nvalgrind: Use --help for more information.\n', 1, 'err');
+  const nome = cmd.replace(/^\.\//, '');
+  const exe = estado.executaveis[nome];
+  if (!exe) return so(estado, `valgrind: ${cmd}: No such file or directory\n`, 127, 'err');
+  const r = executar(exe, resto, ctx, { programa: cmd, perfil: nome.startsWith('target/release/') ? 'release' : 'dev', valgrind: ferramenta });
+  return {
+    terminal: r.terminal, codigo: r.codigo, estado, ...(r.arquivos ? { arquivos: r.arquivos } : {}),
+    execucao: {
+      comando: 'valgrind', argumentos: resto, fontes: fontesDoRust(ctx.arquivos), rodou: exe.fontes, compilou: true, erros: [], avisos: 0, executavel: nome,
+      saida: r.terminal.map(x => x.t).join(''), saidaDoPrograma: r.saida, erroDoPrograma: r.erro, codigo: r.codigo, ...(r.limite ? { limite: true } : {}), ...(r.heap ? { heap: r.heap } : {}),
+    },
+  };
+}
+
+function executar(exe: ExecutavelRust, args: string[], ctx: ContextoDoTerminalRust, op: { programa: string; perfil: 'dev' | 'release'; valgrind?: HeapDaExecucao['ferramenta'] }) {
   const x = new ExecutorRust(exe.compilacao.programa!, exe.compilacao.fontes, {
     entrada: ctx.entrada ?? '', args, arquivos: ctx.arquivos, limiteDePassos: ctx.limiteDePassos ?? 5_000_000, idDaThread: 4242,
+    programa: op.programa, perfil: op.perfil, pacote: pacoteDe(ctx.arquivos), valgrind: op.valgrind,
   });
+  const lerHeap = (): HeapDaExecucao | undefined => {
+    if (!op.valgrind) return undefined;
+    const h = x.heap;
+    const vivos = h.vivos();
+    return {
+      ferramenta: op.valgrind, pedidos: h.allocs, devolvidos: h.frees, bytes: h.total,
+      emUsoNoFim: vivos.reduce((s, b) => s + b.bytes, 0), perdidoDeVez: vivos.filter(b => b.perdido).reduce((s, b) => s + b.bytes, 0), picoBytes: h.pico.bytes,
+    };
+  };
   const terminal: LinhaDoTerminalRust[] = [];
   try {
     const r = x.executar();
@@ -348,12 +412,13 @@ function executar(exe: ExecutavelRust, args: string[], ctx: ContextoDoTerminalRu
       erro += t;
     }
     const mudou = Object.keys(r.arquivos).some(k => r.arquivos[k] !== ctx.arquivos[k]);
-    return { terminal, codigo: r.limite ? 130 : r.codigo, saida: r.saida, erro, limite: r.limite, ...(mudou ? { arquivos: { ...ctx.arquivos, ...r.arquivos } } : {}) };
+    const heap = r.limite ? undefined : lerHeap();
+    return { terminal, codigo: r.limite ? 130 : r.codigo, saida: r.saida, erro, limite: r.limite, ...(heap ? { heap } : {}), ...(mudou ? { arquivos: { ...ctx.arquivos, ...r.arquivos } } : {}) };
   } catch (e) {
     if (e instanceof ForaDoSimuladorRustExec) {
       for (const p of x.partes) terminal.push({ k: p.canal === 'erro' ? 'err' : 'out', t: p.texto });
       terminal.push({ k: 'err', t: `${e.message}\n` });
-      return { terminal, codigo: 1, saida: x.partes.filter(p => p.canal === 'saida').map(p => p.texto).join(''), erro: e.message, limite: false };
+      return { terminal, codigo: 1, saida: x.partes.filter(p => p.canal === 'saida').map(p => p.texto).join(''), erro: e.message, limite: false, heap: undefined as HeapDaExecucao | undefined };
     }
     throw e;
   }

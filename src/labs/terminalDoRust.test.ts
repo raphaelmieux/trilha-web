@@ -115,4 +115,22 @@ describe('o terminal do cargo', () => {
     expect(rodar(s, 'ls target/debug')).toBe('clube\n');
     expect(rodar(s, 'cargo new outro')).toContain('[simulador]');
   });
+
+  it('o pacote dá o nome do executável, e o valgrind roda o que o build deixou', () => {
+    const toml = '[package]\nname = "busca"\nversion = "0.1.0"\nedition = "2024"\n\n[dependencies]\n';
+    const s = sessao({ 'Cargo.toml': toml, 'src/main.rs': 'fn main() {\n    let v = vec![1u64, 2, 3];\n    std::mem::forget(v);\n    println!("{}", 3);\n}\n' });
+    expect(rodar(s, 'valgrind ./target/debug/busca')).toBe('valgrind: ./target/debug/busca: No such file or directory\n');
+    expect(rodar(s, 'cargo build')).toContain('Compiling busca v0.1.0 (/home/desbravador/busca)');
+    const t = rodar(s, 'valgrind --leak-check=full ./target/debug/busca');
+    expect(t).toContain('==4242== Command: ./target/debug/busca\n');
+    expect(t).toContain('24 bytes in 1 blocks are definitely lost in loss record 1 of 2');
+    expect(t).toContain('by 0x11D5F8: busca::main (main.rs:2)');
+    expect(s.ultimo!.execucao!.heap).toMatchObject({ ferramenta: 'memcheck-full', perdidoDeVez: 24 });
+    expect(rodar(s, 'cargo build --release')).toContain('Finished `release` profile');
+    const d = rodar(s, 'valgrind --tool=dhat ./target/release/busca');
+    expect(d).toContain('DHAT, a dynamic heap analysis tool');
+    expect(d).toContain('At t-gmax:');
+    expect(s.ultimo!.execucao!.executavel).toBe('target/release/busca');
+    expect(rodar(s, 'valgrind --tool=massif ./target/release/busca')).toContain('[simulador]');
+  });
 });
