@@ -17,6 +17,7 @@ import { LICOES_DA_CC_SI004 } from '../labs/metasDaCcSi004';
 import { PROJETO_DA_CC_SI003 } from '../labs/projetoDaCcSi003';
 import { LICOES_DA_CC_BE004 } from '../labs/metasDaCcBe004';
 import { LICOES_DA_CC_BE005 } from '../labs/metasDaCcBe005';
+import { passosDoProjetoDeSistema, VEREDAS_DA_LINGUAGEM_DO_SISTEMA } from '../labs/metasDaCcSi005';
 import { describe, it, expect } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -657,6 +658,8 @@ describe('os modelos dos laboratórios da vereda', () => {
         /* A CC-BE006 escreve cada passo uma vez por linguagem: as cinco precisam existir. */
         case 'servidor-projeto': return passosDaLicao(l.licao)
           ?? (l.licao === 'versoes' ? PASSOS_DO_TERMINAL : Object.fromEntries(metasDoCadernoDaCcBe006(l.licao as 'proposta' | 'apresentacao').map(m => [m.id, m.passos])));
+        /* A CC-SI005 escreve cada passo uma vez por linguagem: as três precisam existir. */
+        case 'sistema-projeto': return passosDoProjetoDeSistema(l.licao);
         case 'laboratorio': return passosDe(l.linguagem);
         /* Teoria e redação não têm verificação com passo a passo. */
         case 'teoria': case 'redacao': return null;
@@ -882,6 +885,14 @@ describe('o pré-requisito de cada vereda', () => {
 
   it('as cinco da CC-BE006 são as que o laboratório oferece, na mesma ordem', () => {
     expect(VEREDAS.find(x => x.code === 'CC-BE006')!.umaDestas).toEqual(VEREDAS_DE_UMA_DAS_MODALIDADES);
+  });
+
+  /* A CC-SI005 não tem obrigatória: só as três, e basta uma. */
+  it('a CC-SI005 abre com uma das três, e só com ela', () => {
+    const v = VEREDAS.find(x => x.code === 'CC-SI005')!;
+    expect(v.umaDestas).toEqual(VEREDAS_DA_LINGUAGEM_DO_SISTEMA);
+    expect(preRequisitoDaVeredaCumprido(v, () => false)).toBe(false);
+    for (const id of v.umaDestas!) expect(preRequisitoDaVeredaCumprido(v, x => x === id), id).toBe(true);
   });
 });
 

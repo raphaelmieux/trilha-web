@@ -40,6 +40,8 @@ import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
 import { linguagensLiberadas } from '../labs/metasDaCcBe006';
+import LaboratorioDoProjetoDeSistema from '../components/LaboratorioDoProjetoDeSistema';
+import { linguagensDoSistemaLiberadas } from '../labs/metasDaCcSi005';
 import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
 import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
 import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
@@ -685,6 +687,14 @@ export default function VeredaPage() {
     return (
       <LaboratorioDoProjetoDeServidor vereda={vereda} licao={licaoAberta} userId={profile.id}
         liberadas={linguagensLiberadas(concluida)} aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+  /* A CC-SI005: a pessoa escolhe a linguagem — entre as das veredas que
+     concluiu —, e abre a busca nela. */
+  if (licaoAberta?.tipo === 'sistema-projeto' && profile?.id) {
+    return (
+      <LaboratorioDoProjetoDeSistema vereda={vereda} licao={licaoAberta} userId={profile.id}
+        liberadas={linguagensDoSistemaLiberadas(concluida)} aoVencer={vencer} aoSair={fechar} />
     );
   }
   /* A CC-BE005: o RStudio, com o R de verdade e os dados do IBGE. */

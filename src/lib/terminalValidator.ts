@@ -7,6 +7,7 @@ import {
   COMANDOS_DA_LINGUAGEM, ETAPAS_DO_FLUXO, ehArquivoDeSegredo, linguagemDoRepositorio, linhaDaRota,
   rotasDeclaradas, valoresSecretos, variaveisLidas,
 } from './leituraDoRepositorioDeServidor';
+import { COMANDOS_DO_SISTEMA, linguagemDoSistemaNoRepositorio, opcoesDeclaradas } from './leituraDoRepositorioDoSistema';
 
 /**
  * O que cada laboratório da CC003 cobra, e como se confere.
@@ -1022,9 +1023,96 @@ const SERVIDOR: Spec[] = [
   },
 ];
 
+/* ── O projeto de sistema (requisitos 6 e 7 da CC-SI005) ──────────────────── */
+
+/*
+  As contas de versionar são as da CC-BE006. O README é o do requisito 7, e
+  tem três partes: como compilar, como usar e o que o programa não faz. O
+  comando de compilar é o da versão otimizada, porque é a que se distribui e a
+  que a medição mediu; e as opções explicadas saem do próprio código, pela
+  decisão das rotas da CC-BE006.
+*/
+
+/** Os itens de uma lista do Markdown, sem o marcador. */
+const itensDaLista = (corpo: string) => corpo.split('\n').map(l => /^\s*(?:[-*]|\d+\.)\s+(.*)$/.exec(l)?.[1]).filter((x): x is string => !!x);
+
+const SISTEMA: Spec[] = [
+  {
+    id: 'leiameDoSistemaCompila',
+    label: 'O README diz como compilar',
+    hint: 'Uma seção "Compilação" com o que instalar e o comando que gera o executável otimizado.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      const l = linguagemDoSistemaNoRepositorio(arquivosDoRepo(c));
+      if (t === null || !l) return { passed: false };
+      const corpo = secao(t, /compila|build/i);
+      if (!corpo) return { passed: false, detail: 'O README não tem uma seção "Compilação".' };
+      const cmd = COMANDOS_DO_SISTEMA[l];
+      return cmd.compila.test(corpo)
+        ? { passed: true }
+        : { passed: false, detail: `A compilação não traz o comando da versão otimizada, como ${cmd.nomeCompila}.` };
+    },
+  },
+  {
+    id: 'leiameDoSistemaUso',
+    label: 'O README diz como usar, com cada opção',
+    hint: 'Uma seção "Uso" com o comando que roda o executável e uma linha para cada opção que o programa lê, dizendo para que ela serve.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      const arquivos = arquivosDoRepo(c);
+      const l = linguagemDoSistemaNoRepositorio(arquivos);
+      if (t === null || !l) return { passed: false };
+      const corpo = secao(t, /\buso\b|usar|executar/i);
+      if (!corpo) return { passed: false, detail: 'O README não tem uma seção "Uso".' };
+      const cmd = COMANDOS_DO_SISTEMA[l];
+      if (!cmd.roda.test(corpo)) return { passed: false, detail: `O uso não mostra o comando que roda o programa, como ${cmd.nomeRoda} --arquivo fichas.csv.` };
+      const linhas = corpo.split('\n');
+      for (const o of opcoesDeclaradas(arquivos)) {
+        const linha = linhas.find(x => x.includes(o) && !cmd.roda.test(x));
+        if (!linha) return { passed: false, detail: `O programa lê ${o}, e o README não explica essa opção.` };
+        if (palavras(linha).length < 6) return { passed: false, detail: `A linha de ${o} não diz para que a opção serve.` };
+      }
+      return { passed: true };
+    },
+  },
+  {
+    /* "Nenhuma" é a resposta que todo programa daria de si mesmo, e nenhum
+       programa é verdade dela: uma limitação conhecida é uma que alguém pode
+       encontrar, e por isso cada uma diz o que acontece. */
+    id: 'leiameDoSistemaLimitacoes',
+    label: 'O README diz as limitações conhecidas',
+    hint: 'Uma seção "Limitações" com pelo menos duas, uma por linha, cada uma dizendo o que o programa não faz ou quando ele se sai mal.',
+    run: c => {
+      const t = leiaMeDoProjeto(c);
+      const corpo = t === null ? null : secao(t, /limita/i);
+      if (corpo === null) return { passed: false };
+      const itens = itensDaLista(corpo);
+      if (itens.some(i => /^nenhum/i.test(i.trim()))) return { passed: false, detail: 'Todo programa tem limitações: diga quando ele se sai mal, ou o que ele não faz.' };
+      const boas = itens.filter(i => palavras(i).length >= 6);
+      return boas.length >= 2
+        ? { passed: true }
+        : { passed: false, detail: `A seção tem ${boas.length} limitação${boas.length === 1 ? '' : 'ões'} explicada${boas.length === 1 ? '' : 's'}: escreva pelo menos duas, uma por linha.` };
+    },
+  },
+  {
+    id: 'leiameDoSistemaVersionado',
+    label: 'O README escrito está no último commit',
+    hint: 'git add README.md e git commit, depois de escrever. Mexeu depois? Commit de novo.',
+    run: c => {
+      const repo = c.maquina.repo;
+      const t = leiaMeDoProjeto(c);
+      const ultimo = historicoDoRamo(c).slice(-1)[0];
+      if (!repo || !ultimo || t === null || !secao(t, /compila|build/i)) return { passed: false };
+      return ultimo.arvore[`${repo.raiz}/README.md`] === t
+        ? { passed: true }
+        : { passed: false, detail: 'O README do disco não é o que está no último commit.' };
+    },
+  },
+];
+
 /* ── O catálogo ────────────────────────────────────────────────────────────── */
 
-const TODAS: Spec[] = [...ANDAR, ...MEXER, ...REPOSITORIO, ...RAMOS, ...REMOTO, ...README, ...PACOTES, ...PROJETO, ...SITE, ...APP, ...SERVIDOR];
+const TODAS: Spec[] = [...ANDAR, ...MEXER, ...REPOSITORIO, ...RAMOS, ...REMOTO, ...README, ...PACOTES, ...PROJETO, ...SITE, ...APP, ...SERVIDOR, ...SISTEMA];
 
 /** Os ids que existem, para o teste da vereda conferir o que a lição pede. */
 export const IDS_DO_TERMINAL = TODAS.map(s => s.id);

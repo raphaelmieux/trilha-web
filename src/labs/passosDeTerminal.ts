@@ -349,4 +349,25 @@ export const PASSOS_DO_TERMINAL: Record<string, string[]> = {
     'git commit -m "Escreve a instalação, as variáveis e as rotas no README".',
     'Mexeu no README depois? Faça outro commit.',
   ],
+  /* ── O projeto de sistema (CC-SI005) ── */
+  leiameDoSistemaCompila: [
+    'Digite: editar README.md — ele abre ao lado do terminal.',
+    'Abra a seção ## Compilação: o que instalar (o g++, o Go ou o Rust) e o comando que gera o executável.',
+    'Use o comando da versão otimizada, que é a que se distribui: g++ -Wall -g -O2 -o busca busca.cpp, go build, ou cargo build --release.',
+  ],
+  leiameDoSistemaUso: [
+    'Veja que opções o programa lê: cat no arquivo do programa mostra --arquivo, --nome e --consultas.',
+    'Abra a seção ## Uso, com uma linha para cada opção: o nome dela e para que serve.',
+    'E um exemplo de como se roda: ./busca --arquivo fichas.csv --nome "Ana Souza" (no Rust, ./target/release/busca).',
+  ],
+  leiameDoSistemaLimitacoes: [
+    'Abra a seção ## Limitações.',
+    'Uma por linha, começando com -: o que o programa não faz, ou quando ele se sai mal.',
+    'Por exemplo: a tabela tem 1024 baldes fixos; o nome tem de vir escrito igual ao da ficha; o arquivo inteiro vai para a memória.',
+  ],
+  leiameDoSistemaVersionado: [
+    'Depois de escrever o README inteiro: git add README.md.',
+    'git commit -m "Escreve a compilação, o uso e as limitações no README".',
+    'Mexeu no README depois? Faça outro commit.',
+  ],
 };
