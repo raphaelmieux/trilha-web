@@ -77,6 +77,17 @@ export const IMAGENS_PUBLICAS: ImagemPublica[] = [
       cmd: ['postgres'], entrypoint: ['docker-entrypoint.sh'], workdir: '/', expostas: ['5432/tcp'], volumes: ['/var/lib/postgresql/data'],
     },
   },
+  {
+    referencia: 'caddy:2.10.2', tipo: 'caddy',
+    id: 'c3d7ee5d2b11f9dc54f947f68a734c84e9c9666c92c88a7f30b9cba5da182adb',
+    camadas: ['d49a2dee86fb', '15dab9c57989', 'c108b7dc59eb', '0f5b24603697', '4f4fb700ef54'],
+    tamanho: 83_200_000, conteudo: 22_900_000,
+    config: {
+      env: [PATH_PADRAO, 'CADDY_VERSION=v2.10.2', 'XDG_CONFIG_HOME=/config', 'XDG_DATA_HOME=/data'],
+      cmd: ['caddy', 'run', '--config', '/etc/caddy/Caddyfile', '--adapter', 'caddyfile'], entrypoint: null, workdir: '/srv',
+      expostas: ['2019/tcp', '443/tcp', '443/udp', '80/tcp'], volumes: [],
+    },
+  },
 ];
 
 /** A data em que as imagens públicas foram construídas, para o `docker images`. */
@@ -175,12 +186,58 @@ function discoDebianSemPython(t: number): NoSh {
   return disco;
 }
 
+/* ── caddy ─────────────────────────────────────────────────────────────────── */
+
+/**
+ * O disco da imagem do Caddy: o Alpine, o Caddyfile de exemplo da imagem e
+ * as pastas de dados abertas a todos. A imagem não declara VOLUME nenhum, e é
+ * por isso que o certificado some com o contêiner quando ninguém monta /data.
+ */
+function discoDoCaddy(t: number): NoSh {
+  const disco = pastas(['bin', 'config', 'data', 'dev', 'etc', 'home', 'lib', 'media', 'mnt', 'opt', 'proc', 'root', 'run', 'sbin', 'srv', 'sys', 'tmp', 'usr', 'var'], t);
+  const f = disco.filhos!;
+  f.etc.filhos!.caddy = pastaSh({ Caddyfile: arquivoSh(CADDYFILE_DA_IMAGEM, t) }, t);
+  f.usr.filhos!.share = pastaSh({ caddy: pastaSh({ 'index.html': arquivoSh('<!DOCTYPE html>\n<html>\n<head>\n\t<title>Caddy works!</title>\n</head>\n<body>\n\t<h1>Caddy works!</h1>\n</body>\n</html>\n', t) }, t) }, t);
+  f.data.filhos!.caddy = pastaSh({}, t, 0o1777);
+  f.config.filhos!.caddy = pastaSh({}, t, 0o1777);
+  return disco;
+}
+
+const CADDYFILE_DA_IMAGEM = `# The Caddyfile is an easy way to configure your Caddy web server.
+#
+# Unless the file starts with a global options block, the first
+# uncommented line is always the address of your site.
+#
+# To use your own domain name (with automatic HTTPS), first make
+# sure your domain's A/AAAA DNS records are properly pointed to
+# this machine's public IP, then replace ":80" below with your
+# domain name.
+
+:80 {
+	# Set this path to your site's directory.
+	root * /usr/share/caddy
+
+	# Enable the static file server.
+	file_server
+
+	# Another common task is to set up a reverse proxy:
+	# reverse_proxy localhost:8080
+
+	# Or serve a PHP site through php-fpm:
+	# php_fastcgi localhost:9000
+}
+
+# Refer to the Caddy docs for more information:
+# https://caddyserver.com/docs/caddyfile
+`;
+
 export function discoDaImagem(tipo: TipoDaImagem, t = CRIADAS_EM): NoSh {
   switch (tipo) {
     case 'hello': return pastaSh({ hello: arquivoSh('', t, 0o755) }, t);
     case 'debian-python': return discoDebianPython(t);
     case 'nginx': return discoDoNginx(t);
     case 'postgres': return discoDoPostgres(t);
+    case 'caddy': return discoDoCaddy(t);
     default: { const nunca: never = tipo; return nunca; }
   }
 }

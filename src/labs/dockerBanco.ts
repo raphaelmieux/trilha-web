@@ -5,6 +5,7 @@ import {
   type ClusterPg, type ErroPg, type ResultadoPg,
 } from './postgresSimulado';
 import type { MotorSqlJs } from './sqliteNoNode';
+import { chaveDoRestrict, despejo, roteiroDoPsql, type Passo } from './pgDump';
 
 /**
  * O banco visto pela rede: o `psycopg` de um contêiner falando com o Postgres
@@ -222,9 +223,25 @@ export function psql(d: Docker, c: Container, args: string[], entrada: string | 
     return 1;
   }
   const sessao = new SessaoPg(motor, cluster, nomeDoBanco, usuario, { autocommit: true });
-  const lista = cs.length ? cs.flatMap(x => (x.trim().startsWith('\\') ? [x.trim()] : comandos(x))) : comandos(entrada ?? '');
+  const passos: Passo[] = cs.length
+    ? cs.flatMap((x): Passo[] => (x.trim().startsWith('\\') ? [{ meta: x.trim() }] : comandos(x).map(sql => ({ sql }))))
+    : roteiroDoPsql(entrada ?? '');
   let codigo = 0;
-  for (const sql of lista) {
+  for (const passo of passos) {
+    /* O \restrict do pg_dump trava o psql contra comando escondido no arquivo: aceito em silêncio, como no psql 16.10 em diante. */
+    if ('meta' in passo && /^\\(un)?restrict\s/.test(passo.meta)) continue;
+    if ('copia' in passo) {
+      try {
+        escrever(1, `${sessao.copiar(passo.copia, passo.dados).tag}\n`);
+      } catch (e) {
+        if (!(e instanceof FalhaPg)) throw e;
+        escrever(2, erroDoPsql(e.erro, passo.copia));
+        codigo = 1;
+      }
+      escreverNoLog(d, c, pid, sessao.log.splice(0));
+      continue;
+    }
+    const sql = 'meta' in passo ? passo.meta : passo.sql;
     if (sql === '\\dt') {
       const tabelas = cluster.bancos[nomeDoBanco].tabelas;
       if (!tabelas.length) { escrever(2, 'Did not find any relations.\n'); continue; }
@@ -251,12 +268,53 @@ export function psql(d: Docker, c: Container, args: string[], entrada: string | 
   }
   sessao.rollback();
   gravar(d, c, disco);
-  return codigo;
+  /*
+    Com os comandos pela entrada, o psql segue depois do erro e sai com zero:
+    é o restauro que diz "already exists" em metade das linhas e ainda assim
+    termina como se tivesse dado certo. Só o -c para no erro e sai com um.
+  */
+  return cs.length ? codigo : 0;
 }
 
 function erroDoPsql(e: ErroPg, sql: string): string {
   let r = `${e.severidade}:  ${e.mensagem}\n`;
   if (e.posicao) r += posicaoDoErro(sql, e.posicao);
   if (e.detalhe) r += `DETAIL:  ${e.detalhe}\n`;
+  if (e.contexto) r += `CONTEXT:  ${e.contexto}\n`;
   return r;
+}
+
+/**
+ * O `pg_dump` de dentro do contêiner do banco: a cópia na saída, para o
+ * `> backup.sql` do lado de fora guardar. Pelo soquete de dentro, sem senha,
+ * como o `psql`; o papel e o banco precisam existir.
+ */
+export function pgDump(d: Docker, c: Container, args: string[], motor: MotorSqlJs | undefined, disco: DiscoDoContainer, escrever: (fd: 1 | 2, t: string) => void): number {
+  let usuario = 'root';
+  let banco: string | undefined;
+  for (let i = 0; i < args.length; i++) {
+    const a = args[i];
+    if (a === '-U' || a === '--username') usuario = args[++i] ?? '';
+    else if (a.startsWith('-U') && a.length > 2) usuario = a.slice(2);
+    else if (a === '-d' || a === '--dbname') banco = args[++i];
+    else if (a.startsWith('-d') && a.length > 2) banco = a.slice(2);
+    else if (a.startsWith('-')) { escrever(2, `[simulador] a opção ${a} do pg_dump não faz parte deste laboratório.\n`); return 1; }
+    else banco = a;
+  }
+  if (!motor) { escrever(2, '[simulador] o banco deste laboratório ainda não carregou. Espere a mensagem de pronto e rode de novo.\n'); return 2; }
+  const cluster = c.estado === 'running' && c.servico === 'postgres' ? clusterDe(c, disco) : null;
+  if (!cluster) {
+    escrever(2, `pg_dump: error: ${SOQUETE}: No such file or directory\n\tIs the server running locally and accepting connections on that socket?\n`);
+    return 1;
+  }
+  const nomeDoBanco = banco ?? usuario;
+  const recusa = usuario !== cluster.usuario ? `role "${usuario}" does not exist` : !cluster.bancos[nomeDoBanco] ? `database "${nomeDoBanco}" does not exist` : null;
+  if (recusa) {
+    escreverNoLog(d, c, novoPid(c), [`FATAL:  ${recusa}`]);
+    escrever(2, `pg_dump: error: ${SOQUETE}: FATAL:  ${recusa}\n`);
+    return 1;
+  }
+  d.semente = (Math.imul(d.semente, 1103515245) + 12345) >>> 0;
+  escrever(1, despejo(motor, cluster, nomeDoBanco, chaveDoRestrict(d.semente)));
+  return 0;
 }

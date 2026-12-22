@@ -5,6 +5,9 @@ import { novoDocker, type Imagem } from './dockerEstado';
 import { programasDoDocker } from './dockerSimulado';
 import type { Contexto } from './dockerProcessos';
 import type { ArquivoNoGit } from './gitNoBash';
+import { curlNaRede } from './curlNaRede';
+import type { Internet, Maquina } from './internet';
+import { programasDoSsh, type Programas } from './sshSimulado';
 
 /**
  * A esteira do GitHub Actions, para o requisito 6 da CC-IE002: um fluxo que
@@ -40,7 +43,8 @@ export interface PassoDaExecucao {
 export interface TrabalhoDaExecucao {
   id: string;
   nome: string;
-  estado: 'sucesso' | 'falha';
+  /** `pulado` é o trabalho que esperava outro (`needs:`) e o outro não passou. */
+  estado: 'sucesso' | 'falha' | 'pulado';
   passos: PassoDaExecucao[];
 }
 
@@ -123,7 +127,74 @@ function lerFluxo(caminho: string, texto: string): FluxoLido {
       }
     }
   }
+  const expr = expressaoInvalida(caminho, texto);
+  if (expr) return { nome, dados: {}, texto, erro: expr };
+  const jobsJs = mapa(dados.jobs);
+  for (const par of jobs.items) {
+    const id = String(isScalar(par.key) ? par.key.value : par.key);
+    for (const n of necessidades(mapa(jobsJs[id]))) {
+      if (!(n in jobsJs)) {
+        const no = (par.value as unknown as { get: (k: string, f: boolean) => NoDoYaml }).get('needs', true);
+        return invalido(linhaDe(texto, no), `The workflow is not valid. ${caminho} (Line: ${linhaDe(texto, no)}, Col: ${colunaDe(texto, no)}): Job '${id}' depends on unknown job '${n}'.`);
+      }
+    }
+  }
   return { nome, dados, texto };
+}
+
+/** Os contextos que uma expressão pode citar num passo. */
+const CONTEXTOS = new Set(['secrets', 'github', 'env', 'vars', 'needs', 'steps', 'job', 'runner', 'inputs', 'matrix', 'strategy']);
+const EXPRESSAO = /\$\{\{\s*(.*?)\s*\}\}/g;
+
+/**
+ * O GitHub confere as expressões antes de rodar qualquer coisa: o
+ * `${{ secret.CHAVE }}`, sem o s, reprova o arquivo inteiro com a linha. Sem
+ * isso o passo rodaria com o texto vazio no lugar da chave, e o erro
+ * apareceria lá na frente, no ssh, com cara de chave errada.
+ */
+function expressaoInvalida(caminho: string, texto: string): string | null {
+  for (const m of texto.matchAll(EXPRESSAO)) {
+    const nome = /^[A-Za-z_][\w-]*/.exec(m[1])?.[0];
+    if (!nome || CONTEXTOS.has(nome) || ['true', 'false', 'null', 'success', 'failure', 'always', 'cancelled', 'contains', 'startsWith', 'endsWith', 'format', 'join', 'toJSON', 'fromJSON', 'hashFiles'].includes(nome)) continue;
+    const antes = texto.slice(0, m.index);
+    const linha = antes.split('\n').length;
+    const coluna = m.index! - antes.lastIndexOf('\n');
+    return `Invalid workflow file: ${caminho}#L${linha}\nThe workflow is not valid. ${caminho} (Line: ${linha}, Col: ${coluna}): Unrecognized named-value: '${nome}'. Located at position 1 within expression: ${m[1]}`;
+  }
+  return null;
+}
+
+/** Os trabalhos que este espera, nas duas formas do `needs:`. */
+function necessidades(t: Mapa): string[] {
+  const n = t.needs;
+  if (typeof n === 'string') return [n];
+  return Array.isArray(n) ? n.map(String) : [];
+}
+
+interface ContextoDaExpressao { segredos: Record<string, string>; github: Record<string, string>; env: Record<string, string> }
+
+/** Troca cada `${{ ... }}` pelo valor, como o GitHub faz antes de o bash ver o script. */
+function expandir(texto: string, c: ContextoDaExpressao): string {
+  return texto.replace(EXPRESSAO, (_, corpo: string) => {
+    const m = /^(secrets|github|env|vars)\.([\w-]+)$/.exec(corpo.trim());
+    if (!m) return '';
+    if (m[1] === 'secrets') return c.segredos[m[2]] ?? '';
+    if (m[1] === 'github') return c.github[m[2]] ?? '';
+    if (m[1] === 'env') return c.env[m[2]] ?? '';
+    return '';
+  });
+}
+
+/**
+ * O valor de um segredo nunca aparece no log: vira `***`, linha por linha,
+ * porque a chave de várias linhas sai no log uma linha de cada vez.
+ */
+function mascarar(log: string, segredos: Record<string, string>): string {
+  const pedacos = Object.values(segredos).flatMap(v => [v, ...v.split('\n')]).map(v => v.trim()).filter(v => v.length >= 3);
+  pedacos.sort((a, b) => b.length - a.length);
+  let r = log;
+  for (const p of pedacos) r = r.split(p).join('***');
+  return r;
 }
 
 /* ── Rodar ────────────────────────────────────────────────────────────────── */
@@ -164,6 +235,10 @@ export interface Disparo {
   mensagem: string;
   arquivos: Record<string, ArquivoNoGit>;
   agora: number;
+  /** Os segredos do repositório (Settings › Secrets and variables › Actions), pelo nome. */
+  segredos?: Record<string, string>;
+  /** A internet em que o runner está: é por ela que o passo de publicar entra no servidor. */
+  rede?: { net: Internet; programasDe: (m: Maquina) => Programas };
 }
 
 /** Os fluxos que este push dispara, cada um com a sua execução. */
@@ -176,8 +251,22 @@ export function rodarAEsteira(d: Disparo, ctx: Contexto, imagens: Imagem[]): Exe
     if (lido.erro) { execucoes.push({ ...base, estado: 'falha', trabalhos: [], erro: lido.erro }); continue; }
     if (!disparaNoPush(lido.dados.on, d.ramo)) continue;
     const trabalhos: TrabalhoDaExecucao[] = [];
-    for (const [id, t] of Object.entries(mapa(lido.dados.jobs))) trabalhos.push(rodarTrabalho(id, mapa(t), lido.dados, d, ctx, imagens));
-    execucoes.push({ ...base, estado: trabalhos.every(t => t.estado === 'sucesso') ? 'sucesso' : 'falha', trabalhos });
+    const jobs = mapa(lido.dados.jobs);
+    const feitos = new Map<string, TrabalhoDaExecucao>();
+    /* Cada trabalho espera os do needs:; o que esperava um que não passou é pulado. */
+    const pendentes = Object.keys(jobs);
+    while (pendentes.length) {
+      const k = pendentes.findIndex(id => necessidades(mapa(jobs[id])).every(n => feitos.has(n)));
+      if (k < 0) break;
+      const [id] = pendentes.splice(k, 1);
+      const t = mapa(jobs[id]);
+      const r = necessidades(t).every(n => feitos.get(n)!.estado === 'sucesso')
+        ? rodarTrabalho(id, t, lido.dados, d, ctx, imagens)
+        : { id, nome: typeof t.name === 'string' ? t.name : id, estado: 'pulado' as const, passos: [] };
+      feitos.set(id, r);
+      trabalhos.push(r);
+    }
+    execucoes.push({ ...base, estado: trabalhos.every(t => t.estado !== 'falha') ? 'sucesso' : 'falha', trabalhos });
   }
   return execucoes;
 }
@@ -191,7 +280,20 @@ function rodarTrabalho(id: string, t: Mapa, fluxo: Mapa, d: Disparo, ctx: Contex
   }
   let sis = maquinaDoRunner(d.agora);
   const docker = novoDocker(sis, imagens);
-  const externos = programasDoDocker(docker, ctx);
+  const externos: Programas = { ...programasDoDocker(docker, ctx) };
+  if (d.rede) {
+    /* O runner sai para a internet com um endereço da Azure, e ninguém entra nele. */
+    const runner: Maquina = { nome: 'fv-az1873-512', ip: '20.172.3.15', sis, docker, publica: false };
+    Object.assign(externos, programasDoSsh(d.rede.net, runner, d.rede.programasDe), {
+      curl: (a: string[], f: Parameters<Programas[string]>[1], sh: Parameters<Programas[string]>[2]) => { runner.sis = sh.sis; return curlNaRede(d.rede!.net, runner, ctx, a, f, sh); },
+    });
+    const ssh = externos.ssh, scp = externos.scp, kg = externos['ssh-keygen'], ks = externos['ssh-keyscan'];
+    for (const [n, f] of Object.entries({ ssh, scp, 'ssh-keygen': kg, 'ssh-keyscan': ks })) {
+      externos[n] = (a, fd, sh) => { runner.sis = sh.sis; return f(a, fd, sh); };
+    }
+  }
+  const segredos = d.segredos ?? {};
+  const github = { sha: d.commit, ref_name: d.ramo, repository: `${DONO_DO_REPOSITORIO}/${NOME_DO_REPOSITORIO}`, workspace: AREA, actor: DONO_DO_REPOSITORIO };
   passos.push({ nome: 'Set up job', estado: 'sucesso', log: `Runner Image: ${maquina}\n` });
   let falhou = false;
   for (const passo of (Array.isArray(t.steps) ? t.steps : []).map(mapa)) {
@@ -213,8 +315,9 @@ function rodarTrabalho(id: string, t: Mapa, fluxo: Mapa, d: Disparo, ctx: Contex
       falhou = true;
       continue;
     }
-    const script = String(passo.run ?? '');
-    const env = ambienteDe(fluxo.env, t.env, passo.env);
+    const envBruto = ambienteDe(fluxo.env, t.env, passo.env);
+    const env = Object.fromEntries(Object.entries(envBruto).map(([k, v]) => [k, expandir(v, { segredos, github, env: envBruto })]));
+    const script = expandir(String(passo.run ?? ''), { segredos, github, env });
     const exportar = Object.entries({ CI: 'true', GITHUB_ACTIONS: 'true', GITHUB_SHA: d.commit, GITHUB_REF_NAME: d.ramo, GITHUB_WORKSPACE: AREA, ...env })
       .map(([k, v]) => `export ${k}=${aspas(v)}`).join('\n');
     const pasta = typeof passo['working-directory'] === 'string' ? `${AREA}/${passo['working-directory']}` : AREA;
@@ -222,7 +325,7 @@ function rodarTrabalho(id: string, t: Mapa, fluxo: Mapa, d: Disparo, ctx: Contex
     const r = bashC(sis, pasta, `${exportar}\nset -eo pipefail\n${script}`, { externos });
     sis = r.sistema;
     docker.host = sis;
-    let log = r.trechos.map(x => x.texto).join('');
+    let log = mascarar(r.trechos.map(x => x.texto).join(''), segredos);
     if (r.codigo === 127 && semPython && /python3?: command not found|pip3?: command not found/.test(log)) {
       log += '[simulador] a máquina do GitHub tem Python, mas esta esteira roda as verificações dentro da imagem: docker run --rm <imagem> python -m unittest\n';
     }

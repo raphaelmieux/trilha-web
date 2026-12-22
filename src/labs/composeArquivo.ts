@@ -269,7 +269,7 @@ export function lerProjeto(sis: Sistema, cwd: string, ambiente: Record<string, s
     }
     for (const p of s.portas) {
       const partes = p.split('/')[0].split(':');
-      if (partes.length > 2) return { erro: `invalid IP address: ${partes[0]}`, avisos };
+      if (partes.length > 2 && !/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(partes.slice(0, -2).join(':'))) return { erro: `invalid IP address: ${partes.slice(0, -2).join(':')}`, avisos };
     }
     for (const f of s.envFile) {
       const c = absoluto(pasta, f);

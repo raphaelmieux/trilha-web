@@ -1,3 +1,5 @@
+import type { EstadoDoCaddy } from './caddySimulado';
+import type { Internet } from './internet';
 import { clonarNo, pastaSh, type NoSh, type Sistema } from './bashSistema';
 
 /**
@@ -13,7 +15,7 @@ import { clonarNo, pastaSh, type NoSh, type Sistema } from './bashSistema';
  * a tabela do `docker ps`, o tamanho em "180MB" e o "2 seconds ago".
  */
 
-export type TipoDaImagem = 'debian-python' | 'hello' | 'nginx' | 'postgres';
+export type TipoDaImagem = 'debian-python' | 'hello' | 'nginx' | 'postgres' | 'caddy';
 
 export interface ConfigDaImagem {
   env: string[];
@@ -49,7 +51,13 @@ export interface Montagem {
   destino: string;
 }
 
-export interface PortaPublicada { host: number; container: string }
+/**
+ * Uma porta publicada. O `ip` é o endereço do computador em que ela ouve:
+ * sem ele, todos (o 0.0.0.0); com `127.0.0.1`, só quem está na própria
+ * máquina chega — que é como o aplicativo fica atrás do Caddy sem que
+ * ninguém de fora o alcance por baixo do HTTPS.
+ */
+export interface PortaPublicada { host: number; container: string; ip?: string }
 
 export type EstadoDoContainer = 'created' | 'running' | 'exited';
 
@@ -78,7 +86,9 @@ export interface Container {
   /** Até quando o `sleep` do contêiner dorme. */
   acordaEm?: number;
   /** O contêiner que serve: o nginx ouve a porta 80, e o Python ouve onde o programa mandou. */
-  servico?: 'nginx' | 'postgres' | 'sleep' | 'python';
+  servico?: 'nginx' | 'postgres' | 'sleep' | 'python' | 'caddy';
+  /** O Caddy de pé: a configuração que vale e os certificados que ele ainda tenta obter. */
+  caddy?: EstadoDoCaddy;
   /** O endereço e a porta em que o servidor do Python ficou ouvindo. */
   ouve?: { endereco: string; porta: number };
   /** A hora em que o Postgres passa a aceitar conexões: antes dela, quem tenta é recusado. */
@@ -121,6 +131,8 @@ export interface Docker {
   primeiroPlano?: string;
   /** O `docker compose up` sem `-d` que prendeu o terminal, e os contêineres que ele para no Ctrl+C. */
   composeNaFrente?: { projeto: string; containers: string[] };
+  /** A internet em que este Docker está, quando ele roda num servidor: é por ela que o Let's Encrypt chega ao Caddy. */
+  mundo?: Internet;
 }
 
 export function novoDocker(host: Sistema, imagens: Imagem[] = []): Docker {
@@ -131,7 +143,7 @@ export function clonarDocker(d: Docker): Docker {
   return {
     ...d,
     imagens: d.imagens.map(i => ({ ...i, referencias: [...i.referencias] })),
-    containers: d.containers.map(c => ({ ...c, disco: clonarNo(c.disco), logs: [...c.logs], portas: [...c.portas], montagens: [...c.montagens], redes: c.redes?.map(r => ({ ...r, apelidos: [...r.apelidos] })) })),
+    containers: d.containers.map(c => ({ ...c, disco: clonarNo(c.disco), logs: [...c.logs], portas: c.portas.map(p => ({ ...p })), caddy: c.caddy && (JSON.parse(JSON.stringify(c.caddy)) as EstadoDoCaddy), montagens: [...c.montagens], redes: c.redes?.map(r => ({ ...r, apelidos: [...r.apelidos] })) })),
     volumes: d.volumes.map(v => ({ ...v, dados: clonarNo(v.dados) })),
     redes: d.redes.map(r => ({ ...r })),
     host: { ...d.host, disco: clonarNo(d.host.disco), correio: [...d.host.correio] },

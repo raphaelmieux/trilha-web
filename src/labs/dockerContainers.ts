@@ -3,6 +3,7 @@ import { duracaoHumana, novoId, type Container, type Docker, type Imagem, type L
 import { acharPublica, imagemPublica } from './dockerImagens';
 import { executar, type Contexto } from './dockerProcessos';
 import { iniciarServico, pararServico } from './dockerServicos';
+import { tiqueDoCaddy } from './caddySimulado';
 
 /**
  * O que o \`docker run\` e o \`docker compose\` fazem igual: puxar a imagem,
@@ -36,6 +37,7 @@ export function andarRelogio(d: Docker, segundos = 1) {
       c.servico = undefined;
     }
   }
+  if (d.containers.some(c => c.caddy)) tiqueDoCaddy(d);
   for (const c of [...d.containers]) if (c.rm && c.estado === 'exited') removerContainer(d, c);
 }
 
@@ -53,7 +55,7 @@ export function comandoMostrado(argv: string[], limite = true): string {
 /** As portas: as publicadas com o lado do computador, e as que a imagem expõe e ninguém publicou, sozinhas. */
 export function portasMostradas(c: Container, d?: Docker): string {
   if (c.estado !== 'running') return '';
-  const publicadas = c.portas.map(p => `0.0.0.0:${p.host}->${p.container}`);
+  const publicadas = c.portas.map(p => `${p.ip ?? '0.0.0.0'}:${p.host}->${p.container}`);
   const img = d?.imagens.find(i => i.id === c.imagemId);
   const soExpostas = (img?.config.expostas ?? []).filter(e => !c.portas.some(p => p.container === e));
   return [...publicadas, ...soExpostas].join(', ');
@@ -103,10 +105,14 @@ export function lerPorta(texto: string): PortaPublicada | string {
   const partes = semProto.split(':');
   const container = partes[partes.length - 1];
   const host = partes.length >= 2 ? partes[partes.length - 2] : '';
+  const ip = partes.length >= 3 ? partes.slice(0, -2).join(':') : '';
   const numero = (t: string) => /^\d+$/.test(t) && Number(t) >= 1 && Number(t) <= 65535;
+  if (ip && !/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/.test(ip)) return `invalid IP address: ${ip}`;
   if (!numero(container)) return `invalid containerPort: ${container}`;
   if (host && !numero(host)) return `invalid hostPort: ${host}`;
-  return { host: host ? Number(host) : 0, container: `${container}/${proto}` };
+  const p: PortaPublicada = { host: host ? Number(host) : 0, container: `${container}/${proto}` };
+  if (ip && ip !== '0.0.0.0') p.ip = ip;
+  return p;
 }
 
 export function proximaPortaLivre(d: Docker): number {

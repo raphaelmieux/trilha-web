@@ -1,6 +1,7 @@
 import { acharSh, arquivoSh, pastaSh, porNo, type NoSh, type Sistema } from './bashSistema';
 import type { Container, Docker, Imagem, Linha } from './dockerEstado';
 import { dataDoPostgres } from './dockerBanco';
+import { pararCaddy, subirCaddy } from './caddySimulado';
 import { guardarVisao, visaoDoContainer } from './dockerProcessos';
 
 /**
@@ -224,6 +225,7 @@ export interface Inicio { linhas: Linha[]; saiu?: number }
 /** O que o serviço escreve ao subir, e se ele caiu logo de saída. */
 export function iniciarServico(d: Docker, c: Container, img: Imagem): Inicio {
   if (c.servico === 'nginx') return { linhas: inicioDoNginx(d) };
+  if (c.servico === 'caddy') return subirCaddy(d, c);
   if (c.servico !== 'postgres') return { linhas: [] };
   const env = ambiente(c);
   const sis = visaoDoContainer(d, c);
@@ -251,6 +253,7 @@ export function iniciarServico(d: Docker, c: Container, img: Imagem): Inicio {
 export function pararServico(d: Docker, c: Container) {
   if (c.estado !== 'running') return;
   if (c.servico === 'postgres') c.logs.push(descida(d.agora));
+  if (c.servico === 'caddy') pararCaddy(d, c);
   if (c.servico === 'nginx') {
     const t = dataDoNginx(d.agora);
     c.logs.push({ fd: 2, texto: `${t} [notice] 1#1: signal 3 (SIGQUIT) received, shutting down\n${t} [notice] 29#29: gracefully shutting down\n${t} [notice] 29#29: exiting\n${t} [notice] 29#29: exit\n${t} [notice] 1#1: signal 17 (SIGCHLD) received from 29\n${t} [notice] 1#1: worker process 29 exited with code 0\n${t} [notice] 1#1: exit\n` });

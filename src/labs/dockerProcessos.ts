@@ -1,3 +1,4 @@
+import { comandoDoCaddy } from './caddySimulado';
 import { executarArgv } from './bashSimulado';
 import {
   absoluto, acharSh, arquivoSh, clonarNo, pastaSh, porNo, tirarNo, type NoSh, type Sistema,
@@ -6,7 +7,7 @@ import type { Fds, Shell } from './bashExecucao';
 import { UTILITARIOS } from './bashUtilitarios';
 import type { Container, Docker, Linha } from './dockerEstado';
 import { TEXTO_DO_HELLO, versaoDoPython } from './dockerImagens';
-import { aceita, ponteDoBanco, psql, type DiscoDoContainer } from './dockerBanco';
+import { aceita, pgDump, ponteDoBanco, psql, type DiscoDoContainer } from './dockerBanco';
 import { pacotesInstalados, pipNoContainer } from './dockerPip';
 import type { MotorSqlJs } from './sqliteNoNode';
 import { atenderNoContainer, rodarPythonNoContainer, raizValida, type PythonDoContainer } from './pythonNoContainer';
@@ -51,7 +52,7 @@ export interface Execucao {
   linhas: Linha[];
   codigo: number;
   /** O programa não terminou e o contêiner ficou de pé. */
-  servindo?: 'nginx' | 'postgres' | 'sleep' | 'python';
+  servindo?: 'nginx' | 'postgres' | 'sleep' | 'python' | 'caddy';
   /** O servidor do Python: onde ele ficou ouvindo. */
   ouve?: { endereco: string; porta: number };
   acordaEm?: number;
@@ -300,8 +301,12 @@ export function existeNaImagem(tipoDaImagem: string, argv0: string): 'sim' | 'na
     if (['nginx', 'docker-entrypoint.sh', '/docker-entrypoint.sh'].includes(argv0) || n === 'nginx') return 'sim';
     if (n === 'python' || n === 'python3' || n === 'pip' || n === 'bash') return 'nao';
   }
+  if (tipoDaImagem === 'caddy') {
+    if (n === 'caddy') return 'sim';
+    if (NOMES_DO_PYTHON.has(n) || NOMES_DO_PIP.has(n) || n === 'bash') return 'nao';
+  }
   if (tipoDaImagem === 'postgres') {
-    if (['postgres', 'docker-entrypoint.sh', 'psql', 'pg_isready'].includes(n)) return 'sim';
+    if (['postgres', 'docker-entrypoint.sh', 'psql', 'pg_isready', 'pg_dump'].includes(n)) return 'sim';
     if (NOMES_DO_PYTHON.has(n) || NOMES_DO_PIP.has(n)) return 'nao';
   }
   if (NOMES_DO_PYTHON.has(n) || NOMES_DO_PIP.has(n) || n === 'hostname') return tipoDaImagem === 'debian-python' ? 'sim' : 'nao';
@@ -339,6 +344,10 @@ export function executar(d: Docker, c: Container, tipoDaImagem: string, p: Pedid
   if (tipoDaImagem === 'hello') { escrever(1, TEXTO_DO_HELLO); return { linhas, codigo: 0 }; }
   if (tipoDaImagem === 'nginx' && !p.exec && (n === 'nginx' || n === 'docker-entrypoint.sh')) return { linhas, codigo: 0, servindo: 'nginx' };
   if (tipoDaImagem === 'postgres' && !p.exec && (n === 'postgres' || n === 'docker-entrypoint.sh')) return { linhas, codigo: 0, servindo: 'postgres' };
+  if (n === 'caddy') {
+    if (!p.exec && argv[1] === 'run') return { linhas, codigo: 0, servindo: 'caddy' };
+    return { linhas, codigo: comandoDoCaddy(d, c, argv.slice(1), escrever) };
+  }
 
   const sis = visaoDoContainer(d, c);
   const env = ambienteDoContainer(c);
@@ -363,6 +372,7 @@ export function executar(d: Docker, c: Container, tipoDaImagem: string, p: Pedid
   const extra: ExtraDoPython = { hosts: nomesDaRede(d, c), d, c };
   for (const nome of NOMES_DO_PYTHON) externos[nome] = viaShell((args, ent, esc, shCwd) => rodarPython(ctx, sis, shCwd, env, args, ent, esc, extra));
   externos.pg_isready = viaShell((_a, _e, esc) => pgIsready(d, c, esc));
+  if (tipoDaImagem === 'postgres') externos.pg_dump = viaShell((args, _e, esc) => pgDump(d, c, args, ctx.sqlite, discoDe(d), esc));
   if (tipoDaImagem === 'postgres') externos.psql = viaShell((args, ent, esc) => { guardarVisao(d, c, sis); const r = psql(d, c, args, ent, ctx.sqlite, discoDe(d), esc); const nova = visaoDoContainer(d, c); sis.disco = nova.disco; return r; });
   for (const nome of NOMES_DO_PIP) externos[nome] = viaShell((args, _e, esc, shCwd) => pipNoContainer(sis, shCwd, args, esc));
   externos.hostname = viaShell((_a, _e, esc) => { esc(1, `${c.id.slice(0, 12)}\n`); return 0; });
@@ -375,6 +385,7 @@ export function executar(d: Docker, c: Container, tipoDaImagem: string, p: Pedid
     codigo = psql(d, c, argv.slice(1), p.entrada, ctx.sqlite, discoDe(d), escrever);
     return { linhas, codigo };
   }
+  else if (n === 'pg_dump' && tipoDaImagem === 'postgres') codigo = pgDump(d, c, argv.slice(1), ctx.sqlite, discoDe(d), escrever);
   else if (NOMES_DO_PIP.has(n)) codigo = pipNoContainer(sis, cwd, argv.slice(1), escrever);
   else if (n === 'hostname') { escrever(1, `${c.id.slice(0, 12)}\n`); codigo = 0; }
   else {
