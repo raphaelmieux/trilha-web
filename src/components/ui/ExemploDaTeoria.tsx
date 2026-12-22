@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasC, realcarLinhasCpp, realcarLinhasGo, realcarLinhasKotlin, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
+import { realcarLinhas, realcarLinhasCss, realcarLinhasCsharp, realcarLinhasDart, realcarLinhasJava, realcarLinhasC, realcarLinhasCpp, realcarLinhasGo, realcarLinhasKotlin, realcarLinhasRust, realcarLinhasJavascript, realcarLinhasPython, realcarLinhasR, realcarLinhasSql, realcarLinhasSwift, realcarLinhasTypescript } from '../../labs/realce';
 import { lerResultado } from '../../labs/sqlite';
 import { CORES_DO_REALCE } from '../../labs/ide';
 import { lerExemploDeBlocos, COR_DA_CATEGORIA } from '../../labs/blocosDoScratch';
@@ -475,6 +475,33 @@ export function ExemploDaTeoria({ topico, mostraResultado }: {
           <div className="ex-caixa">
             <p className="ex-caixa-topo">Você escreve, no main.go</p>
             <Codigo linhas={realcarLinhasGo(exemplo)} />
+          </div>
+          {comSaida && (
+            <div className="ex-caixa">
+              <p className="ex-caixa-topo">E o terminal mostra</p>
+              <pre className="ex-saida">{topico.exemploSaida}</pre>
+            </div>
+          )}
+        </div>
+      </>
+    );
+  }
+
+  if (como === 'rust') {
+    /*
+      O Rust da CC-SI004: o src/main.rs do pacote cantina e o terminal do
+      cargo — o cargo run, ou os comandos que o tópico disser. Com erro de
+      compilação, o programa não roda: o cargo para no erro. exemplosDeRust.test.ts
+      confere o terminal no simulador, e o mesmo pacote no cargo de verdade.
+    */
+    const comSaida = mostraResultado && topico.exemploSaida !== undefined;
+    return (
+      <>
+        <style>{CSS_EXEMPLO}</style>
+        <div className={comSaida ? 'ex-dupla' : ''}>
+          <div className="ex-caixa">
+            <p className="ex-caixa-topo">Você escreve, no src/main.rs</p>
+            <Codigo linhas={realcarLinhasRust(exemplo)} />
           </div>
           {comSaida && (
             <div className="ex-caixa">

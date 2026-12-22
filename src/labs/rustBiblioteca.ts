@@ -164,6 +164,7 @@ impl str {
     fn parse<F>(&self) -> Result<F, ParseIntError>;
     fn eq_ignore_ascii_case(&self, outro: &str) -> bool;
     fn split_once<P: Pattern>(&self, p: P) -> Option<(&str, &str)>;
+    fn split_at(&self, meio: usize) -> (&str, &str);
     fn char_indices(&self) -> Iter<(usize, char)>;
 }
 

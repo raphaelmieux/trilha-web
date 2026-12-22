@@ -249,6 +249,23 @@ export const NATIVOS_RUST: Record<string, N> = {
   'str::parse': (x, rec, _a, e) => analisar(x, texto(rec), e),
   'str::eq_ignore_ascii_case': (_x, rec, [o]) => texto(rec).toLowerCase() === texto(o).toLowerCase(),
   'str::split_once': (_x, rec, [p]) => { const s = texto(rec); const q = padraoDeTexto(p); const i = s.indexOf(q); return i < 0 ? None : Some({ k: 'U', itens: [s.slice(0, i), s.slice(i + q.length)] }); },
+  'str::split_at': (x, rec, [n]) => {
+    const s = texto(rec);
+    const meio = Number(abrirTudo(n) as bigint);
+    // o índice é de bytes do UTF-8, e cortar no meio de uma letra é pânico dentro do std
+    const total = [...s].reduce((t, c) => t + bytes(c), 0);
+    if (meio > total) x.panico('/rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/core/src/str/mod.rs:846:21', `end byte index ${meio} is out of bounds for string of length ${total}`);
+    let b = 0;
+    for (const c of s) {
+      const fim = b + bytes(c);
+      if (meio > b && meio < fim) x.panico('/rustc/2d8144b7880597b6e6d3dfd63a9a9efae3f533d3/library/core/src/str/mod.rs:846:21', `end byte index ${meio} is not a char boundary; it is inside '${c}' (bytes ${b}..${fim} of string)`);
+      if (b >= meio) break;
+      b = fim;
+    }
+    const u8 = new TextEncoder().encode(s);
+    const dec = new TextDecoder();
+    return { k: 'U', itens: [dec.decode(u8.slice(0, meio)), dec.decode(u8.slice(meio))] };
+  },
   'str::char_indices': (_x, rec) => { const s = texto(rec); const out: Valor[] = []; let b = 0; for (const c of s) { out.push({ k: 'U', itens: [BigInt(b), new Letra(c)] }); b += bytes(c); } return deLista(out); },
 
   // ---------- Vec e fatias ----------
@@ -318,7 +335,18 @@ export const NATIVOS_RUST: Record<string, N> = {
   'Option::get_or_insert': (_x, rec, [v]) => { const o = enumv(rec); if (o.v === 'None') { o.v = 'Some'; o.campos = [v]; } return ref(o.campos, 0, true); },
   'Option::iter': (_x, rec) => { const o = enumv(rec); return deLista(o.v === 'Some' ? [ref(o.campos, 0)] : []); },
   'Option::clone': (_x, rec) => clonar(abrirTudo(rec)),
-  'Option::as_deref': (_x, rec) => { const o = enumv(rec); if (o.v !== 'Some') return None; const v = abrirTudo(o.campos[0]); return Some(ehObj(v) && v.k === 'S' ? v.s : ref(o.campos, 0)); },
+  'Option::as_deref': (_x, rec) => {
+    const o = enumv(rec);
+    if (o.v !== 'Some') return None;
+    const v = abrirTudo(o.campos[0]);
+    if (ehObj(v) && v.k === 'S') return Some(v.s);
+    // Option<Box<T>> vira Option<&T>: a referência é ao que está dentro da Box, e não à Box.
+    // O abrirTudo atravessa a Box também, então ela se procura andando só pelas referências.
+    let w = o.campos[0];
+    while (ehObj(w) && w.k === 'R') w = w.lugar.ler();
+    if (ehObj(w) && w.k === 'B') return Some({ k: 'R', lugar: lugarDe(w as unknown as { [k: string]: unknown }, 'v'), mut: false });
+    return Some(ref(o.campos, 0));
+  },
   'Option::cloned': (_x, rec) => { const o = enumv(rec); return o.v === 'Some' ? Some(clonar(abrir(o.campos[0]))) : None; },
   'Option::copied': (_x, rec) => { const o = enumv(rec); return o.v === 'Some' ? Some(clonar(abrir(o.campos[0]))) : None; },
   'Ordering::then': (_x, rec, [o]) => (enumv(rec).v === 'Equal' ? o : rec),

@@ -511,6 +511,27 @@ export function realcarLinhasGo(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_GO, EMBUTIDAS_GO);
 }
 
+/*
+ * O Rust da CC-SI004. O que o separa do realce de C é o apóstrofo: 'a' é um
+ * caractere, e 'a sozinho é um tempo de vida — que lido como texto pintaria o
+ * resto da linha inteira de valor. As macros (println!, vec!) saem como
+ * embutidas pelo nome, sem o ponto de exclamação.
+ */
+const CHAVES_RUST = new Set([
+  'as', 'break', 'const', 'continue', 'crate', 'else', 'enum', 'extern', 'false', 'fn', 'for', 'if', 'impl', 'in',
+  'let', 'loop', 'match', 'mod', 'move', 'mut', 'pub', 'ref', 'return', 'self', 'Self', 'static', 'struct', 'super',
+  'trait', 'true', 'type', 'unsafe', 'use', 'where', 'while', 'dyn',
+]);
+const EMBUTIDAS_RUST = new Set([
+  'i8', 'i16', 'i32', 'i64', 'i128', 'isize', 'u8', 'u16', 'u32', 'u64', 'u128', 'usize', 'f32', 'f64', 'bool',
+  'char', 'str', 'String', 'Vec', 'Option', 'Some', 'None', 'Result', 'Ok', 'Err', 'Box', 'HashMap', 'println',
+  'print', 'eprintln', 'format', 'vec', 'panic', 'Drop', 'Clone', 'Debug', 'Display', 'Default', 'PartialEq',
+]);
+
+export function realcarLinhasRust(codigo: string): string[] {
+  return realcarLinhasJavascript(codigo, CHAVES_RUST, EMBUTIDAS_RUST);
+}
+
 export function realcarLinhasCsharp(codigo: string): string[] {
   return realcarLinhasJavascript(codigo, CHAVES_CSHARP, EMBUTIDAS_CSHARP);
 }
@@ -545,6 +566,10 @@ export function realcarLinhasJavascript(codigo: string, chaves = CHAVES_JS, embu
       saida += pinta('com', codigo.slice(i, ate));
       i = ate;
       continue;
+    }
+    if (c === "'" && chaves === CHAVES_RUST) {
+      const vida = /^'[A-Za-z_]\w*(?!['\w])/.exec(resto);
+      if (vida) { saida += pinta('attr', vida[0]); i += vida[0].length; continue; }
     }
     if (c === '"' || c === "'" || c === '`') {
       let j = i + 1;

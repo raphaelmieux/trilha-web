@@ -81,6 +81,7 @@ export function lintsDoCrate(p: Programa, g: Global, arquivo: ArquivoRust, semEr
   // ---------- código morto ----------
   const lidosNaVariante = camposLidosEmPadroes(p, arquivo);
   const lidos = camposLidosNoCodigoVivo(p, g, arquivo);
+  const tiposVivos = tiposNomeadosNoCodigoVivo(g, arquivo);
   const mortos: DiagnosticoRust[] = [];
   const aviso = (msg: string, rotulos: Rotulo[], filhos: Filho[] = []) => {
     if (!notas.has('dead_code')) { notas.add('dead_code'); filhos.push({ nivel: 'note', msg: '`#[warn(dead_code)]` (part of `#[warn(unused)]`) on by default' }); }
@@ -107,7 +108,7 @@ export function lintsDoCrate(p: Programa, g: Global, arquivo: ArquivoRust, semEr
         const s = it as ItemStruct;
         const a = g.adts.get(s.nome);
         if (!a) break;
-        if (!a.construida) { aviso(`struct \`${s.nome}\` is never constructed`, [{ trecho: s.tNome, texto: '', primario: true }]); break; }
+        if (!a.construida && !tiposVivos.has(s.nome)) { aviso(`struct \`${s.nome}\` is never constructed`, [{ trecho: s.tNome, texto: '', primario: true }]); break; }
         const nao = (s.campos ?? []).filter(c => !lidos.has(`${s.nome}.${c.nome}`) && !c.nome.startsWith('_'));
         if (!nao.length) break;
         aviso(`field${nao.length > 1 ? 's' : ''} ${lista(nao.map(c => c.nome))} ${nao.length > 1 ? 'are' : 'is'} never read`, [
@@ -209,6 +210,49 @@ function camposLidosNoCodigoVivo(p: Programa, g: Global, arquivo: ArquivoRust): 
     }
   }
   return out;
+}
+
+/**
+ * Os tipos que o código vivo nomeia. O rustc só diz que uma estrutura "is
+ * never constructed" quando nenhum código vivo a nomeia: a que aparece na
+ * assinatura de uma função viva, numa anotação dentro dela ou no campo de uma
+ * estrutura viva não é acusada — só os campos dela que ninguém lê. Medido no
+ * rustc 1.97: `struct No` dentro do `Option<Box<No>>` de uma lista viva não
+ * ganha aviso, e a de uma estrutura morta ganha.
+ */
+function tiposNomeadosNoCodigoVivo(g: Global, arquivo: ArquivoRust): Set<string> {
+  const nomes = new Set<string>();
+  const ir = (x: unknown) => {
+    if (!x || typeof x !== 'object') return;
+    const seg = (x as { seg?: unknown }).seg;
+    if (Array.isArray(seg)) for (const s of seg) if (s && typeof (s as { nome?: unknown }).nome === 'string') nomes.add((s as { nome: string }).nome);
+    for (const v of Object.values(x as Record<string, unknown>)) {
+      if (Array.isArray(v)) v.forEach(ir);
+      else if (v && typeof v === 'object' && !('arq' in (v as object))) ir(v);
+    }
+  };
+  for (const it of arquivo.itens) {
+    if (it.k === 'fn') { const f = g.fns.get(it.nome); if (it.nome === 'main' || f?.usado) ir(it); }
+    if (it.k === 'impl') {
+      const info = g.impls.find(x => x.item === it);
+      for (const f of it.fns) if (it.traco || info?.metodos.get(f.nome)?.usado) ir(f);
+    }
+  }
+  // o campo de uma estrutura viva também nomeia: Lista viva leva o No do Option<Box<No>> junto
+  let mudou = true;
+  while (mudou) {
+    mudou = false;
+    for (const it of arquivo.itens) {
+      if (it.k !== 'struct') continue;
+      const a = g.adts.get(it.nome);
+      if (!(a?.construida || nomes.has(it.nome))) continue;
+      const antes = nomes.size;
+      for (const c of (it as ItemStruct).campos ?? []) ir(c.tipo);
+      for (const t of (it as ItemStruct & { tupla?: unknown[] }).tupla ?? []) ir(t);
+      if (nomes.size > antes) mudou = true;
+    }
+  }
+  return nomes;
 }
 
 /** Os campos de variante que algum padrão lê pelo nome: `Reuniao { dia }` lê, `Reuniao { .. }` não. */
