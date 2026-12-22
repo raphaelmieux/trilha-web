@@ -105,11 +105,47 @@ function analisar(x: ExecutorRust, s: string, e: Expr | undefined): Valor {
   return Ok(v);
 }
 
-function coletar(x: ExecutorRust, prox: () => Valor | undefined, e: Expr | undefined): Valor {
+/**
+ * O bloco de um `collect` em Vec. Da fonte confiável (um vetor, uma faixa, e
+ * o `map` deles) o Rust sabe o tamanho e pede o exato; das outras (`split`,
+ * `filter`, `lines`) ele pede o maior entre o mínimo do tipo e o que a dica
+ * da fonte promete, e cresce dobrando.
+ */
+function blocoDoColetado(x: ExecutorRust, v: Valor, n: number, item: number, dica?: { inf: number; exato: boolean }) {
+  if (dica?.exato) { x.heap.registrar(v as object, 'vetor', n, item); return; }
+  if (!n) { x.heap.registrar(v as object, 'vetor', 0, item); return; }
+  const minimo = item === 1 ? 8 : item <= 1024 ? 4 : 1;
+  const depoisDoPrimeiro = Math.max(0, (dica?.inf ?? 0) - 1);
+  x.heap.registrar(v as object, 'vetor', Math.max(minimo, depoisDoPrimeiro + 1), item);
+  x.heap.crescerAte(v as object, n);
+}
+
+/** O tamanho do item do `Vec<T>` que a chamada devolve. */
+function itemDe(x: ExecutorRust, e: Expr | undefined): number {
+  const t = tipoDaChamada(x, e);
+  return t && t.k === 'adt' && t.args[0] ? x.tamanho(t.args[0]) : 8;
+}
+
+/** A ordenação estável pede um rascunho do tamanho do vetor acima de 20 itens, e o devolve no fim. */
+function rascunhoDaOrdenacao(x: ExecutorRust, n: number, e: Expr | undefined) {
+  if (n <= 20 || !e || e.k !== 'metodo') return;
+  const t = x.p.anot.tipos.get(e.rec.id);
+  let r = t ? x.p.u.raso(t) : undefined;
+  while (r && r.k === 'ref') r = x.p.u.raso(r.alvo);
+  const item = r && r.k === 'adt' && r.args[0] ? x.tamanho(r.args[0]) : r && r.k === 'arranjo' ? x.tamanho(r.item) : 8;
+  x.heap.temporario(n * item);
+}
+
+function coletar(x: ExecutorRust, prox: () => Valor | undefined, e: Expr | undefined, dica?: { inf: number; exato: boolean }): Valor {
   const t = tipoDaChamada(x, e);
   const itens: Valor[] = [];
   for (let v = prox(); v !== undefined; v = prox()) { x.passo(); itens.push(v); }
   if (!t || t.k !== 'adt') return { k: 'V', itens };
+  if (t.nome === 'Vec') {
+    const v: Valor = { k: 'V', itens };
+    blocoDoColetado(x, v, itens.length, x.tamanho(t.args[0]), dica);
+    return v;
+  }
   switch (t.nome) {
     case 'String': return S(itens.map(i => texto(i)).join(''));
     case 'HashMap': case 'BTreeMap': {
@@ -214,7 +250,8 @@ export const NATIVOS_RUST: Record<string, N> = {
   // ---------- String ----------
   'String::new': () => S(''),
   'String::from': (_x, rec) => S(texto(rec)),
-  'String::with_capacity': () => S(''),
+  'String::with_capacity': (x, rec) => { const v = S(''); x.heap.registrar(v as object, 'texto', Number(abrirTudo(rec) as bigint), 1); return v; },
+  'String::leak': (x, rec) => { x.heap.vazar(rec); return texto(rec); },
   'String::push_str': (_x, rec, [s]) => { (abrirTudo(rec) as { s: string }).s += texto(s); return UNIDADE; },
   'String::push': (_x, rec, [c]) => { (abrirTudo(rec) as { s: string }).s += (abrirTudo(c) as Letra).c; return UNIDADE; },
   'String::pop': (_x, rec) => { const o = abrirTudo(rec) as { s: string }; const cs = Array.from(o.s); const c = cs.pop(); o.s = cs.join(''); return c === undefined ? None : Some(new Letra(c)); },
@@ -239,7 +276,8 @@ export const NATIVOS_RUST: Record<string, N> = {
   'str::starts_with': (_x, rec, [p]) => texto(rec).startsWith(padraoDeTexto(p)),
   'str::ends_with': (_x, rec, [p]) => texto(rec).endsWith(padraoDeTexto(p)),
   'str::find': (_x, rec, [p]) => { const s = texto(rec); const i = s.indexOf(padraoDeTexto(p)); return i < 0 ? None : Some(BigInt(bytes(s.slice(0, i)))); },
-  'str::replace': (_x, rec, [a, b]) => S(texto(rec).split(padraoDeTexto(a)).join(texto(b))),
+  // o replace começa com o tamanho do texto de partida e cresce se a troca alongar
+  'str::replace': (x, rec, [a, b]) => { const v = S(texto(rec).split(padraoDeTexto(a)).join(texto(b))); x.heap.registrar(v as object, 'texto', bytes(texto(rec)), 1); x.heap.crescerAte(v as object, bytes(texto(v))); return v; },
   'str::split': (_x, rec, [p]) => deLista(texto(rec).split(padraoDeTexto(p))),
   'str::split_whitespace': (_x, rec) => deLista(texto(rec).split(/\s+/).filter(Boolean)),
   'str::lines': (_x, rec) => { const s = texto(rec); const ls = s.split('\n'); if (ls[ls.length - 1] === '') ls.pop(); return deLista(ls.map(l => l.replace(/\r$/, ''))); },
@@ -270,7 +308,7 @@ export const NATIVOS_RUST: Record<string, N> = {
 
   // ---------- Vec e fatias ----------
   'Vec::new': () => ({ k: 'V', itens: [] }),
-  'Vec::with_capacity': () => ({ k: 'V', itens: [] }),
+  'Vec::with_capacity': (x, rec, _a, e) => { const v: Valor = { k: 'V', itens: [] }; x.heap.registrar(v as object, 'vetor', Number(abrirTudo(rec) as bigint), itemDe(x, e)); return v; },
   'Vec::push': (_x, rec, [v]) => { sobre(rec).itens.push(v); return UNIDADE; },
   'Vec::pop': (_x, rec) => opcao(sobre(rec).itens.pop()),
   'Vec::insert': (x, rec, [i, v], e) => { const l = sobre(rec).itens; const n = Number(abrirTudo(i) as bigint); if (n > l.length) x.panico(onde(x, e), `insertion index (is ${n}) should be <= len (is ${l.length})`); l.splice(n, 0, v); return UNIDADE; },
@@ -300,10 +338,10 @@ export const NATIVOS_RUST: Record<string, N> = {
   'slice::first_mut': (_x, rec) => { const { lista, ini, fim } = itensDe(rec); return fim > ini ? Some(ref(lista, ini, true)) : None; },
   'slice::last_mut': (_x, rec) => { const { lista, ini, fim } = itensDe(rec); return fim > ini ? Some(ref(lista, fim - 1, true)) : None; },
   'slice::contains': (_x, rec, [v]) => { const { lista, ini, fim } = itensDe(rec); return lista.slice(ini, fim).some(a => igual(a, v)); },
-  'slice::sort': (x, rec) => { const { lista, ini, fim } = itensDe(rec); ordenar(x, lista, ini, fim, (a, b) => comparar(a, b, x.ordemDaVariante)); return UNIDADE; },
+  'slice::sort': (x, rec, _a, e) => { const { lista, ini, fim } = itensDe(rec); rascunhoDaOrdenacao(x, fim - ini, e); ordenar(x, lista, ini, fim, (a, b) => comparar(a, b, x.ordemDaVariante)); return UNIDADE; },
   'slice::sort_unstable': (x, rec) => { const { lista, ini, fim } = itensDe(rec); ordenar(x, lista, ini, fim, (a, b) => comparar(a, b, x.ordemDaVariante)); return UNIDADE; },
-  'slice::sort_by_key': (x, rec, [f]) => { const { lista, ini, fim } = itensDe(rec); ordenar(x, lista, ini, fim, (a, b) => comparar(chamarF(x, f, { k: 'R', lugar: lugarDe({ v: a } as unknown as Record<string, Valor>, 'v'), mut: false }), chamarF(x, f, { k: 'R', lugar: lugarDe({ v: b } as unknown as Record<string, Valor>, 'v'), mut: false }), x.ordemDaVariante)); return UNIDADE; },
-  'slice::sort_by': (x, rec, [f]) => { const { lista, ini, fim } = itensDe(rec); ordenar(x, lista, ini, fim, (a, b) => ordemDe(chamarF(x, f, { k: 'R', lugar: lugarDe({ v: a } as unknown as Record<string, Valor>, 'v'), mut: false }, { k: 'R', lugar: lugarDe({ v: b } as unknown as Record<string, Valor>, 'v'), mut: false }))); return UNIDADE; },
+  'slice::sort_by_key': (x, rec, [f], e) => { const { lista, ini, fim } = itensDe(rec); rascunhoDaOrdenacao(x, fim - ini, e); ordenar(x, lista, ini, fim, (a, b) => comparar(chamarF(x, f, { k: 'R', lugar: lugarDe({ v: a } as unknown as Record<string, Valor>, 'v'), mut: false }), chamarF(x, f, { k: 'R', lugar: lugarDe({ v: b } as unknown as Record<string, Valor>, 'v'), mut: false }), x.ordemDaVariante)); return UNIDADE; },
+  'slice::sort_by': (x, rec, [f], e) => { const { lista, ini, fim } = itensDe(rec); rascunhoDaOrdenacao(x, fim - ini, e); ordenar(x, lista, ini, fim, (a, b) => ordemDe(chamarF(x, f, { k: 'R', lugar: lugarDe({ v: a } as unknown as Record<string, Valor>, 'v'), mut: false }, { k: 'R', lugar: lugarDe({ v: b } as unknown as Record<string, Valor>, 'v'), mut: false }))); return UNIDADE; },
   'slice::reverse': (_x, rec) => { const { lista, ini, fim } = itensDe(rec); const p = lista.slice(ini, fim).reverse(); for (let i = 0; i < p.length; i++) lista[ini + i] = p[i]; return UNIDADE; },
   'slice::swap': (x, rec, [a, b], e) => { const { lista, ini, fim } = itensDe(rec); const i = Number(abrirTudo(a) as bigint), j = Number(abrirTudo(b) as bigint); for (const k of [i, j]) if (k >= fim - ini) x.panico(onde(x, e), `index out of bounds: the len is ${fim - ini} but the index is ${k}`); [lista[ini + i], lista[ini + j]] = [lista[ini + j], lista[ini + i]]; return UNIDADE; },
   'slice::to_vec': (_x, rec) => { const { lista, ini, fim } = itensDe(rec); return { k: 'V', itens: lista.slice(ini, fim).map(clonar) }; },
@@ -397,6 +435,8 @@ export const NATIVOS_RUST: Record<string, N> = {
     return v;
   },
   'Box::new': (_x, rec) => ({ k: 'B', v: rec }),
+  'Box::leak': (x, rec) => { x.heap.vazar(rec); const b = abrir(rec) as Extract<Valor, { k: 'B' }>; return { k: 'R', lugar: lugarDe(b as unknown as Record<string, Valor>, 'v'), mut: true }; },
+  'forget': (x, rec) => { x.heap.vazar(rec); return UNIDADE; },
 
   // ---------- iteradores ----------
   'Iter::next': (_x, rec) => opcao((abrirTudo(rec) as Extract<Valor, { k: 'I' }>).prox()),
@@ -426,7 +466,7 @@ export const NATIVOS_RUST: Record<string, N> = {
   'Iter::peekable': (_x, rec) => rec,
   'Iter::sum': (x, rec, _a, e) => somar(x, proxDe(x, rec), e, false),
   'Iter::product': (x, rec, _a, e) => somar(x, proxDe(x, rec), e, true),
-  'Iter::collect': (x, rec, _a, e) => coletar(x, proxDe(x, rec), e),
+  'Iter::collect': (x, rec, _a, e) => coletar(x, proxDe(x, rec), e, dicaDe(rec)),
   'Iter::cloned': (x, rec) => { const p = proxDe(x, rec); return iter(() => { const v = p(); return v === undefined ? undefined : clonar(abrir(v)); }); },
   'Iter::copied': (x, rec) => { const p = proxDe(x, rec); return iter(() => { const v = p(); return v === undefined ? undefined : clonar(abrir(v)); }); },
 
@@ -469,12 +509,13 @@ export const NATIVOS_RUST: Record<string, N> = {
   'stdin': () => ({ k: 'Stdin' }),
   'stdout': () => ({ k: 'Stdout' }),
   'Stdin::read_line': (x, _rec, [buf]) => {
+    x.heap.leuDaEntrada();
     const l = x.lerLinha();
     if (l === undefined) return Ok(0n);
     (abrirTudo(buf) as { s: string }).s += l;
     return Ok(BigInt(bytes(l)));
   },
-  'Stdin::lines': x => iter(() => { const l = x.lerLinha(); return l === undefined ? undefined : Ok(S(desfazerLinha(l))); }),
+  'Stdin::lines': x => { x.heap.leuDaEntrada(); return iter(() => { const l = x.lerLinha(); return l === undefined ? undefined : Ok(S(desfazerLinha(l))); }); },
   'Stdin::lock': (_x, rec) => rec,
   'StdinLock::read_line': (x, rec, args, e) => NATIVOS_RUST['Stdin::read_line'](x, rec, args, e),
   'StdinLock::lines': (x, rec, args, e) => NATIVOS_RUST['Stdin::lines'](x, rec, args, e),
@@ -490,13 +531,70 @@ export const NATIVOS_RUST: Record<string, N> = {
     return Ok(S(c));
   },
   'write': (x, rec, [c]) => { x.arquivos[texto(rec)] = texto(c); return Ok(UNIDADE); },
-  'args': x => deLista(['target/debug/clube', ...(x.op.args ?? [])].map(S)),
+  'args': x => {
+    const l = [x.op.programa ?? 'target/debug/clube', ...(x.op.args ?? [])].map(S);
+    // o std clona a lista dos argumentos (um vetor e um texto por argumento) e devolve o vetor quando o iterador acaba
+    x.heap.temporario(l.length * 24);
+    for (const a of l) x.heap.registrar(a as object, 'texto', bytes((a as { s: string }).s), 1);
+    const it = deLista(l) as Extract<Valor, { k: 'I' }>;
+    it.dica = { inf: l.length, exato: false };
+    return it;
+  },
+  // o relógio é o dos passos do programa, como o steady_clock do C++ e o
+  // time.Now do Go no simulador: o número absoluto é da máquina, e o que se
+  // compara é a razão entre dois trechos
+  'Instant::now': x => duracao(x.relogioNs(), 'Instant'),
+  'Instant::elapsed': (x, rec) => duracao(x.relogioNs() - nsDe(rec)),
+  'Instant::duration_since': (_x, rec, [antes]) => { const d = nsDe(rec) - nsDe(antes); return duracao(d < 0n ? 0n : d); },
+  'Duration::from_secs': (_x, rec) => duracao((abrirTudo(rec) as bigint) * 1_000_000_000n),
+  'Duration::from_millis': (_x, rec) => duracao((abrirTudo(rec) as bigint) * 1_000_000n),
+  'Duration::from_micros': (_x, rec) => duracao((abrirTudo(rec) as bigint) * 1000n),
+  'Duration::from_nanos': (_x, rec) => duracao(abrirTudo(rec) as bigint),
+  'Duration::as_secs': (_x, rec) => nsDe(rec) / 1_000_000_000n,
+  'Duration::as_millis': (_x, rec) => nsDe(rec) / 1_000_000n,
+  'Duration::as_micros': (_x, rec) => nsDe(rec) / 1000n,
+  'Duration::as_nanos': (_x, rec) => nsDe(rec),
+  'Duration::as_secs_f64': (_x, rec) => Number(nsDe(rec)) / 1e9,
+  'Duration::subsec_millis': (_x, rec) => (nsDe(rec) % 1_000_000_000n) / 1_000_000n,
+  'Duration::subsec_micros': (_x, rec) => (nsDe(rec) % 1_000_000_000n) / 1000n,
+  'Duration::subsec_nanos': (_x, rec) => nsDe(rec) % 1_000_000_000n,
   'max': (x, rec, [b]) => (comparar(rec, b, x.ordemDaVariante) > 0 ? rec : b),
   'min': (x, rec, [b]) => (comparar(rec, b, x.ordemDaVariante) <= 0 ? rec : b),
   'swap': (_x, rec, [b]) => { const r1 = rec as Extract<Valor, { k: 'R' }>, r2 = b as Extract<Valor, { k: 'R' }>; const t = r1.lugar.ler(); r1.lugar.escrever(r2.lugar.ler()); r2.lugar.escrever(t); return UNIDADE; },
   'replace': (_x, rec, [v]) => { const r = rec as Extract<Valor, { k: 'R' }>; const t = r.lugar.ler(); r.lugar.escrever(v); return t; },
   'take': (x, rec, _a, e) => { const r = rec as Extract<Valor, { k: 'R' }>; const t = r.lugar.ler(); r.lugar.escrever(padrao(x, tipoDaChamada(x, e))); return t; },
 };
+
+const duracao = (ns: bigint, adt = 'Duration'): Valor => ({ k: 'T', adt, campos: [ns] });
+const nsDe = (v: Valor) => (abrirTudo(v) as Extract<Valor, { k: 'T' }>).campos[0] as bigint;
+
+/** A dica de tamanho de um iterador (o `size_hint` do Rust): quantos itens no mínimo, e se é exato e confiável. */
+export function dicaDe(v: Valor): { inf: number; exato: boolean } | undefined {
+  const r = abrirTudo(v);
+  if (!ehObj(r)) return undefined;
+  if (r.k === 'I') return r.dica;
+  if (r.k === 'V' || r.k === 'A') return { inf: r.itens.length, exato: true };
+  if (r.k === 'Fat') return { inf: r.fim - r.ini, exato: true };
+  if (r.k === 'Rg' && r.a !== undefined && r.b !== undefined) { const n = Number(r.b - r.a) + (r.inclusivo ? 1 : 0); return { inf: Math.max(0, n), exato: true }; }
+  if (r.k === 'M') return { inf: r.chaves.length, exato: false };
+  return undefined;
+}
+
+/** A dica do iterador que um nativo acabou de devolver: os que guardam o tamanho da fonte, os que o perdem. */
+export function dicaDoIterador(chave: string, rec: Valor, args: Valor[]): { inf: number; exato: boolean } | undefined {
+  const nome = chave.replace(/^[^:]+::/, '');
+  const fonte = dicaDe(rec);
+  switch (nome) {
+    case 'iter': case 'iter_mut': case 'into_iter': case 'map': case 'enumerate': case 'rev': case 'cloned': case 'copied': case 'keys': case 'values': case 'values_mut':
+      return fonte;
+    case 'skip': { if (!fonte) return undefined; const n = Number(abrirTudo(args[0]) as bigint); return { inf: Math.max(0, fonte.inf - n), exato: fonte.exato }; }
+    case 'take': { if (!fonte) return undefined; const n = Number(abrirTudo(args[0]) as bigint); return { inf: Math.min(fonte.inf, n), exato: fonte.exato }; }
+    case 'zip': { const o = dicaDe(args[0]); if (!fonte || !o) return undefined; return { inf: Math.min(fonte.inf, o.inf), exato: fonte.exato && o.exato }; }
+    case 'chars': return { inf: Math.ceil(bytes(texto(rec)) / 4), exato: false };
+    case 'args': return undefined;
+    default: return { inf: 0, exato: false };
+  }
+}
 
 function padraoDeTexto(p: Valor): string {
   const v = abrirTudo(p);
@@ -549,7 +647,11 @@ export function nativoDePrimitivo(x: ExecutorRust, chave: string, rec: Valor, ar
       case 'checked_div': return a[0] === 0n ? None : Some(v / (a[0] as bigint));
       case 'saturating_sub': { const r = v - (a[0] as bigint); return r < min ? min : r > max ? max : r; }
       case 'saturating_add': { const r = v + (a[0] as bigint); return r < min ? min : r > max ? max : r; }
-      case 'wrapping_add': { const m = max - min + 1n; let r = (v + (a[0] as bigint) - min) % m; if (r < 0n) r += m; return r + min; }
+      case 'wrapping_add': case 'wrapping_sub': case 'wrapping_mul': {
+        const o = a[0] as bigint;
+        const bruto = nome === 'wrapping_add' ? v + o : nome === 'wrapping_sub' ? v - o : v * o;
+        const m = max - min + 1n; let r = (bruto - min) % m; if (r < 0n) r += m; return r + min;
+      }
       case 'is_positive': return v > 0n;
       case 'is_negative': return v < 0n;
       case 'signum': return v > 0n ? 1n : v < 0n ? -1n : 0n;

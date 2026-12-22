@@ -30,6 +30,8 @@ function metodosDosPrimitivos(): string {
     fn saturating_add(self, o: ${t}) -> ${t};
     fn saturating_sub(self, o: ${t}) -> ${t};
     fn wrapping_add(self, o: ${t}) -> ${t};
+    fn wrapping_sub(self, o: ${t}) -> ${t};
+    fn wrapping_mul(self, o: ${t}) -> ${t};
     fn rem_euclid(self, o: ${t}) -> ${t};
     fn min(self, o: ${t}) -> ${t};
     fn max(self, o: ${t}) -> ${t};
@@ -101,6 +103,10 @@ struct ParseIntError;
 struct ParseFloatError;
 enum Ordering { Less, Equal, Greater }
 struct Reverse<T>(T);
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+struct Instant;
+#[derive(Clone, Copy, Debug, PartialEq, PartialOrd)]
+struct Duration;
 
 trait Display { fn fmt(&self, f: &mut Formatter) -> Result<(), FmtError>; }
 trait Debug { fn fmt(&self, f: &mut Formatter) -> Result<(), FmtError>; }
@@ -122,6 +128,7 @@ impl Pattern for str {}
 impl Pattern for String {}
 
 impl String {
+    fn leak(self) -> &'static mut str;
     fn new() -> String;
     fn from(s: &str) -> String;
     fn with_capacity(n: usize) -> String;
@@ -269,6 +276,7 @@ impl<T, E> Result<T, E> {
 
 impl<T> Box<T> {
     fn new(valor: T) -> Box<T>;
+    fn leak(b: Box<T>) -> &'static mut T;
 }
 
 impl<T> Iter<T> {
@@ -376,12 +384,34 @@ impl Formatter {
     fn write_str(&mut self, s: &str) -> Result<(), FmtError>;
 }
 
+impl Instant {
+    fn now() -> Instant;
+    fn elapsed(&self) -> Duration;
+    fn duration_since(&self, antes: Instant) -> Duration;
+}
+
+impl Duration {
+    fn from_secs(s: u64) -> Duration;
+    fn from_millis(ms: u64) -> Duration;
+    fn from_micros(us: u64) -> Duration;
+    fn from_nanos(ns: u64) -> Duration;
+    fn as_secs(&self) -> u64;
+    fn as_millis(&self) -> u128;
+    fn as_micros(&self) -> u128;
+    fn as_nanos(&self) -> u128;
+    fn as_secs_f64(&self) -> f64;
+    fn subsec_millis(&self) -> u32;
+    fn subsec_micros(&self) -> u32;
+    fn subsec_nanos(&self) -> u32;
+}
+
 impl IoError {
     fn kind(&self) -> ErrorKind;
 }
 enum ErrorKind { NotFound, PermissionDenied, Other }
 
 fn drop<T>(x: T);
+fn forget<T>(x: T);
 fn stdin() -> Stdin;
 fn stdout() -> Stdout;
 fn exit(codigo: i32) -> !;
@@ -421,6 +451,8 @@ export const CAMINHOS_DO_STD: Record<string, string> = {
   'std::fs::read_to_string': 'read_to_string',
   'std::fs::write': 'write',
   'std::env::args': 'args',
+  'std::time::Instant': 'Instant',
+  'std::time::Duration': 'Duration',
   'std::process::exit': 'exit',
   'std::cmp::max': 'max',
   'std::cmp::min': 'min',
@@ -430,6 +462,7 @@ export const CAMINHOS_DO_STD: Record<string, string> = {
   'std::mem::replace': 'replace',
   'std::mem::take': 'take',
   'std::mem::drop': 'drop',
+  'std::mem::forget': 'forget',
   'std::num::ParseIntError': 'ParseIntError',
   'std::num::ParseFloatError': 'ParseFloatError',
   'std::string::String': 'String',
@@ -440,7 +473,7 @@ export const CAMINHOS_DO_STD: Record<string, string> = {
 };
 
 /** Os módulos que um `use std::x;` traz como nome. */
-export const MODULOS_DO_STD = new Set(['std::fmt', 'std::io', 'std::fs', 'std::env', 'std::process', 'std::cmp', 'std::mem', 'std::collections', 'std::num']);
+export const MODULOS_DO_STD = new Set(['std::fmt', 'std::io', 'std::fs', 'std::env', 'std::process', 'std::cmp', 'std::mem', 'std::collections', 'std::num', 'std::time']);
 
 /** O que está à mão sem `use` nenhum (o prelúdio). */
 export const PRELUDIO = new Set(['String', 'Vec', 'Option', 'Result', 'Box', 'Some', 'None', 'Ok', 'Err', 'drop', 'Clone', 'Copy', 'PartialEq', 'Eq', 'PartialOrd', 'Ord', 'Default', 'Drop', 'ToString', 'Iterator']);

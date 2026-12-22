@@ -9035,6 +9035,71 @@ quebrava o executor. O tipo esperado unificava cedo demais com o retorno
 genérico, antes do ajuste que a biblioteca faz (`AJUSTADOS_DEPOIS`, em
 `rustVerificador.ts`), e o nativo não atravessava a Box.
 
+**O simulador de Rust tem heap, e ele foi medido, e não lembrado.** A CC-SI005
+pede comprovar que o programa não vaza (requisito 3.4) e comparar a memória
+com a versão em Python (5), e para isso o Valgrind precisa contar os blocos
+que o Rust de verdade pediria. Os valores do executor são objetos do
+JavaScript e não têm bloco nenhum: `rustHeap.ts` conta, ao lado deles, o que o
+cargo 1.97 pede, e as regras saíram de um alocador global que escreve cada
+pedido, rodado contra cada operação:
+
+- o que se faz de uma vez (`to_string`, `clone`, `vec![]`, `String::from`,
+  `read_to_string`) pede o tamanho exato, e zero não pede nada;
+- crescer pede o maior entre o dobro, o que falta e o mínimo do tipo — 8 para
+  bytes, 4 para itens de até 1 KiB —, e é um `realloc`, que o Valgrind conta
+  como um pedido e uma devolução;
+- o `collect` de uma fonte confiável (um vetor, uma faixa, o `map` deles) pede
+  o exato; o de `split`, `filter` e `lines` começa no mínimo e dobra. Por isso
+  os iteradores levam a dica de tamanho (`dica`), e cada nativo que devolve um
+  iterador diz se a guarda ou a perde (`dicaDoIterador`);
+- o `format!` com todos os argumentos literais sai exato, porque o rustc os põe
+  no texto; com variável, estima o dobro dos pedaços literais (ou zero, se o
+  texto começa por um argumento e os pedaços somam menos de 16) e cresce a cada
+  escrita;
+- o `HashMap` pede baldes em potência de dois, um byte de controle por balde
+  mais 16, e uma tabela nova e não um `realloc`;
+- o std pede nove blocos antes do `main`, 1 KiB na primeira escrita na saída e
+  8 KiB na primeira leitura da entrada, e deixa 544 bytes alcançáveis no fim.
+
+Quem registra é o executor: todo objeto que sai de uma expressão sem
+registro é registrado no tamanho exato pelo tipo estático dela, e depois de
+todo nativo o que ele mudou cresce se não coube. Só quem nasce de outro jeito
+— `format!`, `collect`, `with_capacity`, `replace`, o rascunho da ordenação —
+registra antes de sair. Assim um nativo novo que cria texto ou vetor já entra
+na conta sem ninguém lembrar dele.
+
+Quem devolve é uma varredura dos quadros vivos, entre uma instrução e outra,
+quando o que se pediu desde a última passa de meio KiB ou de 0,5% do que está
+vivo. Não é o `drop` na hora: os totais saem exatos, porque o Rust devolve no
+fim tudo o que ninguém vazou, e o pico do DHAT sai igual ou acima do de
+verdade, no máximo 1 KiB ou 1% acima. A trava confere essa margem, e só nela;
+o resto é igual linha por linha. Com a varredura a cada instrução o pico
+batia em 32 bytes, e o teste levava vinte segundos.
+
+O DHAT mede o `realloc` devolvendo o bloco velho antes de contar o novo: com
+a ordem contrária, o vetor das fichas dobrando faz um pico com as duas cópias
+juntas, que o DHAT de verdade não mostra. E vazar é decisão explícita no Rust
+— `leak`, `Box::leak`, `mem::forget` —: o bloco vazado sai da varredura, é
+"definitely lost", e o que ele alcança é "indirectly lost".
+
+Os quadros do bloco perdido são os do programa — `<busca::Tabela>::inserir
+(main.rs:34)`, `busca::main (main.rs:80)` —, com a linha da chamada em cada
+um. Os de dentro do std (`alloc::raw_vec::...`) não saem: o Valgrind de
+verdade os escreve, e a comparação os tira antes de comparar. O DHAT também
+não conta leituras e escritas no heap, e diz isso numa linha `[simulador]` no
+lugar das duas dele.
+
+**O `Instant` anda pelos passos e pelos pedidos.** O relógio do Rust é
+`passos × custo do passo + pedidos × custo do pedido`, um par para o
+executável de depuração e outro para o otimizado (`RELOGIO_RUST`), medido na
+busca do campori: carregar o arquivo pede um bloco a cada texto, e buscar
+quase não pede nenhum. Com um custo só, uma das duas metades sairia com o
+dobro do tempo da outra. E `cargo build --release` deixa
+`target/release/<pacote>`, que roda no relógio otimizado.
+
+O nome do pacote saiu do `Cargo.toml`: era `clube` escrito no terminal, e a
+CC-SI005 chama o executável de `busca` nas três linguagens.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9743,6 +9808,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/referenciasDaCcSi004.test.ts` | modelo ou referência da CC-SI004 que o rustc de verdade compila ou roda diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeRust.test.tsx` | lição da CC-SI004 impossível de vencer pelos botões, lição sem `Cargo.toml`, ou executável rodando o código do editor em vez do compilado |
 | `src/curriculum/exemplosDeRust.test.ts` | exemplo de Rust da teoria cujo terminal não é o que a lição mostra, segunda execução que recompila, ou que o cargo de verdade escreve diferente |
+| `src/labs/rustValgrind.test.ts` | heap do simulador de Rust contando outros blocos, outros bytes ou outro pico que o Valgrind 3.22 sobre o cargo 1.97, ou bloco perdido com outros quadros do programa |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |

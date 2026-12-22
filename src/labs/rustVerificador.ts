@@ -487,7 +487,7 @@ export class Corpo {
       const a = g.adts.get(adtDoStd)!;
       return { k: 'estrutura', adt: a, args: a.genericos.map(() => this.u.nova()) };
     }
-    if (['fs', 'io', 'env', 'process', 'cmp', 'mem', 'fmt', 'collections'].includes(nomeDoPrefixo)) {
+    if (['fs', 'io', 'env', 'process', 'cmp', 'mem', 'fmt', 'collections', 'time'].includes(nomeDoPrefixo)) {
       this.erro('E0425', `cannot find function \`${ultimo.nome}\` in module \`${nomeDoPrefixo}\``, [{ trecho: ultimo.t, texto: 'not found in `' + nomeDoPrefixo + '`', primario: true }]);
       return { k: 'erro' };
     }
@@ -2096,7 +2096,7 @@ const TRACO_DO_OP: Record<string, string> = { '+': 'Add', '-': 'Sub', '*': 'Mul'
 /** Os caminhos de função do std que se escrevem com o módulo na frente. */
 const CAMINHO_DE_FUNCAO: Record<string, string> = {
   'fs::read_to_string': 'read_to_string', 'fs::write': 'write', 'io::stdin': 'stdin', 'io::stdout': 'stdout', 'env::args': 'args',
-  'process::exit': 'exit', 'cmp::max': 'max', 'cmp::min': 'min', 'mem::swap': 'swap', 'mem::replace': 'replace', 'mem::take': 'take', 'mem::drop': 'drop',
+  'process::exit': 'exit', 'cmp::max': 'max', 'cmp::min': 'min', 'mem::swap': 'swap', 'mem::replace': 'replace', 'mem::take': 'take', 'mem::drop': 'drop', 'mem::forget': 'forget',
 };
 
 function cabeSemPerda(de: string, para: string): boolean {
