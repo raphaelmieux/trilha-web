@@ -24,13 +24,16 @@ import type { Contexto } from './dockerProcessos';
 import { IMAGENS_DO_CI, IMAGENS_PUBLICAS, imagemPublica } from './dockerImagens';
 import type { Docker, Imagem } from './dockerEstado';
 import { SessaoDeDocker, type ResultadoDoComando } from './sessaoDeDocker';
+import { arquivosDoRemoto, type ArquivoNoGit, type EstadoDoGit } from './gitNoBash';
+import { URL_DO_REPOSITORIO, rodarAEsteira, type ExecucaoDaEsteira } from './esteiraDoGithub';
+import { estaIgnorado, ignorados } from './gitignore';
 import {
   ALMOXARIFADO, BANCO_CONFIGURAVEL, DESPEDIDA, DOCKERFILE_DO_ALMOXARIFADO, DOCKERFILE_DO_RELATORIO, DOCKERIGNORE_DO_ALMOXARIFADO,
-  COMPOSE_EM_JSON, PROJETO_DA_CC_IE002, RELATORIO, computadorComProjeto, projetoDeDiagnosticar, projetoDeOrquestrar,
-  projetoDoAlmoxarifado, projetoDoYaml,
+  COMPOSE_EM_JSON, PROJETO_DA_CC_IE002, RELATORIO, computadorComProjeto, projetoDaIntegracao, projetoDeDiagnosticar, projetoDeEmpacotar,
+  projetoDeOrquestrar, projetoDoAlmoxarifado, projetoDoYaml,
 } from './computadorDaCcIe002';
 
-export type LicaoDaCcIe002 = 'imagem-publica' | 'dockerfile' | 'camadas' | 'volume' | 'yaml' | 'orquestrar' | 'diagnosticar';
+export type LicaoDaCcIe002 = 'imagem-publica' | 'dockerfile' | 'camadas' | 'volume' | 'yaml' | 'orquestrar' | 'diagnosticar' | 'integracao' | 'empacotar';
 
 export interface ExecutadoNoDocker {
   linha: string;
@@ -48,6 +51,9 @@ export interface ContextoDoDocker {
   executados: ExecutadoNoDocker[];
   /** O Python e o SQLite de quem roda a conferência: a cópia limpa usa os mesmos. */
   motor: Contexto;
+  /** O git do terminal e o GitHub do outro lado: o que foi enviado, e o que a esteira rodou. */
+  git?: EstadoDoGit;
+  execucoes?: ExecucaoDaEsteira[];
 }
 
 export interface MetaDoDocker {
@@ -64,6 +70,19 @@ export interface MetaDoDocker {
 export interface DefinicaoDaLicaoDocker {
   inicial: () => Sistema;
   metas: MetaDoDocker[];
+  /** O que já aconteceu antes de a lição abrir, digitado no terminal sem a pessoa ver: o repositório que já existe. */
+  preparar?: string[];
+}
+
+/** A sessão de uma lição como ela abre: o computador de partida, e o que ele já tinha feito antes. */
+export function sessaoDaLicao(licao: LicaoDaCcIe002, motor: Contexto): SessaoDeDocker {
+  const def = LICOES_DA_CC_IE002[licao];
+  const s = new SessaoDeDocker(def.inicial(), PROJETO_DA_CC_IE002, motor, imagensDoComputador());
+  for (const l of def.preparar ?? []) {
+    const r = s.digitar(l);
+    if (r.codigo !== 0) throw new Error(`a preparação da lição ${licao} falhou em: ${l}\n${r.trechos.map(t => t.texto).join('')}`);
+  }
+  return s;
 }
 
 /* ── O que o terminal registrou ───────────────────────────────────────────── */
@@ -821,6 +840,255 @@ const DIAGNOSTICAR: DefinicaoDaLicaoDocker = {
 };
 
 
+/* ── As lições do GitHub ──────────────────────────────────────────────────── */
+
+const ehGit = (linha: string, sub: RegExp) => new RegExp(`(^|[;&|]\\s*)git\\s+${sub.source}`).test(linha);
+
+/** O que o GitHub tem no main agora, ou null antes do primeiro push. */
+const noGithub = (ctx: ContextoDoDocker) => (ctx.git ? arquivosDoRemoto(ctx.git.remotos[URL_DO_REPOSITORIO]) : null);
+
+/** A pasta de agora como o git a enviaria: sem o que o .gitignore esconde. */
+function pastaComoEnviada(sis: Sistema): Record<string, ArquivoNoGit> {
+  const raiz = acharSh(sis.disco, PROJETO_DA_CC_IE002);
+  const regras = ignorados(acharSh(sis.disco, `${PROJETO_DA_CC_IE002}/.gitignore`)?.conteudo);
+  const r: Record<string, ArquivoNoGit> = {};
+  const andar = (n: NoSh, c: string) => {
+    for (const [k, f] of Object.entries(n.filhos ?? {})) {
+      const rel = c ? `${c}/${k}` : k;
+      if (rel === '.git' || estaIgnorado(regras, rel)) continue;
+      if (f.tipo === 'pasta') andar(f, rel);
+      else r[rel] = { modo: f.modo & 0o100 ? '100755' : '100644', hash: '', conteudo: f.conteudo ?? '', binario: f.binario };
+    }
+  };
+  if (raiz) andar(raiz, '');
+  return r;
+}
+
+const fluxosDe = (arquivos: Record<string, ArquivoNoGit>) => Object.keys(arquivos).filter(c => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(c));
+const logDe = (e: ExecucaoDaEsteira) => e.trabalhos.flatMap(t => t.passos.map(p => p.log)).join('');
+const testesRodaram = (e: ExecucaoDaEsteira) => /Ran \d+ tests? in/.test(logDe(e));
+
+/* O defeito que a conferência planta: listar devolve nada, e todo teste que lista falha. */
+const QUEBRA = '\n\ndef listar(conexao):\n    return []\n';
+
+const esteiraGuardada = new Map<string, ExecucaoDaEsteira[]>();
+/** A esteira rodada sobre a pasta de agora, como se ela tivesse sido enviada — com o defeito, ou sem. */
+function esteiraDaPasta(ctx: ContextoDoDocker, quebrar: boolean): ExecucaoDaEsteira[] {
+  const arquivos = pastaComoEnviada(ctx.sis);
+  if (quebrar && arquivos['banco.py']) arquivos['banco.py'] = { ...arquivos['banco.py'], conteudo: `${arquivos['banco.py'].conteudo}${QUEBRA}` };
+  const id = `${quebrar}\u0002${JSON.stringify(Object.entries(arquivos).sort().map(([k, v]) => [k, v.conteudo]))}`;
+  const ja = esteiraGuardada.get(id);
+  if (ja) return ja;
+  const r = rodarAEsteira({ numero: 1, ramo: 'main', commit: '0'.repeat(40), mensagem: 'conferência', arquivos, agora: ctx.docker.agora }, ctx.motor, imagensDoComputador());
+  if (esteiraGuardada.size > 20) esteiraGuardada.clear();
+  esteiraGuardada.set(id, r);
+  return r;
+}
+
+const INTEGRACAO: DefinicaoDaLicaoDocker = {
+  inicial: projetoDaIntegracao,
+  metas: [
+    {
+      id: 'enviou', gesto: true, titulo: 'Pôr o projeto no GitHub',
+      passos: [
+        'Comece o repositório na pasta do projeto: git init',
+        'Prepare tudo e faça o primeiro commit: git add . e git commit -m "Almoxarifado em contêiner"',
+        `Ligue ao repositório do clube no GitHub: git remote add origin ${URL_DO_REPOSITORIO}`,
+        'Envie, dizendo de onde o main vai acompanhar: git push -u origin main',
+      ],
+      feita: ctx => algum(ctx, e => ehGit(e.linha, /push\b/) && e.codigo === 0) && !!noGithub(ctx),
+    },
+    {
+      id: 'fluxo', titulo: 'Um fluxo que roda a cada push',
+      passos: [
+        'O GitHub lê os fluxos da pasta .github/workflows: crie .github/workflows/verificar.yml',
+        'Diga quando ele roda (on: push) e numa máquina de quê (runs-on: ubuntu-latest), dentro de jobs:.',
+        'Cada passo de steps: é uma ação (uses:) ou um comando (run:).',
+        'Envie o arquivo com um commit e um git push: o GitHub só lê o que chegou lá.',
+      ],
+      feita: ctx => {
+        const remoto = noGithub(ctx);
+        return !!remoto && (ctx.execucoes ?? []).some(e => !e.erro && remoto[e.arquivo] !== undefined);
+      },
+      motivo: ctx => {
+        const remoto = noGithub(ctx);
+        if (!remoto) return 'O projeto ainda não está no GitHub.';
+        if (!fluxosDe(remoto).length) return 'O GitHub ainda não tem nenhum arquivo em .github/workflows.';
+        const erro = (ctx.execucoes ?? []).filter(e => e.erro).pop();
+        return erro ? `O GitHub não conseguiu ler o fluxo: ${erro.erro!.split('\n')[1] ?? erro.erro}` : 'O fluxo que está no GitHub não roda no push ao main.';
+      },
+    },
+    {
+      id: 'verifica', titulo: 'O fluxo roda os testes, e reprova o código quebrado',
+      passos: [
+        'A máquina do GitHub chega vazia: o primeiro passo é uses: actions/checkout@v4, que traz o repositório.',
+        'Depois, construa a imagem num run: — docker build -t almoxarifado .',
+        'E rode os testes dentro dela: docker run --rm almoxarifado python -m unittest -v',
+        'Quem confere roda o fluxo da pasta de agora duas vezes: com o código como está, e com o listar quebrado.',
+      ],
+      feita: ctx => {
+        if (!fluxosDe(pastaComoEnviada(ctx.sis)).length) return false;
+        const bom = esteiraDaPasta(ctx, false), ruim = esteiraDaPasta(ctx, true);
+        return bom.length > 0 && bom.every(e => e.estado === 'sucesso') && bom.some(testesRodaram) && ruim.some(e => e.estado === 'falha' && testesRodaram(e));
+      },
+      motivo: ctx => {
+        if (!fluxosDe(pastaComoEnviada(ctx.sis)).length) return 'Ainda não há fluxo em .github/workflows na pasta.';
+        const bom = esteiraDaPasta(ctx, false);
+        if (!bom.length) return 'O fluxo da pasta não roda num push ao main.';
+        const falho = bom.find(e => e.estado === 'falha');
+        if (falho) return falho.erro ? 'O GitHub não consegue ler o fluxo da pasta.' : `Com o código como está, o fluxo falha em "${falho.trabalhos.flatMap(t => t.passos).find(p => p.estado === 'falha')?.nome}".`;
+        if (!bom.some(testesRodaram)) return 'O fluxo passa, mas não roda teste nenhum: ele aprovaria qualquer código.';
+        return 'Com o listar quebrado, o fluxo continua passando: ele não está conferindo o que os testes conferem.';
+      },
+    },
+    {
+      id: 'viu-falhar', gesto: true, titulo: 'Ver o GitHub reprovar um push',
+      passos: [
+        'Quebre o código de propósito: no banco.py, tire o COLLATE NOCASE do listar.',
+        'Faça o commit e envie. Abra a execução no painel do GitHub: o passo dos testes falha, e diz qual.',
+      ],
+      feita: ctx => (ctx.execucoes ?? []).some(e => e.estado === 'falha' && /FAILED \(/.test(logDe(e))),
+    },
+    {
+      id: 'viu-passar', gesto: true, titulo: 'Ver o conserto aprovado',
+      passos: [
+        'Ponha o COLLATE NOCASE de volta, faça o commit e envie.',
+        'A execução nova sai verde: o GitHub diz em cada commit se ele passou.',
+      ],
+      feita: ctx => {
+        const ex = ctx.execucoes ?? [];
+        const falhou = ex.findIndex(e => e.estado === 'falha' && testesRodaram(e));
+        return falhou >= 0 && ex.slice(falhou + 1).some(e => e.estado === 'sucesso' && testesRodaram(e));
+      },
+    },
+  ],
+};
+
+/* ── Lição 9: o projeto para outra pessoa rodar ───────────────────────────── */
+
+/** Os comandos do README: as linhas dos blocos de código que chamam o docker. */
+export function comandosDoReadme(readme: string): string[] {
+  const r: string[] = [];
+  let dentro = false;
+  for (const l of readme.split('\n')) {
+    if (/^\s*```/.test(l)) { dentro = !dentro; continue; }
+    const linha = l.trim().replace(/^\$\s+/, '');
+    if (dentro && /^docker\s/.test(linha)) r.push(linha);
+  }
+  return r;
+}
+
+/** O -t pede um terminal, e quem confere não tem um: o resto da linha é o da pessoa. */
+const semTerminal = (linha: string) => linha.replace(/(\s)-it(\s)/, '$1-i$2').replace(/(\s)-ti(\s)/, '$1-i$2').replace(/(\s)-t(\s)/, '$1');
+
+/** Roda o README num computador que só tem o que está no GitHub: cadastra, sai, e lista num contêiner novo. */
+function outraPessoa(ctx: ContextoDoDocker): { ok: boolean; motivo?: string } {
+  const remoto = noGithub(ctx);
+  if (!remoto) return { ok: false, motivo: 'O projeto ainda não está no GitHub: é de lá que outra pessoa o pega.' };
+  const readme = remoto['README.md']?.conteudo;
+  if (readme === undefined) return { ok: false, motivo: 'O GitHub ainda não tem README.md.' };
+  const comandos = comandosDoReadme(readme);
+  const build = comandos.filter(c => /^docker\s+build\b/.test(c));
+  const run = comandos.filter(c => /^docker\s+run\b/.test(c));
+  if (!build.length || !run.length) return { ok: false, motivo: 'O README ainda não tem, num bloco de código, o docker build e o docker run.' };
+  const sis = computadorComProjeto(Object.fromEntries(Object.entries(remoto).filter(([, a]) => !a.binario).map(([k, a]) => [k, a.conteudo])));
+  const id = `outra\u0002${JSON.stringify(Object.entries(remoto).sort().map(([k, v]) => [k, v.conteudo]))}`;
+  const c = conferir({ ...ctx, sis }, id, [
+    ...build,
+    `printf '1\\nCorda\\n5\\n0\\n' | ${semTerminal(run[0])}`,
+    `printf '2\\n0\\n' | ${semTerminal(run[0])}`,
+  ]);
+  const falha = c.resultados.findIndex(r => r.codigo !== 0);
+  if (falha >= 0 && falha < build.length) return { ok: false, motivo: `No computador de outra pessoa, o "${build[falha]}" do README falha: o GitHub não tem tudo o que ele precisa.` };
+  const semVolume = !/\s(-v|--volume|--mount)[\s=]/.test(run[0]);
+  if (falha >= 0) return { ok: false, motivo: `No computador de outra pessoa, o "${run[0]}" do README não chega ao fim${semVolume ? ': sem o volume, a pasta do banco nem existe no contêiner' : ''}.` };
+  if (!saidaDe(c.resultados[c.resultados.length - 1]).includes('Corda: 5')) return { ok: false, motivo: 'Seguindo o README, o material cadastrado some quando o contêiner sai: falta o volume na linha do docker run.' };
+  return { ok: true };
+}
+
+const EMPACOTAR: DefinicaoDaLicaoDocker = {
+  inicial: projetoDeEmpacotar,
+  preparar: [
+    'git init -q',
+    'git add .',
+    'git commit -q -m "Almoxarifado do clube"',
+    `git remote add origin ${URL_DO_REPOSITORIO}`,
+    'git push -q -u origin main',
+  ],
+  metas: [
+    {
+      id: 'imagem', titulo: 'A imagem do almoxarifado, sem o banco de casa',
+      passos: [
+        'Escreva o Dockerfile e o .dockerignore, como na lição do Dockerfile.',
+        'O banco desta pasta é o de quem programou: ele fica fora da imagem.',
+      ],
+      feita: ctx => { const c = construido(ctx); return c.ok && !arquivosNaImagem(c.imagem!).some(a => a.endsWith('/almoxarifado.db')); },
+      motivo: ctx => (!construido(ctx).ok ? 'O Dockerfile de agora não constrói.' : 'A imagem ainda leva o almoxarifado.db de quem programou.'),
+    },
+    {
+      id: 'dados', titulo: 'Os dados de quem usa num volume',
+      passos: [
+        'Quem roda o almoxarifado no computador dele precisa que o estoque sobreviva ao contêiner.',
+        'ENV ALMOXARIFADO_BANCO=/dados/almoxarifado.db no Dockerfile, e um -v na linha do docker run.',
+      ],
+      feita: ctx => { const c = construido(ctx); return c.ok && !!envDaImagem(c.imagem!, 'ALMOXARIFADO_BANCO')?.startsWith('/'); },
+      motivo: () => 'A imagem ainda não diz onde guardar o banco.',
+    },
+    {
+      id: 'readme', titulo: 'Um README que diz como rodar',
+      passos: [
+        'Crie o README.md: para que serve o programa, o que é preciso (só o Docker), e os comandos.',
+        'Ponha os comandos num bloco de código, entre linhas de três crases, um por linha: o docker build e o docker run com -i e o -v.',
+        'Quem lê copia a linha: ela precisa funcionar como está escrita.',
+      ],
+      feita: ctx => {
+        const t = arquivoDoProjeto(ctx.sis, 'README.md');
+        if (!t) return false;
+        const cs = comandosDoReadme(t);
+        return cs.some(c => /^docker\s+build\b/.test(c)) && cs.some(c => /^docker\s+run\b/.test(c) && /\s-\w*i/.test(c) && /\s(-v|--volume|--mount)[\s=]/.test(c)) && /docker/i.test(t.replace(/```[\s\S]*?```/g, ''));
+      },
+      motivo: ctx => {
+        const t = arquivoDoProjeto(ctx.sis, 'README.md');
+        if (t === null) return 'Ainda não há README.md na pasta.';
+        const cs = comandosDoReadme(t);
+        if (!cs.some(c => /^docker\s+build\b/.test(c))) return 'O README ainda não tem o docker build num bloco de código.';
+        if (!cs.some(c => /^docker\s+run\b/.test(c))) return 'O README ainda não tem o docker run num bloco de código.';
+        if (!cs.some(c => /^docker\s+run\b/.test(c) && /\s-\w*i/.test(c))) return 'O almoxarifado lê o teclado: sem o -i no docker run, quem seguir o README vê o programa cair na primeira pergunta.';
+        if (!cs.some(c => /^docker\s+run\b/.test(c) && /\s(-v|--volume|--mount)[\s=]/.test(c))) return 'O docker run do README ainda não monta um volume: o estoque de quem usa sumiria.';
+        return 'Fora do bloco de código, o README ainda não diz o que é preciso para rodar.';
+      },
+    },
+    {
+      id: 'enviado', titulo: 'Tudo no GitHub',
+      passos: [
+        'Outra pessoa pega o projeto do GitHub, e não do seu computador.',
+        'Faça o commit do Dockerfile, do .dockerignore e do README.md, e envie: git push.',
+        'git status diz se ficou alguma coisa para trás.',
+      ],
+      feita: ctx => {
+        const remoto = noGithub(ctx);
+        if (!remoto) return false;
+        return ['Dockerfile', '.dockerignore', 'README.md'].every(n => arquivoDoProjeto(ctx.sis, n) !== null && remoto[n]?.conteudo === arquivoDoProjeto(ctx.sis, n));
+      },
+      motivo: ctx => {
+        const remoto = noGithub(ctx);
+        const faltam = ['Dockerfile', '.dockerignore', 'README.md'].filter(n => arquivoDoProjeto(ctx.sis, n) === null || remoto?.[n]?.conteudo !== arquivoDoProjeto(ctx.sis, n));
+        return `Ainda não chegaram ao GitHub como estão na pasta: ${faltam.join(', ')}.`;
+      },
+    },
+    {
+      id: 'outra-pessoa', titulo: 'Outra pessoa roda seguindo o README',
+      passos: [
+        'Quem confere pega o que está no GitHub, num computador que só tem o Docker.',
+        'Roda o docker build do README, cadastra pelo docker run, sai, e roda de novo listando.',
+        'O material precisa estar lá: quem seguiu as instruções não perdeu o que cadastrou.',
+      ],
+      feita: ctx => outraPessoa(ctx).ok,
+      motivo: ctx => outraPessoa(ctx).motivo,
+    },
+  ],
+};
+
 export const LICOES_DA_CC_IE002: Record<LicaoDaCcIe002, DefinicaoDaLicaoDocker> = {
   'imagem-publica': IMAGEM_PUBLICA,
   dockerfile: DOCKERFILE,
@@ -829,6 +1097,8 @@ export const LICOES_DA_CC_IE002: Record<LicaoDaCcIe002, DefinicaoDaLicaoDocker> 
   yaml: YAML,
   orquestrar: ORQUESTRAR,
   diagnosticar: DIAGNOSTICAR,
+  integracao: INTEGRACAO,
+  empacotar: EMPACOTAR,
 };
 
 export { DOCKERIGNORE_DO_ALMOXARIFADO };

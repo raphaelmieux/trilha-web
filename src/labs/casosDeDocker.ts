@@ -24,6 +24,8 @@ import { ALMOXARIFADO_WEB } from './computadorDaCcIe002';
 
 export interface CasoDeDocker {
   nome: string;
+  /** O nome da pasta do projeto, que é também o nome do projeto do compose. */
+  pasta?: string;
   arquivos?: Record<string, string>;
   pastas?: string[];
   passos: PassoDoCaso[];
@@ -394,9 +396,11 @@ export const CASOS_DOCKER: CasoDeDocker[] = [
 /* ── O mesmo caso no simulador ────────────────────────────────────────────── */
 
 /** O computador de um caso: a casa, e o projeto com os arquivos dele. */
-export function sistemaDoCasoDocker(c: Pick<CasoDeDocker, 'arquivos' | 'pastas'>, agora = 1797771600): Sistema {
+export function sistemaDoCasoDocker(c: Pick<CasoDeDocker, 'arquivos' | 'pastas' | 'pasta'>, agora = 1797771600): Sistema {
+  const pasta = c.pasta ?? 'projeto';
+  const raiz = projetoDoCaso(c);
   const sis: Sistema = {
-    disco: pastaSh({ home: pastaSh({ desbravador: pastaSh({ projeto: pastaSh({}, agora) }, agora) }), tmp: pastaSh({}, 0, 0o777) }, agora),
+    disco: pastaSh({ home: pastaSh({ desbravador: pastaSh({ [pasta]: pastaSh({}, agora) }, agora) }), tmp: pastaSh({}, 0, 0o777) }, agora),
     usuario: 'desbravador', agora, crontab: null, correio: [],
   };
   const criarPasta = (caminho: string) => {
@@ -406,9 +410,9 @@ export function sistemaDoCasoDocker(c: Pick<CasoDeDocker, 'arquivos' | 'pastas'>
       if (!acharSh(sis.disco, atual)) porNo(sis, atual, pastaSh({}, agora));
     }
   };
-  for (const p of c.pastas ?? []) criarPasta(absoluto(PROJETO, p));
+  for (const p of c.pastas ?? []) criarPasta(absoluto(raiz, p));
   for (const [nome, conteudo] of Object.entries(c.arquivos ?? {})) {
-    const caminho = absoluto(PROJETO, nome);
+    const caminho = absoluto(raiz, nome);
     criarPasta(paiDoCaminho(caminho));
     porNo(sis, caminho, arquivoSh(conteudo, agora));
   }
@@ -420,16 +424,24 @@ export function dockerDoCaso(sis: Sistema): Docker {
   return novoDocker(sis, IMAGENS_PUBLICAS.filter(i => IMAGENS_DO_CI.includes(i.referencia)).map(imagemPublica));
 }
 
-export function rodarNoSimulador(c: CasoDeDocker, python: PythonDoContainer | null, sqlite?: MotorSqlJs): PassoFeito[] {
+/** A pasta do projeto de um caso, na casa de quem roda. */
+export const projetoDoCaso = (c: Pick<CasoDeDocker, 'pasta'>) => (c.pasta ? `${PROJETO.slice(0, PROJETO.lastIndexOf('/'))}/${c.pasta}` : PROJETO);
+
+/** Cada passo no simulador, com o que ele escreveu na ordem em que escreveu — o quadro da teoria mostra assim. */
+export function rodarNoSimuladorCru(c: CasoDeDocker, python: PythonDoContainer | null, sqlite?: MotorSqlJs): (PassoFeito & { trechos: { fd: 1 | 2; texto: string }[] })[] {
   let sis = sistemaDoCasoDocker(c);
   const d = dockerDoCaso(sis);
   const externos = programasDoDocker(d, { python, sqlite });
   return c.passos.map(p => {
-    const r = bashC(sis, PROJETO, p.linha, { entrada: p.entrada, externos });
+    const r = bashC(sis, projetoDoCaso(c), p.linha, { entrada: p.entrada, externos });
     sis = r.sistema;
     if (p.espera) d.agora += Math.round(p.espera / 1000);
-    return { saida: normalizarDocker(r.saida), erro: normalizarDocker(r.erro), codigo: r.codigo };
+    return { saida: r.saida, erro: r.erro, codigo: r.codigo, trechos: r.trechos };
   });
+}
+
+export function rodarNoSimulador(c: CasoDeDocker, python: PythonDoContainer | null, sqlite?: MotorSqlJs): PassoFeito[] {
+  return rodarNoSimuladorCru(c, python, sqlite).map(p => ({ saida: normalizarDocker(p.saida), erro: normalizarDocker(p.erro), codigo: p.codigo }));
 }
 
 export function esperadoDe(c: CasoDeDocker): PassoFeito[] | undefined {

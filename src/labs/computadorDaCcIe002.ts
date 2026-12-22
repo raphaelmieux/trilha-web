@@ -144,6 +144,63 @@ export const projetoDeDiagnosticar = () => computadorComProjeto({
   '.gitignore': GITIGNORE_DO_WEB,
 });
 
+/* ── As lições do GitHub: verificar a cada push, e entregar a outra pessoa ── */
+
+/** Os testes do almoxarifado, que a esteira roda: o banco de verdade, num arquivo que só existe na memória. */
+export const TESTES_DO_ALMOXARIFADO = `import sqlite3
+import unittest
+
+import banco
+
+
+class TestBanco(unittest.TestCase):
+    def setUp(self):
+        self.conexao = sqlite3.connect(":memory:")
+        banco.criar_tabela(self.conexao)
+
+    def test_cadastrar_e_listar(self):
+        banco.cadastrar(self.conexao, "Corda", 5)
+        self.assertEqual(banco.listar(self.conexao), [(1, "Corda", 5)])
+
+    def test_lista_em_ordem_de_nome(self):
+        banco.cadastrar(self.conexao, "Lanterna", 9)
+        banco.cadastrar(self.conexao, "barraca", 4)
+        nomes = [nome for _, nome, _ in banco.listar(self.conexao)]
+        self.assertEqual(nomes, ["barraca", "Lanterna"])
+
+    def test_alterar_id_que_nao_existe(self):
+        self.assertEqual(banco.alterar(self.conexao, 99, 3), 0)
+
+    def test_remover(self):
+        banco.cadastrar(self.conexao, "Corda", 5)
+        self.assertEqual(banco.remover(self.conexao, 1), 1)
+        self.assertEqual(banco.listar(self.conexao), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
+`;
+
+/** O Dockerfile com o lugar do banco, que a lição do volume deixou. */
+export const DOCKERFILE_COM_VOLUME = `FROM python:3.12-slim
+WORKDIR /app
+COPY . .
+ENV ALMOXARIFADO_BANCO=/dados/almoxarifado.db
+CMD ["python", "principal.py"]
+`;
+
+/** A lição da integração: o almoxarifado empacotado e com testes, e nenhum repositório ainda. */
+export const projetoDaIntegracao = () => computadorComProjeto({
+  ...ALMOXARIFADO,
+  'banco.py': BANCO_CONFIGURAVEL,
+  'test_banco.py': TESTES_DO_ALMOXARIFADO,
+  Dockerfile: DOCKERFILE_COM_VOLUME,
+  '.dockerignore': DOCKERIGNORE_DO_ALMOXARIFADO,
+});
+
+/** A lição de empacotar: o código da CC006 já no GitHub, sem Dockerfile e sem instrução nenhuma. */
+export const projetoDeEmpacotar = () => computadorComProjeto({ ...ALMOXARIFADO, 'banco.py': BANCO_CONFIGURAVEL }, { 'almoxarifado.db': BANCO_DO_DESENVOLVEDOR });
+
 export { MENU, DESPEDIDA };
 
 function pasta(sis: Sistema, caminho: string) {
@@ -154,6 +211,14 @@ function pasta(sis: Sistema, caminho: string) {
   }
 }
 
+/**
+ * O git do computador do clube já sabe quem é a pessoa e começa o ramo em
+ * main: a identidade e o ramo padrão são configuração de uma vez só, e a
+ * CC003 já os ensinou. Sem eles, o primeiro commit recusaria e o init
+ * escreveria a dica do master antes de qualquer coisa.
+ */
+export const GITCONFIG_DA_CASA = '[user]\n\tname = Desbravador\n\temail = desbravador@clubepioneiros.org.br\n[init]\n\tdefaultBranch = main\n';
+
 /** O computador do clube com uma pasta de projeto montada. */
 export function computadorComProjeto(arquivos: Record<string, string>, binarios: Record<string, string> = {}): Sistema {
   const agora = AGORA_DA_CC_IE002;
@@ -162,6 +227,7 @@ export function computadorComProjeto(arquivos: Record<string, string>, binarios:
     usuario: 'desbravador', agora, crontab: null, correio: [],
   };
   pasta(sis, PROJETO_DA_CC_IE002);
+  porNo(sis, `${CASA_DA_CC_IE002}/.gitconfig`, arquivoSh(GITCONFIG_DA_CASA, agora));
   for (const [nome, texto] of Object.entries(arquivos)) {
     const caminho = absoluto(PROJETO_DA_CC_IE002, nome);
     pasta(sis, caminho.slice(0, caminho.lastIndexOf('/')));

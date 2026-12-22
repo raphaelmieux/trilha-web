@@ -230,9 +230,9 @@ export function ordenarIrmaosDoCompose(t: string): string {
 }
 
 /** Roda as linhas no Docker de verdade, cada uma num `bash -c`, na mesma pasta. */
-export function rodarNoDocker(arquivos: Record<string, string>, passos: PassoDoCaso[], pastas: string[] = []): PassoFeito[] {
+export function rodarNoDocker(arquivos: Record<string, string>, passos: PassoDoCaso[], pastas: string[] = [], nome = 'projeto'): PassoFeito[] {
   const dir = mkdtempSync(join(tmpdir(), 'docker-'));
-  const projeto = join(dir, 'projeto');
+  const projeto = join(dir, nome);
   mkdirSync(projeto);
   try {
     for (const p of pastas) mkdirSync(join(projeto, p), { recursive: true });

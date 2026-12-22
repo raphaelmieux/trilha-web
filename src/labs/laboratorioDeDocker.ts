@@ -1,9 +1,10 @@
 import { acharSh, type NoSh } from './bashSistema';
 import type { Contexto } from './dockerProcessos';
 import { comandoMostrado, portasMostradas } from './dockerContainers';
-import { LICOES_DA_CC_IE002, imagensDoComputador, type ContextoDoDocker, type ExecutadoNoDocker, type LicaoDaCcIe002 } from './metasDaCcIe002';
+import { LICOES_DA_CC_IE002, sessaoDaLicao, type ContextoDoDocker, type ExecutadoNoDocker, type LicaoDaCcIe002 } from './metasDaCcIe002';
 import { PROJETO_DA_CC_IE002 } from './computadorDaCcIe002';
 import { SessaoDeDocker, type ResultadoDoComando } from './sessaoDeDocker';
+import { URL_DO_REPOSITORIO, type ExecucaoDaEsteira } from './esteiraDoGithub';
 
 /**
  * Um laboratório da CC-IE002 inteiro: o computador, o registro do que se
@@ -33,9 +34,11 @@ export interface RetratoDoDocker {
   imagens: string[];
   volumes: string[];
   metas: { id: string; feita: boolean; motivo?: string }[];
+  /** O repositório do clube no GitHub: os commits que chegaram, do mais novo, e o que a esteira rodou. */
+  github: { commits: { hash: string; mensagem: string }[]; execucoes: ExecucaoDaEsteira[] };
 }
 
-export interface RespostaDoDocker { resultado?: ResultadoDoComando; retrato: RetratoDoDocker }
+export interface RespostaDoDocker { resultado?: ResultadoDoComando; retrato: RetratoDoDocker; /** O editor não conseguiu salvar, com a frase do nano. */ erro?: string }
 
 export class LaboratorioDeDocker {
   private sessao: SessaoDeDocker;
@@ -48,7 +51,7 @@ export class LaboratorioDeDocker {
   }
 
   private nova() {
-    return new SessaoDeDocker(LICOES_DA_CC_IE002[this.licao].inicial(), PROJETO_DA_CC_IE002, this.motor, imagensDoComputador());
+    return sessaoDaLicao(this.licao, this.motor);
   }
 
   digitar(linha: string, entrada: string, agoraMs?: number): RespostaDoDocker {
@@ -67,8 +70,13 @@ export class LaboratorioDeDocker {
     return { resultado: this.sessao.interromper(agoraMs), retrato: this.retrato() };
   }
 
+  /** O editor salva como o nano salva: numa pasta que não existe, ele recusa e diz qual. */
   gravar(nome: string, texto: string): RespostaDoDocker {
-    this.sessao.gravar(`${PROJETO_DA_CC_IE002}/${nome}`, texto);
+    const caminho = `${PROJETO_DA_CC_IE002}/${nome}`;
+    if (!this.sessao.gravar(caminho, texto)) {
+      const pasta = nome.includes('/') ? nome.slice(0, nome.lastIndexOf('/')) : '.';
+      return { retrato: this.retrato(), erro: `[ Directory '${pasta}' does not exist ]` };
+    }
     return { retrato: this.retrato() };
   }
 
@@ -81,7 +89,7 @@ export class LaboratorioDeDocker {
 
   retrato(): RetratoDoDocker {
     const d = this.sessao.docker;
-    const ctx: ContextoDoDocker = { sis: this.sessao.sis, docker: d, executados: this.executados, motor: this.motor };
+    const ctx: ContextoDoDocker = { sis: this.sessao.sis, docker: d, executados: this.executados, motor: this.motor, git: this.sessao.git, execucoes: this.sessao.execucoes };
     const metas = LICOES_DA_CC_IE002[this.licao].metas.map(m => {
       let feita = this.gestos.has(m.id);
       if (!feita) {
@@ -98,8 +106,16 @@ export class LaboratorioDeDocker {
       imagens: d.imagens.flatMap(i => i.referencias).sort(),
       volumes: d.volumes.map(v => v.nome),
       metas,
+      github: { commits: commitsDoRemoto(this.sessao), execucoes: this.sessao.execucoes },
     };
   }
+}
+
+function commitsDoRemoto(s: SessaoDeDocker): { hash: string; mensagem: string }[] {
+  const r = s.git.remotos[URL_DO_REPOSITORIO];
+  const out: { hash: string; mensagem: string }[] = [];
+  for (let h: string | null = r?.ramos.main ?? null; h; h = r.commits[h].pai) out.push({ hash: h, mensagem: r.commits[h].mensagem.split('\n')[0] });
+  return out;
 }
 
 function arquivosDoProjeto(raiz: NoSh | null | undefined): ArquivoDoProjeto[] {

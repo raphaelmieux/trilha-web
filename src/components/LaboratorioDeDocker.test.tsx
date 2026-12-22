@@ -162,4 +162,24 @@ describe('o laboratório de Docker', () => {
     expect(linhaDeComando()).toBeTruthy();
     expect(tela()).toMatch(/Stopped|Stopping/);
   }, 120_000);
+
+  it('a aba do GitHub mostra cada push com o resultado, e a execução abre no passo que falhou', async () => {
+    await desenhar('integracao');
+    await seguir(REFERENCIAS_DA_CC_IE002.integracao);
+    await clicar(botao(/^GitHub/));
+    const painel = () => container.querySelector('.dk-github')!;
+    expect(painel().textContent).toContain('Lista sem o COLLATE');
+    expect(painel().querySelectorAll('.dk-icone.falha').length).toBeGreaterThan(0);
+    expect(painel().querySelectorAll('.dk-icone.sucesso').length).toBeGreaterThan(0);
+    await clicar([...painel().querySelectorAll('.dk-execucao')].find(b => /Lista sem o COLLATE/.test(b.textContent ?? '')));
+    const aberto = painel().querySelector('details.dk-passo[open]');
+    expect(aberto?.textContent).toMatch(/Rodar os testes dentro da imagem[\s\S]*FAILED/);
+  }, 120_000);
+
+  it('salvar numa pasta que não existe avisa, e o arquivo continua aberto', async () => {
+    await desenhar('integracao');
+    await editar('.github/workflows/verificar.yml', 'on: push\n');
+    expect(tela()).toContain("Directory '.github/workflows' does not exist");
+    expect(container.querySelector('.dk-lado .dk-campo')).toBeTruthy();
+  }, 60_000);
 });

@@ -1,11 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { CheckCircle2, RotateCcw, TerminalSquare, FileCode2, Save, X, Box, Loader2, Keyboard } from 'lucide-react';
+import { CheckCircle2, RotateCcw, TerminalSquare, FileCode2, Save, X, Box, Loader2, Keyboard, GitBranch, XCircle, CircleDashed } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { absoluto } from '../labs/bashSistema';
 import { CASA_DA_CC_IE002, PROJETO_DA_CC_IE002 } from '../labs/computadorDaCcIe002';
 import { LICOES_DA_CC_IE002 } from '../labs/metasDaCcIe002';
 import { motorDoDockerNoNavegador, type FalhaDoDocker, type MotorDoDocker } from '../labs/dockerRuntime';
 import type { RespostaDoDocker, RetratoDoDocker } from '../labs/laboratorioDeDocker';
+import { DONO_DO_REPOSITORIO, NOME_DO_REPOSITORIO, type ExecucaoDaEsteira } from '../labs/esteiraDoGithub';
 import type { LicaoDeVereda, Vereda } from '../curriculum/veredas';
 
 /*
@@ -69,6 +70,8 @@ export default function LaboratorioDeDocker({ vereda, licao, aoVencer, aoSair, e
   const [editando, setEditando] = useState<{ nome: string; texto: string } | null>(null);
   const [gravando, setGravando] = useState(false);
   const [pronto, setPronto] = useState(false);
+  const [aba, setAba] = useState<'pasta' | 'github'>('pasta');
+  const [aberta, setAberta] = useState<number | null>(null);
   const fim = useRef<HTMLDivElement>(null);
   const campo = useRef<HTMLInputElement>(null);
 
@@ -169,6 +172,7 @@ export default function LaboratorioDeDocker({ vereda, licao, aoVencer, aoSair, e
     if (!editando) return;
     const r = await motor.gravar(editando.nome, editando.texto);
     if ('falha' in r) escrever([{ tipo: 'erro', texto: `[plataforma] ${r.falha}` }]);
+    else if (r.erro) { setRetrato(r.retrato); escrever([{ tipo: 'erro', texto: `${r.erro} — crie a pasta antes com mkdir -p` }]); return; }
     else { setRetrato(r.retrato); escrever([{ tipo: 'aviso', texto: `${editando.nome} salvo.` }]); }
     setEditando(null);
     campo.current?.focus();
@@ -198,6 +202,7 @@ export default function LaboratorioDeDocker({ vereda, licao, aoVencer, aoSair, e
     return { id: m.id, titulo: m.titulo, detalhe: r?.feita ? undefined : r?.motivo, passos: m.passos, feita: !!r?.feita };
   });
   const tudoFeito = tarefas.length > 0 && tarefas.every(t => t.feita);
+  const temGithub = licao.licao === 'integracao' || licao.licao === 'empacotar' || (retrato?.github.commits.length ?? 0) > 0;
 
   if (pronto) {
     return (
@@ -320,6 +325,18 @@ export default function LaboratorioDeDocker({ vereda, licao, aoVencer, aoSair, e
               </>
             ) : (
               <>
+                {temGithub && (
+                  <div className="dk-abas" role="tablist">
+                    <button type="button" role="tab" aria-selected={aba === 'pasta'} className={`dk-aba ${aba === 'pasta' ? 'ativa' : ''}`} onClick={() => setAba('pasta')}>Pasta e Docker</button>
+                    <button type="button" role="tab" aria-selected={aba === 'github'} className={`dk-aba ${aba === 'github' ? 'ativa' : ''}`} onClick={() => setAba('github')}>
+                      GitHub{(retrato?.github.execucoes.length ?? 0) > 0 ? ` (${retrato!.github.execucoes.length})` : ''}
+                    </button>
+                  </div>
+                )}
+                {aba === 'github' && temGithub ? (
+                  <PainelDoGithub github={retrato!.github} aberta={aberta} aoAbrir={n => setAberta(aberta === n ? null : n)} />
+                ) : (
+                  <>
                 <div className="dk-lado-topo"><FileCode2 className="w-3.5 h-3.5" /><span>{enfeitar(PROJETO_DA_CC_IE002)}</span></div>
                 <ul className="dk-arquivos" aria-label="Arquivos do projeto">
                   {(retrato?.arquivos ?? []).map(a => (
@@ -354,12 +371,89 @@ export default function LaboratorioDeDocker({ vereda, licao, aoVencer, aoSair, e
                   <p className="dk-grupo">Volumes</p>
                   {retrato?.volumes.length ? retrato.volumes.map(v => <p key={v} className="dk-item">{v.length === 64 ? `${v.slice(0, 12)}… (anônimo)` : v}</p>) : <p className="dk-fraco">Nenhum.</p>}
                 </div>
+                  </>
+                )}
               </>
             )}
           </div>
         </div>
       </div>
     </LaboratorioEmTelaCheia>
+  );
+}
+
+const ICONE = { sucesso: CheckCircle2, falha: XCircle, pulado: CircleDashed } as const;
+
+/**
+ * O repositório do clube no GitHub, como a página dele mostra: os commits do
+ * main e a aba Actions, com cada execução abrindo nos passos e no log de cada
+ * um. O resultado aparece ao lado do commit, que é como o GitHub diz a quem
+ * enviou se o push passou.
+ */
+function PainelDoGithub({ github, aberta, aoAbrir }: {
+  github: RetratoDoDocker['github'];
+  aberta: number | null;
+  aoAbrir: (numero: number) => void;
+}) {
+  const porCommit = new Map<string, ExecucaoDaEsteira['estado']>();
+  for (const e of github.execucoes) {
+    const ja = porCommit.get(e.commit);
+    porCommit.set(e.commit, ja === 'falha' ? 'falha' : e.estado);
+  }
+  return (
+    <div className="dk-github">
+      <div className="dk-lado-topo"><GitBranch className="w-3.5 h-3.5" /><span>{DONO_DO_REPOSITORIO}/{NOME_DO_REPOSITORIO}</span></div>
+      <p className="dk-grupo">Commits no main</p>
+      {github.commits.length ? (
+        <ul className="dk-lista" aria-label="Commits no main">
+          {github.commits.map(c => {
+            const estado = porCommit.get(c.hash);
+            const Icone = estado ? ICONE[estado] : null;
+            return (
+              <li key={c.hash} className="dk-item">
+                {Icone && <Icone className={`dk-icone ${estado}`} aria-label={estado === 'sucesso' ? 'passou' : 'falhou'} />}
+                <code className="dk-hash">{c.hash.slice(0, 7)}</code> {c.mensagem}
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="dk-fraco">O repositório está vazio: nada foi enviado ainda.</p>}
+      <p className="dk-grupo">Actions</p>
+      {github.execucoes.length ? (
+        <ul className="dk-lista" aria-label="Execuções">
+          {[...github.execucoes].reverse().map(e => {
+            const Icone = ICONE[e.estado];
+            return (
+              <li key={e.numero}>
+                <button type="button" className="dk-execucao" aria-expanded={aberta === e.numero} onClick={() => aoAbrir(e.numero)}>
+                  <Icone className={`dk-icone ${e.estado}`} aria-label={e.estado === 'sucesso' ? 'passou' : 'falhou'} />
+                  <span><strong>{e.mensagem}</strong><span className="dk-fraco"> · {e.fluxo} #{e.numero}</span></span>
+                </button>
+                {aberta === e.numero && (
+                  <div className="dk-detalhe">
+                    {e.erro && <pre className="dk-saida erro">{e.erro}</pre>}
+                    {e.trabalhos.map(t => (
+                      <div key={t.id}>
+                        <p className="dk-trabalho">{t.nome}</p>
+                        {t.passos.map((p, i) => {
+                          const IconeP = ICONE[p.estado];
+                          return (
+                            <details key={i} className="dk-passo" open={p.estado === 'falha'}>
+                              <summary><IconeP className={`dk-icone ${p.estado}`} aria-hidden /> {p.nome}</summary>
+                              {p.log && <pre className="dk-saida">{p.log.replace(/\n$/, '')}</pre>}
+                            </details>
+                          );
+                        })}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      ) : <p className="dk-fraco">Nenhuma execução: a esteira roda quando um push traz um fluxo em .github/workflows.</p>}
+    </div>
   );
 }
 
@@ -414,6 +508,25 @@ const CSS_DOCKER = `
 .dk-estado { display: inline-block; padding: 0 5px; border-radius: 3px; font-size: 10.5px; background: #3A3A3A; color: #D6D6D6; }
 .dk-estado.running { background: #24502B; color: #CFF3D2; }
 .dk-estado.exited { background: #4A3A1E; color: #F5DFB0; }
+.dk-abas { display: flex; flex: none; border-bottom: 1px solid #3A3A3A; }
+.dk-aba { flex: 1; padding: 6px 8px; font-size: 12px; color: #BDBDBD; font-family: system-ui, 'Segoe UI', Roboto, sans-serif; border-bottom: 2px solid transparent; }
+.dk-aba.ativa { color: #FFFFFF; border-bottom-color: #F78166; }
+.dk-aba:focus-visible, .dk-execucao:focus-visible { outline: 2px solid #729FCF; outline-offset: -2px; }
+.dk-github { padding: 0 0 12px; font-size: 12px; }
+.dk-github .dk-grupo { padding: 0 10px; }
+.dk-lista { list-style: none; margin: 0; padding: 0 6px; }
+.dk-lista .dk-item { display: flex; align-items: center; gap: 6px; padding: 2px 4px; }
+.dk-hash { color: #9ECBFF; font-family: inherit; }
+.dk-icone { width: 14px; height: 14px; flex: none; }
+.dk-icone.sucesso { color: #3FB950; }
+.dk-icone.falha { color: #F85149; }
+.dk-icone.pulado { color: #8B949E; }
+.dk-execucao { display: flex; align-items: flex-start; gap: 6px; width: 100%; text-align: left; padding: 4px; border-radius: 3px; color: #D6D6D6; }
+.dk-execucao:hover { background: #333333; }
+.dk-detalhe { margin: 2px 0 8px 20px; }
+.dk-trabalho { margin: 4px 0; color: #FFFFFF; font-weight: 600; }
+.dk-passo summary { cursor: pointer; display: flex; align-items: center; gap: 6px; padding: 2px 0; }
+.dk-passo pre { margin: 2px 0 6px 20px; font-size: 11.5px; background: #161616; padding: 6px 8px; border-radius: 3px; overflow-x: auto; }
 @media (max-width: 860px) {
   .dk-corpo { flex-direction: column; }
   .dk-lado { width: 100%; min-width: 0; height: 42%; border-left: 0; border-top: 1px solid #3A3A3A; }

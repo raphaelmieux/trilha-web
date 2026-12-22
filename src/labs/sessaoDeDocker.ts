@@ -5,6 +5,8 @@ import type { Docker, Imagem } from './dockerEstado';
 import { novoDocker } from './dockerEstado';
 import { andarRelogio, interromperCompose, interromperPrimeiroPlano, programasDoDocker } from './dockerSimulado';
 import type { Contexto } from './dockerProcessos';
+import { arquivosDoRemoto, novoEstadoDoGit, programaGit, type EstadoDoGit } from './gitNoBash';
+import { URL_DO_REPOSITORIO, rodarAEsteira, type ExecucaoDaEsteira } from './esteiraDoGithub';
 
 /**
  * O computador de um laboratório da CC-IE002: o bash da CC-IE001 com o
@@ -34,11 +36,29 @@ export interface ResultadoDoComando {
 export class SessaoDeDocker {
   readonly shell: Shell;
   readonly docker: Docker;
+  /** O git do terminal, com o repositório do clube no GitHub esperando o primeiro push. */
+  readonly git: EstadoDoGit;
+  /** O que a esteira rodou a cada push, da primeira para a mais nova. */
+  readonly execucoes: ExecucaoDaEsteira[] = [];
   private ultimo: number | null = null;
 
-  constructor(sis: Sistema, cwd: string, readonly ctx: Contexto, imagens: Imagem[] = []) {
+  constructor(sis: Sistema, cwd: string, readonly ctx: Contexto, private readonly imagens: Imagem[] = []) {
     this.shell = novoTerminal(sis, cwd);
     this.docker = novoDocker(this.shell.sis, imagens);
+    this.git = novoEstadoDoGit([URL_DO_REPOSITORIO]);
+    this.git.aoEmpurrar = e => {
+      const arquivos = arquivosDoRemoto(e.remoto, e.ramo);
+      if (!arquivos) return;
+      const c = e.remoto.commits[e.depois];
+      this.execucoes.push(...rodarAEsteira(
+        { numero: this.execucoes.length + 1, ramo: e.ramo, commit: e.depois, mensagem: c.mensagem, arquivos, agora: this.docker.agora },
+        this.ctx, this.imagens,
+      ));
+    };
+  }
+
+  private externos() {
+    return { ...programasDoDocker(this.docker, this.ctx), git: programaGit(this.git, `/home/${this.shell.sis.usuario}`) };
   }
 
   get sis(): Sistema { return this.shell.sis; }
@@ -59,7 +79,7 @@ export class SessaoDeDocker {
   /** Uma linha digitada no terminal; `entrada` é o que o teclado manda a quem ler. */
   digitar(linha: string, opcoes: { entrada?: string; agoraMs?: number } = {}): ResultadoDoComando {
     this.andar(opcoes.agoraMs);
-    const r = digitar(this.shell, linha, { entrada: opcoes.entrada, externos: programasDoDocker(this.docker, this.ctx) });
+    const r = digitar(this.shell, linha, { entrada: opcoes.entrada, externos: this.externos() });
     this.shell.sis = r.sistema;
     this.docker.host = r.sistema;
     return { trechos: r.trechos, codigo: r.codigo, cwd: this.shell.cwd, preso: this.preso };
