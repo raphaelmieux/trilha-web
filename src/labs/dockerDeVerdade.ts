@@ -58,6 +58,8 @@ export function normalizarDocker(t: string, dir?: string): string {
   r = r.replace(/transferring context: \d+(\.\d+)?k?B/g, 'transferring context: <N>B');
   /* O FROM sai DONE ou CACHED conforme o que o BuildKit já tinha resolvido, sem regra que se leia de fora. */
   r = r.replace(/^(#\d+) resolve (.*)\n\1 CACHED$/gm, '$1 resolve $2\n$1 DONE <T>');
+  /* E, quando outro passo falha, o FROM que ainda resolvia sai CANCELED — ou DONE, se terminou um instante antes do erro. */
+  r = r.replace(/^(#\d+) resolve (.*)\n\1 CANCELED$/gm, '$1 resolve $2\n$1 DONE <T>');
   r = r.replace(/ [\d.]+ [kM]B\/s eta /g, ' <VELOCIDADE> eta ');
   /* A chave do \restrict que o pg_dump sorteia a cada cópia. */
   r = r.replace(/^\\(un)?restrict [A-Za-z0-9]+$/gm, '\\$1restrict <CHAVE>');

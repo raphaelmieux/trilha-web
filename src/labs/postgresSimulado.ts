@@ -288,6 +288,7 @@ export class SessaoPg {
     if (p === 'CREATE' && palavra(ts[1], 'SEQUENCE')) return this.criarSequencia(sql);
     if (p === 'ALTER' && palavra(ts[1], 'SEQUENCE')) return this.alterarSequencia(sql);
     if (p === 'ALTER' && palavra(ts[1], 'TABLE')) return this.alterarTabela(sql);
+    if (p === 'ALTER' && (palavra(ts[1], 'USER') || palavra(ts[1], 'ROLE'))) return this.alterarUsuario(sql);
     if (p === 'SELECT' && /^SELECT\s+pg_catalog\.(set_config|setval)\s*\(/i.test(sql)) return this.doCatalogo(sql);
     if (['SELECT', 'UPDATE', 'DELETE', 'WITH'].includes(p)) return this.noSqlite(sql, ts, params);
     if (ts[0].tipo !== 'id') erroDeSintaxe(ts[0]);
@@ -321,6 +322,21 @@ export class SessaoPg {
     const n = (/^ALTER\s+SEQUENCE\s+"?(\w+)"?/i.exec(sql)?.[1] ?? '').toLowerCase();
     if (!(n in this.esquema.sequencias)) falha({ severidade: 'ERROR', codigo: '42P01', mensagem: `relation "${n}" does not exist` });
     return { tag: 'ALTER SEQUENCE', avisos: [] };
+  }
+
+  /*
+   * ALTER USER nome [WITH] PASSWORD '...': a senha mora no cluster, e não no
+   * ambiente. O POSTGRES_PASSWORD só vale para o initdb da primeira subida —
+   * trocar o .env depois não muda o que o banco aceita, e é por este comando
+   * que a senha de verdade muda. A tag é ALTER ROLE nos dois nomes, como no 16.
+   */
+  private alterarUsuario(sql: string): ResultadoPg {
+    const m = /^ALTER\s+(?:USER|ROLE)\s+("?)(\w+)\1\s+(?:WITH\s+)?PASSWORD\s+'((?:[^']|'')*)'$/i.exec(sql);
+    if (!m) return falha({ severidade: 'ERROR', codigo: '0A000', mensagem: '[simulador] este ALTER USER não faz parte deste laboratório: só a troca de senha, ALTER USER nome PASSWORD \'...\'' });
+    const alvo = m[1] ? m[2] : m[2].toLowerCase();
+    if (alvo !== this.cluster.usuario) return falha({ severidade: 'ERROR', codigo: '42704', mensagem: `role "${alvo}" does not exist` });
+    this.cluster.senha = m[3].replace(/''/g, "'");
+    return { tag: 'ALTER ROLE', avisos: [] };
   }
 
   /* ALTER TABLE [ONLY] tabela OWNER TO | ALTER COLUMN c SET DEFAULT nextval(...) | ADD CONSTRAINT n UNIQUE|PRIMARY KEY (c) */
