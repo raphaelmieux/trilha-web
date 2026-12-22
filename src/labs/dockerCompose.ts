@@ -200,7 +200,8 @@ function garantirImagem(d: Docker, p: ProjetoDoCompose, sv: ServicoDoCompose, s:
 
 /* ── up ───────────────────────────────────────────────────────────────────── */
 
-interface Opcoes { detach: boolean; wait: boolean; build: boolean; servicos: string[] }
+/** `forcar` é o `--force-recreate`: recria mesmo sem nada mudado, que é como se testa o que sobrevive a um contêiner novo. */
+interface Opcoes { detach: boolean; wait: boolean; build: boolean; forcar?: boolean; servicos: string[] }
 
 function servicosPedidos(p: ProjetoDoCompose, nomes: string[]): ServicoDoCompose[] {
   if (!nomes.length) return p.servicos;
@@ -244,7 +245,7 @@ function up(d: Docker, p: ProjetoDoCompose, o: Opcoes, s: Saidas, ctx: Contexto)
     const img = imagens.get(sv.nome)!;
     const atual = doServico(d, p.nome, sv.nome)[0];
     const env = ambienteDoServico(d, p, sv, img, s);
-    if (atual && atual.projeto!.assinatura === assinatura(d, p, sv, env)) {
+    if (atual && !o.forcar && atual.projeto!.assinatura === assinatura(d, p, sv, env)) {
       alvo.set(sv.nome, atual);
       if (atual.estado === 'running') jaRodando.add(sv.nome);
       continue;
@@ -379,8 +380,17 @@ function down(d: Docker, p: ProjetoDoCompose, volumes: boolean, s: Saidas): numb
   return 0;
 }
 
-function pararTodos(d: Docker, p: ProjetoDoCompose, s: Saidas): number {
+/** Os serviços pedidos pelo nome existem? Sem nome nenhum, valem todos. */
+function servicosValidos(p: ProjetoDoCompose, nomes: string[], s: Saidas): boolean {
+  const falta = nomes.find(n => !p.servicos.some(x => x.nome === n));
+  if (falta) s.escrever(2, `no such service: ${falta}\n`);
+  return !falta;
+}
+
+function pararTodos(d: Docker, p: ProjetoDoCompose, s: Saidas, nomes: string[] = []): number {
+  if (!servicosValidos(p, nomes, s)) return 1;
   for (const c of emOrdemInversa(d, p, p.nome)) {
+    if (nomes.length && !nomes.includes(c.projeto!.servico)) continue;
     linha(s, 'Container', c.nome, 'Stopping');
     pararContainer(d, c);
     linha(s, 'Container', c.nome, 'Stopped');
@@ -388,8 +398,9 @@ function pararTodos(d: Docker, p: ProjetoDoCompose, s: Saidas): number {
   return 0;
 }
 
-function iniciarTodos(d: Docker, p: ProjetoDoCompose, s: Saidas, ctx: Contexto, reiniciar: boolean): number {
-  const ordem = emOrdemDeDependencia(p.servicos);
+function iniciarTodos(d: Docker, p: ProjetoDoCompose, s: Saidas, ctx: Contexto, reiniciar: boolean, nomes: string[] = []): number {
+  if (!servicosValidos(p, nomes, s)) return 1;
+  const ordem = emOrdemDeDependencia(p.servicos).filter(sv => !nomes.length || nomes.includes(sv.nome));
   for (const sv of ordem) {
     for (const c of doServico(d, p.nome, sv.nome)) {
       if (reiniciar) { linha(s, 'Container', c.nome, 'Restarting'); pararContainer(d, c); } else if (c.estado === 'running') continue;
@@ -540,16 +551,16 @@ export function compose(d: Docker, args: string[], s: Saidas, ctx: Contexto): nu
   const posicionais = resto.filter(x => !x.startsWith('-'));
   switch (sub) {
     case 'up':
-      return up(d, p, { detach: flags.has('-d') || flags.has('--detach'), wait: flags.has('--wait'), build: flags.has('--build'), servicos: posicionais }, s, ctx);
+      return up(d, p, { detach: flags.has('-d') || flags.has('--detach'), wait: flags.has('--wait'), build: flags.has('--build'), forcar: flags.has('--force-recreate'), servicos: posicionais }, s, ctx);
     case 'down': return down(d, p, flags.has('-v') || flags.has('--volumes'), s);
     case 'ps': {
       const f = resto.indexOf('--format');
       return ps(d, p.nome, flags.has('-a') || flags.has('--all'), flags.has('-q') || flags.has('--quiet'), s, ctx, f >= 0 ? resto[f + 1] : undefined);
     }
     case 'logs': return logs(d, p, posicionais, s);
-    case 'stop': return pararTodos(d, p, s);
-    case 'start': return iniciarTodos(d, p, s, ctx, false);
-    case 'restart': return iniciarTodos(d, p, s, ctx, true);
+    case 'stop': return pararTodos(d, p, s, posicionais);
+    case 'start': return iniciarTodos(d, p, s, ctx, false, posicionais);
+    case 'restart': return iniciarTodos(d, p, s, ctx, true, posicionais);
     case 'build': {
       for (const sv of emOrdemDeDependencia(p.servicos)) if (sv.build && !construirServico(d, p, sv, s, ctx)) return 1;
       return 0;

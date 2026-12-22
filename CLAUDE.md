@@ -9652,6 +9652,77 @@ E a conferência achou um sorteio do BuildKit: o FROM e o "load build context"
 correm juntos, e qualquer um dos dois sai primeiro. `normalizarDocker` põe o
 contexto na frente, dos dois lados, antes de refazer os números dos blocos.
 
+**A CC-IE003 põe o almoxarifado num servidor público, e o servidor é simulado.**
+O dono da plataforma escolheu: só o almoxarifado da CC006 como projeto, um
+servidor simulado e conferido no CI, e o Caddy para o certificado. Um VPS de
+verdade por desbravador custaria dinheiro e um cartão de adulto, e o
+Let's Encrypt de verdade não se chama de um teste — cada execução gastaria o
+limite semanal de alguém. A internet mora em `internet.ts`: as máquinas, a
+zona de DNS e a pergunta no meio do comando; `terminalEmRede.ts` é o terminal
+que entra de uma máquina na outra, e `programasNaRede.ts` dá a cada máquina o
+`docker` dela, o `ssh` e o `curl` que sai pela rede.
+
+**O ssh é o OpenSSH 9.6 do Ubuntu 24.04, e as chaves são de verdade.**
+`chavesSsh.ts` monta a chave no formato do OpenSSH, a impressão SHA256 e o
+desenho da chave pelo algoritmo do próprio OpenSSH, e o known_hosts embaralha
+os nomes com HMAC-SHA1 como o do Ubuntu. Três coisas erram calado se
+invertidas: a chave privada que outros leem é **ignorada**, com o aviso de
+UNPROTECTED PRIVATE KEY FILE, e o ssh segue para a próxima — copiar a chave
+com `echo` para um arquivo novo deixa ela em 0644, e é por isso que o deploy
+pela esteira falha; o servidor sem login por senha recusa com
+`(publickey)`; e o servidor reconstruído tem outra chave de host, e o ssh
+**recusa** com o bloco de REMOTE HOST IDENTIFICATION HAS CHANGED até o
+`ssh-keygen -R`. A pergunta pelo host desconhecido para o comando e o refaz
+com a resposta, pelo mecanismo de `perguntar`, que por isso só pergunta antes
+de mexer em qualquer coisa. `sshDeVerdade.test.ts` compara contra dois
+contêineres de `.github/rigs/openssh`, e o OpenSSH termina as linhas com
+`\r\n`, que a comparação desfaz.
+
+**O Caddy é o 2.10.2, e quem emite é um Let's Encrypt simulado.**
+`caddySimulado.ts` lê o Caddyfile com as frases de erro do adaptador, sobe com
+a sequência de log do Caddy de verdade e pede o certificado de cada nome de
+site. A autoridade (`Internet.acme`) valida como a de verdade: resolve o nome
+pela zona e bate na porta 80 da máquina pelo endereço. O DNS que não aponta,
+a porta fechada e a porta de outro contêiner falham, e o Caddy tenta de novo
+nos intervalos do certmagic, no ambiente de testes do Let's Encrypt a partir
+da segunda tentativa. Quatro decisões erram calado se invertidas:
+
+- **o certificado mora em `/data`, e a imagem não declara VOLUME.** Sem um
+  volume ali, cada contêiner novo pede outro, e o sexto da semana para o mesmo
+  nome é recusado com o 429 do Let's Encrypt — o site fica sem HTTPS até a
+  semana passar, sem nada dizendo isso fora do log;
+- **a porta 80 só redireciona**, com o 308 e os cabeçalhos do Caddy, e o
+  HTTPS sai em HTTP/2, com os cabeçalhos em minúsculas e em ordem de nome,
+  `via` acrescentado e a data no fim quando o upstream não a escreveu;
+- **o upstream se acha pelo nome na rede do compose**: o que não está de pé
+  dá 502 e a linha `http.log.error` com o "no such host" do resolvedor do
+  Docker, e o `localhost` de dentro do contêiner do Caddy é o próprio Caddy;
+- **o `caddy reload` recusa a configuração errada inteira** e deixa valendo
+  a de antes; é o gesto de trocar sem tirar o site do ar.
+
+As frases de erro do Let's Encrypt de produção (o NXDOMAIN, o 429) são as do
+Boulder, e são a única parte que nenhuma trava confere: o Pebble, que é o
+servidor de testes do próprio Let's Encrypt e o que o CI tem, escreve com
+outras palavras. `caddyDeVerdade.test.ts` sobe o Caddy de verdade com o
+Pebble no lugar do Let's Encrypt e o challtestsrv no lugar do DNS público, e
+compara a sequência do log e o que o curl escreve. Três coisas saem da
+comparação por serem corrida de goroutines no Caddy de verdade: a ordem das
+linhas de subida, a limpeza do armazenamento, e por qual desafio ele começa
+— começando pelo http-01 e falhando, ele tenta o tls-alpn-01; começando pelo
+tls-alpn-01, para ali.
+
+**A porta publicada tem endereço.** `127.0.0.1:8000:8000` só se alcança da
+própria máquina, e é como o aplicativo fica atrás do Caddy sem ninguém de
+fora o alcançar por baixo do HTTPS. Esquecer de tirar o `8000:8000` do
+compose deixa o almoxarifado aberto em HTTP puro, ao lado do site certo.
+
+**O curl de rede é o 8.5.0, e cada parada tem o erro dela.** `curlNaRede.ts`:
+o nome sem registro é `(6)`, o endereço que ninguém tem espera mais de dois
+minutos e é `(28)`, a porta sem ninguém é `(7)` na hora, o Caddy sem
+certificado para o nome recusa o aperto de mão com `(35)`, e pedir pelo IP
+nunca acha certificado. `pedirNaRede` é a mesma porta para o navegador do
+laboratório.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10390,6 +10461,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/gitNoBash.test.ts` | git do terminal escrevendo outro status, outro log ou outro hash que o git 2.43 do Ubuntu 24.04 |
 | `src/components/LaboratorioDeDocker.test.tsx` | lição da CC-IE002 impossível de vencer pelo terminal, push que não aparece na guia GitHub, ou editor que salva calado numa pasta que não existe |
 | `src/curriculum/exemplosDeDocker.test.ts` | exemplo de Docker da teoria cujo terminal não é o que a lição mostra, ou que o Docker 29.9.3 de verdade escreve diferente |
+| `src/labs/sshSimulado.test.ts` | chave privada aberta usada assim mesmo, host reconstruído aceito sem o `ssh-keygen -R`, ou pergunta que mexe em alguma coisa antes de ser respondida |
+| `src/labs/sshDeVerdade.test.ts` | ssh, scp, ssh-keygen ou ssh-keyscan escrevendo diferente do OpenSSH 9.6 do Ubuntu 24.04 |
+| `src/labs/caddySimulado.test.ts` | certificado pedido de novo com o volume em /data, sexto certificado da semana emitido, porta 80 que serve em vez de redirecionar, ou porta do 127.0.0.1 alcançada de fora |
+| `src/labs/caddyDeVerdade.test.ts` | Caddy simulado escrevendo outra sequência de log, outro redirecionamento ou outra resposta que o Caddy 2.10.2 com o Pebble, ou curl escrevendo diferente do 8.5.0 |
 | `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |

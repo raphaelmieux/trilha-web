@@ -1,3 +1,4 @@
+import { comandoDoCaddy } from './caddySimulado';
 import { executarArgv } from './bashSimulado';
 import {
   absoluto, acharSh, arquivoSh, clonarNo, pastaSh, porNo, tirarNo, type NoSh, type Sistema,
@@ -51,7 +52,7 @@ export interface Execucao {
   linhas: Linha[];
   codigo: number;
   /** O programa não terminou e o contêiner ficou de pé. */
-  servindo?: 'nginx' | 'postgres' | 'sleep' | 'python';
+  servindo?: 'nginx' | 'postgres' | 'sleep' | 'python' | 'caddy';
   /** O servidor do Python: onde ele ficou ouvindo. */
   ouve?: { endereco: string; porta: number };
   acordaEm?: number;
@@ -300,6 +301,10 @@ export function existeNaImagem(tipoDaImagem: string, argv0: string): 'sim' | 'na
     if (['nginx', 'docker-entrypoint.sh', '/docker-entrypoint.sh'].includes(argv0) || n === 'nginx') return 'sim';
     if (n === 'python' || n === 'python3' || n === 'pip' || n === 'bash') return 'nao';
   }
+  if (tipoDaImagem === 'caddy') {
+    if (n === 'caddy') return 'sim';
+    if (NOMES_DO_PYTHON.has(n) || NOMES_DO_PIP.has(n) || n === 'bash') return 'nao';
+  }
   if (tipoDaImagem === 'postgres') {
     if (['postgres', 'docker-entrypoint.sh', 'psql', 'pg_isready'].includes(n)) return 'sim';
     if (NOMES_DO_PYTHON.has(n) || NOMES_DO_PIP.has(n)) return 'nao';
@@ -339,6 +344,10 @@ export function executar(d: Docker, c: Container, tipoDaImagem: string, p: Pedid
   if (tipoDaImagem === 'hello') { escrever(1, TEXTO_DO_HELLO); return { linhas, codigo: 0 }; }
   if (tipoDaImagem === 'nginx' && !p.exec && (n === 'nginx' || n === 'docker-entrypoint.sh')) return { linhas, codigo: 0, servindo: 'nginx' };
   if (tipoDaImagem === 'postgres' && !p.exec && (n === 'postgres' || n === 'docker-entrypoint.sh')) return { linhas, codigo: 0, servindo: 'postgres' };
+  if (n === 'caddy') {
+    if (!p.exec && argv[1] === 'run') return { linhas, codigo: 0, servindo: 'caddy' };
+    return { linhas, codigo: comandoDoCaddy(d, c, argv.slice(1), escrever) };
+  }
 
   const sis = visaoDoContainer(d, c);
   const env = ambienteDoContainer(c);

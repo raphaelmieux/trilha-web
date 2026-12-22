@@ -52,6 +52,8 @@ export interface Internet {
   entrar?: { maquina: Maquina; usuario: string };
   /** Contador para as sementes do que se sorteia: chaves, sais do known_hosts. */
   sorteios: number;
+  /** O Let's Encrypt: as emissões de cada nome, que o limite semanal conta. */
+  acme?: { emissoes: { nomes: string; quando: number }[]; contas: number };
 }
 
 export const novaInternet = (): Internet => ({ maquinas: [], zona: {}, respostas: [], sorteios: 0 });
