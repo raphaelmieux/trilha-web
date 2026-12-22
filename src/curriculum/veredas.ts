@@ -1183,6 +1183,20 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O computador da CC-IE002: o terminal do bash com o Docker instalado, a
+      pasta do projeto ao lado e o que o daemon tem. Quem diz de que pasta se
+      parte e o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'docker';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcIe002').LicaoDaCcIe002;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       O caderno da CC-BE004: um Jupyter com o pandas e o matplotlib de
       verdade, sobre os dados do IBGE. Quem diz de que caderno se parte, que
       arquivos ficam na pasta e o que se cobra é \`licao\`.
