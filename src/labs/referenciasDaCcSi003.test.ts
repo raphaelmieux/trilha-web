@@ -45,6 +45,11 @@ function normalizar(licao: LicaoDaCcSi003, saida: string, modelo = false): strin
   let l = saida.replace(/\n$/, '').split('\n');
   if (licao === 'rotinas') l = [...l.filter(x => x.startsWith('aviso')).sort(), ...l.filter(x => !x.startsWith('aviso'))];
   let t = l.join('\n');
+  // as rotinas dormem 300ms, e o Go de verdade numa máquina ocupada acorda um
+  // pouco depois: arredondado a 10ms, sai 310ms de vez em quando. O que a lição
+  // separa é 300ms de 1.2s (uma depois da outra) e de 0s (a main sem esperar),
+  // e descer à centena guarda essa diferença
+  if (licao === 'rotinas') t = t.replace(/todos avisados em (\d+)ms/, (_, n: string) => `todos avisados em ${Math.floor(Number(n) / 100) * 100}ms`);
   if (licao === 'tempo' || licao === 'nucleos') t = t.replace(/\d+(\.\d+)?(ns|µs|ms|s)\b/g, 'D').replace(/núcleos em uso: \d+/, 'núcleos em uso: N');
   // sem o detector, o total da corrida muda de uma execução para outra no Go de
   // verdade — às vezes sai certo —, e só a referência tem de dar 40000 sempre
