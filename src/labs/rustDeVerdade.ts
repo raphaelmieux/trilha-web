@@ -13,8 +13,9 @@ import { join, dirname } from 'node:path';
  * `RUST_LOCAL`.
  *
  * O que muda de uma máquina para outra sai normalizado dos dois lados: a
- * pasta do projeto, o tempo do "Finished" e o número da thread que o pânico
- * escreve.
+ * pasta do projeto, o tempo do "Finished", o número da thread que o pânico
+ * escreve e a espera pela trava do cache, que só aparece com várias
+ * compilações correndo juntas.
  */
 
 export const DIRETORIO_DO_PROJETO = '/home/desbravador/clube';
@@ -48,7 +49,9 @@ export interface ResultadoDoRust {
 export function normalizarRust(texto: string, dir?: string): string {
   let t = texto;
   if (dir) t = t.split(dir).join(DIRETORIO_DO_PROJETO);
+  /* Com várias compilações ao mesmo tempo, o cargo de verdade espera a trava do cache e diz isso: é da máquina, e não do programa. */
   return t
+    .replace(/^ *Blocking waiting for file lock[^\n]*\n/gm, '')
     .replace(/target\(s\) in \d+\.\d+s/g, 'target(s) in 0.42s')
     .replace(/thread '([^']*)' \(\d+\) panicked/g, "thread '$1' (N) panicked");
 }
