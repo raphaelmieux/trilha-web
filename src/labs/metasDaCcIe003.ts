@@ -1,0 +1,482 @@
+/**
+ * As lições de fazer da CC-IE003 — pôr o almoxarifado no ar —, e o que cada
+ * uma cobra.
+ *
+ * A tarefa lê três coisas, como na CC-IE002:
+ *
+ * - **o servidor de agora**: o que está no disco dele, o que o Docker dele tem
+ *   de pé, o que o volume do banco guarda;
+ * - **o GitHub**: o que o main tem e o que ele já teve — um segredo que passou
+ *   por um commit continua lá, nos commits de antes;
+ * - **o gesto**, que é o que o terminal e os painéis registraram: entrar no
+ *   servidor, ver o site responder de fora. O que se fez fica feito.
+ *
+ * O que ela não faz é bater no site para conferir. Cada pedido ao almoxarifado
+ * vira uma linha no log dele, e o log é o que a lição 6 manda ler: uma tela
+ * que conferisse batendo poria no log uma visita que ninguém fez.
+ */
+
+import { acharSh, type NoSh } from './bashSistema';
+import { lerLinhaPublica, mesmaChave } from './chavesSsh';
+import { CASA_DA_CC_IE003, PROJETO_DA_CC_IE003, SENHA_DE_DESENVOLVIMENTO, computadorDeCasa } from './computadorDaCcIe003';
+import type { Container, Docker } from './dockerEstado';
+import type { Contexto } from './dockerProcessos';
+import { URL_DO_REPOSITORIO } from './esteiraDoGithub';
+import type { CommitNoGit, RepositorioRemoto } from './gitNoBash';
+import { estaIgnorado, ignorados } from './gitignore';
+import { MundoDaImplantacao, PASTA_NO_SERVIDOR, SITE, type ServidorNoProvedor } from './mundoDaImplantacao';
+import { lerCluster, type ClusterPg } from './postgresSimulado';
+import { REFERENCIAS_DA_CC_IE003, SENHA_DO_SERVIDOR, aplicar, type PassoDaImplantacao } from './referenciasDaCcIe003';
+import type { MotorSqlJs } from './sqliteNoNode';
+
+export type LicaoDaCcIe003 = 'servidor' | 'segredos' | 'dominio';
+
+export interface MetaDaImplantacao {
+  id: string;
+  titulo: string;
+  passos: string[];
+  feita: (m: MundoDaImplantacao) => boolean;
+  /** O que falta, dito sem dar a resposta. */
+  motivo?: (m: MundoDaImplantacao) => string | undefined;
+  /** O que se fez fica feito; as outras leem o mundo de agora. */
+  gesto?: boolean;
+}
+
+export interface DefinicaoDaLicaoDeImplantacao {
+  metas: MetaDaImplantacao[];
+  /** O que aconteceu antes de a lição abrir: as lições de antes, e o que mudou no clube desde então. */
+  preparo: PassoDaImplantacao[];
+}
+
+/* ── O GitHub ─────────────────────────────────────────────────────────────── */
+
+const URL_SEM_PONTO_GIT = URL_DO_REPOSITORIO.replace(/\.git$/, '');
+
+export const remotoDo = (m: MundoDaImplantacao): RepositorioRemoto => m.remotos[URL_DO_REPOSITORIO];
+
+/** O que o main do GitHub guarda agora, pelo caminho do arquivo. */
+export function noMain(m: MundoDaImplantacao): Record<string, string> {
+  const r = remotoDo(m);
+  const h = r?.ramos.main;
+  if (!h) return {};
+  return Object.fromEntries(Object.entries(r.commits[h].arquivos).map(([k, a]) => [k, a.conteudo]));
+}
+
+/** Todo texto que já passou por um commit do GitHub, em qualquer arquivo: é o que quem clonou antes tem. */
+function historico(m: MundoDaImplantacao): string[] {
+  const r = remotoDo(m);
+  if (!r) return [];
+  return Object.values(r.commits).flatMap((c: CommitNoGit) => Object.values(c.arquivos).map(a => a.conteudo));
+}
+
+/* ── O servidor ───────────────────────────────────────────────────────────── */
+
+const noServidor = (s: ServidorNoProvedor, caminho: string): NoSh | null => acharSh(s.maquina.sis.disco, caminho) ?? null;
+const arquivoNoServidor = (s: ServidorNoProvedor, nome: string) => {
+  const no = noServidor(s, `${PASTA_NO_SERVIDOR}/${nome}`);
+  return no?.tipo === 'arquivo' ? no.conteudo ?? '' : null;
+};
+
+const valorNoEnv = (texto: string | null, nome: string) => texto === null ? null : (new RegExp(`^${nome}=(.*)$`, 'm').exec(texto)?.[1]?.trim() ?? null);
+
+/** O contêiner de um serviço do projeto do compose da pasta do almoxarifado. */
+const doProjeto = (d: Docker, servico: string): Container | undefined =>
+  d.containers.find(c => c.projeto?.nome === 'almoxarifado' && c.projeto.servico === servico);
+
+const envDoContainer = (c: Container, nome: string) => c.env.find(e => e.startsWith(`${nome}=`))?.slice(nome.length + 1);
+
+/** O cluster do Postgres que o volume dos dados guarda: a senha que o banco aceita, e as tabelas. */
+function clusterNoVolume(d: Docker): ClusterPg | null {
+  const banco = doProjeto(d, 'banco');
+  const nome = banco?.montagens.find(x => x.tipo === 'volume' && x.destino === '/var/lib/postgresql/data')?.origem ?? 'almoxarifado_dados';
+  const vol = d.volumes.find(v => v.nome === nome);
+  const no = vol && acharSh(vol.dados, '/trilha-banco.json');
+  return no && no.tipo === 'arquivo' ? lerCluster(no.conteudo ?? '{}') : null;
+}
+
+/** Os nomes dos materiais que o banco guarda, lidos do SQLite que o cluster carrega. */
+function materiais(motor: MotorSqlJs | undefined, c: ClusterPg | null): string[] | null {
+  const b = c?.bancos.almoxarifado?.sqlite;
+  if (!motor || !b) return null;
+  const db = new motor.Database(Uint8Array.from(atob(b), ch => ch.charCodeAt(0)));
+  try {
+    const r = db.exec('SELECT nome FROM materiais ORDER BY nome') as { values: unknown[][] }[];
+    return (r[0]?.values ?? []).map(v => String(v[0]));
+  } catch {
+    return [];
+  } finally {
+    db.close();
+  }
+}
+
+/* ── O que o terminal e os painéis registraram ────────────────────────────── */
+
+const curlDeCasaPara = (m: MundoDaImplantacao, destino: RegExp) =>
+  m.executados.some(e => e.maquina === m.casa.nome && /(^|[;&|]\s*)curl\s/.test(e.linha) && destino.test(e.linha) && e.codigo === 0 && e.saida.length > 0);
+
+const visitouComSucesso = (m: MundoDaImplantacao, url: RegExp) =>
+  m.visitas.some(v => url.test(v.url) && v.entrega.tipo === 'resposta' && v.entrega.status === 200);
+
+/* ── Lição 2: o servidor ──────────────────────────────────────────────────── */
+
+/** As chaves públicas que o computador de casa tem, com a privada ao lado. */
+function chavesDeCasa(m: MundoDaImplantacao): Uint8Array[] {
+  const pasta = acharSh(m.casa.sis.disco, `${CASA_DA_CC_IE003}/.ssh`);
+  if (pasta?.tipo !== 'pasta') return [];
+  return Object.entries(pasta.filhos ?? {})
+    .filter(([n, f]) => n.endsWith('.pub') && f.tipo === 'arquivo' && pasta.filhos?.[n.slice(0, -4)])
+    .map(([, f]) => lerLinhaPublica(f.conteudo ?? '')?.blob)
+    .filter((b): b is Uint8Array => !!b);
+}
+
+function servidorComAChaveDeCasa(m: MundoDaImplantacao): ServidorNoProvedor | undefined {
+  const deCasa = chavesDeCasa(m);
+  return m.servidores.find(s => {
+    const autorizadas = noServidor(s, '/home/deploy/.ssh/authorized_keys')?.conteudo ?? '';
+    return autorizadas.split('\n').some(l => {
+      const k = lerLinhaPublica(l);
+      return k && deCasa.some(b => mesmaChave(b, k.blob));
+    });
+  });
+}
+
+const repositorioNoServidor = (m: MundoDaImplantacao, s: ServidorNoProvedor) =>
+  m.gitDe(s.maquina).repositorios.find(r => r.raiz === PASTA_NO_SERVIDOR && Object.values(r.remotos).some(u => u.replace(/\.git$/, '') === URL_SEM_PONTO_GIT));
+
+function noAr(m: MundoDaImplantacao): string | undefined {
+  const s = m.servidor;
+  if (!s) return 'Crie o servidor antes.';
+  const d = s.maquina.docker;
+  const web = doProjeto(d, 'web'), banco = doProjeto(d, 'banco');
+  if (!web && !banco) return 'O compose ainda não subiu nada no servidor: rode-o na pasta do almoxarifado, lá dentro.';
+  if (!banco || banco.estado !== 'running') return 'O banco não está de pé no servidor: docker compose ps -a e docker compose logs banco dizem por quê.';
+  if (!web || web.estado !== 'running') return 'O aplicativo não está de pé no servidor: docker compose logs web diz por quê.';
+  if (!clusterNoVolume(d)) return 'O banco não guarda os dados num volume: eles iriam embora com o contêiner.';
+  return undefined;
+}
+
+const SERVIDOR: DefinicaoDaLicaoDeImplantacao = {
+  preparo: [
+    { linha: 'git init' },
+    { linha: 'git add .' },
+    { linha: 'git commit -m "Almoxarifado na web, com o banco num contêiner"' },
+    { linha: `git remote add origin ${URL_DO_REPOSITORIO}` },
+    { linha: 'git push -u origin main' },
+  ],
+  metas: [
+    {
+      id: 'chave',
+      titulo: 'Criar o servidor que só a sua chave abre',
+      passos: [
+        'No terminal, crie o par de chaves: ssh-keygen -t ed25519. O Enter aceita o lugar de sempre, ~/.ssh/id_ed25519.',
+        'Mostre a chave pública com cat ~/.ssh/id_ed25519.pub e copie a linha inteira, que começa por ssh-ed25519.',
+        'No painel do Provedor, cadastre a chave com um nome que diga de que computador ela é.',
+        'Crie o servidor escolhendo essa chave. O arquivo sem .pub é a chave privada, e ele não sai do seu computador.',
+      ],
+      feita: m => !!servidorComAChaveDeCasa(m),
+      motivo: m => {
+        if (!chavesDeCasa(m).length) return 'O computador de casa ainda não tem um par de chaves: o ssh-keygen cria.';
+        if (!m.chaves.length) return 'Cadastre a chave pública no painel do Provedor.';
+        if (!m.servidores.length) return 'Crie o servidor no painel do Provedor.';
+        return 'O servidor foi criado com uma chave que não é a deste computador.';
+      },
+    },
+    {
+      id: 'entrou',
+      titulo: 'Entrar no servidor pelo ssh, conferindo quem responde',
+      passos: [
+        'No terminal de casa: ssh deploy@ e o endereço que o painel do Provedor mostra.',
+        'Na primeira vez o ssh mostra a impressão da chave do servidor e pergunta se continua. Compare com a impressão ED25519 que o painel mostra antes de responder yes.',
+        'O prompt muda para deploy@ e o nome do servidor: daqui em diante, cada linha roda lá.',
+      ],
+      gesto: true,
+      feita: m => m.executados.some(e => e.maquina === m.casa.nome && e.depois !== m.casa.nome && /^ssh\s/.test(e.linha) && e.codigo === 0),
+      motivo: () => 'Entre no servidor pelo ssh, do terminal de casa.',
+    },
+    {
+      id: 'clonou',
+      titulo: 'Trazer o código do GitHub para o servidor',
+      passos: [
+        'Dentro do servidor, na pasta de casa dele: git clone e o endereço do repositório do clube.',
+        'O git clone traz o histórico junto. É por ele que o servidor vai se atualizar depois, com um git pull.',
+      ],
+      feita: m => !!m.servidor && !!repositorioNoServidor(m, m.servidor),
+      motivo: m => {
+        const s = m.servidor;
+        if (!s) return 'Crie o servidor antes.';
+        if (noServidor(s, PASTA_NO_SERVIDOR)) return 'A pasta do almoxarifado chegou ao servidor sem o git: copiada, ela não tem de onde se atualizar. Apague-a e clone do GitHub.';
+        return 'O código ainda não está no servidor: o git clone o traz do GitHub.';
+      },
+    },
+    {
+      id: 'env',
+      titulo: 'Escrever no servidor o .env dele, com uma senha só dele',
+      passos: [
+        'O .env não vem no clone, porque o .gitignore o deixa fora do repositório. Ele se escreve no próprio servidor.',
+        'Dentro do servidor, na pasta do almoxarifado: editar .env, e uma linha SENHA_DO_BANCO= com uma senha nova, de pelo menos 12 caracteres.',
+        'Não copie o .env do seu computador: a senha de desenvolvimento é para a sua máquina, e a do servidor é outra.',
+      ],
+      feita: m => {
+        const s = m.servidor;
+        const v = s && valorNoEnv(arquivoNoServidor(s, '.env'), 'SENHA_DO_BANCO');
+        return !!v && v !== SENHA_DE_DESENVOLVIMENTO && v.length >= 12;
+      },
+      motivo: m => {
+        const s = m.servidor;
+        if (!s) return 'Crie o servidor antes.';
+        const texto = arquivoNoServidor(s, '.env');
+        if (texto === null) return 'Não há .env na pasta do almoxarifado no servidor.';
+        const v = valorNoEnv(texto, 'SENHA_DO_BANCO');
+        if (!v) return 'O .env do servidor não tem a linha SENHA_DO_BANCO= com uma senha.';
+        if (v === SENHA_DE_DESENVOLVIMENTO) return 'É a senha de desenvolvimento, a do seu computador: o servidor público precisa de uma só dele.';
+        return 'A senha do servidor precisa de pelo menos 12 caracteres.';
+      },
+    },
+    {
+      id: 'no-ar',
+      titulo: 'Subir o aplicativo e o banco no servidor, cada um no seu contêiner',
+      passos: [
+        'Dentro do servidor, na pasta do almoxarifado: docker compose up -d --build --wait.',
+        'O compose constrói a imagem do aplicativo ali mesmo e baixa a do Postgres. O --wait espera o banco dizer que aceita conexão.',
+        'docker compose ps mostra os dois de pé, e docker volume ls mostra o volume em que o banco guarda os dados.',
+      ],
+      feita: m => !noAr(m),
+      motivo: m => noAr(m),
+    },
+    {
+      id: 'de-fora',
+      titulo: 'Ver o almoxarifado responder de fora, pelo endereço do servidor',
+      passos: [
+        'Saia do servidor com exit, para estar de novo no computador de casa.',
+        'curl http:// e o endereço do servidor, com :8000 no fim. Ou abra o mesmo endereço no Navegador.',
+        'A resposta veio pela internet, de outra máquina: o almoxarifado está no ar, ainda sem nome e sem cadeado.',
+      ],
+      gesto: true,
+      feita: m => {
+        const s = m.servidor;
+        if (!s) return false;
+        const alvo = new RegExp(`(^|//)${s.ip.replace(/\./g, '\\.')}:8000(/|\\s|$)`);
+        return curlDeCasaPara(m, alvo) || visitouComSucesso(m, alvo);
+      },
+      motivo: () => 'Peça o almoxarifado do computador de casa, pelo endereço do servidor e a porta 8000.',
+    },
+  ],
+};
+
+/* ── Lição 3: os segredos ─────────────────────────────────────────────────── */
+
+function senhaNova(m: MundoDaImplantacao): string | undefined {
+  const s = m.servidor;
+  if (!s) return 'Crie o servidor antes.';
+  const d = s.maquina.docker;
+  const cluster = clusterNoVolume(d);
+  if (!cluster) return 'O banco do servidor não tem mais os dados: o volume sumiu.';
+  const lista = materiais(m.ctx.sqlite, cluster);
+  if (lista && !['Barraca', 'Corda', 'Lanterna'].every(x => lista.includes(x))) return 'Os materiais do clube sumiram do banco: o volume foi apagado junto. Trocar a senha não pede apagar os dados.';
+  if (historico(m).some(t => t.includes(cluster.senha))) return 'A senha que o banco aceita está nos commits do GitHub. Tirar o arquivo do main não apaga os commits de antes, e quem clonou antes a tem: a senha precisa mudar.';
+  if (cluster.senha.length < 12) return 'A senha nova precisa de pelo menos 12 caracteres.';
+  const env = arquivoNoServidor(s, '.env');
+  if (env === null) return 'O servidor ficou sem .env. O git pull apaga o arquivo que deixou de estar no repositório: ele se escreve de novo, ali.';
+  if (valorNoEnv(env, 'SENHA_DO_BANCO') !== cluster.senha) return 'O .env do servidor não tem a senha que o banco aceita.';
+  const web = doProjeto(d, 'web');
+  if (!web || web.estado !== 'running') return 'O aplicativo não está de pé no servidor: docker compose logs web diz por quê.';
+  if (envDoContainer(web, 'POSTGRES_PASSWORD') !== cluster.senha) return 'O aplicativo ainda roda com a senha de antes: o .env só vale para o contêiner criado depois dele.';
+  return undefined;
+}
+
+const SEGREDOS: DefinicaoDaLicaoDeImplantacao = {
+  preparo: [
+    ...SERVIDOR.preparo,
+    ...REFERENCIAS_DA_CC_IE003.servidor,
+    /*
+      O que aconteceu na semana: para o próximo voluntário não precisar
+      perguntar a senha, alguém pôs o .env do servidor no repositório, e o
+      servidor o recebeu num git pull. E o clube cadastrou o material.
+    */
+    { arquivo: `${PROJETO_DA_CC_IE003}/.env`, conteudo: `SENHA_DO_BANCO=${SENHA_DO_SERVIDOR}\n` },
+    { linha: 'git add -f .env' },
+    { linha: 'git commit -m "Guarda o .env do servidor, para ninguém precisar perguntar a senha"' },
+    { linha: 'git push' },
+    { linha: 'ssh deploy@203.0.113.10' },
+    { linha: 'cd almoxarifado' },
+    { linha: 'git pull' },
+    { linha: 'exit' },
+    { linha: 'curl -s -d nome=Barraca -d quantidade=6 http://203.0.113.10:8000' },
+    { linha: 'curl -s -d nome=Corda -d quantidade=14 http://203.0.113.10:8000' },
+    { linha: 'curl -s -d nome=Lanterna -d quantidade=9 http://203.0.113.10:8000' },
+  ],
+  metas: [
+    {
+      id: 'fora-do-repo',
+      titulo: 'Tirar o .env do repositório',
+      passos: [
+        'No computador de casa: git rm --cached .env. O --cached tira o arquivo do repositório e deixa o seu na pasta.',
+        'Confira que o .gitignore tem a linha .env. Ele não tira o que já foi commitado: só impede que entre de novo.',
+        'git commit e git push, para o main do GitHub deixar de ter o arquivo.',
+      ],
+      feita: m => {
+        const main = noMain(m);
+        return !('.env' in main) && estaIgnorado(ignorados(main['.gitignore']), '.env');
+      },
+      motivo: m => {
+        const main = noMain(m);
+        if ('.env' in main) return 'O main do GitHub ainda tem o .env.';
+        return 'O .gitignore do main não deixa o .env de fora.';
+      },
+    },
+    {
+      id: 'exemplo',
+      titulo: 'Deixar no repositório um exemplo do .env, sem senha de verdade',
+      passos: [
+        'No computador de casa, crie .env.example com as mesmas linhas do .env e um valor que é só lembrete, como SENHA_DO_BANCO=troque-esta-senha.',
+        'Ele entra no repositório: quem clona sabe que variáveis criar, sem receber o valor de nenhuma.',
+        'git add .env.example, commit e push.',
+      ],
+      feita: m => {
+        const v = valorNoEnv(noMain(m)['.env.example'] ?? null, 'SENHA_DO_BANCO');
+        return v !== null && !senhasDeVerdade(m).includes(v);
+      },
+      motivo: m => {
+        const ex = noMain(m)['.env.example'];
+        if (ex === undefined) return 'O main do GitHub ainda não tem o .env.example.';
+        const v = valorNoEnv(ex, 'SENHA_DO_BANCO');
+        if (v === null) return 'O .env.example não tem a linha SENHA_DO_BANCO=.';
+        return 'O .env.example traz uma senha de verdade: ele vai para o repositório, e o valor dele é só lembrete.';
+      },
+    },
+    {
+      id: 'senha-nova',
+      titulo: 'Trocar a senha do banco, sem perder o material do clube',
+      passos: [
+        'A senha que estava no .env passou por um commit e ficou no histórico do GitHub: ela precisa mudar.',
+        'O POSTGRES_PASSWORD só vale na primeira vez que o banco sobe. Num volume que já tem dados, quem troca a senha é o próprio banco: dentro do servidor, na pasta do almoxarifado, docker compose exec -T banco psql -U clube -d almoxarifado -c "ALTER USER clube PASSWORD \'a-senha-nova\'".',
+        'git pull, para o servidor receber o main sem o .env. O git apaga o arquivo que saiu do repositório, então escreva o .env de novo, com a senha nova.',
+        'docker compose up -d recria os contêineres com o .env novo. Não use down -v: o -v apaga o volume, e com ele o material do clube.',
+      ],
+      feita: m => !senhaNova(m),
+      motivo: m => senhaNova(m),
+    },
+  ],
+};
+
+/** As senhas que o banco já aceitou ou que algum .env do mundo já teve: nenhuma serve de exemplo. */
+function senhasDeVerdade(m: MundoDaImplantacao): string[] {
+  const r: string[] = [SENHA_DE_DESENVOLVIMENTO, SENHA_DO_SERVIDOR];
+  const s = m.servidor;
+  if (s) {
+    const c = clusterNoVolume(s.maquina.docker);
+    if (c) r.push(c.senha);
+    const v = valorNoEnv(arquivoNoServidor(s, '.env'), 'SENHA_DO_BANCO');
+    if (v) r.push(v);
+  }
+  return r;
+}
+
+/* ── Lição 4: o domínio e o HTTPS ─────────────────────────────────────────── */
+
+function emDiaComOMain(m: MundoDaImplantacao, nome: string): boolean {
+  const s = m.servidor;
+  return !!s && arquivoNoServidor(s, nome) === (noMain(m)[nome] ?? null);
+}
+
+const DOMINIO: DefinicaoDaLicaoDeImplantacao = {
+  preparo: [...SEGREDOS.preparo, ...REFERENCIAS_DA_CC_IE003.segredos],
+  metas: [
+    {
+      id: 'registro',
+      titulo: 'Fazer o nome do almoxarifado apontar para o servidor',
+      passos: [
+        'No painel do Domínio, crie um registro do tipo A com o nome almoxarifado e o endereço do servidor.',
+        'O registro A liga um nome a um endereço IPv4. Depois dele, almoxarifado.pioneiros.example chega ao servidor de qualquer lugar.',
+      ],
+      feita: m => !!m.servidor && m.net.zona[SITE] === m.servidor.ip,
+      motivo: m => {
+        const ip = m.net.zona[SITE];
+        if (!ip) return `Ainda não há registro para ${SITE}.`;
+        return `O registro de ${SITE} aponta para ${ip}, que não é o servidor.`;
+      },
+    },
+    {
+      id: 'porta-fechada',
+      titulo: 'Pôr o Caddy na frente e fechar a porta 8000 para fora',
+      passos: [
+        'No computador de casa, crie o Caddyfile com o nome do site e, dentro das chaves, reverse_proxy web:8000.',
+        'No compose.yaml, acrescente o serviço caddy, com a imagem caddy:2.10.2, as portas 80 e 443 e o Caddyfile montado em /etc/caddy/Caddyfile.',
+        'Tire do web o ports "8000:8000": o Caddy o alcança pela rede do projeto, e mais ninguém precisa.',
+        'Commit e push. No servidor, git pull e docker compose up -d: a mudança passa pelo repositório, e não só pelo servidor.',
+      ],
+      feita: m => !portaFechada(m),
+      motivo: m => portaFechada(m),
+    },
+    {
+      id: 'certificado-guardado',
+      titulo: 'Guardar o certificado num volume',
+      passos: [
+        'O Caddy guarda o certificado em /data. Sem volume ali, cada contêiner novo pede outro ao Let\'s Encrypt, que entrega no máximo cinco iguais por semana.',
+        'No serviço caddy do compose.yaml, em volumes, acrescente caddy_data:/data, e declare caddy_data em volumes, no fim do arquivo.',
+      ],
+      feita: m => !certificadoGuardado(m),
+      motivo: m => certificadoGuardado(m),
+    },
+    {
+      id: 'https',
+      titulo: 'Abrir o almoxarifado pelo nome, com o cadeado',
+      passos: [
+        'Abra https://almoxarifado.pioneiros.example no Navegador, ou peça com curl do computador de casa.',
+        'Se o Caddy ainda está pedindo o certificado, espere um pouco: docker compose logs caddy mostra o "certificate obtained successfully".',
+      ],
+      gesto: true,
+      feita: m => curlDeCasaPara(m, new RegExp(`https://${SITE.replace(/\./g, '\\.')}`)) || visitouComSucesso(m, new RegExp(`^https://${SITE.replace(/\./g, '\\.')}`)),
+      motivo: () => `Peça https://${SITE} do computador de casa.`,
+    },
+  ],
+};
+
+function portaFechada(m: MundoDaImplantacao): string | undefined {
+  const s = m.servidor;
+  if (!s) return 'Crie o servidor antes.';
+  const d = s.maquina.docker;
+  const caddy = doProjeto(d, 'caddy');
+  if (!caddy || caddy.estado !== 'running') return 'Não há Caddy de pé no projeto do servidor.';
+  const publica = (c: Container, porta: number) => c.portas.some(p => p.host === porta && (!p.ip || p.ip === '0.0.0.0'));
+  if (!publica(caddy, 80) || !publica(caddy, 443)) return 'O Caddy precisa das portas 80 e 443 publicadas: a 80 é por onde o Let\'s Encrypt confere o nome.';
+  const web = doProjeto(d, 'web');
+  if (web && publica(web, 8000)) return 'O almoxarifado ainda responde na porta 8000, por fora do Caddy e sem HTTPS.';
+  if (!emDiaComOMain(m, 'compose.yaml') || !emDiaComOMain(m, 'Caddyfile')) return 'O compose.yaml ou o Caddyfile do servidor não é o do GitHub: a próxima atualização desfaria a mudança.';
+  return undefined;
+}
+
+function certificadoGuardado(m: MundoDaImplantacao): string | undefined {
+  const s = m.servidor;
+  if (!s) return 'Crie o servidor antes.';
+  const caddy = doProjeto(s.maquina.docker, 'caddy');
+  if (!caddy) return 'Não há Caddy no projeto do servidor.';
+  const vol = caddy.montagens.find(x => x.tipo === 'volume' && x.destino === '/data');
+  if (!vol) return 'O /data do Caddy não está num volume: o certificado iria embora com o contêiner.';
+  const v = s.maquina.docker.volumes.find(x => x.nome === vol.origem);
+  const cert = v && acharSh(v.dados, `/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${SITE}/${SITE}.json`);
+  if (!cert) return 'O volume do Caddy ainda não tem o certificado do site.';
+  if (!emDiaComOMain(m, 'compose.yaml')) return 'O compose.yaml do servidor não é o do GitHub.';
+  return undefined;
+}
+
+/* ── O registro ───────────────────────────────────────────────────────────── */
+
+export const LICOES_DA_CC_IE003: Record<LicaoDaCcIe003, DefinicaoDaLicaoDeImplantacao> = {
+  servidor: SERVIDOR,
+  segredos: SEGREDOS,
+  dominio: DOMINIO,
+};
+
+/** O mundo de uma lição como ela abre: o computador de casa, e o que aconteceu antes. */
+export function mundoDaLicao(licao: LicaoDaCcIe003, ctx: Contexto): MundoDaImplantacao {
+  const m = new MundoDaImplantacao(computadorDeCasa(), ctx);
+  aplicar(m, LICOES_DA_CC_IE003[licao].preparo, (p, saida, codigo) => {
+    if (codigo !== 0) throw new Error(`o preparo da lição ${licao} falhou em ${JSON.stringify(p)}:\n${saida}`);
+  });
+  /* O que o preparo fez não é da pessoa: as tarefas só contam o que ela fizer daqui em diante. */
+  m.executados.length = 0;
+  m.visitas.length = 0;
+  m.acoes.length = 0;
+  return m;
+}

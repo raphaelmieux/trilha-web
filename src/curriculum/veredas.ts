@@ -1198,6 +1198,21 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O mundo da CC-IE003: o terminal do computador de casa, que entra no
+      servidor pelo ssh, e os painéis do provedor, do domínio e do GitHub, com
+      um navegador para ver o site como o clube o vê. Quem diz de que ponto da
+      implantação se parte e o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'implantacao';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcIe003').LicaoDaCcIe003;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       O caderno da CC-BE004: um Jupyter com o pandas e o matplotlib de
       verdade, sobre os dados do IBGE. Quem diz de que caderno se parte, que
       arquivos ficam na pasta e o que se cobra é \`licao\`.
