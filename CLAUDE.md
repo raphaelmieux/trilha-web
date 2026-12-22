@@ -9191,6 +9191,75 @@ por fase no Go 1.24.7: a busca sai a 1.294 µs para carregar e 451 para as duas
 mil consultas, e no Go, na mediana de quinze execuções, a 1.208 e 452. As lições
 de tempo da CC-SI003 continuam onde estavam.
 
+**A CC-SI005 é um programa, e a pessoa escolhe em que linguagem.** O
+requisito 1 pede uma das veredas CC-SI002, CC-SI003 ou CC-SI004, e o dono da
+plataforma decidiu que as três valem: a busca nas fichas do campori em C++, em
+Go ou em Rust. As tarefas são escritas uma vez, em `projetoDeSistema.ts`, e
+falam com o programa pelo que ele faz de fora — a saída, o erro, o código de
+saída, o que o Valgrind e o runtime do Go dizem dele —, pela decisão da
+CC-BE006. Cada linguagem entra por como compila e roda (`RodarSistema`, em
+`sistemaNoSimulador.ts`), e o passo a passo é dela.
+
+O programa de cada etapa sai de um molde só por linguagem
+(`buscaDoSistema.ts`), e a etapa liga o que as lições anteriores consertaram:
+sete textos à mão divergiriam no primeiro ajuste, e a lição seguinte desfaria
+o que a pessoa já fez. Cada etapa traz a armadilha da lição seguinte, e cada
+armadilha é a que a linguagem tem de verdade:
+
+- **o erro.** O arquivo que falta derruba o Rust (o `unwrap`) e o Go (o
+  `panic`), e passa calado no C++, que lê zero fichas e diz que deu certo. A
+  idade "doze" derruba o C++ e o Rust, e no Go vira zero sem ninguém saber,
+  porque o erro do `Atoi` foi jogado no `_`;
+- **o vazamento.** No C++, a ficha pedida com `new` e nunca devolvida; no
+  Rust, o `leak` que quem briga com o tempo de vida acaba escrevendo; no Go, a
+  rotina do progresso esperando para sempre num canal que ninguém fecha. No Go
+  a ferramenta é o próprio runtime: "rotinas: 2" na última linha;
+- **a estrutura.** A lista que olha ficha por ficha demora quatro vezes mais
+  com quatro vezes mais fichas, e a tabela de dispersão quase não muda. A
+  tarefa confere essa razão, e não um tempo: o tempo é da máquina, a razão é
+  da estrutura.
+
+A linha em branco no arquivo de consultas é a armadilha da leitura nas três,
+e o CRLF não é: o `lines()` do Rust e o Scanner do Go já tiram o `\r`, e só o
+`getline` do C++ o deixa.
+
+`referenciasDaCcSi005.test.ts` roda cada etapa, nas três linguagens e em cada
+cenário da conferência, no g++ e no Valgrind, no Go e no cargo de verdade, e
+compara saída, erro, código e o que ficou perdido de vez. Ela achou que o
+`Debug` de um `io::Error` no simulador de Rust repetia o "(os error 2)" dentro
+do `message`. Antes da lição de vazamentos, a rotina do progresso do Go
+escreve quando o escalonador deixa — às vezes depois do resto, às vezes nem
+antes do `os.Exit` —, e essas linhas saem da comparação dos dois lados.
+
+**A medição compara com o Python de verdade, e o tempo dele é sem o
+tracemalloc.** O requisito 5 pede tempo e memória contra uma versão em Python,
+e ela é o CPython do Pyodide rodando `busca.py`, a mesma busca com a mesma
+tabela, entregue só de leitura: a lição mede a comparação, e não a tradução. O
+`python` do terminal passa pelo motor do fluxo da CC-BE006. O `tracemalloc`
+deixa a carga das fichas uns cinco vezes mais lenta, então ele só liga com
+`--memoria`, e tempo e memória são duas execuções — a regra do lado compilado,
+onde o tempo vem de uma execução sem o Valgrind e a memória, do DHAT. E o
+executável de depuração não vale: comparar o `-g` sem otimização com o Python
+seria comparar com uma mão amarrada, e a tarefa pede o `-O2` e o `--release`.
+
+O Pyodide vive entre execuções, e o `tracemalloc` ligado por uma continuava
+ligado na seguinte: a medida de tempo sem `--memoria` saía mais lenta que a
+com ele, e o pico subia de uma vez para outra. O harness do fluxo o desliga e
+recolhe o lixo antes de cada execução, como um processo novo nasceria.
+
+A tabela do `MEDICAO.md` vale se citar números que alguma das últimas medidas
+deu — o tempo do Python muda a cada execução, como muda no computador do
+clube —, e a conclusão diz quantas vezes um procura mais depressa que o outro,
+conferida contra as medidas com folga de um quarto. Número que nenhuma
+execução deu é número que ninguém mediu.
+
+**A conferência da CC-SI005 é um botão, e envelhece.** Rodar a busca com
+quatro mil fichas leva segundos no simulador, e conferir a cada tecla travaria
+o editor. `Conferir` roda o programa com os arquivos de teste e vale para as
+fontes daquela hora; mudar uma letra a deixa velha, e a tarefa manda conferir
+de novo. O que só acontece no terminal — o build, o diagnóstico, as medidas —
+fica no registro, e cada um vale só para o código de quando foi feito.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -9905,6 +9974,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/cppSimulado.test.ts` | conta de 64 bits que passa de 2^53 respondendo um número em vez de parar com `[simulador]` |
 | `src/labs/goExecucao.test.ts` | conta ou deslocamento de 64 bits que passa de 2^53 respondendo um número, ou o menor int64 recusado |
 | `src/labs/goHeap.test.ts` | fatia que cresce com outra capacidade que o Go, pedaço do Split que não segura a linha, mapa ou busca do campori com outro `HeapAlloc` ou outro tempo que o Go 1.24.7, ou campo do `MemStats` que o simulador não calcula lido como zero |
+| `src/labs/metasDaCcSi005.test.ts` | tarefa da CC-SI005 que o programa de partida já fecha, que a referência não fecha, ou armadilha que não acontece — a lista que não demora mais com mais fichas, a linguagem que não tem passo a passo |
+| `src/labs/referenciasDaCcSi005.test.ts` | etapa da busca da CC-SI005 que o g++ e o Valgrind, o Go ou o cargo de verdade escrevem diferente do simulador, em algum cenário da conferência |
+| `src/labs/medicaoDoSistema.test.ts` | tempo do executável de depuração valendo, tempo medido debaixo do Valgrind ou com o tracemalloc, ou número na tabela que nenhuma execução deu |
+| `src/components/LaboratorioDoProjetoDeSistema.test.tsx` | linguagem da CC-SI005 liberada sem a vereda dela, conferência que não envelhece quando o código muda, ou `python` do terminal que não chega ao CPython |
 | `src/labs/metasDaCcSi002.test.ts` | tarefa da CC-SI002 que abre feita, que a referência pelo terminal não fecha, ou atalho do C — troca por ponteiro, campos abertos, vetor de tamanho chutado, modelo ao lado das cópias, delete antes do return, tempo escrito à mão — passando |
 | `src/labs/referenciasDaCcSi002.test.ts` | modelo ou referência da CC-SI002 que o g++ e o Valgrind de verdade escrevem diferente do simulador, com alguma entrada que as tarefas usam |
 | `src/components/LaboratorioDeCpp.test.tsx` | lição da CC-SI002 impossível de vencer pelos botões, ou tarefa pesada que não espera a pessoa parar de digitar |

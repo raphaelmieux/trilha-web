@@ -266,6 +266,13 @@ jobs:
       - run: npx vitest run src/labs/rustSimulado.test.ts src/labs/rustValgrind.test.ts src/labs/referenciasDaCcSi004.test.ts src/curriculum/exemplosDeRust.test.ts
         env:
           EXIGE_RUST: '1'
+      # The CC-SI005 search, every stage in the three languages, against the
+      # real g++ and Valgrind, Go and cargo above.
+      - run: npx vitest run src/labs/referenciasDaCcSi005.test.ts
+        env:
+          EXIGE_GCC: '1'
+          EXIGE_GO: '1'
+          EXIGE_RUST: '1'
 
   # The SwiftUI labs of CC-MB004 run on a SwiftUI written by hand for the
   # platform, in Swift, on top of the Swift simulator. The iOS SDK only exists

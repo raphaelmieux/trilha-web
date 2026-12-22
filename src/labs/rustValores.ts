@@ -299,7 +299,7 @@ export function debug(v: Valor, alt: boolean, escritor: Escritor, prec?: number,
     }
     case 'Rg': return `${v.a ?? ''}${v.inclusivo ? '..=' : '..'}${v.b ?? ''}`;
     case 'Erro': {
-      if (v.tipo === 'Io') return `Os { code: ${v.tipoDoErro === 'NotFound' ? 2 : 13}, kind: ${v.tipoDoErro}, message: "${v.msg}" }`;
+      if (v.tipo === 'Io') return `Os { code: ${v.tipoDoErro === 'NotFound' ? 2 : 13}, kind: ${v.tipoDoErro}, message: "${(v.msg ?? '').replace(/ \(os error \d+\)$/, '')}" }`;
       const kind = v.tipoDoErro === 'Float' || v.tipoDoErro === 'FloatVazio' ? (v.tipoDoErro === 'FloatVazio' ? 'Empty' : 'Invalid') : v.tipoDoErro;
       if (v.tipo === 'ParseFloat') return alt ? `ParseFloatError {\n${ind(nivel + 1)}kind: ${kind},\n${ind(nivel)}}` : `ParseFloatError { kind: ${kind} }`;
       return alt ? `ParseIntError {\n${ind(nivel + 1)}kind: ${kind},\n${ind(nivel)}}` : `ParseIntError { kind: ${kind} }`;
