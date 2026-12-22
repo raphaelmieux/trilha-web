@@ -58,7 +58,12 @@ export function normalizarDocker(t: string, dir?: string): string {
   r = r.replace(/transferring context: \d+(\.\d+)?k?B/g, 'transferring context: <N>B');
   /* O FROM sai DONE ou CACHED conforme o que o BuildKit já tinha resolvido, sem regra que se leia de fora. */
   r = r.replace(/^(#\d+) resolve (.*)\n\1 CACHED$/gm, '$1 resolve $2\n$1 DONE <T>');
-  r = r.split('\n').filter(l => !/^#\d+ extracting sha256/.test(l) && !/\[notice\]|Could not fetch URL/.test(l)).join('\n');
+  r = r.replace(/ [\d.]+ [kM]B\/s eta /g, ' <VELOCIDADE> eta ');
+  /* A data do log do http.server, e a porta de onde o curl pede, que é a que o sistema sorteia. */
+  r = r.replace(/\[\d\d\/[A-Z][a-z]{2}\/\d{4} \d\d:\d\d:\d\d\]/g, '[<DATA>]');
+  r = r.replace(/\('(172\.\d+\.0\.1)', \d+\)/g, "('$1', <PORTA>)");
+  /* O runner lento escreve o "transferring" antes de saber o tamanho, sem nada depois dos dois pontos: é a mesma linha vista cedo. */
+  r = r.split('\n').filter(l => !/^#\d+ extracting sha256/.test(l) && !/\[notice\]|Could not fetch URL/.test(l) && !/^#\d+ transferring (?:dockerfile|context):$/.test(l)).join('\n');
   /*
     Num runner lento o BuildKit escreve o que tem a cada intervalo: um pedaço
     vazio do log do RUN ("#8 0.512 " sem nada depois) e a linha do resolve
@@ -163,7 +168,7 @@ export function normalizarDocker(t: string, dir?: string): string {
     ls[alvo] = aviso + ls[alvo];
     r = ls.filter((l, i) => !(i === onde && l === '')).join('\n');
   }
-  r = r.replace(/\[\d+\] LOG/g, '[<PID>] LOG').replace(/\(PID \d+\)/g, '(PID <PID>)');
+  r = r.replace(/\[\d+\] (LOG|ERROR|DETAIL|STATEMENT|FATAL|HINT|WARNING):/g, '[<PID>] $1:').replace(/\(PID \d+\)/g, '(PID <PID>)');
   r = r.replace(/lsn=[0-9A-F/]+, redo lsn=[0-9A-F/]+/g, 'lsn=<LSN>');
   r = r.replace(/total=\d\.\d+ s/g, 'total=<T> s').replace(/(write|sync)=\d\.\d+ s/g, '$1=<T> s').replace(/longest=\d\.\d+ s, average=\d\.\d+ s/g, 'longest=<T> s, average=<T> s');
   return r;

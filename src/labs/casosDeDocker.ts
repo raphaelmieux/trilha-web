@@ -4,6 +4,7 @@ import { novoDocker, type Docker } from './dockerEstado';
 import { IMAGENS_PUBLICAS, imagemPublica } from './dockerImagens';
 import { IMAGENS_DO_CI, normalizarDocker, PROJETO, type PassoDoCaso, type PassoFeito } from './dockerDeVerdade';
 import { programasDoDocker } from './dockerSimulado';
+import type { MotorSqlJs } from './sqliteNoNode';
 import type { PythonDoContainer } from './pythonNoContainer';
 import { ESPERADOS_DO_DOCKER } from './casosDeDockerEsperados';
 
@@ -61,6 +62,18 @@ const SITE_E_BANCO = `services:
 volumes:
   dados:
 `;
+
+
+/* O almoxarifado na web, que a CC-IE002 empacota: o http.server do Python falando com o Postgres pelo psycopg. */
+const APP_DO_ALMOXARIFADO = "import os\nfrom http.server import BaseHTTPRequestHandler, HTTPServer\nfrom urllib.parse import parse_qs\n\nimport psycopg\n\n\ndef conectar():\n    return psycopg.connect(\n        host=os.environ[\"BANCO_HOST\"],\n        dbname=os.environ[\"POSTGRES_DB\"],\n        user=os.environ[\"POSTGRES_USER\"],\n        password=os.environ[\"POSTGRES_PASSWORD\"],\n    )\n\n\ndef criar_tabela():\n    with conectar() as con:\n        con.execute(\n            \"CREATE TABLE IF NOT EXISTS materiais (\"\n            \"id SERIAL PRIMARY KEY, nome TEXT NOT NULL UNIQUE, quantidade INTEGER NOT NULL)\"\n        )\n\n\nclass Almoxarifado(BaseHTTPRequestHandler):\n    def responder(self, codigo, texto):\n        corpo = texto.encode(\"utf-8\")\n        self.send_response(codigo)\n        self.send_header(\"Content-Type\", \"text/plain; charset=utf-8\")\n        self.send_header(\"Content-Length\", str(len(corpo)))\n        self.end_headers()\n        self.wfile.write(corpo)\n\n    def do_GET(self):\n        with conectar() as con:\n            linhas = con.execute(\"SELECT nome, quantidade FROM materiais ORDER BY nome\").fetchall()\n        if not linhas:\n            self.responder(200, \"Nenhum material cadastrado.\\n\")\n        else:\n            self.responder(200, \"\".join(f\"{nome}: {qtd}\\n\" for nome, qtd in linhas))\n\n    def do_POST(self):\n        tamanho = int(self.headers.get(\"Content-Length\", 0))\n        dados = parse_qs(self.rfile.read(tamanho).decode(\"utf-8\"))\n        nome = dados.get(\"nome\", [\"\"])[0].strip()\n        quantidade = dados.get(\"quantidade\", [\"\"])[0]\n        if not nome or not quantidade.isdigit():\n            self.responder(400, \"Informe o nome e a quantidade.\\n\")\n            return\n        try:\n            with conectar() as con:\n                con.execute(\"INSERT INTO materiais (nome, quantidade) VALUES (%s, %s)\", (nome, int(quantidade)))\n        except psycopg.errors.UniqueViolation:\n            self.responder(409, f\"{nome} já está cadastrado.\\n\")\n            return\n        self.responder(201, f\"Cadastrado: {nome} ({quantidade})\\n\")\n\n\ncriar_tabela()\nprint(\"Almoxarifado na porta 8000\", flush=True)\nHTTPServer((\"0.0.0.0\", 8000), Almoxarifado).serve_forever()\n";
+
+const ALMOXARIFADO_WEB: Record<string, string> = {
+  'app.py': APP_DO_ALMOXARIFADO,
+  'requirements.txt': 'psycopg[binary]==3.2.3\ntyping-extensions==4.16.0\n',
+  Dockerfile: 'FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\nCMD ["python", "app.py"]\n',
+  'compose.yaml': "services:\n  web:\n    build: .\n    ports:\n      - \"8000:8000\"\n    environment:\n      BANCO_HOST: banco\n      POSTGRES_DB: almoxarifado\n      POSTGRES_USER: clube\n      POSTGRES_PASSWORD: ${SENHA_DO_BANCO}\n    depends_on:\n      banco:\n        condition: service_healthy\n  banco:\n    image: postgres:16\n    environment:\n      POSTGRES_DB: almoxarifado\n      POSTGRES_USER: clube\n      POSTGRES_PASSWORD: ${SENHA_DO_BANCO}\n    volumes:\n      - dados:/var/lib/postgresql/data\n    healthcheck:\n      test: [\"CMD\", \"pg_isready\", \"-U\", \"clube\", \"-d\", \"almoxarifado\"]\n      interval: 2s\n      retries: 10\nvolumes:\n  dados:\n",
+  '.env': 'SENHA_DO_BANCO=segredo\n',
+};
 
 export const CASOS_DOCKER: CasoDeDocker[] = [
   { nome: 'o hello-world', passos: [{ linha: 'docker run hello-world' }] },
@@ -291,6 +304,83 @@ export const CASOS_DOCKER: CasoDeDocker[] = [
     { linha: "docker run --rm python:3.12-slim python -c \"import socket; print(socket.gethostbyname('banco'))\"" },
     { linha: 'docker compose down' },
   ] },
+  { nome: 'o almoxarifado na web, com o banco ao lado', arquivos: ALMOXARIFADO_WEB, passos: [
+    { linha: 'docker compose up -d --build --wait', espera: 2000 },
+    { linha: 'curl -s localhost:8000' },
+    { linha: 'curl -s -d nome=Corda -d quantidade=3 localhost:8000' },
+    { linha: 'curl -s -d nome=Corda -d quantidade=5 localhost:8000' },
+    { linha: 'curl -s -i -d nome=Lona localhost:8000' },
+    { linha: 'curl -s -d nome=Lona -d quantidade=2 localhost:8000' },
+    { linha: 'curl -s localhost:8000' },
+    { linha: 'docker compose logs web' },
+    { linha: "docker compose exec banco psql -U clube -d almoxarifado -c 'SELECT * FROM materiais'" },
+    { linha: "docker compose exec banco psql -U clube -d almoxarifado -c '\\dt'" },
+    { linha: "docker compose logs banco | grep -E 'ERROR|DETAIL|STATEMENT' | sed -E 's/^banco-1 +\\| //'" },
+    { linha: 'docker compose down' },
+    { linha: 'docker compose up -d --wait', espera: 2000 },
+    { linha: 'curl -s localhost:8000' },
+    { linha: 'docker compose down -v' },
+  ] },
+  { nome: 'o aplicativo que sobe antes do banco', arquivos: {
+    ...ALMOXARIFADO_WEB,
+    'compose.yaml': ALMOXARIFADO_WEB['compose.yaml'].replace('    depends_on:\n      banco:\n        condition: service_healthy\n', '    depends_on:\n      - banco\n'),
+  }, passos: [
+    { linha: 'docker compose up -d --build', espera: 3000 },
+    { linha: "docker compose ps -a --format '{{.Service}} {{.State}}'" },
+    { linha: 'docker compose logs web' },
+    { linha: 'docker compose up -d', espera: 2000 },
+    { linha: 'curl -s localhost:8000' },
+    { linha: 'docker compose down -v' },
+  ] },
+  { nome: 'a senha que o banco recusa', arquivos: ALMOXARIFADO_WEB, passos: [
+    { linha: 'docker compose up -d --build --wait', espera: 2000 },
+    { linha: 'docker compose run --rm -e POSTGRES_PASSWORD=errada web' },
+    { linha: "docker compose logs banco | grep -E 'FATAL|DETAIL' | sed -E 's/^banco-1 +\\| //'" },
+    { linha: "docker compose exec banco psql -c 'SELECT 1'" },
+    { linha: "docker compose exec banco psql -U clube -c 'SELECT 1'" },
+    { linha: "docker compose exec banco psql -U clube -d almoxarifado -c 'SELECT * FROM nada'" },
+    { linha: "docker compose exec banco psql -U clube -d almoxarifado -c \"INSERT INTO materiais (nome, quantidade) VALUES ('Corda', 'muitas')\"" },
+    { linha: "docker compose exec banco psql -U clube -d almoxarifado -c \"INSERT INTO materiais (nome, quantidade) VALUES ('Corda', 3) RETURNING id\"" },
+    { linha: 'docker compose down -v' },
+  ] },
+  { nome: 'o aplicativo fora da rede do projeto', arquivos: ALMOXARIFADO_WEB, passos: [
+    { linha: 'docker compose build' },
+    { linha: 'docker run --rm -e BANCO_HOST=banco -e POSTGRES_DB=almoxarifado -e POSTGRES_USER=clube -e POSTGRES_PASSWORD=segredo projeto-web' },
+    { linha: 'docker run --rm projeto-web' },
+  ] },
+  { nome: 'o servidor que ninguém alcança e o handler que cai', arquivos: {
+    'so_dentro.py': 'from http.server import HTTPServer, SimpleHTTPRequestHandler\nHTTPServer(("127.0.0.1", 8000), SimpleHTTPRequestHandler).serve_forever()\n',
+    'quebra.py': 'from http.server import BaseHTTPRequestHandler, HTTPServer\n\n\nclass Quebra(BaseHTTPRequestHandler):\n    def do_GET(self):\n        raise ValueError("quebrou")\n\n\nprint("subindo")\nHTTPServer(("0.0.0.0", 8000), Quebra).serve_forever()\n',
+  }, passos: [
+    { linha: 'docker run -d --name dentro -p 8001:8000 -v "$PWD:/app" -w /app python:3.12-slim python so_dentro.py > /dev/null', espera: 1000 },
+    { linha: 'curl -s localhost:8001; echo "codigo $?"' },
+    { linha: 'docker run -d --name quebra -p 8002:8000 -v "$PWD:/app" -w /app python:3.12-slim python quebra.py > /dev/null', espera: 1000 },
+    { linha: 'curl -s localhost:8002; echo "codigo $?"' },
+    { linha: 'curl localhost:8002 2>&1 | tail -1' },
+    { linha: 'docker logs quebra' },
+    { linha: 'docker stop quebra dentro' },
+    { linha: 'docker logs quebra | head -3' },
+    { linha: 'docker rm quebra dentro' },
+  ] },
+  { nome: 'o relatório que reinstala tudo a cada mudança', arquivos: {
+    'relatorio.py': 'from tabulate import tabulate\n\nMATERIAIS = [("Corda", 5), ("Lanterna", 12), ("Barraca grande", 3)]\nprint(tabulate(MATERIAIS, headers=["Material", "Quantidade"]))\n',
+    'requirements.txt': 'tabulate==0.9.0\n',
+    'Dockerfile.errado': 'FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN pip install -r requirements.txt\nCMD ["python", "relatorio.py"]\n',
+    'Dockerfile.certo': 'FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\nCMD ["python", "relatorio.py"]\n',
+    'Dockerfile.raiz': 'FROM python:3.12-slim\nCOPY requirements.txt relatorio.py ./\nRUN pip install -q -r requirements.txt\nCMD ["python", "relatorio.py"]\n',
+  }, passos: [
+    { linha: "docker build -t relatorio:1.0 -f Dockerfile.errado . 2>&1 | grep -E 'pip install|Collecting|Successfully|CACHED'" },
+    { linha: 'docker run --rm relatorio:1.0' },
+    { linha: "echo '# revisado' >> relatorio.py" },
+    { linha: "docker build -t relatorio:1.1 -f Dockerfile.errado . 2>&1 | grep -E 'pip install|CACHED'" },
+    { linha: "docker build -t relatorio:2.0 -f Dockerfile.certo . 2>&1 | grep -E 'pip install|CACHED'" },
+    { linha: "echo '# de novo' >> relatorio.py" },
+    { linha: "docker build -t relatorio:2.1 -f Dockerfile.certo . 2>&1 | grep -E 'pip install|CACHED'" },
+    { linha: 'docker run --rm relatorio:2.1' },
+    { linha: 'docker build -q -t raiz -f Dockerfile.raiz . > /dev/null' },
+    { linha: 'docker run --rm raiz' },
+    { linha: "docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^(relatorio|raiz)' | sort" },
+  ] },
   { nome: 'a dependência sem healthcheck', arquivos: {
     'compose.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    depends_on:\n      banco:\n        condition: service_healthy\n  banco:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: segredo\n',
   }, passos: [
@@ -340,10 +430,10 @@ export function dockerDoCaso(sis: Sistema): Docker {
   return novoDocker(sis, IMAGENS_PUBLICAS.filter(i => IMAGENS_DO_CI.includes(i.referencia)).map(imagemPublica));
 }
 
-export function rodarNoSimulador(c: CasoDeDocker, python: PythonDoContainer | null): PassoFeito[] {
+export function rodarNoSimulador(c: CasoDeDocker, python: PythonDoContainer | null, sqlite?: MotorSqlJs): PassoFeito[] {
   let sis = sistemaDoCasoDocker(c);
   const d = dockerDoCaso(sis);
-  const externos = programasDoDocker(d, { python });
+  const externos = programasDoDocker(d, { python, sqlite });
   return c.passos.map(p => {
     const r = bashC(sis, PROJETO, p.linha, { entrada: p.entrada, externos });
     sis = r.sistema;

@@ -1,5 +1,6 @@
 import { acharSh, arquivoSh, pastaSh, porNo, type NoSh, type Sistema } from './bashSistema';
 import type { Container, Docker, Imagem, Linha } from './dockerEstado';
+import { dataDoPostgres } from './dockerBanco';
 import { guardarVisao, visaoDoContainer } from './dockerProcessos';
 
 /**
@@ -30,8 +31,6 @@ const dataDoNginx = (t: number) => { const p = partes(t); return `${p.a}/${dois(
 const dataDoAcesso = (t: number) => { const p = partes(t); return `${dois(p.d)}/${MESES[p.m]}/${p.a}:${dois(p.h)}:${dois(p.min)}:${dois(p.s)} +0000`; };
 /** "Tue, 22 Dec 2026 14:36:49 GMT", o do cabeçalho HTTP. */
 const dataHttp = (t: number) => { const p = partes(t); return `${DIAS[p.sem]}, ${dois(p.d)} ${MESES[p.m]} ${p.a} ${dois(p.h)}:${dois(p.min)}:${dois(p.s)} GMT`; };
-/** "2026-12-22 14:39:03.892 UTC", o do Postgres. */
-const dataDoPostgres = (t: number, ms = 0) => { const p = partes(t); return `${p.a}-${dois(p.m + 1)}-${dois(p.d)} ${dois(p.h)}:${dois(p.min)}:${dois(p.s)}.${String(ms).padStart(3, '0')} UTC`; };
 
 const ambiente = (c: Container) => Object.fromEntries(c.env.map(e => [e.slice(0, e.indexOf('=')), e.slice(e.indexOf('=') + 1)]));
 
@@ -239,9 +238,12 @@ export function iniciarServico(d: Docker, c: Container, img: Imagem): Inicio {
     porNo(sis, dir, clusterNovo(d.agora, env));
     guardarVisao(d, c, sis);
     void img;
+    /* O initdb leva uns dois segundos, e nesse tempo o servidor só ouve o soquete de dentro. */
+    c.prontoEm = d.agora + 2;
     return { linhas: [...inicializacao(d.agora), subida(d.agora)] };
   }
   guardarVisao(d, c, sis);
+  c.prontoEm = d.agora + 1;
   return { linhas: [{ fd: 1, texto: '\nPostgreSQL Database directory appears to contain a database; Skipping initialization\n\n' }, subida(d.agora)] };
 }
 

@@ -35,6 +35,8 @@ export interface ExecucaoNoContainer {
   binarios?: Record<string, Uint8Array>;
   /** As pastas que o programa pode tocar: limpas antes, lidas depois. */
   raizes: string[];
+  /** Os arquivos soltos na raiz do contêiner, que não moram em pasta nenhuma: escritos antes, lidos e apagados depois. */
+  soltos?: string[];
   cwd: string;
   ambiente: Record<string, string>;
   /** O que chega pelo teclado; `null` é a entrada fechada, sem `-i`. */
@@ -43,6 +45,24 @@ export interface ExecucaoNoContainer {
   versao: string;
   /** Os nomes que a rede do contêiner resolve, e o endereço de cada um. */
   hosts?: Record<string, string>;
+  /** O contêiner: é por ele que o servidor que ficou de pé é achado no pedido seguinte. */
+  cid?: string;
+  /** Os pacotes que o pip instalou no contêiner e que o simulador sabe ser: o psycopg. */
+  pacotes?: string[];
+  /** O contêiner tem terminal (`-t`): a saída vai por linha, e não em bloco. */
+  tty?: boolean;
+  /** A hora do relógio do Docker, para a data das linhas do http.server. */
+  agora?: number;
+  /** O psycopg atravessa para cá: um pedido em JSON, uma resposta em JSON. */
+  pg?: (pedido: string) => string;
+}
+
+/** Um pedido HTTP entregue ao servidor que ficou de pé num contêiner. */
+export interface PedidoAoServidor extends Omit<ExecucaoNoContainer, 'argumentos' | 'entrada' | 'versao'> {
+  /** O pedido inteiro, em bytes: a linha, os cabeçalhos e o corpo. */
+  pedido: Uint8Array;
+  /** O endereço e a porta de quem pediu, como o handler os recebe. */
+  cliente: [string, number];
 }
 
 export interface ResultadoNoContainer {
@@ -52,6 +72,10 @@ export interface ResultadoNoContainer {
   /** Os arquivos das raízes depois de rodar, por caminho absoluto. */
   arquivos: Record<string, string>;
   binarios: Record<string, Uint8Array>;
+  /** O programa chamou o serve_forever e ficou de pé, ouvindo neste endereço e nesta porta. */
+  servindo?: { endereco: string; porta: number };
+  /** O que o handler escreveu de volta, quando era um pedido. */
+  resposta?: Uint8Array;
 }
 
 /** O pedaço do Pyodide que o contêiner usa: o mesmo no worker e nas travas. */
@@ -63,13 +87,37 @@ export interface PythonDoContainer {
   setStderr: (o: { write: (b: Uint8Array) => number }) => void;
 }
 
+import { PYTHON_DO_SERVIDOR, QUADROS_DO_HANDLER } from './pythonDoServidor';
+
 /* As pastas que nunca são do contêiner: sem elas o Pyodide não funciona. */
 const DO_SISTEMA = ['/lib', '/usr', '/proc', '/dev', '/sys', '/bin', '/etc'];
 
 const HARNESS = `
+QUADROS_DO_HANDLER = ${JSON.stringify(QUADROS_DO_HANDLER)}
+
 def __trilha_container(entrada_json):
     import os, sys, json, base64, shutil, runpy, traceback, io
     e = json.loads(entrada_json)
+    import linecache
+    linecache.clearcache()
+    g = globals()
+    if '__trilha_srv' not in g:
+        g['__trilha_srv'] = __trilha_instalar_servidor()
+    srv = g['__trilha_srv']
+    servidores = g.setdefault('__trilha_servidores', {})
+    srv['estado']['agora'] = e.get('agora') or 0
+    atender = e.get('modo') == 'atender'
+    # O psycopg existe para o programa quando o pip o instalou no contêiner.
+    if 'psycopg' in (e.get('pacotes') or []):
+        sys.modules['psycopg'] = srv['psycopg']
+        sys.modules['psycopg.errors'] = srv['erros']
+    else:
+        sys.modules.pop('psycopg', None)
+        sys.modules.pop('psycopg.errors', None)
+    if 'tabulate' in (e.get('pacotes') or []):
+        sys.modules['tabulate'] = srv['tabulate']
+    else:
+        sys.modules.pop('tabulate', None)
     os.chdir('/')
     for raiz in e['raizes']:
         shutil.rmtree(raiz, ignore_errors=True)
@@ -87,6 +135,8 @@ def __trilha_container(entrada_json):
         return any(arquivo == r or arquivo.startswith(r.rstrip('/') + '/') for r in e['raizes'])
     for nome in [m for m, mod in list(sys.modules.items()) if das_raizes(getattr(mod, '__file__', None) or '')]:
         del sys.modules[nome]
+    if atender and e.get('cid') in servidores:
+        sys.modules.update(servidores[e['cid']]['mods'])
 
     os.environ.clear()
     os.environ.update(e['ambiente'])
@@ -165,7 +215,9 @@ def __trilha_container(entrada_json):
 
     def quadro_312(q):
         linha = '  File "{}", line {}, in {}\\n'.format(q.filename, q.lineno, q.name)
-        original = q._original_line if hasattr(q, '_original_line') else q.line
+        import linecache
+        # A linha como está no arquivo, com o recuo: o acento se conta a partir dela.
+        original = linecache.getline(q.filename, q.lineno).rstrip('\\n') or q.line
         if not q.line:
             return linha
         enxuta = q.line.strip()
@@ -179,6 +231,9 @@ def __trilha_container(entrada_json):
         ini = car(q.colno)
         fim = car(q.end_colno)
         anc = None
+        # No 3.12 o raise ocupa a instrução inteira, e a linha inteira não leva acento.
+        if q.lineno == q.end_lineno and enxuta.startswith('raise ') and original[ini:fim].strip() == enxuta[6:].strip():
+            return linha
         if q.lineno == q.end_lineno:
             try:
                 anc = ancoras(original[ini:fim])
@@ -198,11 +253,25 @@ def __trilha_container(entrada_json):
     def rastro(exc, de_string=False):
         no_linux(exc)
         linhas = ['Traceback (most recent call last):\\n']
-        for quadro in traceback.extract_tb(exc.__traceback__):
-            if das_raizes(quadro.filename) or (de_string and quadro.filename == '<string>'):
-                linhas.append(quadro_312(quadro))
+        linhas.extend(quadros(exc, de_string))
         linhas.extend(traceback.format_exception_only(type(exc), exc))
         sys.stderr.write(''.join(linhas))
+
+    def quadros(exc, de_string=False):
+        r = []
+        for quadro in traceback.extract_tb(exc.__traceback__):
+            if das_raizes(quadro.filename) or (de_string and quadro.filename == '<string>'):
+                r.append(quadro_312(quadro))
+            elif (quadro.filename == '<frozen os>' or quadro.filename.endswith('/os.py')) and quadro.name == '__getitem__' and r:
+                # O os do 3.12 da imagem é congelado: o quadro aparece sem a linha.
+                r.append('  File "<frozen os>", line 715, in __getitem__\\n')
+        # As linhas de dentro do psycopg, que o psycopg de verdade deixaria no traceback.
+        for q in getattr(exc, '_trilha_quadros', ()):
+            t = '  File "{}", line {}, in {}\\n    {}\\n'.format(q[0], q[1], q[2], q[3])
+            if len(q) > 4:
+                t += '    ' + ' ' * q[4][0] + '^' * (q[4][1] - q[4][0]) + '\\n'
+            r.append(t)
+        return r
 
     # Fora de um terminal, o input() da imagem escreve a pergunta na saída e
     # lê uma linha; o do Pyodide se acha num terminal, e a pergunta se perdia.
@@ -217,6 +286,32 @@ def __trilha_container(entrada_json):
         return linha[:-1] if linha.endswith('\\n') else linha
     builtins.input = ler
 
+    # Fora de um terminal, a saída do Python vai num bloco de 8 KiB e só sai
+    # quando ele enche, no flush ou no fim do programa: o print() de um
+    # servidor que nunca termina não chega ao docker logs. O erro sai por
+    # linha, como no 3.12.
+    real_out = sys.stdout
+    class Bloco(io.TextIOBase):
+        def __init__(self, por_linha):
+            self.texto = ''
+            self.por_linha = por_linha
+            self.destino = real_out
+        def write(self, t):
+            self.texto += t
+            if (self.por_linha and '\\n' in t) or len(self.texto.encode('utf-8')) >= 8192:
+                self.flush()
+            return len(t)
+        def flush(self):
+            if self.texto:
+                self.destino.write(self.texto)
+                self.texto = ''
+            self.destino.flush()
+        def isatty(self):
+            return bool(e.get('tty'))
+        @property
+        def encoding(self):
+            return 'utf-8'
+
     def sair(exc):
         if exc.code is None:
             return 0
@@ -225,10 +320,41 @@ def __trilha_container(entrada_json):
         sys.stderr.write(str(exc.code) + '\\n')
         return 1
 
-    args = e['argumentos']
+    args = list(e['argumentos'])
+    sem_bloco = bool(e['ambiente'].get('PYTHONUNBUFFERED'))
+    while args and args[0] == '-u':
+        sem_bloco = True
+        args = args[1:]
+    if atender and e.get('cid') in servidores:
+        bloco = servidores[e['cid']]['saida']
+        bloco.destino = real_out
+    else:
+        bloco = Bloco(bool(e.get('tty')) or sem_bloco)
+        if sem_bloco:
+            bloco.por_linha = True
+    sys.stdout = bloco
     codigo = 0
+    servindo = None
+    resposta = b''
     try:
-        if args and args[0] in ('--version', '-V'):
+        if atender:
+            s_ = servidores.get(e.get('cid'))
+            if s_:
+                soquete = srv['Soquete'](base64.b64decode(e['pedido']))
+                cliente = tuple(e['cliente'])
+                try:
+                    s_['servidor'].RequestHandlerClass(soquete, cliente, s_['servidor'])
+                except Exception as exc:
+                    no_linux(exc)
+                    t = '-' * 40 + '\\nException occurred during processing of request from ' + repr(cliente) + '\\nTraceback (most recent call last):\\n'
+                    for q in QUADROS_DO_HANDLER:
+                        t += '  File "{}", line {}, in {}\\n    {}\\n'.format(*q)
+                    t += ''.join(quadros(exc))
+                    t += ''.join(traceback.format_exception_only(type(exc), exc))
+                    t += '-' * 40 + '\\n'
+                    sys.stderr.write(t)
+                resposta = bytes(soquete.saida)
+        elif args and args[0] in ('--version', '-V'):
             sys.stdout.write('Python ' + e['versao'] + '\\n')
         elif args and args[0] == '-c':
             sys.argv = ['-c'] + args[2:]
@@ -277,6 +403,8 @@ def __trilha_container(entrada_json):
                     runpy.run_path(caminho, run_name='__main__')
                 except SystemExit as exc:
                     codigo = sair(exc)
+                except srv['Servindo'] as exc:
+                    servindo = exc.servidor
                 except BaseException as exc:
                     rastro(exc)
                     codigo = 1
@@ -294,11 +422,29 @@ def __trilha_container(entrada_json):
                 rastro(exc)
                 codigo = 1
     finally:
+        # O servidor que ficou de pé guarda o bloco: o que não saiu, não sai.
+        if servindo is None and not atender:
+            bloco.flush()
+        sys.stdout = real_out
         sys.stdout.flush()
         sys.stderr.flush()
         os.chdir('/')
+    if servindo is not None:
+        servidores[e['cid']] = {
+            'servidor': servindo, 'saida': bloco,
+            'mods': {m: mod for m, mod in sys.modules.items() if das_raizes(getattr(mod, '__file__', None) or '')},
+        }
 
     textos, binarios = {}, {}
+    for caminho in e.get('soltos') or []:
+        if os.path.isfile(caminho):
+            with open(caminho, 'rb') as f:
+                dados = f.read()
+            try:
+                textos[caminho] = dados.decode('utf-8')
+            except UnicodeDecodeError:
+                binarios[caminho] = base64.b64encode(dados).decode('ascii')
+            os.remove(caminho)
     for raiz in e['raizes']:
         for pasta, _, nomes in os.walk(raiz):
             if '__pycache__' in pasta.split('/'):
@@ -312,7 +458,8 @@ def __trilha_container(entrada_json):
                 except UnicodeDecodeError:
                     binarios[caminho] = base64.b64encode(dados).decode('ascii')
         shutil.rmtree(raiz, ignore_errors=True)
-    return json.dumps({'codigo': codigo, 'arquivos': textos, 'binarios': binarios})
+    ouve = [str(servindo.server_address[0]), int(servindo.server_address[1])] if servindo is not None else None
+    return json.dumps({'codigo': codigo, 'arquivos': textos, 'binarios': binarios, 'servindo': ouve, 'resposta': base64.b64encode(resposta).decode('ascii')})
 `;
 
 const instalados = new WeakSet<object>();
@@ -331,7 +478,24 @@ export function raizValida(caminho: string): boolean {
 
 /** Roda o `python` do contêiner. Síncrono, como o `runPython`: no worker é o worker que espera. */
 export function rodarPythonNoContainer(py: PythonDoContainer, e: ExecucaoNoContainer): ResultadoNoContainer {
+  return chamarHarness(py, { ...e, modo: 'rodar' }, e.entrada);
+}
+
+/** Entrega um pedido ao servidor que o contêiner deixou de pé, e devolve o que o handler escreveu. */
+export function atenderNoContainer(py: PythonDoContainer, p: PedidoAoServidor): ResultadoNoContainer {
+  return chamarHarness(py, { ...p, argumentos: [], versao: '', modo: 'atender', pedido: paraBase64(p.pedido) }, null);
+}
+
+/** O contêiner parou: o servidor de dentro dele vai embora, e o que estava no bloco da saída se perde. */
+export function esquecerServidor(py: PythonDoContainer, cid: string) {
+  if (!instalados.has(py)) return;
+  py.globals.set('__trilha_cid', cid);
+  py.runPython("globals().get('__trilha_servidores', {}).pop(__trilha_cid, None)");
+}
+
+function chamarHarness(py: PythonDoContainer, e: Omit<ExecucaoNoContainer, 'entrada'> & { modo: string; pedido?: string; cliente?: [string, number] }, entradaDoTeclado: string | null): ResultadoNoContainer {
   if (!instalados.has(py)) {
+    py.runPython(PYTHON_DO_SERVIDOR);
     py.runPython(HARNESS);
     instalados.add(py);
   }
@@ -346,27 +510,31 @@ export function rodarPythonNoContainer(py: PythonDoContainer, e: ExecucaoNoConta
   const dec2 = new TextDecoder();
   py.setStdout({ write: b => { saida += dec1.decode(b, { stream: true }); return b.length; } });
   py.setStderr({ write: b => { erro += dec2.decode(b, { stream: true }); return b.length; } });
-  if (e.entrada === null) py.setStdin({ stdin: () => null });
+  if (entradaDoTeclado === null) py.setStdin({ stdin: () => null });
   else {
     let entregue = false;
-    const texto = e.entrada;
+    const texto = entradaDoTeclado;
     py.setStdin({ stdin: () => { if (entregue) return null; entregue = true; return texto; } });
   }
   const pedido = {
     argumentos: e.argumentos,
     arquivos: e.arquivos,
     binarios: Object.fromEntries(Object.entries(e.binarios ?? {}).map(([n, b]) => [n, paraBase64(b)])),
-    raizes: e.raizes.filter(raizValida),
+    raizes: e.raizes.filter(raizValida), soltos: e.soltos ?? [],
     hosts: e.hosts ?? {},
+    cid: e.cid, pacotes: e.pacotes ?? [], tty: !!e.tty, agora: e.agora ?? 0, modo: e.modo, pedido: e.pedido, cliente: e.cliente,
     cwd: e.cwd,
     ambiente: e.ambiente,
     versao: e.versao,
   };
   py.globals.set('__trilha_pedido', JSON.stringify(pedido));
+  py.globals.set('__trilha_pg', e.pg ?? (() => JSON.stringify({ erro: { mensagem: '[simulador] o banco deste laboratório ainda não carregou.' } })));
   const bruto = py.runPython('__trilha_container(__trilha_pedido)') as string;
-  const r = JSON.parse(bruto) as { codigo: number; arquivos: Record<string, string>; binarios: Record<string, string> };
+  const r = JSON.parse(bruto) as { codigo: number; arquivos: Record<string, string>; binarios: Record<string, string>; servindo: [string, number] | null; resposta: string };
   return {
     saida, erro, codigo: r.codigo, arquivos: r.arquivos,
     binarios: Object.fromEntries(Object.entries(r.binarios).map(([n, t]) => [n, deBase64(t)])),
+    servindo: r.servindo ? { endereco: r.servindo[0], porta: r.servindo[1] } : undefined,
+    resposta: r.resposta ? deBase64(r.resposta) : undefined,
   };
 }

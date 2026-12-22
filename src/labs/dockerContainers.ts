@@ -150,6 +150,7 @@ export function iniciar(d: Docker, c: Container, img: Imagem, _s: Saidas, ctx: C
     c.estado = 'running';
     c.servico = r.servindo;
     c.acordaEm = r.acordaEm;
+    c.ouve = r.ouve;
     const inicio = iniciarServico(d, c, img);
     c.logs.push(...inicio.linhas);
     if (inicio.saiu !== undefined) {
@@ -176,6 +177,7 @@ export function pararContainer(d: Docker, c: Container) {
   c.codigo = codigo;
   c.terminado = d.agora;
   c.servico = undefined;
+  c.ouve = undefined;
   if (d.primeiroPlano === c.id) d.primeiroPlano = undefined;
 }
 
