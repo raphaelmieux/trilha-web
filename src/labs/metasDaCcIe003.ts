@@ -24,7 +24,7 @@ import type { Contexto } from './dockerProcessos';
 import { URL_DO_REPOSITORIO } from './esteiraDoGithub';
 import type { CommitNoGit, RepositorioRemoto } from './gitNoBash';
 import { estaIgnorado, ignorados } from './gitignore';
-import { MundoDaImplantacao, PASTA_NO_SERVIDOR, SITE, type ServidorNoProvedor } from './mundoDaImplantacao';
+import { CASA_NO_SERVIDOR, MundoDaImplantacao, PASTA_NO_SERVIDOR, SITE, type ServidorNoProvedor } from './mundoDaImplantacao';
 import { lerCluster, type ClusterPg } from './postgresSimulado';
 import { CODIGO_DE_BARRAS, REFERENCIAS_DA_CC_IE003, SENHA_DO_SERVIDOR, aplicar, type PassoDaImplantacao } from './referenciasDaCcIe003';
 import { APP_DO_ALMOXARIFADO } from './computadorDaCcIe002';
@@ -32,7 +32,7 @@ import { parse } from 'yaml';
 import type { ExecucaoDaEsteira } from './esteiraDoGithub';
 import type { MotorSqlJs } from './sqliteNoNode';
 
-export type LicaoDaCcIe003 = 'servidor' | 'segredos' | 'dominio' | 'esteira' | 'log';
+export type LicaoDaCcIe003 = 'servidor' | 'segredos' | 'dominio' | 'esteira' | 'log' | 'backup' | 'recuperacao';
 
 export interface MetaDaImplantacao {
   id: string;
@@ -633,6 +633,225 @@ const LOG: DefinicaoDaLicaoDeImplantacao = {
   ],
 };
 
+/* ── Lição 7: a cópia de segurança ────────────────────────────────────────── */
+
+/** O texto é uma cópia do banco que restaura o material de agora: o pg_dump, com a tabela e as linhas. */
+function copiaQueServe(texto: string, nomes: string[]): boolean {
+  if (!texto.includes('PostgreSQL database dump') || !/COPY (public\.)?materiais/.test(texto)) return false;
+  return nomes.every(n => texto.includes(`\t${n}\t`));
+}
+
+/** Os nomes do material que o banco do servidor de agora guarda. */
+function materialDeAgora(m: MundoDaImplantacao): string[] {
+  const s = m.servidor;
+  return (s && materiais(m.ctx.sqlite, clusterNoVolume(s.maquina.docker))) ?? [];
+}
+
+/** Os arquivos .sql de uma pasta, por nome, com o conteúdo. */
+function sqlsEm(no: NoSh | null | undefined, base = ''): { caminho: string; texto: string; mtime: number }[] {
+  if (!no || no.tipo !== 'pasta') return [];
+  return Object.entries(no.filhos ?? {}).flatMap(([k, f]) => f.tipo === 'pasta'
+    ? sqlsEm(f, `${base}/${k}`)
+    : k.endsWith('.sql') ? [{ caminho: `${base}/${k}`, texto: f.conteudo ?? '', mtime: f.mtime }] : []);
+}
+
+const cronDaLicao = (m: MundoDaImplantacao) => m.cron.slice(m.marcoDoCron);
+
+function copiaAgendada(m: MundoDaImplantacao): string | undefined {
+  const s = m.servidor;
+  if (!s) return 'Crie o servidor antes.';
+  if (!s.maquina.sis.crontab?.trim()) return 'O servidor ainda não tem nada agendado: o crontab é de cada usuário, e mora no servidor.';
+  const rodadas = cronDaLicao(m).filter(e => e.maquina === s.nome);
+  if (!rodadas.length) return 'O cron ainda não rodou nada: espere até a hora marcada.';
+  const falhou = rodadas.filter(e => e.codigo !== 0);
+  const nomes = materialDeAgora(m);
+  const copias = sqlsEm(noServidor(s, `${CASA_NO_SERVIDOR}`)).filter(c => copiaQueServe(c.texto, nomes));
+  const daNoite = copias.some(c => rodadas.some(e => e.codigo === 0 && Math.abs(c.mtime - e.quando) < 120));
+  if (daNoite) return undefined;
+  if (falhou.length) {
+    const ultima = falhou[falhou.length - 1];
+    const disse = `${ultima.erro}${ultima.saida}`.trim().split('\n')[0];
+    return `A cópia agendada falhou${disse ? `, dizendo: ${disse}` : ''}. O cron roda sem a pasta e o PATH do terminal, e corta a linha no primeiro %.`;
+  }
+  return 'O cron rodou, e não deixou uma cópia do banco: o que ele roda é o que está no crontab.';
+}
+
+const BACKUP: DefinicaoDaLicaoDeImplantacao = {
+  preparo: [...LOG.preparo, ...REFERENCIAS_DA_CC_IE003.log],
+  metas: [
+    {
+      id: 'script',
+      titulo: 'Escrever a cópia do banco, com a data no nome, e guardá-la no repositório',
+      passos: [
+        'No computador de casa, crie backup.sh: ele entra na pasta do almoxarifado e roda docker compose exec -T banco pg_dump -U clube almoxarifado, mandando a saída para um arquivo em ~/backups com a data no nome, $(date +%F).',
+        'O -T é porque o cron não tem terminal. Comece o script com #!/bin/sh e set -e, e use caminhos inteiros: /home/deploy/almoxarifado, /home/deploy/backups.',
+        'chmod +x backup.sh, git add, commit e push: a esteira leva o script ao servidor.',
+        'No servidor, rode ~/almoxarifado/backup.sh uma vez e veja o arquivo aparecer em ~/backups.',
+      ],
+      feita: m => {
+        const s = m.servidor;
+        const noRepo = remotoDo(m)?.ramos.main && remotoDo(m).commits[remotoDo(m).ramos.main].arquivos['backup.sh'];
+        return !!s && !!noRepo && noRepo.modo === '100755' && sqlsEm(noServidor(s, CASA_NO_SERVIDOR)).some(c => copiaQueServe(c.texto, materialDeAgora(m)));
+      },
+      motivo: m => {
+        const r = remotoDo(m);
+        const a = r?.ramos.main ? r.commits[r.ramos.main].arquivos['backup.sh'] : undefined;
+        if (!a) return 'O main do GitHub ainda não tem o backup.sh.';
+        if (a.modo !== '100755') return 'O backup.sh do repositório não é executável: chmod +x antes do commit.';
+        return 'O servidor ainda não tem uma cópia do banco com o material de agora: rode o backup.sh lá.';
+      },
+    },
+    {
+      id: 'agendada',
+      titulo: 'Agendar a cópia para toda madrugada',
+      passos: [
+        'No servidor: crontab -e, ou echo com a linha e | crontab -. A linha: 5 3 * * * e o caminho inteiro do backup.sh.',
+        'Mande o que a cópia escreve para um log, com >> /home/deploy/backups/backup.log 2>&1 no fim: sem isso, o erro da madrugada some.',
+        'Não escreva $(date +%F) na linha do crontab: o cron corta a linha no primeiro %. A data fica dentro do script.',
+        'Espere a madrugada com o botão do relógio, e confira em ~/backups a cópia das 3h05.',
+      ],
+      gesto: true,
+      feita: m => !copiaAgendada(m),
+      motivo: m => copiaAgendada(m),
+    },
+    {
+      id: 'fora-do-servidor',
+      titulo: 'Guardar a cópia fora do servidor',
+      passos: [
+        'A cópia que mora no servidor vai junto com ele, se ele sumir.',
+        'Do computador de casa: scp -r deploy@ e o servidor, com :backups e ~/ no fim. A pasta inteira vem para casa.',
+      ],
+      feita: m => sqlsEm(acharSh(m.casa.sis.disco, CASA_DA_CC_IE003)).some(c => copiaQueServe(c.texto, materialDeAgora(m))),
+      motivo: () => 'O computador de casa ainda não tem uma cópia do banco com o material de agora.',
+    },
+  ],
+};
+
+/* ── Lição 8: o plano de recuperação, cronometrado ────────────────────────── */
+
+const SECOES_DO_MANUAL: [string, RegExp][] = [
+  ['publicar', /publica/i],
+  ['atualizar', /atualiz/i],
+  ['derrubar', /derrub|tirar do ar|parar/i],
+  ['restaurar', /restaur|recuper/i],
+  ['cópia de segurança', /c[óo]pia|backup/i],
+];
+
+/** As seções do manual que existem e trazem comando: título de segunda ordem, e um bloco de código logo abaixo. */
+function secoesDoManual(texto: string): Set<string> {
+  const achadas = new Set<string>();
+  const partes = texto.split(/^## /m).slice(1);
+  for (const p of partes) {
+    const titulo = p.split('\n')[0];
+    if (!/```/.test(p)) continue;
+    for (const [nome, re] of SECOES_DO_MANUAL) if (re.test(titulo)) achadas.add(nome);
+  }
+  return achadas;
+}
+
+/** O Destruir do servidor em uso, que começa o cronômetro: o primeiro desde que a lição abriu. */
+const derrubada = (m: MundoDaImplantacao) => m.acoes.find(a => a.painel === 'provedor' && a.tipo === 'destruir-servidor');
+
+export const MINUTOS_DA_RECUPERACAO = 45;
+
+function restaurado(m: MundoDaImplantacao): string | undefined {
+  const d = derrubada(m);
+  if (!d) return 'Destrua o servidor no painel do provedor: o exercício começa aí, com o cronômetro.';
+  const s = m.servidores.find(x => x.criadoEm >= d.quando);
+  if (!s) return 'Crie o servidor novo no painel do provedor.';
+  if (m.net.zona[SITE] !== s.ip) return 'O nome do almoxarifado ainda aponta para o servidor que foi destruído.';
+  const dd = s.maquina.docker;
+  const web = doProjeto(dd, 'web'), caddy = doProjeto(dd, 'caddy');
+  if (!web || web.estado !== 'running' || !caddy || caddy.estado !== 'running') return 'O almoxarifado ainda não está de pé no servidor novo.';
+  const cadd = caddy.montagens.find(x => x.destino === '/data');
+  const v = cadd && dd.volumes.find(x => x.nome === cadd.origem);
+  if (!v || !acharSh(v.dados, `/caddy/certificates/acme-v02.api.letsencrypt.org-directory/${SITE}/${SITE}.json`)) return 'O Caddy do servidor novo ainda não tem o certificado.';
+  const lista = materiais(m.ctx.sqlite, clusterNoVolume(dd)) ?? [];
+  if (!['Apito', 'Barraca', 'Corda', 'Lanterna'].every(n => lista.includes(n))) return 'O banco do servidor novo ainda não tem o material do clube: a cópia não voltou.';
+  return undefined;
+}
+
+function esteiraDeVolta(m: MundoDaImplantacao): string | undefined {
+  const d = derrubada(m);
+  const s = d && m.servidores.find(x => x.criadoEm >= d.quando);
+  if (!s) return 'Restaure o servidor antes.';
+  const valor = Object.values(m.segredos).find(v => v.includes('PRIVATE KEY'));
+  const k = valor ? lerArquivoPrivado(valor) : 'invalido';
+  if (k === 'invalido') return 'A esteira não tem mais uma chave no segredo.';
+  const autorizadas = noServidor(s, '/home/deploy/.ssh/authorized_keys')?.conteudo ?? '';
+  if (!autorizadas.split('\n').some(l => { const p = lerLinhaPublica(l); return p && mesmaChave(p.blob, k.blob); })) return 'O servidor novo não conhece a chave da esteira: o próximo push não publicaria.';
+  return undefined;
+}
+
+const RECUPERACAO: DefinicaoDaLicaoDeImplantacao = {
+  preparo: [...BACKUP.preparo, ...REFERENCIAS_DA_CC_IE003.backup],
+  metas: [
+    {
+      id: 'manual',
+      titulo: 'Escrever o manual de operação',
+      passos: [
+        'No computador de casa, crie OPERACAO.md com uma seção ## para cada tarefa: publicar, atualizar, derrubar, cópia de segurança e restaurar.',
+        'Cada seção traz os comandos num bloco de código: quem abrir o manual daqui a um ano não lembra de nada, e o manual é o que ele tem.',
+        'Diga onde está a senha do banco sem escrevê-la: o manual vai para o repositório.',
+        'git add, commit e push antes de destruir o servidor.',
+      ],
+      feita: m => {
+        const t = noMain(m)['OPERACAO.md'] ?? '';
+        return secoesDoManual(t).size === SECOES_DO_MANUAL.length && !senhasDeVerdade(m).some(x => t.includes(x));
+      },
+      motivo: m => {
+        const t = noMain(m)['OPERACAO.md'];
+        if (t === undefined) return 'O main do GitHub ainda não tem o OPERACAO.md.';
+        const vazadas = senhasDeVerdade(m).filter(x => t.includes(x));
+        if (vazadas.length) return 'O manual traz uma senha de verdade: ele vai para o repositório.';
+        const tem = secoesDoManual(t);
+        const faltam = SECOES_DO_MANUAL.map(([n]) => n).filter(n => !tem.has(n));
+        return `Falta no manual, com os comandos num bloco de código: ${faltam.join(', ')}.`;
+      },
+    },
+    {
+      id: 'restaurado',
+      titulo: 'Destruir o servidor e restaurar tudo seguindo só o manual',
+      passos: [
+        'Com o manual no GitHub, destrua o servidor no painel do provedor. Daqui em diante, o histórico do terminal está desligado: o que vale é o que o manual diz.',
+        'Siga o manual: o servidor novo, o registro do domínio, o clone, o .env, o compose e a cópia mais nova do banco.',
+        'O endereço do servidor novo é outro. O nome do almoxarifado precisa apontar para ele.',
+      ],
+      feita: m => !restaurado(m),
+      motivo: m => restaurado(m),
+    },
+    {
+      id: 'esteira-de-volta',
+      titulo: 'Devolver a chave da esteira ao servidor novo',
+      passos: [
+        'O provedor só pôs no servidor novo a chave que você escolheu. A da esteira volta pelo mesmo caminho da lição 5: cat ~/.ssh/esteira.pub | ssh deploy@ e o endereço novo, com "cat >> ~/.ssh/authorized_keys".',
+      ],
+      feita: m => !esteiraDeVolta(m),
+      motivo: m => esteiraDeVolta(m),
+    },
+    {
+      id: 'no-tempo',
+      titulo: `Ter o site de volta em até ${MINUTOS_DA_RECUPERACAO} minutos, contando do Destruir`,
+      passos: [
+        'O cronômetro começa no Destruir e para quando o almoxarifado responde de novo, com o material e o cadeado.',
+        'Se passar do tempo, o manual tem um buraco: veja onde você travou, conserte o manual e recomece a lição.',
+      ],
+      gesto: true,
+      feita: m => {
+        const d = derrubada(m);
+        return !!d && !restaurado(m) && m.agora - d.quando <= MINUTOS_DA_RECUPERACAO * 60;
+      },
+      motivo: m => {
+        const d = derrubada(m);
+        if (!d) return 'O cronômetro começa quando o servidor for destruído.';
+        const min = Math.floor((m.agora - d.quando) / 60);
+        if (min > MINUTOS_DA_RECUPERACAO) return `Já se passaram ${min} minutos: o manual precisa ficar mais curto de seguir. Recomece a lição com ele consertado.`;
+        return `${min} de ${MINUTOS_DA_RECUPERACAO} minutos.`;
+      },
+    },
+  ],
+};
+
 /* ── O registro ───────────────────────────────────────────────────────────── */
 
 export const LICOES_DA_CC_IE003: Record<LicaoDaCcIe003, DefinicaoDaLicaoDeImplantacao> = {
@@ -641,6 +860,8 @@ export const LICOES_DA_CC_IE003: Record<LicaoDaCcIe003, DefinicaoDaLicaoDeImplan
   dominio: DOMINIO,
   esteira: ESTEIRA,
   log: LOG,
+  backup: BACKUP,
+  recuperacao: RECUPERACAO,
 };
 
 /** O mundo de uma lição como ela abre: o computador de casa, e o que aconteceu antes. */
@@ -654,5 +875,6 @@ export function mundoDaLicao(licao: LicaoDaCcIe003, ctx: Contexto): MundoDaImpla
   m.visitas.length = 0;
   m.acoes.length = 0;
   m.marcoDaLicao = m.execucoes.length;
+  m.marcoDoCron = m.cron.length;
   return m;
 }

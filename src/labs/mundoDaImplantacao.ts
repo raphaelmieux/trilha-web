@@ -99,6 +99,8 @@ export class MundoDaImplantacao {
   readonly execucoes: ExecucaoDaEsteira[] = [];
   /** Quantas execuções a esteira já tinha quando a lição abriu: as de antes são do preparo. */
   marcoDaLicao = 0;
+  /** O mesmo, para o cron dos servidores. */
+  marcoDoCron = 0;
   readonly visitas: Visita[] = [];
   readonly executados: ExecutadoNaRede[] = [];
   readonly acoes: (AcaoNoPainel & { quando: number })[] = [];

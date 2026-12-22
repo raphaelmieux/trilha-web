@@ -9808,6 +9808,26 @@ isso quando o servidor fica sem `.env`, porque é a surpresa da lição.
 do servidor cobra o `git clone`, e a pasta copiada inteira chega sem o `.git` —
 sem de onde se atualizar. `sshDeVerdade.test.ts` confere a ida e a volta.
 
+**A cópia só vale se rodou sozinha, e se saiu do servidor.** A lição de backup
+confere o gesto do cron, e não o script rodado à mão: a tarefa casa uma
+execução do cron que saiu com zero com um dump cujo horário cai nela. Rodar o
+`backup.sh` no terminal mostra que ele funciona; só o cron mostra que ele roda
+sem ninguém olhando, com o PATH curto e o `%` cortando a linha. O tempo não
+anda sozinho até as três da manhã, e por isso a lição tem o relógio do mundo e
+os botões de esperar, que andam o relógio de todas as máquinas e rodam o cron
+do servidor. E a cópia que só existe no servidor some com ele: a terceira
+tarefa pede o arquivo no computador de casa.
+
+**A recuperação se mede contra o relógio, e sem o histórico.** O requisito 6
+pede derrubar o serviço por completo e restaurar só pela documentação, sem o
+histórico de comandos. A lição começa do Destruir no painel do provedor, o
+cronômetro conta dali, e a seta para cima do terminal não devolve nada nessa
+lição: o que vale é o `OPERACAO.md` que a pessoa escreveu antes. Restaurar
+pede o servidor novo, o registro do domínio apontando para o endereço novo (o
+servidor reconstruído ganha outro IP), o banco de volta pelo `psql` e a chave
+da esteira cadastrada de novo — sem ela, o próximo push não publica, e o site
+parece de volta até a primeira mudança.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10553,8 +10573,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/esteiraDeDeploy.test.ts` | segredo que aparece no log, chave sem chmod aceita pelo ssh, runner sem known_hosts que entra assim mesmo, trabalho do `needs:` que roda depois de o outro falhar, ou contexto escrito errado virando texto vazio |
 | `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
 | `src/labs/mundoDaImplantacao.test.ts` | chave privada aceita no painel do provedor, `.env` de casa indo para o GitHub, ou o caminho do servidor de ponta a ponta que deixa de responder de fora |
-| `src/labs/metasDaCcIe003.test.ts` | tarefa da CC-IE003 que abre feita, que a referência não fecha, ou caminho errado — o `.env` de casa copiado com `scp`, a pasta copiada sem o git, a senha trocada só no `.env`, o `down -v`, o main limpo com a senha no histórico, o Caddy sem registro — passando |
-| `src/components/LaboratorioDeImplantacao.test.tsx` | lição da CC-IE003 impossível de vencer pela tela, pergunta do ssh que não se responde na linha de baixo, ou chave privada colada sem a recusa |
+| `src/labs/metasDaCcIe003.test.ts` | tarefa da CC-IE003 que abre feita, que a referência não fecha, ou caminho errado — o `.env` de casa copiado com `scp`, a pasta copiada sem o git, a senha trocada só no `.env`, o `down -v`, o main limpo com a senha no histórico, o Caddy sem registro, o `%` no crontab, a cópia que só existe no servidor, o domínio que ainda aponta para o servidor destruído, a esteira sem a chave de volta — passando |
+| `src/components/LaboratorioDeImplantacao.test.tsx` | lição da CC-IE003 impossível de vencer pela tela, pergunta do ssh que não se responde na linha de baixo, chave privada colada sem a recusa, relógio que não anda até a madrugada, ou histórico do terminal que volta no exercício de recuperação |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

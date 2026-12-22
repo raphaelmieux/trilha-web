@@ -143,6 +143,58 @@ describe('os caminhos errados', () => {
     expect(motivo(m, 'log', 'consertado')).toMatch(/do main ainda é o de antes/);
   }, 120_000);
 
+  const B = REFERENCIAS_DA_CC_IE003.backup;
+
+  it('o % na linha do crontab corta o comando, e a cópia da madrugada não sai', () => {
+    const m = rodar('backup', trocar(B, p => 'linha' in p && p.linha.includes('crontab -'), [
+      { linha: `echo '5 3 * * * cd almoxarifado && docker compose exec -T banco pg_dump -U clube almoxarifado > ~/backups/almoxarifado-$(date +%F).sql' | crontab -` },
+    ]));
+    expect(estado(m, 'backup').agendada).toBe(false);
+    expect(motivo(m, 'backup', 'agendada')).toMatch(/falhou/);
+  }, 120_000);
+
+  it('o script sem caminho inteiro no crontab não é achado', () => {
+    const m = rodar('backup', trocar(B, p => 'linha' in p && p.linha.includes('crontab -'), [
+      { linha: 'echo "5 3 * * * backup.sh" | crontab -' },
+    ]));
+    expect(estado(m, 'backup').agendada).toBe(false);
+  }, 120_000);
+
+  it('a cópia que ficou só no servidor não está fora dele', () => {
+    const m = rodar('backup', B.slice(0, -1));
+    expect(estado(m, 'backup')).toMatchObject({ script: true, agendada: true, 'fora-do-servidor': false });
+  }, 120_000);
+
+  const R = REFERENCIAS_DA_CC_IE003.recuperacao;
+
+  it('o manual sem a seção de restaurar não é manual', () => {
+    const m = rodar('recuperacao', R.map(p => ('arquivo' in p && p.arquivo.endsWith('OPERACAO.md') ? { ...p, conteudo: p.conteudo.slice(0, p.conteudo.indexOf('## Restaurar')) } : p)));
+    expect(estado(m, 'recuperacao').manual).toBe(false);
+    expect(motivo(m, 'recuperacao', 'manual')).toMatch(/restaurar/);
+  }, 120_000);
+
+  it('sem mudar o registro, o nome aponta para o servidor que não existe mais', () => {
+    const m = rodar('recuperacao', sem(R, p => 'registro' in p));
+    expect(motivo(m, 'recuperacao', 'restaurado')).toMatch(/destruído/);
+  }, 120_000);
+
+  it('sem a cópia, o servidor novo sobe vazio', () => {
+    const m = rodar('recuperacao', sem(R, p => 'linha' in p && p.linha.includes('psql')));
+    expect(motivo(m, 'recuperacao', 'restaurado')).toMatch(/material do clube/);
+  }, 120_000);
+
+  it('a esteira esquecida não volta sozinha', () => {
+    const m = rodar('recuperacao', sem(R, p => 'linha' in p && p.linha.startsWith('cat ~/.ssh/esteira.pub')));
+    expect(estado(m, 'recuperacao')).toMatchObject({ restaurado: true, 'esteira-de-volta': false });
+  }, 120_000);
+
+  it('passar do tempo deixa o cronômetro vermelho', () => {
+    const i = R.findIndex(p => 'destruir' in p);
+    const m = rodar('recuperacao', [...R.slice(0, i + 1), { esperar: 60 * 60 }, ...R.slice(i + 1)]);
+    expect(estado(m, 'recuperacao')).toMatchObject({ restaurado: true, 'no-tempo': false });
+    expect(motivo(m, 'recuperacao', 'no-tempo')).toMatch(/Recomece/);
+  }, 120_000);
+
   const D = REFERENCIAS_DA_CC_IE003.dominio;
 
   it('sem o registro, o Caddy não consegue o certificado, e o site não abre', () => {

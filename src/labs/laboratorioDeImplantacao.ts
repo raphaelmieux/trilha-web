@@ -42,6 +42,10 @@ export interface RetratoDaImplantacao {
   zona: { nome: string; ip: string }[];
   github: { commits: { hash: string; mensagem: string }[]; execucoes: ExecucaoDaEsteira[]; segredos: string[] };
   metas: { id: string; feita: boolean; motivo?: string }[];
+  /** A hora do mundo, em segundos desde 1970: o cron e o cronômetro usam esta. */
+  agora: number;
+  /** A hora do Destruir que começou o exercício de recuperação. */
+  derrubadoEm?: number;
 }
 
 /** Um gesto nos painéis, como a tela o manda. */
@@ -203,6 +207,8 @@ export class LaboratorioDeImplantacao {
       zona: Object.entries(m.net.zona).map(([nome, ip]) => ({ nome, ip })).sort((a, b) => a.nome.localeCompare(b.nome)),
       github: { commits: commitsDoMain(m), execucoes: m.execucoes, segredos: Object.keys(m.segredos).sort() },
       metas,
+      agora: m.agora,
+      derrubadoEm: m.acoes.find(a => a.painel === 'provedor' && a.tipo === 'destruir-servidor')?.quando,
     };
   }
 

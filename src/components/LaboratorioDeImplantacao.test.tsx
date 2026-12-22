@@ -101,8 +101,12 @@ const seguir = async (passos: PassoDaImplantacao[]) => {
       setar(campoRotulado(/^Entrar com a chave/), p.chave);
       await clicar(botao(/^Criar servidor$/));
     } else if ('registro' in p) {
+      /* O endereço é o do servidor mais novo, que o painel do provedor lista por último:
+       * o do domínio ainda mostra o registro de antes. */
+      await aba('Provedor');
+      const ips = (container.querySelector('.im-painel')?.textContent ?? '').match(/203\.0\.113\.\d+/g) ?? ['203.0.113.10'];
+      const ip = ips[ips.length - 1];
       await aba('Domínio');
-      const ip = container.ownerDocument.body.textContent?.match(/203\.0\.113\.\d+/)?.[0] ?? '203.0.113.10';
       setar(campoRotulado(/^Nome$/), p.registro);
       setar(campoRotulado(/^Endereço IPv4/), ip);
       await clicar(botao(/^Salvar registro$/));
@@ -182,5 +186,23 @@ describe('o laboratório de implantação', () => {
     await aba('Navegador');
     await submeter(container.querySelector('.im-barra'));
     expect(container.querySelector('.im-pagina')?.textContent).toMatch(/não tem registro no DNS/);
+  }, 120_000);
+
+  it('o relógio da lição de cópia anda até a madrugada pelos botões', async () => {
+    await desenhar('backup');
+    const relogio = () => container.querySelector('[aria-label="Hora do mundo"]')?.textContent ?? '';
+    const antes = relogio();
+    await clicar(botao(/^Até as 3h10$/));
+    expect(relogio()).not.toBe(antes);
+    expect(relogio()).toMatch(/03:10/);
+    expect(tela()).toContain('O relógio andou');
+  }, 120_000);
+
+  it('no exercício de recuperação a seta para cima não devolve o comando de antes', async () => {
+    await desenhar('recuperacao');
+    await digitarLinha('ls');
+    await act(async () => { campoDoTerminal()!.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowUp', bubbles: true })); });
+    expect(campoDoTerminal()!.value).toBe('');
+    expect(container.querySelector('[aria-label="Cronômetro da recuperação"]')).toBeNull();
   }, 120_000);
 });

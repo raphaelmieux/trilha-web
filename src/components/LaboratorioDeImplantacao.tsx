@@ -40,6 +40,18 @@ const BOAS_VINDAS: Linha[] = [
 
 type Aba = 'arquivos' | 'provedor' | 'dominio' | 'github' | 'navegador';
 
+/** A hora do mundo como o relógio do computador a mostra, em Brasília. */
+const HORA = new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', weekday: 'short', day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+
+/** Quantos segundos faltam para a próxima vez que o relógio de Brasília marcar aquela hora. */
+function ateAs(agora: number, hora: number, minuto: number): number {
+  const p = Object.fromEntries(new Intl.DateTimeFormat('en-GB', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
+    .formatToParts(new Date(agora * 1000)).map(x => [x.type, Number(x.value)]));
+  const agoraNoDia = p.hour * 3600 + p.minute * 60 + p.second;
+  const alvo = hora * 3600 + minuto * 60;
+  return alvo > agoraNoDia ? alvo - agoraNoDia : 86400 - agoraNoDia + alvo;
+}
+
 export type LicaoDeImplantacao = Extract<LicaoDeVereda, { tipo: 'implantacao' }>;
 
 /** O prompt com as cores do bash: o usuário e a máquina em verde, a pasta em azul. */
@@ -101,6 +113,8 @@ export default function LaboratorioDeImplantacao({ vereda, licao, aoVencer, aoSa
     return r;
   };
 
+  /* No exercício de recuperação o histórico do terminal está desligado: o que vale é o manual. */
+  const semHistorico = licao.licao === 'recuperacao';
   const usuario = retrato?.prompt.split('@')[0] ?? 'desbravador';
   const casa = usuario === 'root' ? '/root' : `/home/${usuario}`;
   const caminhoDe = (c: string) => absoluto(retrato?.cwd ?? casa, c.replace(/^~(?=\/|$)/, casa));
@@ -127,7 +141,7 @@ export default function LaboratorioDeImplantacao({ vereda, licao, aoVencer, aoSa
       return;
     }
     if (!retrato.perguntando && texto.trim() === 'clear') { setLinhas([]); return; }
-    if (texto.trim() && !retrato.perguntando) setHistorico(h => [...h, texto.trim()]);
+    if (texto.trim() && !retrato.perguntando && !semHistorico) setHistorico(h => [...h, texto.trim()]);
     escrever(cabeca);
     const r = await pedir({ tipo: 'digitar', linha: texto, entrada: '', agoraMs: Date.now() });
     const trechos = r?.resultado?.trechos ?? [];
@@ -188,6 +202,11 @@ export default function LaboratorioDeImplantacao({ vereda, licao, aoVencer, aoSa
     if (!url.trim()) return;
     const r = await pedir({ tipo: 'visitar', url, agoraMs: Date.now() });
     if (r?.pagina) setPagina(r.pagina);
+  };
+
+  const esperar = async (segundos: number) => {
+    const r = await pedir({ tipo: 'esperar', segundos });
+    if (r) escrever([{ tipo: 'aviso', texto: `O relógio andou: agora é ${HORA.format(new Date(r.retrato.agora * 1000))}.` }]);
   };
 
   const recomecar = async () => {
@@ -259,6 +278,16 @@ export default function LaboratorioDeImplantacao({ vereda, licao, aoVencer, aoSa
           <TerminalSquare className="w-4 h-4" />
           <span>{retrato ? retrato.prompt.replace(/[$#] $/, '') : 'desbravador@clube'}</span>
           {retrato && !retrato.emCasa && <span className="im-selo">no servidor</span>}
+          {retrato && <span className="im-relogio" aria-label="Hora do mundo">{HORA.format(new Date(retrato.agora * 1000))}</span>}
+          {retrato?.derrubadoEm !== undefined && (
+            <span className="im-cronometro" aria-label="Cronômetro da recuperação">⏱ {Math.floor((retrato.agora - retrato.derrubadoEm) / 60)} min</span>
+          )}
+          {licao.licao === 'backup' && retrato && (
+            <>
+              <button type="button" className="dk-bt" disabled={ocupado} onClick={() => void esperar(3600)}>Esperar 1 hora</button>
+              <button type="button" className="dk-bt" disabled={ocupado} onClick={() => void esperar(ateAs(retrato.agora, 3, 10))}>Até as 3h10</button>
+            </>
+          )}
           {retrato?.perguntando && (
             <button type="button" className="dk-bt dk-ctrlc" onClick={() => void desistir()} disabled={ocupado}>Ctrl+C</button>
           )}
@@ -531,6 +560,8 @@ function Navegador({ pagina, ocupado, aoVisitar }: {
 }
 
 const CSS_IMPLANTACAO = `
+.im-relogio { margin-left: auto; color: #BDBDBD; font-variant-numeric: tabular-nums; }
+.im-cronometro { background: #24502B; color: #CFF3D2; border-radius: 3px; padding: 0 6px; font-variant-numeric: tabular-nums; }
 .im-selo { background: #4A3A1E; color: #F5DFB0; border-radius: 3px; padding: 0 6px; font-size: 11px; }
 .im-abas { flex-wrap: wrap; }
 .im-abas .dk-aba { flex: 1 1 auto; min-width: 72px; }
