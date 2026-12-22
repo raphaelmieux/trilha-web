@@ -110,6 +110,20 @@ const seguir = async (passos: PassoDaImplantacao[]) => {
       await aba('Navegador');
       setar(container.querySelector('input[aria-label="Endereço"]') as HTMLInputElement, p.visitar);
       await submeter(container.querySelector('.im-barra'));
+    } else if ('segredo' in p || 'segredoDoArquivo' in p) {
+      let valor = 'segredo' in p ? p.valor : '';
+      if ('segredoDoArquivo' in p) {
+        await digitarLinha(`cat ${p.caminho}`);
+        valor = [...container.querySelectorAll('.dk-saida')].map(x => x.textContent ?? '').reverse().find(t => t.includes('PRIVATE KEY')) ?? '';
+      }
+      await aba('GitHub');
+      setar(campoRotulado(/^Name/), 'segredo' in p ? p.segredo : p.segredoDoArquivo);
+      setar(campoRotulado(/^Secret/), valor);
+      await clicar(botao(/^Add secret$/));
+    } else if ('destruir' in p) {
+      await aba('Provedor');
+      vi.spyOn(window, 'confirm').mockReturnValueOnce(true);
+      await clicar(botao(/^Destruir$/));
     } else vi.setSystemTime(Date.now() + p.esperar * 1000);
   }
 };

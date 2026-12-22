@@ -17,7 +17,7 @@
  */
 
 import { acharSh, type NoSh } from './bashSistema';
-import { lerLinhaPublica, mesmaChave } from './chavesSsh';
+import { lerArquivoPrivado, lerLinhaPublica, mesmaChave } from './chavesSsh';
 import { CASA_DA_CC_IE003, PROJETO_DA_CC_IE003, SENHA_DE_DESENVOLVIMENTO, computadorDeCasa } from './computadorDaCcIe003';
 import type { Container, Docker } from './dockerEstado';
 import type { Contexto } from './dockerProcessos';
@@ -26,10 +26,13 @@ import type { CommitNoGit, RepositorioRemoto } from './gitNoBash';
 import { estaIgnorado, ignorados } from './gitignore';
 import { MundoDaImplantacao, PASTA_NO_SERVIDOR, SITE, type ServidorNoProvedor } from './mundoDaImplantacao';
 import { lerCluster, type ClusterPg } from './postgresSimulado';
-import { REFERENCIAS_DA_CC_IE003, SENHA_DO_SERVIDOR, aplicar, type PassoDaImplantacao } from './referenciasDaCcIe003';
+import { CODIGO_DE_BARRAS, REFERENCIAS_DA_CC_IE003, SENHA_DO_SERVIDOR, aplicar, type PassoDaImplantacao } from './referenciasDaCcIe003';
+import { APP_DO_ALMOXARIFADO } from './computadorDaCcIe002';
+import { parse } from 'yaml';
+import type { ExecucaoDaEsteira } from './esteiraDoGithub';
 import type { MotorSqlJs } from './sqliteNoNode';
 
-export type LicaoDaCcIe003 = 'servidor' | 'segredos' | 'dominio';
+export type LicaoDaCcIe003 = 'servidor' | 'segredos' | 'dominio' | 'esteira' | 'log';
 
 export interface MetaDaImplantacao {
   id: string;
@@ -460,12 +463,184 @@ function certificadoGuardado(m: MundoDaImplantacao): string | undefined {
   return undefined;
 }
 
+/* ── Lição 5: a esteira que publica ───────────────────────────────────────── */
+
+const curto = (h: string) => h.slice(0, 7);
+
+/** As execuções da esteira desde que a lição abriu: as do preparo não são da pessoa. */
+const execucoesDaLicao = (m: MundoDaImplantacao): ExecucaoDaEsteira[] => m.execucoes.slice(m.marcoDaLicao);
+
+/** A execução que entrou no servidor e puxou o próprio commit: é isso que "publicou sozinha" quer dizer. */
+const publicou = (e: ExecucaoDaEsteira) => e.estado === 'sucesso'
+  && e.trabalhos.some(t => t.estado === 'sucesso' && t.passos.some(p => p.log.includes(`..${curto(e.commit)}\n`)));
+
+function chaveDaEsteira(m: MundoDaImplantacao): string | undefined {
+  const s = m.servidor;
+  if (!s) return 'Crie o servidor antes.';
+  const valor = Object.values(m.segredos).find(v => v.includes('PRIVATE KEY'));
+  if (!valor) return 'A esteira ainda não tem uma chave: a privada vai num segredo do GitHub.';
+  const k = lerArquivoPrivado(valor);
+  if (k === 'invalido') return 'O segredo não tem a chave privada inteira: copie o arquivo do começo ao fim, com as linhas BEGIN e END.';
+  const pessoais = m.chaves.map(c => lerLinhaPublica(c.linha)?.blob).filter((b): b is Uint8Array => !!b);
+  if (pessoais.some(b => mesmaChave(b, k.blob))) return 'É a sua própria chave: se ela vazar da esteira, quem a tem entra como você. A esteira ganha um par só dela.';
+  const autorizadas = noServidor(s, '/home/deploy/.ssh/authorized_keys')?.conteudo ?? '';
+  if (!autorizadas.split('\n').some(l => { const p = lerLinhaPublica(l); return p && mesmaChave(p.blob, k.blob); })) return 'O servidor não conhece a chave da esteira: a pública dela vai no authorized_keys de lá.';
+  if (historico(m).some(t => t.includes('PRIVATE KEY'))) return 'Uma chave privada passou por um commit do GitHub: ela não serve mais. Crie outra, e guarde-a só no segredo.';
+  return undefined;
+}
+
+type Mapa = Record<string, unknown>;
+const mapa = (x: unknown): Mapa => (x && typeof x === 'object' && !Array.isArray(x) ? x as Mapa : {});
+const lista = (x: unknown): unknown[] => (Array.isArray(x) ? x : x === undefined || x === null ? [] : [x]);
+const comandosDoTrabalho = (j: Mapa) => lista(j.steps).map(p => String(mapa(p).run ?? ''));
+
+/** O que o fluxo do main faz: dispara no push para o main, verifica num trabalho e publica noutro, que espera o primeiro. */
+function verificaAntes(m: MundoDaImplantacao): string | undefined {
+  const fluxos = Object.entries(noMain(m)).filter(([c]) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(c));
+  if (!fluxos.length) return 'O main ainda não tem um fluxo em .github/workflows.';
+  let motivo = 'Nenhum fluxo tem um trabalho que entra no servidor pelo ssh para publicar.';
+  for (const [, texto] of fluxos) {
+    let dados: Mapa;
+    try { dados = mapa(parse(texto)); } catch { motivo = 'O fluxo não é um YAML que se leia.'; continue; }
+    const on = dados.on ?? dados.true;
+    const push = typeof on === 'string' ? (on === 'push' ? {} : null) : Array.isArray(on) ? (on.includes('push') ? {} : null) : mapa(on).push !== undefined ? mapa(mapa(on).push) : null;
+    const jobs = mapa(dados.jobs);
+    const publica = Object.entries(jobs).find(([, j]) => comandosDoTrabalho(mapa(j)).some(c => /\bssh\s/.test(c)));
+    if (!publica) continue;
+    if (!push) { motivo = 'O fluxo que publica não dispara no push.'; continue; }
+    const ramos = lista(push.branches).map(String);
+    if (ramos.length && !ramos.includes('main')) { motivo = 'O fluxo que publica não dispara no push para o main.'; continue; }
+    if (!ramos.length) { motivo = 'O fluxo publica em todo push, de qualquer ramo: um ramo de teste iria parar no servidor. Restrinja ao main.'; continue; }
+    const precisa = lista(mapa(publica[1]).needs).map(String);
+    if (!precisa.length) { motivo = `O trabalho ${publica[0]} publica sem esperar a verificação: um push quebrado iria direto para o servidor.`; continue; }
+    const verifica = precisa.some(n => comandosDoTrabalho(mapa(jobs[n])).some(c => /docker (compose )?build|py_compile|unittest|pytest/.test(c)));
+    if (!verifica) { motivo = `O trabalho ${publica[0]} espera ${precisa.join(', ')}, que não verifica nada: ele precisa construir a imagem ou rodar uma conferência.`; continue; }
+    return undefined;
+  }
+  return motivo;
+}
+
+const ESTEIRA: DefinicaoDaLicaoDeImplantacao = {
+  preparo: [...DOMINIO.preparo, ...REFERENCIAS_DA_CC_IE003.dominio],
+  metas: [
+    {
+      id: 'chave-da-esteira',
+      titulo: 'Dar à esteira uma chave só dela, guardada num segredo',
+      passos: [
+        'No computador de casa, crie outro par: ssh-keygen -t ed25519 -f ~/.ssh/esteira -N "". Esse par é da esteira, e não seu.',
+        'Ponha a pública no servidor: cat ~/.ssh/esteira.pub | ssh deploy@ e o endereço do servidor, com "cat >> ~/.ssh/authorized_keys" no fim.',
+        'Mostre a privada com cat ~/.ssh/esteira, copie do BEGIN ao END e guarde no painel do GitHub num segredo, como CHAVE_DO_SERVIDOR.',
+        'Guarde o nome do servidor noutro segredo, SERVIDOR. A chave privada nunca vai para um arquivo do repositório.',
+      ],
+      feita: m => !chaveDaEsteira(m),
+      motivo: m => chaveDaEsteira(m),
+    },
+    {
+      id: 'verifica-antes',
+      titulo: 'Escrever o fluxo que verifica e só então publica',
+      passos: [
+        'No computador de casa, crie .github/workflows/publicar.yml, com on: push e branches: [main].',
+        'Um trabalho verificar, que faz o checkout e constrói a imagem com docker build.',
+        'Um trabalho publicar com needs: verificar: ele só roda se o verificar passar.',
+        'No publicar, escreva a chave do segredo num arquivo com chmod 600, ponha o servidor no known_hosts com ssh-keyscan e rode pelo ssh: cd almoxarifado && git pull && docker compose up -d --build --wait.',
+      ],
+      feita: m => !verificaAntes(m),
+      motivo: m => verificaAntes(m),
+    },
+    {
+      id: 'publicou-sozinha',
+      titulo: 'Ver um push chegar ao servidor sem ninguém entrar nele',
+      passos: [
+        'git add, commit e git push do fluxo. O push dispara a esteira no GitHub.',
+        'No painel do GitHub, abra a execução: o verificar, depois o publicar, com o git pull trazendo o commit que você enviou.',
+        'Se um passo falhou, o log dele diz por quê: a chave aberta demais, o servidor fora do known_hosts, um segredo com o nome errado.',
+      ],
+      gesto: true,
+      feita: m => execucoesDaLicao(m).some(publicou),
+      motivo: m => {
+        const es = execucoesDaLicao(m);
+        if (!es.length) return 'Ainda não houve push depois que o fluxo existe.';
+        const ultima = es[es.length - 1];
+        if (ultima.estado === 'falha') return 'A última execução falhou: abra-a no painel do GitHub e veja em que passo.';
+        return 'A execução passou, mas não publicou: nenhum passo trouxe o commit para o servidor.';
+      },
+    },
+  ],
+};
+
+/* ── Lição 6: o erro de produção ──────────────────────────────────────────── */
+
+const ESTA_NO_LOG = /NumericValueOutOfRange|integer out of range/;
+const pediuComCodigo = (e: { linha: string }) => new RegExp(`quantidade=\\d{10,}`).test(e.linha);
+
+function consertado(m: MundoDaImplantacao): string | undefined {
+  const s = m.servidor;
+  if (!s) return 'Crie o servidor antes.';
+  const app = noMain(m)['app.py'];
+  if (app === undefined || app === APP_DO_ALMOXARIFADO) return 'O app.py do main ainda é o de antes do conserto.';
+  if (arquivoNoServidor(s, 'app.py') !== app) return 'O conserto está no GitHub e ainda não está no servidor.';
+  const tentativas = m.executados.filter(e => e.maquina === m.casa.nome && /(^|[;&|]\s*)curl\s/.test(e.linha) && pediuComCodigo(e));
+  const depois = tentativas.filter(e => e.codigo === 0 && e.saida.trim().length > 0);
+  if (!depois.length) return tentativas.length ? 'O almoxarifado ainda não responde com a quantidade do código de barras: ele cai sem dizer nada.' : 'Peça de novo, do computador de casa, com a quantidade do código de barras.';
+  return undefined;
+}
+
+const LOG: DefinicaoDaLicaoDeImplantacao = {
+  preparo: [
+    ...ESTEIRA.preparo,
+    ...REFERENCIAS_DA_CC_IE003.esteira,
+    /* A semana: a secretaria cadastrou o apito, e depois a lona com a leitora de código de barras no campo errado. */
+    { linha: `curl -s -d nome=Apito -d quantidade=12 https://${SITE}` },
+    { linha: `curl -s -d nome=Lona -d quantidade=${CODIGO_DE_BARRAS} https://${SITE}` },
+    { linha: `curl -s https://${SITE}` },
+  ],
+  metas: [
+    {
+      id: 'achou',
+      titulo: 'Achar no log o erro que a secretaria não viu',
+      passos: [
+        'A secretaria diz que o cadastro da lona "não funciona": a página volta vazia, sem mensagem nenhuma.',
+        'Entre no servidor e, na pasta do almoxarifado, peça o log do aplicativo: docker compose logs web.',
+        'Procure o traceback: a última linha dele diz o tipo do erro e por quê.',
+      ],
+      gesto: true,
+      feita: m => m.executados.some(e => e.maquina !== m.casa.nome && /\blogs\b/.test(e.linha) && ESTA_NO_LOG.test(`${e.saida}${e.erro}`))
+        || m.executados.some(e => e.maquina === m.casa.nome && /^ssh\s.*\blogs\b/.test(e.linha) && ESTA_NO_LOG.test(`${e.saida}${e.erro}`)),
+      motivo: () => 'Leia o log do aplicativo no servidor até achar o erro.',
+    },
+    {
+      id: 'consertado',
+      titulo: 'Recusar a quantidade que não cabe, antes de ela chegar ao banco',
+      passos: [
+        'O banco guarda a quantidade num INTEGER, que vai até 2147483647. O código de barras tem treze algarismos: isdigit() diz que sim, e o banco recusa.',
+        'No app.py do computador de casa, recuse também a quantidade grande demais, com uma resposta 400 que diga o que se espera.',
+        'Commit e push: a esteira publica. Depois peça de novo, do computador de casa, com a quantidade do código de barras.',
+      ],
+      feita: m => !consertado(m),
+      motivo: m => consertado(m),
+    },
+    {
+      id: 'pela-esteira',
+      titulo: 'Fazer o conserto chegar pelo caminho de sempre',
+      passos: [
+        'Não edite o app.py dentro do servidor: o próximo git pull desfaria, e ninguém saberia que o servidor tinha um código que o GitHub não tem.',
+        'O conserto vai do computador de casa para o GitHub, e a esteira o leva ao servidor.',
+      ],
+      gesto: true,
+      feita: m => execucoesDaLicao(m).some(e => publicou(e) && remotoDo(m).commits[e.commit]?.arquivos['app.py']?.conteudo !== APP_DO_ALMOXARIFADO),
+      motivo: () => 'O conserto ainda não passou pela esteira.',
+    },
+  ],
+};
+
 /* ── O registro ───────────────────────────────────────────────────────────── */
 
 export const LICOES_DA_CC_IE003: Record<LicaoDaCcIe003, DefinicaoDaLicaoDeImplantacao> = {
   servidor: SERVIDOR,
   segredos: SEGREDOS,
   dominio: DOMINIO,
+  esteira: ESTEIRA,
+  log: LOG,
 };
 
 /** O mundo de uma lição como ela abre: o computador de casa, e o que aconteceu antes. */
@@ -478,5 +653,6 @@ export function mundoDaLicao(licao: LicaoDaCcIe003, ctx: Contexto): MundoDaImpla
   m.executados.length = 0;
   m.visitas.length = 0;
   m.acoes.length = 0;
+  m.marcoDaLicao = m.execucoes.length;
   return m;
 }

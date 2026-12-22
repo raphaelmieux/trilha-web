@@ -21,7 +21,7 @@
  */
 
 import { clonarSistema, type Sistema } from './bashSistema';
-import { Entrada, Saiu, LimiteDePassos, novoShell, rodarProtegido, Terminal } from './bashExecucao';
+import { Entrada, Saiu, LimiteDePassos, novoShell, rodarProtegido, Terminal, type Shell } from './bashExecucao';
 import { campoCasa, normalizarCampo, partesDaHora } from './bashUtilitarios';
 
 export interface ExecucaoDoCron {
@@ -90,7 +90,7 @@ export function separarPorcento(comando: string): { comando: string; entrada: st
  * Passa o tempo até `ate`, rodando o que o crontab mandar em cada minuto.
  * Devolve o computador novo e cada execução, na ordem em que aconteceram.
  */
-export function passarTempo(sisDeFora: Sistema, ate: number): { sistema: Sistema; execucoes: ExecucaoDoCron[] } {
+export function passarTempo(sisDeFora: Sistema, ate: number, opcoes: { externos?: Shell['externos']; host?: string } = {}): { sistema: Sistema; execucoes: ExecucaoDoCron[] } {
   const sis = clonarSistema(sisDeFora);
   const execucoes: ExecucaoDoCron[] = [];
   const casa = `/home/${sis.usuario}`;
@@ -106,6 +106,8 @@ export function passarTempo(sisDeFora: Sistema, ate: number): { sistema: Sistema
       const sh = novoShell(sis, ambiente.HOME, 'c', '/bin/sh', [], ambiente);
       sh.dash = true;
       sh.passos = { n: 0, max: 200_000 };
+      /* Num servidor da CC-IE003 o cron acha o docker como o terminal acha: é o mesmo programa da máquina. */
+      sh.externos = opcoes.externos;
       const term = new Terminal(false);
       let codigo: number;
       try {
@@ -116,7 +118,7 @@ export function passarTempo(sisDeFora: Sistema, ate: number): { sistema: Sistema
         else throw e;
       }
       const saida = term.textoDaSaida, erro = term.textoDoErro;
-      if (saida || erro) sis.correio.push(`Cron <${sis.usuario}@clube> ${tarefa.comando}\n\n${saida}${erro}`);
+      if (saida || erro) sis.correio.push(`Cron <${sis.usuario}@${opcoes.host ?? 'clube'}> ${tarefa.comando}\n\n${saida}${erro}`);
       execucoes.push({ quando: t, linha: tarefa.linha, comando: tarefa.comando, saida, erro, codigo });
     }
     t += 60;

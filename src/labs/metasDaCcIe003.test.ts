@@ -104,6 +104,45 @@ describe('os caminhos errados', () => {
     expect(motivo(m, 'segredos', 'senha-nova')).toMatch(/ficou sem \.env/);
   }, 120_000);
 
+  const E = REFERENCIAS_DA_CC_IE003.esteira;
+
+  it('a própria chave na esteira não serve', () => {
+    const m = rodar('esteira', E.map(p => ('segredoDoArquivo' in p ? { ...p, caminho: '/home/desbravador/.ssh/id_ed25519' } : p)));
+    expect(estado(m, 'esteira')['chave-da-esteira']).toBe(false);
+    expect(motivo(m, 'esteira', 'chave-da-esteira')).toMatch(/sua própria chave/);
+  }, 120_000);
+
+  it('o fluxo que publica sem esperar a verificação reprova, mesmo publicando', () => {
+    const m = rodar('esteira', E.map(p => ('arquivo' in p && p.arquivo.endsWith('publicar.yml') ? { ...p, conteudo: p.conteudo.replace('    needs: verificar\n', '') } : p)));
+    expect(estado(m, 'esteira')).toMatchObject({ 'verifica-antes': false, 'publicou-sozinha': true });
+    expect(motivo(m, 'esteira', 'verifica-antes')).toMatch(/sem esperar/);
+  }, 120_000);
+
+  it('a chave escrita sem chmod deixa o ssh da esteira de fora', () => {
+    const m = rodar('esteira', E.map(p => ('arquivo' in p && p.arquivo.endsWith('publicar.yml') ? { ...p, conteudo: p.conteudo.replace('          chmod 600 ~/.ssh/id_ed25519\n', '') } : p)));
+    expect(estado(m, 'esteira')['publicou-sozinha']).toBe(false);
+    expect(motivo(m, 'esteira', 'publicou-sozinha')).toMatch(/falhou/);
+  }, 120_000);
+
+  const L = REFERENCIAS_DA_CC_IE003.log;
+
+  it('o conserto feito só no servidor não conta', () => {
+    const m = rodar('log', [
+      ...L.slice(0, 2),
+      { linha: "sed -i 's/quantidade.isdigit():/quantidade.isdigit() or int(quantidade) > 100000:/' app.py" },
+      { linha: 'docker compose up -d --build --wait' },
+      { linha: 'exit' },
+      L[L.length - 1],
+    ]);
+    expect(estado(m, 'log')).toMatchObject({ consertado: false, 'pela-esteira': false });
+    expect(motivo(m, 'log', 'consertado')).toMatch(/do main ainda é o de antes/);
+  }, 120_000);
+
+  it('sem o conserto, o código de barras continua derrubando o pedido', () => {
+    const m = rodar('log', [L[L.length - 1]]);
+    expect(motivo(m, 'log', 'consertado')).toMatch(/do main ainda é o de antes/);
+  }, 120_000);
+
   const D = REFERENCIAS_DA_CC_IE003.dominio;
 
   it('sem o registro, o Caddy não consegue o certificado, e o site não abre', () => {

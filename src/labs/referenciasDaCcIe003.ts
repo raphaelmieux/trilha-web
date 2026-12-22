@@ -1,5 +1,5 @@
 import { acharSh } from './bashSistema';
-import { COMPOSE_DO_ALMOXARIFADO } from './computadorDaCcIe002';
+import { APP_DO_ALMOXARIFADO, COMPOSE_DO_ALMOXARIFADO } from './computadorDaCcIe002';
 import { CASA_DA_CC_IE003, PROJETO_DA_CC_IE003 } from './computadorDaCcIe003';
 import { URL_DO_REPOSITORIO } from './esteiraDoGithub';
 import { PASTA_NO_SERVIDOR, SITE, type MundoDaImplantacao } from './mundoDaImplantacao';
@@ -26,6 +26,11 @@ export type PassoDaImplantacao =
   | { criarServidor: string; chave: string }
   /** O painel do domínio: o registro A que aponta para o servidor de agora. */
   | { registro: string }
+  /** O painel do GitHub: um segredo escrito à mão, ou colado de um arquivo do computador de casa. */
+  | { segredo: string; valor: string }
+  | { segredoDoArquivo: string; caminho: string }
+  /** O painel do provedor: destrói o servidor de agora, com o disco e os volumes. */
+  | { destruir: true }
   | { visitar: string }
   | { esperar: number };
 
@@ -57,9 +62,50 @@ volumes:
   caddy_data:
 `);
 
+/**
+ * A esteira que publica: verifica primeiro, e só publica o que passou. A
+ * chave é uma só dela, e mora num segredo; o endereço também, para o fluxo
+ * não precisar mudar quando o servidor mudar.
+ */
+export const FLUXO_DE_PUBLICACAO = `name: Publicar
+on:
+  push:
+    branches: [main]
+jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Construir a imagem
+        run: docker build -t almoxarifado .
+      - name: Conferir que o programa se lê
+        run: docker run --rm almoxarifado python -m py_compile app.py
+  publicar:
+    needs: verificar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Preparar a chave
+        run: |
+          mkdir -p ~/.ssh
+          echo "\${{ secrets.CHAVE_DO_SERVIDOR }}" > ~/.ssh/id_ed25519
+          chmod 600 ~/.ssh/id_ed25519
+          ssh-keyscan -H \${{ secrets.SERVIDOR }} >> ~/.ssh/known_hosts
+      - name: Publicar no servidor
+        run: ssh deploy@\${{ secrets.SERVIDOR }} "cd almoxarifado && git pull && docker compose up -d --build --wait"
+`;
+
+/** O conserto do erro de produção: a quantidade que não cabe na coluna é recusada antes de chegar ao banco. */
+export const APP_COM_LIMITE = APP_DO_ALMOXARIFADO.replace(
+  'if not nome or not quantidade.isdigit():\n            self.responder(400, "Informe o nome e a quantidade.\\n")',
+  'if not nome or not quantidade.isdigit() or int(quantidade) > 100000:\n            self.responder(400, "Informe o nome e uma quantidade de 0 a 100000.\\n")',
+);
+
+/** O código de barras que a leitora escreveu no campo da quantidade. */
+export const CODIGO_DE_BARRAS = '7891000315507';
+
 const ENTRAR = (ip: string): PassoDaImplantacao[] => [{ linha: `ssh deploy@${ip}` }];
 
-export type LicaoDeReferencia = 'servidor' | 'segredos' | 'dominio';
+export type LicaoDeReferencia = 'servidor' | 'segredos' | 'dominio' | 'esteira' | 'log';
 
 /** As referências; o endereço do servidor é o primeiro que o provedor entrega. */
 export const REFERENCIAS_DA_CC_IE003: Record<LicaoDeReferencia, PassoDaImplantacao[]> = {
@@ -106,6 +152,27 @@ export const REFERENCIAS_DA_CC_IE003: Record<LicaoDeReferencia, PassoDaImplantac
     { linha: 'exit' },
     { visitar: `https://${SITE}` },
   ],
+  esteira: [
+    { linha: 'ssh-keygen -t ed25519 -f ~/.ssh/esteira -N "" -C esteira@github' },
+    { linha: 'cat ~/.ssh/esteira.pub | ssh deploy@203.0.113.10 "cat >> ~/.ssh/authorized_keys"' },
+    { segredoDoArquivo: 'CHAVE_DO_SERVIDOR', caminho: `${CASA_DA_CC_IE003}/.ssh/esteira` },
+    { segredo: 'SERVIDOR', valor: SITE },
+    { linha: 'mkdir -p .github/workflows' },
+    { arquivo: `${PROJETO_DA_CC_IE003}/.github/workflows/publicar.yml`, conteudo: FLUXO_DE_PUBLICACAO },
+    { linha: 'git add .github' },
+    { linha: 'git commit -m "Verifica e publica a cada push no main"' },
+    { linha: 'git push' },
+  ],
+  log: [
+    { linha: 'ssh deploy@203.0.113.10' },
+    { linha: 'cd almoxarifado' },
+    { linha: 'docker compose logs web' },
+    { linha: 'exit' },
+    { arquivo: `${PROJETO_DA_CC_IE003}/app.py`, conteudo: APP_COM_LIMITE },
+    { linha: 'git commit -am "Recusa a quantidade que não cabe no banco"' },
+    { linha: 'git push' },
+    { linha: `curl -s -d nome=Apito -d quantidade=${CODIGO_DE_BARRAS} https://${SITE}` },
+  ],
 };
 
 /** Aplica os passos ao mundo, como a pessoa os faria: a linha, o painel, o editor. */
@@ -126,6 +193,13 @@ export function aplicar(m: MundoDaImplantacao, passos: PassoDaImplantacao[], ao?
     } else if ('criarServidor' in p) {
       const s = m.criarServidor(p.criarServidor, p.chave);
       if (typeof s === 'string') { saida = s; codigo = 1; }
+    } else if ('segredo' in p || 'segredoDoArquivo' in p) {
+      const valor = 'segredo' in p ? p.valor : acharSh(m.casa.sis.disco, p.caminho)?.conteudo ?? '';
+      const e = m.definirSegredo('segredo' in p ? p.segredo : p.segredoDoArquivo, valor);
+      if (e) { saida = e; codigo = 1; }
+    } else if ('destruir' in p) {
+      const e = m.servidor ? m.destruirServidor(m.servidor.id) : 'não há servidor';
+      if (e) { saida = e; codigo = 1; }
     } else if ('registro' in p) {
       const e = m.definirRegistro(p.registro, m.servidor?.ip ?? '');
       if (e) { saida = e; codigo = 1; }

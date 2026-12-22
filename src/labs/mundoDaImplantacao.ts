@@ -1,4 +1,5 @@
 import { acharSh, gravar, type Sistema } from './bashSistema';
+import { passarTempo, type ExecucaoDoCron } from './bashCron';
 import { impressao, lerLinhaPublica, NOME_DO_TIPO } from './chavesSsh';
 import { PROJETO_DA_CC_IE003, sistemaDoServidor } from './computadorDaCcIe003';
 import { pedirNaRede, type EntregaNaRede } from './curlNaRede';
@@ -96,9 +97,13 @@ export class MundoDaImplantacao {
   /** Settings › Secrets and variables › Actions, pelo nome. */
   readonly segredos: Record<string, string> = {};
   readonly execucoes: ExecucaoDaEsteira[] = [];
+  /** Quantas execuções a esteira já tinha quando a lição abriu: as de antes são do preparo. */
+  marcoDaLicao = 0;
   readonly visitas: Visita[] = [];
   readonly executados: ExecutadoNaRede[] = [];
   readonly acoes: (AcaoNoPainel & { quando: number })[] = [];
+  /** O que o cron dos servidores rodou, na ordem: a cópia da noite que deu certo, e a que não deu. */
+  readonly cron: (ExecucaoDoCron & { maquina: string })[] = [];
   /** Os servidores já criados, para o próximo ganhar o endereço seguinte. */
   private criados = 0;
   private readonly gits = new Map<Maquina, EstadoDoGit>();
@@ -146,7 +151,14 @@ export class MundoDaImplantacao {
     if (segundos <= 0) return;
     for (const m of this.net.maquinas) {
       andarRelogio(m.docker, segundos);
-      m.sis.agora += segundos;
+      const ate = m.sis.agora + segundos;
+      if (m !== this.casa && m.sis.crontab) {
+        /* O cron do servidor roda o que estiver agendado, minuto a minuto, com o docker da máquina. */
+        const r = passarTempo(m.sis, ate, { externos: this.programasDe(m), host: m.nome });
+        m.sis = r.sistema;
+        m.docker.host = r.sistema;
+        this.cron.push(...r.execucoes.map(e => ({ ...e, maquina: m.nome })));
+      } else m.sis.agora = ate;
     }
   }
 
