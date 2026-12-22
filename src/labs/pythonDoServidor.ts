@@ -288,7 +288,65 @@ def __trilha_instalar_servidor():
         def close(self):
             pass
 
-    return {'psycopg': pg, 'erros': erros, 'Servindo': Servindo, 'Soquete': Soquete, 'estado': estado}
+    # ── O tabulate ───────────────────────────────────────────────────────────
+    # O formato "simple" do tabulate 0.9.0, que é o que a lição usa: número à
+    # direita e texto à esquerda, duas colunas de folga no cabeçalho, e sem
+    # cabeçalho a linha de traços em cima e embaixo.
+    tab = modulo('tabulate', '/usr/local/lib/python3.12/site-packages/tabulate/__init__.py')
+    def eh_numero(v):
+        if isinstance(v, bool):
+            return False
+        if isinstance(v, (int, float)):
+            return True
+        if isinstance(v, str):
+            try:
+                float(v)
+                return True
+            except ValueError:
+                return False
+        return False
+    def tabulate(dados, headers=(), tablefmt='simple', **kw):
+        if tablefmt != 'simple':
+            raise NotImplementedError('[simulador] o tabulate deste laboratório escreve só o formato "simple"')
+        linhas = [list(l) for l in dados]
+        cab = list(headers)
+        n = max([len(cab)] + [len(l) for l in linhas]) if (linhas or cab) else 0
+        for l in linhas:
+            l.extend([None] * (n - len(l)))
+        cab = cab + [''] * (n - len(cab))
+        textos = [['' if v is None else str(v) for v in l] for l in linhas]
+        direita = [bool(linhas) and all(eh_numero(l[k]) for l in linhas if l[k] is not None) and any(l[k] is not None for l in linhas) for k in range(n)]
+        # A coluna de números com casa decimal se alinha pela vírgula: o 2 fica embaixo do 5 de 5.5.
+        for k in range(n):
+            if not direita[k] or not any('.' in t[k] for t in textos):
+                continue
+            inteiro = max(len(t[k].split('.')[0]) for t in textos if t[k])
+            fracao = max(len(t[k]) - len(t[k].split('.')[0]) for t in textos if t[k])
+            for t in textos:
+                if t[k]:
+                    parte = t[k].split('.')[0]
+                    t[k] = parte.rjust(inteiro) + t[k][len(parte):].ljust(fracao)
+        larg = [max([len(cab[k]) + (2 if headers else 0)] + [len(t[k]) for t in textos]) for k in range(n)]
+        def alinhar(t, k):
+            return t.rjust(larg[k]) if direita[k] else t.ljust(larg[k])
+        def juntar(celulas):
+            return '  '.join(celulas).rstrip()
+        traco = '  '.join('-' * w for w in larg)
+        saida = []
+        if headers:
+            saida.append(juntar([alinhar(cab[k], k) for k in range(n)]))
+            saida.append(traco)
+        else:
+            saida.append(traco)
+        for t in textos:
+            saida.append(juntar([alinhar(t[k], k) for k in range(n)]))
+        if not headers:
+            saida.append(traco)
+        return '\\n'.join(saida)
+    tab.tabulate = tabulate
+    tab.__version__ = '0.9.0'
+
+    return {'psycopg': pg, 'erros': erros, 'Servindo': Servindo, 'Soquete': Soquete, 'estado': estado, 'tabulate': tab}
 `;
 
 /** As linhas do socketserver do Python 3.12.16 entre o laço do servidor e o método do handler. */

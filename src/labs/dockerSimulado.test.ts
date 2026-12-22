@@ -63,6 +63,11 @@ describe('a normalização do Docker de verdade', () => {
     expect(normalizarDocker(lento)).toBe('#8 [4/5] RUN pip install x\n#8 <T> aviso\n#8 DONE <T>\n\n#4 resolve docker.io/library/python:3.12-slim@sha256:<H> done');
   });
 
+  it('tira o "transferring" que o runner lento escreve antes de saber o tamanho', () => {
+    expect(normalizarDocker('#1 [internal] load build definition from Dockerfile\n#1 transferring dockerfile:\n#1 transferring dockerfile: 168B done\n#1 DONE 0.0s')).toBe('#1 [internal] load build definition from Dockerfile\n#1 transferring dockerfile: 168B done\n#1 DONE <T>');
+    expect(normalizarDocker('#3 [internal] load .dockerignore\n#3 transferring context:\n#3 transferring context: 2B done')).toBe('#3 [internal] load .dockerignore\n#3 transferring context: <N>B done');
+  });
+
   it('lê a porta ocupada no IPv6 como a do IPv4', () => {
     expect(normalizarDocker('Bind for :::8080 failed: port is already allocated')).toBe('Bind for 0.0.0.0:8080 failed: port is already allocated');
   });

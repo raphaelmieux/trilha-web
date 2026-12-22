@@ -35,6 +35,8 @@ export interface ExecucaoNoContainer {
   binarios?: Record<string, Uint8Array>;
   /** As pastas que o programa pode tocar: limpas antes, lidas depois. */
   raizes: string[];
+  /** Os arquivos soltos na raiz do contêiner, que não moram em pasta nenhuma: escritos antes, lidos e apagados depois. */
+  soltos?: string[];
   cwd: string;
   ambiente: Record<string, string>;
   /** O que chega pelo teclado; `null` é a entrada fechada, sem `-i`. */
@@ -112,6 +114,10 @@ def __trilha_container(entrada_json):
     else:
         sys.modules.pop('psycopg', None)
         sys.modules.pop('psycopg.errors', None)
+    if 'tabulate' in (e.get('pacotes') or []):
+        sys.modules['tabulate'] = srv['tabulate']
+    else:
+        sys.modules.pop('tabulate', None)
     os.chdir('/')
     for raiz in e['raizes']:
         shutil.rmtree(raiz, ignore_errors=True)
@@ -430,6 +436,15 @@ def __trilha_container(entrada_json):
         }
 
     textos, binarios = {}, {}
+    for caminho in e.get('soltos') or []:
+        if os.path.isfile(caminho):
+            with open(caminho, 'rb') as f:
+                dados = f.read()
+            try:
+                textos[caminho] = dados.decode('utf-8')
+            except UnicodeDecodeError:
+                binarios[caminho] = base64.b64encode(dados).decode('ascii')
+            os.remove(caminho)
     for raiz in e['raizes']:
         for pasta, _, nomes in os.walk(raiz):
             if '__pycache__' in pasta.split('/'):
@@ -505,7 +520,7 @@ function chamarHarness(py: PythonDoContainer, e: Omit<ExecucaoNoContainer, 'entr
     argumentos: e.argumentos,
     arquivos: e.arquivos,
     binarios: Object.fromEntries(Object.entries(e.binarios ?? {}).map(([n, b]) => [n, paraBase64(b)])),
-    raizes: e.raizes.filter(raizValida),
+    raizes: e.raizes.filter(raizValida), soltos: e.soltos ?? [],
     hosts: e.hosts ?? {},
     cid: e.cid, pacotes: e.pacotes ?? [], tty: !!e.tty, agora: e.agora ?? 0, modo: e.modo, pedido: e.pedido, cliente: e.cliente,
     cwd: e.cwd,

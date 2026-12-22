@@ -157,7 +157,14 @@ function arquivosDasRaizes(sis: Sistema, raizes: string[]) {
     for (const [n, f] of Object.entries(no.filhos ?? {})) visitar(f, `${caminho}/${n}`);
   };
   for (const r of raizes) { const no = acharSh(sis.disco, r); if (no) visitar(no, r); }
-  return { arquivos, binarios };
+  /* O arquivo solto na raiz — o COPY sem WORKDIR — também é do contêiner, e o programa o abre por "/app.py". */
+  const soltos = soltosNaRaiz(sis);
+  for (const n of soltos) visitar(sis.disco.filhos![n], `/${n}`);
+  return { arquivos, binarios, soltos: soltos.map(n => `/${n}`) };
+}
+
+function soltosNaRaiz(sis: Sistema): string[] {
+  return Object.entries(sis.disco.filhos ?? {}).filter(([n, no]) => no.tipo === 'arquivo' && n !== '.dockerenv').map(([n]) => n);
 }
 
 function devolverRaizes(sis: Sistema, raizes: string[], arquivos: Record<string, string>, binarios: Record<string, Uint8Array>) {
@@ -166,6 +173,7 @@ function devolverRaizes(sis: Sistema, raizes: string[], arquivos: Record<string,
     const no = acharSh(sis.disco, r);
     if (no) coletarPastas(no, r, antes);
   }
+  for (const n of soltosNaRaiz(sis)) antes.set(`/${n}`, sis.disco.filhos![n]);
   for (const r of raizes) { tirarNo(sis, r); porNo(sis, r, pastaSh({}, sis.agora)); }
   for (const [caminho, no] of antes) {
     if (no.tipo === 'pasta') { garantirPasta(sis, caminho); const p = acharSh(sis.disco, caminho); if (p) { p.modo = no.modo; p.mtime = no.mtime; } }
@@ -225,10 +233,10 @@ function rodarPython(ctx: Contexto, sis: Sistema, cwd: string, env: Record<strin
     return 1;
   }
   const raizes = raizesDoPython(sis, cwd);
-  const { arquivos, binarios } = arquivosDasRaizes(sis, raizes);
+  const { arquivos, binarios, soltos } = arquivosDasRaizes(sis, raizes);
   const { d, c, hosts } = extra;
   const r = rodarPythonNoContainer(ctx.python, {
-    argumentos: args, arquivos, binarios, raizes, cwd, ambiente: env, entrada, versao: versaoDoPython(Object.entries(env).map(([k, v]) => `${k}=${v}`)), hosts,
+    argumentos: args, arquivos, binarios, raizes, soltos, cwd, ambiente: env, entrada, versao: versaoDoPython(Object.entries(env).map(([k, v]) => `${k}=${v}`)), hosts,
     cid: c.id, pacotes: pacotesInstalados(sis).map(p => p.nome), agora: d.agora,
     pg: ponteDoBanco(d, c, ctx.sqlite, hosts, discoDe(d)),
   });
@@ -249,10 +257,10 @@ export function atenderNoPython(d: Docker, c: Container, ctx: Contexto, pedido: 
   const sis = visaoDoContainer(d, c);
   const env = ambienteDoContainer(c);
   const raizes = raizesDoPython(sis, c.workdir);
-  const { arquivos, binarios } = arquivosDasRaizes(sis, raizes);
+  const { arquivos, binarios, soltos } = arquivosDasRaizes(sis, raizes);
   const hosts = nomesDaRede(d, c);
   const r = atenderNoContainer(ctx.python, {
-    arquivos, binarios, raizes, cwd: c.workdir, ambiente: env, hosts, cid: c.id,
+    arquivos, binarios, raizes, soltos, cwd: c.workdir, ambiente: env, hosts, cid: c.id,
     pacotes: pacotesInstalados(sis).map(p => p.nome), agora: d.agora, pg: ponteDoBanco(d, c, ctx.sqlite, hosts, discoDe(d)),
     pedido, cliente,
   });

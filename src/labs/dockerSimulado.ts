@@ -210,6 +210,14 @@ function images(d: Docker, args: string[], s: Saidas): number {
     return 0;
   }
   const linhas = lista.flatMap(i => i.referencias.map(r => ({ r, i }))).sort((a, b) => (a.r < b.r ? -1 : 1));
+  const formato = valor(l, 'format');
+  if (formato) {
+    const campos: Record<string, (r: string, i: (typeof lista)[number]) => string> = {
+      Repository: r => r.slice(0, r.lastIndexOf(':')), Tag: r => r.slice(r.lastIndexOf(':') + 1), ID: (_r, i) => i.id.slice(0, 12), Size: (_r, i) => tamanhoHumano(i.tamanho),
+    };
+    for (const { r, i } of linhas) s.escrever(1, `${formato.replace(/\{\{\s*\.(\w+)\s*\}\}/g, (m: string, k: string) => (campos[k] ? campos[k](r, i) : m))}\n`);
+    return 0;
+  }
   const largNome = Math.max(5, ...linhas.map(x => x.r.length));
   let t = `${'IMAGE'.padEnd(largNome + 3)}ID             DISK USAGE   CONTENT SIZE   EXTRA\n`;
   for (const { r, i } of linhas) {

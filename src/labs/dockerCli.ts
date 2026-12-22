@@ -113,7 +113,7 @@ export const ESPEC: Record<string, Especificacao> = {
   restart: { time: { curta: 't', valor: true } },
   rm: { force: { curta: 'f', valor: false }, volumes: { curta: 'v', valor: false } },
   rmi: { force: { curta: 'f', valor: false } },
-  images: { quiet: { curta: 'q', valor: false }, all: { curta: 'a', valor: false } },
+  images: { quiet: { curta: 'q', valor: false }, all: { curta: 'a', valor: false }, format: { valor: true } },
   pull: { quiet: { curta: 'q', valor: false } },
   build: { tag: { curta: 't', valor: true }, file: { curta: 'f', valor: true }, quiet: { curta: 'q', valor: false }, 'no-cache': { valor: false }, progress: { valor: true } },
   'volume create': {},

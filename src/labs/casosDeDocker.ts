@@ -362,6 +362,25 @@ export const CASOS_DOCKER: CasoDeDocker[] = [
     { linha: 'docker logs quebra | head -3' },
     { linha: 'docker rm quebra dentro' },
   ] },
+  { nome: 'o relatório que reinstala tudo a cada mudança', arquivos: {
+    'relatorio.py': 'from tabulate import tabulate\n\nMATERIAIS = [("Corda", 5), ("Lanterna", 12), ("Barraca grande", 3)]\nprint(tabulate(MATERIAIS, headers=["Material", "Quantidade"]))\n',
+    'requirements.txt': 'tabulate==0.9.0\n',
+    'Dockerfile.errado': 'FROM python:3.12-slim\nWORKDIR /app\nCOPY . .\nRUN pip install -r requirements.txt\nCMD ["python", "relatorio.py"]\n',
+    'Dockerfile.certo': 'FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\nCMD ["python", "relatorio.py"]\n',
+    'Dockerfile.raiz': 'FROM python:3.12-slim\nCOPY requirements.txt relatorio.py ./\nRUN pip install -q -r requirements.txt\nCMD ["python", "relatorio.py"]\n',
+  }, passos: [
+    { linha: "docker build -t relatorio:1.0 -f Dockerfile.errado . 2>&1 | grep -E 'pip install|Collecting|Successfully|CACHED'" },
+    { linha: 'docker run --rm relatorio:1.0' },
+    { linha: "echo '# revisado' >> relatorio.py" },
+    { linha: "docker build -t relatorio:1.1 -f Dockerfile.errado . 2>&1 | grep -E 'pip install|CACHED'" },
+    { linha: "docker build -t relatorio:2.0 -f Dockerfile.certo . 2>&1 | grep -E 'pip install|CACHED'" },
+    { linha: "echo '# de novo' >> relatorio.py" },
+    { linha: "docker build -t relatorio:2.1 -f Dockerfile.certo . 2>&1 | grep -E 'pip install|CACHED'" },
+    { linha: 'docker run --rm relatorio:2.1' },
+    { linha: 'docker build -q -t raiz -f Dockerfile.raiz . > /dev/null' },
+    { linha: 'docker run --rm raiz' },
+    { linha: "docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^(relatorio|raiz)' | sort" },
+  ] },
   { nome: 'a dependência sem healthcheck', arquivos: {
     'compose.yaml': 'services:\n  web:\n    image: nginx:1.27-alpine\n    depends_on:\n      banco:\n        condition: service_healthy\n  banco:\n    image: postgres:16\n    environment:\n      POSTGRES_PASSWORD: segredo\n',
   }, passos: [

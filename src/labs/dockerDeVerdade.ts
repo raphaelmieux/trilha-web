@@ -62,7 +62,8 @@ export function normalizarDocker(t: string, dir?: string): string {
   /* A data do log do http.server, e a porta de onde o curl pede, que é a que o sistema sorteia. */
   r = r.replace(/\[\d\d\/[A-Z][a-z]{2}\/\d{4} \d\d:\d\d:\d\d\]/g, '[<DATA>]');
   r = r.replace(/\('(172\.\d+\.0\.1)', \d+\)/g, "('$1', <PORTA>)");
-  r = r.split('\n').filter(l => !/^#\d+ extracting sha256/.test(l) && !/\[notice\]|Could not fetch URL/.test(l)).join('\n');
+  /* O runner lento escreve o "transferring" antes de saber o tamanho, sem nada depois dos dois pontos: é a mesma linha vista cedo. */
+  r = r.split('\n').filter(l => !/^#\d+ extracting sha256/.test(l) && !/\[notice\]|Could not fetch URL/.test(l) && !/^#\d+ transferring (?:dockerfile|context):$/.test(l)).join('\n');
   /*
     Num runner lento o BuildKit escreve o que tem a cada intervalo: um pedaço
     vazio do log do RUN ("#8 0.512 " sem nada depois) e a linha do resolve
