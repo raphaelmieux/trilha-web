@@ -817,14 +817,14 @@ const rawAp035Final: Question[] = [
   },
   {
     id: 'AP035-F-Q23', type: 'matching',
-    requisitos: ['AP035-3.4', 'AP035-3.5', 'AP035-3.7', 'AP035-3.8', 'AP035-3.10', 'AP035-3.12', 'AP035-3.13'],
+    requisitos: ['AP035-3.4', 'AP035-3.5', 'AP035-3.7', 'AP035-3.8', 'AP035-3.9', 'AP035-3.10', 'AP035-3.12', 'AP035-3.13'],
     prompt: 'Associe cada marca ao que ela produz na página.',
     data: {
       pairs: [
         { left: '<p>', right: 'Um parágrafo inteiro de texto' },
         { left: '<b>', right: 'O trecho em negrito' },
         { left: '<i>', right: 'O trecho em itálico' },
-        { left: '<li>', right: 'Um item dentro de uma lista' },
+        { left: '<img>', right: 'Uma imagem trazida de um arquivo' },
         { left: '<br>', right: 'A quebra de linha ali mesmo' },
         { left: '<hr>', right: 'Uma linha separando duas partes' },
         { left: '<tr>', right: 'Uma linha da tabela' },

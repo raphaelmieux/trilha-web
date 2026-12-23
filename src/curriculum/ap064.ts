@@ -52,12 +52,11 @@ export const ap064: Specialty = {
   level: 'avancado',
   familia: 'Web Design',
   preRequisito: 'AP063',
-  emConstrucao: true,
   description: 'A continuação da Web Designer: a página com validação, a mesma página num construtor visual, o site do clube com cadastro, e o projeto escrito dele.',
 
   requirements: [
     // 1 — A especialidade anterior
-    { code: 'AP064-1.1', title: 'Web Designer', description: 'Ter a especialidade de Web designer.', type: 'mixed', peloPreRequisito: true },
+    { code: 'AP064-1.1', title: 'Web Designer', description: 'Ter a especialidade de Web Designer.', type: 'mixed', peloPreRequisito: true },
 
     // 2 — Definições
     { code: 'AP064-2.1', title: 'Bitmap Image', description: 'Definir Bitmap Image.', type: 'theory' },

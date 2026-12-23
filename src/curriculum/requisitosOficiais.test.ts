@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { getAllSpecialties } from './index';
 
 /*
@@ -22,6 +22,14 @@ import { getAllSpecialties } from './index';
   leitor improvisado para esse formato erraria — o que produziria falha falsa,
   pior do que não checar. Os códigos que ela toca ficam de fora, e o restante,
   que é a maioria, continua vigiado.
+
+  ── O título que muda depois do seed ────────────────────────────────────
+  Quando uma folha oficial corrige um título, a correção chega ao banco por
+  uma migration nova, e não editando o seed. A leitura aplica, na ordem dos
+  arquivos, todo `UPDATE requirements SET title = '…' … WHERE code = '…';`
+  escrito numa linha só, e o currículo é conferido contra o título que fica.
+  Sem isso, corrigir o currículo pela folha reprovaria aqui, e a saída fácil
+  seria deixá-lo errado.
 */
 
 const SEED = 'supabase/migrations/20260716163426_seed_curriculum.sql';
@@ -37,13 +45,28 @@ function requisitosDoSeed(): Map<string, string> {
   return achados;
 }
 
+/** Os títulos que as migrations depois do seed trocaram, um UPDATE por linha. */
+function titulosAtualizados(): Map<string, string> {
+  const atualizados = new Map<string, string>();
+  const dir = 'supabase/migrations';
+  for (const arquivo of readdirSync(dir).filter(f => f.endsWith('.sql')).sort()) {
+    if (`${dir}/${arquivo}` <= SEED || `${dir}/${arquivo}` === REALINHAMENTO) continue;
+    const sql = readFileSync(`${dir}/${arquivo}`, 'utf8');
+    for (const m of sql.matchAll(/UPDATE requirements SET title = '([^']+)'[^;\n]* WHERE code = '(AP\d{3}-[\d.]+)';/g)) {
+      atualizados.set(m[2], m[1]);
+    }
+  }
+  return atualizados;
+}
+
 function codigosRealinhados(): Set<string> {
   const sql = readFileSync(REALINHAMENTO, 'utf8');
   return new Set([...sql.matchAll(/'(AP\d{3}-[\d.]+)'/g)].map(m => m[1]));
 }
 
 describe('os títulos dos requisitos não saem do documento oficial', () => {
-  const doSeed = requisitosDoSeed();
+  const atualizados = titulosAtualizados();
+  const doSeed = new Map([...requisitosDoSeed()].map(([code, titulo]) => [code, atualizados.get(code) ?? titulo]));
   const realinhados = codigosRealinhados();
   const doCurriculo = new Map(
     getAllSpecialties().flatMap(s => s.requirements.map(r => [r.code, r.title] as const)),
@@ -51,6 +74,13 @@ describe('os títulos dos requisitos não saem do documento oficial', () => {
 
   it('o seed foi lido de verdade', () => {
     expect(doSeed.size).toBeGreaterThan(40);
+  });
+
+  /* A guarda contra o vazio da leitura das correções: um regex que deixasse
+     de achar o UPDATE deixaria a trava conferindo o título velho. */
+  it('a correção da AP035-3.5 é lida, e vale no lugar do título do seed', () => {
+    expect(atualizados.get('AP035-3.5')).toBe('<i>');
+    expect(doSeed.get('AP035-3.5')).toBe('<i>');
   });
 
   it('cada requisito mantém o nome que o documento lhe deu', () => {

@@ -142,7 +142,11 @@ const LABORATORIOS: [LabType, string, string][] = [
   ['pesquisa_web', 'Fonte conferida', 'Pesquisou em sites especializados e fez fichas com a fonte presa.'],
   ['relatorio_de_pesquisa', 'Relatório com referências', 'Escreveu um relatório a partir das próprias fichas de pesquisa.'],
   ['apresentacao_de_ferramentas', 'Ferramentas apresentadas', 'Apresentou para que servem o Visual Studio Code e o Figma, um slide para cada um.'],
-  ['pagina_no_bloco_de_notas', 'Página escrita à mão', 'Escreveu uma página no Bloco de Notas, salvou como .html e a abriu no navegador.'],
+  ['pagina_no_bloco_de_notas', 'Página no Bloco de Notas', 'Escreveu uma página no Bloco de Notas, salvou como .html e a abriu no navegador.'],
+  ['pagina_com_validacao', 'Formulário que confere', 'Escreveu uma página com menu, center e footer, e um formulário que confere o e-mail e avisa no fim.'],
+  ['construtor_de_site', 'Página sem código', 'Montou a mesma página num construtor visual, exportou e a abriu no navegador.'],
+  ['site_dinamico', 'Site que guarda', 'Fez o site do clube com servidor, cadastro com a senha protegida e formulário de contato.'],
+  ['projeto_do_site', 'Projeto no papel', 'Escreveu o projeto do site do clube, da capa à conclusão, com o mapa, o domínio e o cronograma.'],
 ];
 
 /*

@@ -64,7 +64,7 @@ describe('o passo a passo', () => {
 
 /*
   A primeira lição de HTML é outra história: o esqueleto vem pronto porque é a
-  primeira vez que o desbravador vê um, e as dezesseis verificações são sobre o
+  primeira vez que o desbravador vê um, e as quinze verificações são sobre o
   que vai dentro dele. O que este teste segura é que o modelo não cresça — que
   ninguém acrescente um <p> ou uma <table> de exemplo e entregue mais tarefas
   feitas de graça.
