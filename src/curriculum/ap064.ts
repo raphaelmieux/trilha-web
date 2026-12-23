@@ -52,7 +52,6 @@ export const ap064: Specialty = {
   level: 'avancado',
   familia: 'Web Design',
   preRequisito: 'AP063',
-  emConstrucao: true,
   description: 'A continuação da Web Designer: a página com validação, a mesma página num construtor visual, o site do clube com cadastro, e o projeto escrito dele.',
 
   requirements: [

@@ -65,6 +65,19 @@ describe('o catálogo', () => {
   });
 
   /*
+    Duas insígnias de laboratório de trilha com o mesmo nome eram uma só para
+    quem lê a Faixa: o pin da AP063 se chamava "Página escrita à mão", como o
+    de HTML da AP035, e o cartão de cada um não dizia qual dos dois era. As de
+    laboratório de vereda repetem nome de propósito — é o título da lição, e a
+    descrição diz a vereda —, e ficam fora daqui por isso.
+  */
+  it('dois laboratórios de trilha não dividem o nome', () => {
+    const nomes = INSIGNIAS.filter(i => i.code.startsWith('lab_') && !i.code.startsWith('lab_vereda_')).map(i => i.nome);
+    expect(nomes.length, 'a trava não achou laboratório nenhum').toBeGreaterThan(30);
+    expect(nomes.filter((n, i) => nomes.indexOf(n) !== i)).toEqual([]);
+  });
+
+  /*
     Ícone que não existe não quebra nada: as duas pontas caem no troféu
     genérico. É esse o problema — cinquenta insígnias iguais, e nenhum sinal
     de que alguma coisa deu errado.

@@ -85,11 +85,11 @@ describe('o que segura a trilha', () => {
   });
 
   it('a vereda concluída destrava', () => {
-    /* AP064 só abre com HTML e CSS feitas — é o caso para o qual a trava
+    /* AP049 supõe programação e não a ensina — é o caso para o qual a trava
        existe. */
-    expect(veredasQueFaltam('AP064', []).map(r => r.vereda)).toEqual(['html', 'css']);
-    expect(veredasQueFaltam('AP064', ['html']).map(r => r.vereda)).toEqual(['css']);
-    expect(trilhaTravada('AP064', ['html', 'css'])).toBe(false);
+    expect(veredasQueFaltam('AP049', []).map(r => r.vereda)).toEqual(['cc001']);
+    expect(trilhaTravada('AP049', [])).toBe(true);
+    expect(trilhaTravada('AP049', ['cc001'])).toBe(false);
   });
 
   it('trilha sem recomendação nenhuma nunca trava', () => {

@@ -111,16 +111,26 @@ export const VEREDAS_RECOMENDADAS: Record<string, RecomendacaoDeVereda[]> = {
     },
   ],
 
+  /* A AP064 também nasceu trancada atrás das duas, e pelo mesmo motivo da
+     AP063: só se tinha o nome. Os requisitos chegaram e a trilha ensina o que
+     usa — o menu, o center e o footer, a validação em JavaScript, o servidor
+     com banco —, e a AP063, que é o pré-requisito dela, já escreveu a página
+     à mão. As veredas vão mais fundo em cada um, e ficam recomendadas. */
   AP064: [
     {
-      vereda: 'html',
-      porque: 'O avançado parte da página pronta. Marcação é o alicerce dela.',
-      essencial: true,
+      vereda: 'css',
+      porque: 'A trilha centraliza e dá cor à página; a vereda é onde ela ganha layout e '
+        + 'se ajeita na tela pequena.',
     },
     {
-      vereda: 'css',
-      porque: 'Layout, tela pequena e aparência são todos CSS, e é aí que o avançado mora.',
-      essencial: true,
+      vereda: 'cc-fe004',
+      porque: 'O requisito 4 confere um e-mail em JavaScript; a vereda é onde a página '
+        + 'inteira passa a responder ao que se faz nela.',
+    },
+    {
+      vereda: 'cc-be001',
+      porque: 'O site do requisito 6 tem servidor e banco; a vereda constrói uma API '
+        + 'inteira, com rotas, validação e testes.',
     },
   ],
 };
