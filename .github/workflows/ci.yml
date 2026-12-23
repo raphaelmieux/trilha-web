@@ -388,8 +388,35 @@ jobs:
   # no test failing, which teaches everyone to stop reading the color of main.
   # A branch push already ran it twice per pull request, once for the push and
   # once for the pull request; now it runs once.
-  swiftui:
+  #
+  # And only on a pull request whose changes reach what it checks. The queue
+  # kept cancelling it in pull requests that touched no Swift, and the merge
+  # waited on a check that had nothing to look at. scripts/precisaDoMacos.mjs
+  # takes the files the comparison imports, through esbuild, with the veredas
+  # registry as a boundary, plus the workflow and the dependencies. A skipped
+  # job does not fail the run.
+  mudancas:
     if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    outputs:
+      macos: ${{ steps.conta.outputs.macos }}
+    steps:
+      # The pull request ref is the merge commit; its first parent is the base
+      # it was merged with, so two commits are enough for the diff.
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - id: conta
+        run: git diff --name-only HEAD^1 HEAD | node scripts/precisaDoMacos.mjs >> "$GITHUB_OUTPUT"
+
+  swiftui:
+    needs: mudancas
+    if: github.event_name == 'pull_request' && needs.mudancas.outputs.macos == 'true'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
