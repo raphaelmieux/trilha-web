@@ -46,7 +46,7 @@ pela metade.
 ```bash
 npm install
 npm run dev        # servidor local em :5173
-npm test           # vitest, ~600 testes
+npm test           # vitest, ~10.800 testes
 npm run typecheck
 npm run lint
 npm run build

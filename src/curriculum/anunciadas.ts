@@ -1,7 +1,7 @@
 import type { Specialty } from '../types';
 
 /*
- * As trilhas anunciadas, ainda sem conteúdo.
+ * As trilhas anunciadas, ainda sem lições.
  *
  * O clube precisa ver o percurso inteiro desde já — uma trilha que aparece
  * pronta no dia em que fica pronta não deixa ninguém se planejar. Enquanto
@@ -22,6 +22,13 @@ import type { Specialty } from '../types';
  *
  * A descrição diz o que se sabe e nada além. Inventar ementa para requisito que
  * ainda não foi publicado é prometer ao clube um conteúdo que pode não ser esse.
+ *
+ * Os requisitos das seis chegaram juntos a `public/curriculum files/`, em 2 de
+ * novembro de 2026, e a descrição continuou dizendo que eles "serão
+ * publicados quando a trilha abrir" por semanas: o cartão anunciava uma
+ * espera que já tinha acabado. Ela diz agora o que é verdade — os requisitos
+ * saíram, as lições não —, sem prometer data, e cada trilha sai daqui quando
+ * ganhar as dela.
  *
  * ── O nível também é o que se sabe ───────────────────────────────────────
  * `level` é campo obrigatório e não dá para deixar em branco, então ele sai do
@@ -58,10 +65,10 @@ function anunciada(
   apontam quando ganharem conteúdo.
 */
 export const ap049 = anunciada('AP049', 'Desenvolvimento de Software', 'avancado', 'Programação',
-  'Levar um sistema do problema ao programa que funciona. Os requisitos serão publicados quando a trilha abrir.');
+  'Levar um sistema do problema ao programa que funciona. Os requisitos oficiais já saíram; as lições ainda não.');
 
 export const ap052 = anunciada('AP052', 'Informática Programável', 'intermediario', 'Programação',
-  'Fazer o computador executar o que se escreveu. Os requisitos serão publicados quando a trilha abrir.');
+  'Fazer o computador executar o que se escreveu. Os requisitos oficiais já saíram; as lições ainda não.');
 
 /*
   Web Design: o par básico e avançado, como Internet e Internet Avançado.
@@ -73,10 +80,10 @@ export const ap052 = anunciada('AP052', 'Informática Programável', 'intermedia
   dia em que o conteúdo chegar.
 */
 export const ap063 = anunciada('AP063', 'Web Designer', 'intermediario', 'Web Design',
-  'Desenhar e construir páginas para a web. Os requisitos serão publicados quando a trilha abrir.');
+  'Desenhar e construir páginas para a web. Os requisitos oficiais já saíram; as lições ainda não.');
 
 export const ap064 = anunciada('AP064', 'Web Designer, Avançado', 'avancado', 'Web Design',
-  'A continuação da Web Designer, no nível avançado. Os requisitos serão publicados quando a trilha abrir.',
+  'A continuação da Web Designer, no nível avançado. Os requisitos oficiais já saíram; as lições ainda não.',
   'AP063');
 
 /*
@@ -99,9 +106,9 @@ export const ap064 = anunciada('AP064', 'Web Designer, Avançado', 'avancado', '
   mais, como diz a regra escrita no topo deste arquivo.
 */
 export const hm079 = anunciada('HM079', 'Desenho Vetorial', 'intermediario', 'Artes e Habilidades Manuais',
-  'Desenho que se amplia sem perder qualidade, feito em programa vetorial. Os requisitos serão publicados quando a trilha abrir.');
+  'Desenho que se amplia sem perder qualidade, feito em programa vetorial. Os requisitos oficiais já saíram; as lições ainda não.');
 
 export const hm090 = anunciada('HM090', 'Arte Digital', 'intermediario', 'Artes e Habilidades Manuais',
-  'As formas da arte feita por computador, e dois projetos de autoria própria. Os requisitos serão publicados quando a trilha abrir.');
+  'As formas da arte feita por computador, e dois projetos de autoria própria. Os requisitos oficiais já saíram; as lições ainda não.');
 
 export const anunciadas = [ap049, ap052, ap063, ap064, hm079, hm090];
