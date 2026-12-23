@@ -96,6 +96,23 @@ verificado, e `raphaelmieux.github.io` não serve, porque o DNS é do GitHub.
 Nada no app depende de e-mail: ele é só identificador de login, e a recuperação de
 senha é por pergunta de segurança.
 
+### Regra da senha
+
+A senha tem **pelo menos 9 caracteres, com letras e números**. Não se muda isso no
+painel: a regra mora em `src/lib/regraDaSenha.ts`, e o `supabase.yml` a grava nas
+configurações de Auth do projeto a cada execução. A tela confere a regra para
+explicar em português o que falta, e o Supabase é quem a faz valer.
+
+Mudou no painel, volta na próxima execução do `supabase.yml`. Para mudar de verdade,
+mude o arquivo e os dois valores do passo *The password rule is the app's*: o
+`regraDaSenha.test.ts` reprova se eles divergirem.
+
+Quem já tinha senha curta continua entrando — o Supabase só confere a regra quando
+se cria ou troca a senha.
+
+A proteção contra senhas vazadas (HaveIBeenPwned) fica de fora: ela só existe do
+plano Pro para cima.
+
 ## Arquitetura
 
 ```
@@ -141,7 +158,7 @@ local — o projeto pode ser conduzido inteiro pelo navegador.
 | --- | --- | --- |
 | `ci.yml` | push em qualquer branch, e PR em `main` | lint, typecheck, testes e build |
 | `deploy.yml` | push em `main` | build e publicação no GitHub Pages |
-| `supabase.yml` | push em `main` que toque `supabase/**` ou `src/types/database.ts` | aplica as migrations, publica as cinco Edge Functions, escreve os segredos de função, confere `src/types/database.ts` contra o schema real e verifica que `Confirm email` continua desligado |
+| `supabase.yml` | push em `main` que toque `supabase/**` ou `src/types/database.ts` | aplica as migrations, publica as cinco Edge Functions, escreve os segredos de função, grava a regra da senha nas configurações de Auth, confere `src/types/database.ts` contra o schema real e verifica que `Confirm email` continua desligado |
 
 O `ci.yml` dispara em push de qualquer branch, e não só em `main`: quem edita
 pelo navegador empurra para um branch antes de existir PR, e sem isso essa

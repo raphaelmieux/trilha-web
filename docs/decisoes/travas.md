@@ -752,3 +752,5 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `ci.yml` | `.env` rastreado pelo git |
 | `supabase.yml` | `src/types/database.ts` divergente do schema; função no repo que o workflow não publica; `Confirm email` religado no painel |
 | `supabase.yml` | token posto e recusado pela Management API, que saía como "Unauthorized" do CLI e parecia projeto apagado |
+| `src/lib/regraDaSenha.test.ts` | regra da senha da tela divergindo da que o `supabase.yml` grava ou das Edge Functions, senha gerada pela liderança que pode sair sem número, ou tela de senha com o mínimo escrito à mão |
+| `supabase.yml` | regra da senha que a API não gravou, mesmo respondendo 200 |

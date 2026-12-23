@@ -5,6 +5,7 @@ import ClubPicker, { type ClubeEscolhido } from '../components/ui/ClubPicker';
 import { supabase } from '../lib/supabase';
 import { SECURITY_QUESTIONS, hashSecurityAnswer } from '../lib/securityQuestions';
 import { traduzirErroDeAuth } from '../lib/authErrors';
+import { DICA_DA_SENHA, SENHA_MINIMA, problemaDaSenha } from '../lib/regraDaSenha';
 import CompletarPerfil from '../components/CompletarPerfil';
 
 export default function RegisterPage() {
@@ -33,6 +34,8 @@ export default function RegisterPage() {
     e.preventDefault();
     setError('');
     setAviso('');
+    const problema = problemaDaSenha(password);
+    if (problema) { setError(problema); return; }
     setLoading(true);
 
     /*
@@ -124,7 +127,8 @@ export default function RegisterPage() {
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text-soft)' }}>Senha</label>
-              <input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={6} className="input-field" />
+              <input type="password" value={password} onChange={e => setPassword(e.target.value)} required minLength={SENHA_MINIMA} aria-describedby="dica-da-senha" autoComplete="new-password" className="input-field" />
+              <p id="dica-da-senha" className="text-xs mt-1" style={{ color: 'var(--color-text-dim)' }}>{DICA_DA_SENHA}</p>
             </div>
             <div>
               <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text-soft)' }}>Clube (opcional)</label>

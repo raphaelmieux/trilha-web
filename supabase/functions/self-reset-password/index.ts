@@ -17,6 +17,18 @@ const corsHeaders = {
 
 const GENERIC_ERROR = "E-mail, pergunta ou resposta incorretos.";
 
+// The platform's password rule. It is written in src/lib/regraDaSenha.ts, which
+// a Deno function cannot import, and applied to the project by supabase.yml;
+// regraDaSenha.test.ts compares this copy with both. Checked here, before
+// anything else, so the answer is the rule in Portuguese and not the generic
+// "Erro ao redefinir" that a refusal from Auth would turn into below.
+const SENHA_MINIMA = 9;
+const REGRA_DA_SENHA = `A senha precisa ter pelo menos ${SENHA_MINIMA} caracteres, com letras e números.`;
+
+function senhaCumpreARegra(senha: string): boolean {
+  return senha.length >= SENHA_MINIMA && /[A-Za-z]/.test(senha) && /[0-9]/.test(senha);
+}
+
 function genericFailure() {
   return new Response(JSON.stringify({ error: GENERIC_ERROR }), {
     status: 400,
@@ -36,9 +48,15 @@ Deno.serve(async (req: Request) => {
       !email || typeof email !== "string" ||
       !questionCode || typeof questionCode !== "string" ||
       !answerHash || typeof answerHash !== "string" ||
-      !newPassword || typeof newPassword !== "string" || newPassword.length < 6
+      !newPassword || typeof newPassword !== "string"
     ) {
-      return new Response(JSON.stringify({ error: "Preencha todos os campos (senha com pelo menos 6 caracteres)." }), {
+      return new Response(JSON.stringify({ error: "Preencha todos os campos." }), {
+        status: 400,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+    if (!senhaCumpreARegra(newPassword)) {
+      return new Response(JSON.stringify({ error: REGRA_DA_SENHA }), {
         status: 400,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
