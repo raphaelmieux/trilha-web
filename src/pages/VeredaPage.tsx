@@ -1,9 +1,9 @@
-import { useState } from 'react';
+import { useState, lazy, Suspense, type ComponentProps } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, CircleAlert, Play, Lock, HardHat } from 'lucide-react';
 import { useFecharAoNavegar } from '../hooks/useFecharAoNavegar';
 import { useAoTopo } from '../hooks/useAoTopo';
-import { EsqueletoDoPercurso } from '../components/ui/Esqueleto';
+import { EsqueletoDoPercurso, EsqueletoDePagina } from '../components/ui/Esqueleto';
 import { useAuth } from '../context/AuthContext';
 import { NOME_DO_TIPO, nomeCompleto } from '../types';
 import {
@@ -15,70 +15,106 @@ import { useVeredas } from '../hooks/useVeredas';
 import { useCertifications } from '../hooks/useCertifications';
 import TeoriaDaVereda from '../components/TeoriaDaVereda';
 import TokenDaVereda from '../components/TokenDaVereda';
-import LaboratorioDeVereda from '../components/LaboratorioDeVereda';
-import LaboratorioDeBlocos from '../components/LaboratorioDeBlocos';
-import LaboratorioDeScratch from '../components/LaboratorioDeScratch';
-import LaboratorioDeAmbiente from '../components/LaboratorioDeAmbiente';
-import LaboratorioDeTerminal from '../components/LaboratorioDeTerminal';
-import LaboratorioDoProjetoDePrograma from '../components/LaboratorioDoProjetoDePrograma';
-import LaboratorioDeDom from '../components/LaboratorioDeDom';
-import LaboratorioDeTypescript from '../components/LaboratorioDeTypescript';
-import LaboratorioDeReact from '../components/LaboratorioDeReact';
-import LaboratorioDeFlutter from '../components/LaboratorioDeFlutter';
-import LaboratorioDeAndroid from '../components/LaboratorioDeAndroid';
-import LaboratorioDeXcode from '../components/LaboratorioDeXcode';
-import LaboratorioDoProjetoMobile from '../components/LaboratorioDoProjetoMobile';
-import LaboratorioDeHospedagem from '../components/LaboratorioDeHospedagem';
-import LaboratorioDeServidor from '../components/LaboratorioDeServidor';
-import LaboratorioDeDotnet from '../components/LaboratorioDeDotnet';
-import LaboratorioDeJava from '../components/LaboratorioDeJava';
-import LaboratorioDeC from '../components/LaboratorioDeC';
-import LaboratorioDeCpp from '../components/LaboratorioDeCpp';
-import LaboratorioDeGo from '../components/LaboratorioDeGo';
-import LaboratorioDeRust from '../components/LaboratorioDeRust';
-import LaboratorioDeBash from '../components/LaboratorioDeBash';
-import LaboratorioDeDocker from '../components/LaboratorioDeDocker';
-import LaboratorioDeImplantacao from '../components/LaboratorioDeImplantacao';
-import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
-import LaboratorioDeR from '../components/LaboratorioDeR';
-import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
-import { linguagensLiberadas } from '../labs/metasDaCcBe006';
-import LaboratorioDoProjetoDeSistema from '../components/LaboratorioDoProjetoDeSistema';
-import { linguagensDoSistemaLiberadas } from '../labs/metasDaCcSi005';
-import LaboratorioDoProjetoDeInterface from '../components/LaboratorioDoProjetoDeInterface';
-import LaboratorioDeExplorador from '../components/LaboratorioDeExplorador';
-import LaboratorioDePlanilha from '../components/LaboratorioDePlanilha';
-import LaboratorioDePdf from '../components/LaboratorioDePdf';
-import LaboratorioDeContas from '../components/LaboratorioDeContas';
-import LaboratorioDaNuvem from '../components/LaboratorioDaNuvem';
-import LaboratorioDeComunicacao from '../components/LaboratorioDeComunicacao';
-import LaboratorioDeDados from '../components/LaboratorioDeDados';
-import LaboratorioDaAnalise from '../components/LaboratorioDaAnalise';
-import LaboratorioDeApresentacao from '../components/LaboratorioDeApresentacao';
-import LaboratorioDoProjeto from '../components/LaboratorioDoProjeto';
-import LaboratorioDoProjetoDeDados from '../components/LaboratorioDoProjetoDeDados';
-import LaboratorioDeDesign from '../components/LaboratorioDeDesign';
-import LaboratorioVetorial from '../components/LaboratorioVetorial';
-import LaboratorioDeFoto from '../components/LaboratorioDeFoto';
-import LaboratorioDeIdentidade from '../components/LaboratorioDeIdentidade';
-import LaboratorioDeDiagramacao from '../components/LaboratorioDeDiagramacao';
-import LaboratorioDoProjetoDeDesign from '../components/LaboratorioDoProjetoDeDesign';
-import LaboratorioDaEstatistica from '../components/LaboratorioDaEstatistica';
-import LaboratorioDeWord from '../components/LaboratorioDeWord';
-import LaboratorioDaCircular from '../components/LaboratorioDaCircular';
-import LaboratorioDoRelatorio from '../components/LaboratorioDoRelatorio';
-import LaboratorioDoRelatorioAnual from '../components/LaboratorioDoRelatorioAnual';
-import LaboratorioDaRevisao from '../components/LaboratorioDaRevisao';
-import LaboratorioDaEntrega from '../components/LaboratorioDaEntrega';
-import LaboratorioDePython from '../components/LaboratorioDePython';
-import LaboratorioDeDart from '../components/LaboratorioDeDart';
-import LaboratorioDeJavascript from '../components/LaboratorioDeJavascript';
-import LaboratorioDeBanco from '../components/LaboratorioDeBanco';
-import RedacaoGuiadaLab from '../labs/RedacaoGuiadaLab';
 import ProgressBar from '../components/ui/ProgressBar';
 import MarcaDaLicao from '../components/ui/MarcaDaLicao';
 import Emblema from '../components/ui/Emblema';
 import BotaoDeRequisitos from '../components/ui/BotaoDeRequisitos';
+
+/*
+  Cada laboratório chega quando é aberto, e não com a página. Eles somavam
+  mais de seis megabytes de simuladores no pacote de entrada, que toda tela
+  baixava antes de desenhar a primeira coisa, a de login e a de verificar
+  certificado inclusive: no computador do clube, e no celular, isso se vê.
+  Quem espera o pedaço do laboratório é o Suspense do pé deste arquivo, e não
+  o do App: o estado da página (a lição aberta) fica de pé enquanto ele chega.
+*/
+const LaboratorioDeVereda = lazy(() => import('../components/LaboratorioDeVereda'));
+const LaboratorioDeBlocos = lazy(() => import('../components/LaboratorioDeBlocos'));
+const LaboratorioDeScratch = lazy(() => import('../components/LaboratorioDeScratch'));
+const LaboratorioDeAmbiente = lazy(() => import('../components/LaboratorioDeAmbiente'));
+const LaboratorioDeTerminal = lazy(() => import('../components/LaboratorioDeTerminal'));
+const LaboratorioDoProjetoDePrograma = lazy(() => import('../components/LaboratorioDoProjetoDePrograma'));
+const LaboratorioDeDom = lazy(() => import('../components/LaboratorioDeDom'));
+const LaboratorioDeTypescript = lazy(() => import('../components/LaboratorioDeTypescript'));
+const LaboratorioDeReact = lazy(() => import('../components/LaboratorioDeReact'));
+const LaboratorioDeFlutter = lazy(() => import('../components/LaboratorioDeFlutter'));
+const LaboratorioDeAndroid = lazy(() => import('../components/LaboratorioDeAndroid'));
+const LaboratorioDeXcode = lazy(() => import('../components/LaboratorioDeXcode'));
+const LaboratorioDoProjetoMobile = lazy(() => import('../components/LaboratorioDoProjetoMobile'));
+const LaboratorioDeHospedagem = lazy(() => import('../components/LaboratorioDeHospedagem'));
+const LaboratorioDeServidor = lazy(() => import('../components/LaboratorioDeServidor'));
+const LaboratorioDeDotnet = lazy(() => import('../components/LaboratorioDeDotnet'));
+const LaboratorioDeJava = lazy(() => import('../components/LaboratorioDeJava'));
+const LaboratorioDeC = lazy(() => import('../components/LaboratorioDeC'));
+const LaboratorioDeCpp = lazy(() => import('../components/LaboratorioDeCpp'));
+const LaboratorioDeGo = lazy(() => import('../components/LaboratorioDeGo'));
+const LaboratorioDeRust = lazy(() => import('../components/LaboratorioDeRust'));
+const LaboratorioDeBash = lazy(() => import('../components/LaboratorioDeBash'));
+const LaboratorioDeDocker = lazy(() => import('../components/LaboratorioDeDocker'));
+const LaboratorioDeImplantacao = lazy(() => import('../components/LaboratorioDeImplantacao'));
+const LaboratorioDeCaderno = lazy(() => import('../components/LaboratorioDeCaderno'));
+const LaboratorioDeR = lazy(() => import('../components/LaboratorioDeR'));
+const LaboratorioDoProjetoDeInterface = lazy(() => import('../components/LaboratorioDoProjetoDeInterface'));
+const LaboratorioDeExplorador = lazy(() => import('../components/LaboratorioDeExplorador'));
+const LaboratorioDePlanilha = lazy(() => import('../components/LaboratorioDePlanilha'));
+const LaboratorioDePdf = lazy(() => import('../components/LaboratorioDePdf'));
+const LaboratorioDeContas = lazy(() => import('../components/LaboratorioDeContas'));
+const LaboratorioDaNuvem = lazy(() => import('../components/LaboratorioDaNuvem'));
+const LaboratorioDeComunicacao = lazy(() => import('../components/LaboratorioDeComunicacao'));
+const LaboratorioDeDados = lazy(() => import('../components/LaboratorioDeDados'));
+const LaboratorioDaAnalise = lazy(() => import('../components/LaboratorioDaAnalise'));
+const LaboratorioDeApresentacao = lazy(() => import('../components/LaboratorioDeApresentacao'));
+const LaboratorioDoProjeto = lazy(() => import('../components/LaboratorioDoProjeto'));
+const LaboratorioDoProjetoDeDados = lazy(() => import('../components/LaboratorioDoProjetoDeDados'));
+const LaboratorioDeDesign = lazy(() => import('../components/LaboratorioDeDesign'));
+const LaboratorioVetorial = lazy(() => import('../components/LaboratorioVetorial'));
+const LaboratorioDeFoto = lazy(() => import('../components/LaboratorioDeFoto'));
+const LaboratorioDeIdentidade = lazy(() => import('../components/LaboratorioDeIdentidade'));
+const LaboratorioDeDiagramacao = lazy(() => import('../components/LaboratorioDeDiagramacao'));
+const LaboratorioDoProjetoDeDesign = lazy(() => import('../components/LaboratorioDoProjetoDeDesign'));
+const LaboratorioDaEstatistica = lazy(() => import('../components/LaboratorioDaEstatistica'));
+const LaboratorioDeWord = lazy(() => import('../components/LaboratorioDeWord'));
+const LaboratorioDaCircular = lazy(() => import('../components/LaboratorioDaCircular'));
+const LaboratorioDoRelatorio = lazy(() => import('../components/LaboratorioDoRelatorio'));
+const LaboratorioDoRelatorioAnual = lazy(() => import('../components/LaboratorioDoRelatorioAnual'));
+const LaboratorioDaRevisao = lazy(() => import('../components/LaboratorioDaRevisao'));
+const LaboratorioDaEntrega = lazy(() => import('../components/LaboratorioDaEntrega'));
+const LaboratorioDePython = lazy(() => import('../components/LaboratorioDePython'));
+const LaboratorioDeDart = lazy(() => import('../components/LaboratorioDeDart'));
+const LaboratorioDeJavascript = lazy(() => import('../components/LaboratorioDeJavascript'));
+const LaboratorioDeBanco = lazy(() => import('../components/LaboratorioDeBanco'));
+const RedacaoGuiadaLab = lazy(() => import('../labs/RedacaoGuiadaLab'));
+/*
+  Os dois projetos em que a pessoa escolhe a linguagem pedem, além da tela, a
+  lista das linguagens que as veredas concluídas liberam. Essa lista mora nas
+  metas do projeto, que importam os motores das cinco linguagens: importada
+  aqui, ela traria para esta página tudo o que o lazy acima deixa de fora. O
+  pedaço do laboratório leva as duas coisas juntas, e a página só passa
+  `concluida`.
+*/
+type Concluida = { concluida: (id: string) => boolean };
+type PropsDoServidor = ComponentProps<typeof import('../components/LaboratorioDoProjetoDeServidor')['default']>;
+type PropsDoSistema = ComponentProps<typeof import('../components/LaboratorioDoProjetoDeSistema')['default']>;
+const LaboratorioDoProjetoDeServidor = lazy(async () => {
+  const [{ default: Laboratorio }, { linguagensLiberadas }] = await Promise.all([
+    import('../components/LaboratorioDoProjetoDeServidor'),
+    import('../labs/metasDaCcBe006'),
+  ]);
+  function ComLinguagens({ concluida, ...props }: Omit<PropsDoServidor, 'liberadas'> & Concluida) {
+    return <Laboratorio {...props} liberadas={linguagensLiberadas(concluida)} />;
+  }
+  return { default: ComLinguagens };
+});
+const LaboratorioDoProjetoDeSistema = lazy(async () => {
+  const [{ default: Laboratorio }, { linguagensDoSistemaLiberadas }] = await Promise.all([
+    import('../components/LaboratorioDoProjetoDeSistema'),
+    import('../labs/metasDaCcSi005'),
+  ]);
+  function ComLinguagens({ concluida, ...props }: Omit<PropsDoSistema, 'liberadas'> & Concluida) {
+    return <Laboratorio {...props} liberadas={linguagensDoSistemaLiberadas(concluida)} />;
+  }
+  return { default: ComLinguagens };
+});
 
 /*
  * A tela de uma vereda.
@@ -93,7 +129,7 @@ import BotaoDeRequisitos from '../components/ui/BotaoDeRequisitos';
  * leitor, laboratório no editor — e voltar recarrega o percurso, que é como a
  * lista se repinta sem recarregar a página.
  */
-export default function VeredaPage() {
+function Conteudo() {
   const { code } = useParams();
   const { profile } = useAuth();
   const vereda = getVereda(code);
@@ -713,7 +749,7 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'servidor-projeto' && profile?.id) {
     return (
       <LaboratorioDoProjetoDeServidor vereda={vereda} licao={licaoAberta} userId={profile.id}
-        liberadas={linguagensLiberadas(concluida)} aoVencer={vencer} aoSair={fechar} />
+        concluida={concluida} aoVencer={vencer} aoSair={fechar} />
     );
   }
   /* A CC-SI005: a pessoa escolhe a linguagem — entre as das veredas que
@@ -721,7 +757,7 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'sistema-projeto' && profile?.id) {
     return (
       <LaboratorioDoProjetoDeSistema vereda={vereda} licao={licaoAberta} userId={profile.id}
-        liberadas={linguagensDoSistemaLiberadas(concluida)} aoVencer={vencer} aoSair={fechar} />
+        concluida={concluida} aoVencer={vencer} aoSair={fechar} />
     );
   }
   /* A CC-BE005: o RStudio, com o R de verdade e os dados do IBGE. */
@@ -990,5 +1026,13 @@ export default function VeredaPage() {
         </section>
       ))}
     </div>
+  );
+}
+
+export default function VeredaPage() {
+  return (
+    <Suspense fallback={<EsqueletoDePagina rotulo="Abrindo o laboratório..." />}>
+      <Conteudo />
+    </Suspense>
   );
 }

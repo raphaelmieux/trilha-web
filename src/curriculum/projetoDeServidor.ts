@@ -23,7 +23,26 @@
 
 import type { ModuloDeVereda, TopicoDeVereda } from './veredas';
 import { QUESTOES_DO_PROJETO_DE_SERVIDOR } from './questoesDoProjetoDeServidor';
-import { verificacoesDaLicao, type LicaoDaCcBe006 } from '../labs/metasDaCcBe006';
+import type { LicaoDaCcBe006 } from '../labs/metasDaCcBe006';
+
+/*
+  As tarefas de cada laboratório, escritas aqui, e não calculadas das metas. As
+  metas importam os motores das linguagens, e o registro das veredas é lido por
+  toda tela, a de entrar inclusive: calculadas, elas traziam megabytes de
+  simulador para o pacote de entrada. A trava de `tarefasDosProjetos.test.ts`
+  compara cada lista com o que as metas dão, e reprova a que divergir.
+*/
+export const TAREFAS_DAS_LICOES: Record<LicaoDaCcBe006, string[]> = {
+  proposta: ['modalidade', 'problema-e-consumidor', 'origem-dos-dados', 'aprovada-antes'],
+  chegada: ['ler', 'criar', 'mudar-e-apagar', 'inscrever', 'todas-as-paginas', 'como-chegou', 'de-novo'],
+  conferencia: ['recusa-o-errado', 'recusa-o-corpo-quebrado', 'recusa-inscricao', 'uma-por-inscricao', 'unidade', 'idade', 'data'],
+  banco: ['sobrevive', 'no-banco', 'banco-de-novo', 'relatorio'],
+  segredo: ['escrever-pede-chave', 'chave-do-ambiente', 'segredo-fora', 'token-do-ambiente', 'sem-token', 'token-fora-do-codigo'],
+  falha: ['feriado', 'servico-fora-do-ar', 'sem-internet', 'log-dos-pedidos', 'log-da-falha', 'fora-do-ar', 'log-do-sucesso'],
+  testes: ['tres-testes', 'testam-o-projeto', 'testes-chamam-o-projeto', 'testes-sem-internet'],
+  versoes: ['vinteCommits', 'cincoDias', 'umAssuntoPorCommit', 'mensagensQueDizem', 'arvoreLimpaSemSegredo', 'leiameDoServidorDoZero', 'leiameDoServidorVariaveis', 'leiameDoServidorRotas', 'leiameDoServidorVersionado'],
+  apresentacao: ['cabe-em-quinze', 'falha-provocada', 'reacao-explicada'],
+};
 
 const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
   {
@@ -393,7 +412,7 @@ const modulo = (id: string, n: number, titulo: string, resumo: string, teoria: {
   resumo,
   licoes: [
     { id: `m${n}-teoria`, tipo: 'teoria', questoes: QUESTOES_DO_PROJETO_DE_SERVIDOR[`m${n}-teoria`], titulo: teoria.titulo, resumo: teoria.resumo, topicos: cap(id) },
-    { id: `m${n}-lab`, tipo: 'servidor-projeto', titulo: lab.titulo, resumo: lab.resumo, licao: lab.licao, verificacoes: verificacoesDaLicao(lab.licao) },
+    { id: `m${n}-lab`, tipo: 'servidor-projeto', titulo: lab.titulo, resumo: lab.resumo, licao: lab.licao, verificacoes: TAREFAS_DAS_LICOES[lab.licao] },
   ],
 });
 

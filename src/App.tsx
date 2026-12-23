@@ -11,18 +11,26 @@ import { percursoAtual } from './lib/navegacao';
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
 import ForgotPasswordPage from './pages/ForgotPasswordPage';
-import DashboardPage from './pages/DashboardPage';
-import SpecialtyPage from './pages/SpecialtyPage';
-import LessonPage from './pages/LessonPage';
-import ReportPage from './pages/ReportPage';
-import VeredaPage from './pages/VeredaPage';
-import VerifyPage from './pages/VerifyPage';
-import CertificatePage from './pages/CertificatePage';
-import ProfilePage from './pages/ProfilePage';
-import FaixaPage from './pages/FaixaPage';
-import LeaderboardPage from './pages/LeaderboardPage';
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { LogOut, Home, Map, FileText, Award, ShieldCheck, User, Podium, Ribbon, Menu, X, ChevronDown } from 'lucide-react';
+
+/*
+  As páginas de quem entrou chegam quando são abertas. Todas juntas faziam um
+  pacote de entrada de treze megabytes — o currículo inteiro e os trinta
+  simuladores —, e a tela de entrar e a de verificar um Token.Web() baixavam
+  tudo antes de desenhar o primeiro botão. As de visitante ficam no pacote: são
+  a porta, e são pequenas.
+*/
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const SpecialtyPage = lazy(() => import('./pages/SpecialtyPage'));
+const LessonPage = lazy(() => import('./pages/LessonPage'));
+const ReportPage = lazy(() => import('./pages/ReportPage'));
+const VeredaPage = lazy(() => import('./pages/VeredaPage'));
+const VerifyPage = lazy(() => import('./pages/VerifyPage'));
+const CertificatePage = lazy(() => import('./pages/CertificatePage'));
+const ProfilePage = lazy(() => import('./pages/ProfilePage'));
+const FaixaPage = lazy(() => import('./pages/FaixaPage'));
+const LeaderboardPage = lazy(() => import('./pages/LeaderboardPage'));
 
 /* Enquanto a sessão guardada ainda está sendo lida, as duas guardas abaixo
    esperam com a mesma tela — decidir antes seria decidir sem saber. A espera
@@ -279,33 +287,35 @@ export function NavBar() {
 function AppRoutes() {
   return (
     <div className="max-w-5xl mx-auto px-4 py-6">
-      <Routes>
-        <Route path="/login" element={<RotaDeVisitante><LoginPage /></RotaDeVisitante>} />
-        <Route path="/cadastro" element={<RotaDeVisitante><RegisterPage /></RotaDeVisitante>} />
-        <Route path="/recuperar-senha" element={<RotaDeVisitante><ForgotPasswordPage /></RotaDeVisitante>} />
-        <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
-        <Route path="/especialidade/:code" element={<ProtectedRoute><SpecialtyPage /></ProtectedRoute>} />
-        <Route path="/licao/:specialtyCode/:moduleCode/:lessonCode" element={<ProtectedRoute><LessonPage /></ProtectedRoute>} />
-        <Route path="/vereda/:code" element={<ProtectedRoute><VeredaPage /></ProtectedRoute>} />
-        <Route path="/relatorio" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
-        <Route path="/ranking" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
-        <Route path="/faixa" element={<ProtectedRoute><FaixaPage /></ProtectedRoute>} />
-        {/* A Estante virou a Faixa. `/estante` continua respondendo pelo motivo
-            de `/admin` logo abaixo: o aviso de conquista, o favorito e o botão
-            voltar ainda apontam para lá, e endereço que some sem redirecionar
-            manda para o painel quem foi ver as próprias insígnias. */}
-        <Route path="/estante" element={<Navigate to="/faixa" replace />} />
-        {/* A administração virou guia dentro do perfil. `/admin` continua
-            respondendo porque ela esteve na barra por meses: link guardado,
-            favorito e botão voltar do navegador apontam para lá, e endereço
-            que some sem redirecionar é a pessoa achando que perdeu o acesso. */}
-        <Route path="/admin" element={<Navigate to="/perfil/admin" replace />} />
-        <Route path="/perfil" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-        <Route path="/perfil/admin" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
-        <Route path="/verificar" element={<VerifyPage />} />
-        <Route path="/certificado/:code" element={<CertificatePage />} />
-        <Route path="*" element={<Navigate to="/" replace />} />
-      </Routes>
+      <Suspense fallback={<Carregando />}>
+        <Routes>
+          <Route path="/login" element={<RotaDeVisitante><LoginPage /></RotaDeVisitante>} />
+          <Route path="/cadastro" element={<RotaDeVisitante><RegisterPage /></RotaDeVisitante>} />
+          <Route path="/recuperar-senha" element={<RotaDeVisitante><ForgotPasswordPage /></RotaDeVisitante>} />
+          <Route path="/" element={<ProtectedRoute><DashboardPage /></ProtectedRoute>} />
+          <Route path="/especialidade/:code" element={<ProtectedRoute><SpecialtyPage /></ProtectedRoute>} />
+          <Route path="/licao/:specialtyCode/:moduleCode/:lessonCode" element={<ProtectedRoute><LessonPage /></ProtectedRoute>} />
+          <Route path="/vereda/:code" element={<ProtectedRoute><VeredaPage /></ProtectedRoute>} />
+          <Route path="/relatorio" element={<ProtectedRoute><ReportPage /></ProtectedRoute>} />
+          <Route path="/ranking" element={<ProtectedRoute><LeaderboardPage /></ProtectedRoute>} />
+          <Route path="/faixa" element={<ProtectedRoute><FaixaPage /></ProtectedRoute>} />
+          {/* A Estante virou a Faixa. `/estante` continua respondendo pelo motivo
+              de `/admin` logo abaixo: o aviso de conquista, o favorito e o botão
+              voltar ainda apontam para lá, e endereço que some sem redirecionar
+              manda para o painel quem foi ver as próprias insígnias. */}
+          <Route path="/estante" element={<Navigate to="/faixa" replace />} />
+          {/* A administração virou guia dentro do perfil. `/admin` continua
+              respondendo porque ela esteve na barra por meses: link guardado,
+              favorito e botão voltar do navegador apontam para lá, e endereço
+              que some sem redirecionar é a pessoa achando que perdeu o acesso. */}
+          <Route path="/admin" element={<Navigate to="/perfil/admin" replace />} />
+          <Route path="/perfil" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+          <Route path="/perfil/admin" element={<ProtectedRoute><ProfilePage /></ProtectedRoute>} />
+          <Route path="/verificar" element={<VerifyPage />} />
+          <Route path="/certificado/:code" element={<CertificatePage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Routes>
+      </Suspense>
     </div>
   );
 }

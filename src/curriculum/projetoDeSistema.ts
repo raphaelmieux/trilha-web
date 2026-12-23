@@ -21,7 +21,26 @@
 
 import type { ModuloDeVereda, TopicoDeVereda } from './veredas';
 import { QUESTOES_DO_PROJETO_DE_SISTEMA } from './questoesDoProjetoDeSistema';
-import { verificacoesDoProjetoDeSistema, type LicaoDoProjetoDeSistema } from '../labs/metasDaCcSi005';
+import type { LicaoDoProjetoDeSistema } from '../labs/metasDaCcSi005';
+
+/*
+  As tarefas de cada laboratório, escritas aqui, e não calculadas das metas. As
+  metas importam os motores das linguagens, e o registro das veredas é lido por
+  toda tela, a de entrar inclusive: calculadas, elas traziam megabytes de
+  simulador para o pacote de entrada. A trava de `tarefasDosProjetos.test.ts`
+  compara cada lista com o que as metas dão, e reprova a que divergir.
+*/
+export const TAREFAS_DAS_LICOES: Record<LicaoDoProjetoDeSistema, string[]> = {
+  proposta: ['linguagem', 'problema', 'justificativa', 'aprovada-antes'],
+  opcoes: ['arquivo-e-nome', 'uso', 'binario'],
+  leitura: ['consultas', 'linha-em-branco'],
+  erros: ['arquivo-que-falta', 'linhas-ruins'],
+  estrutura: ['tabela-propria', 'razao-escrita'],
+  vazamentos: ['sem-vazar', 'comprovado'],
+  medicao: ['tempo-otimizado', 'memoria', 'python', 'tabela'],
+  versoes: ['vinteCommits', 'cincoDias', 'umAssuntoPorCommit', 'mensagensQueDizem', 'arvoreLimpa', 'leiameDoSistemaCompila', 'leiameDoSistemaUso', 'leiameDoSistemaLimitacoes', 'leiameDoSistemaVersionado'],
+  apresentacao: ['cabe-em-quinze', 'medicao-ao-vivo', 'leitura-da-medicao'],
+};
 
 const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
   {
@@ -403,7 +422,7 @@ const modulo = (id: string, n: number, titulo: string, resumo: string, teoria: {
   resumo,
   licoes: [
     { id: `m${n}-teoria`, tipo: 'teoria', questoes: QUESTOES_DO_PROJETO_DE_SISTEMA[`m${n}-teoria`], titulo: teoria.titulo, resumo: teoria.resumo, topicos: cap(id) },
-    { id: `m${n}-lab`, tipo: 'sistema-projeto', titulo: lab.titulo, resumo: lab.resumo, licao: lab.licao, verificacoes: verificacoesDoProjetoDeSistema(lab.licao) },
+    { id: `m${n}-lab`, tipo: 'sistema-projeto', titulo: lab.titulo, resumo: lab.resumo, licao: lab.licao, verificacoes: TAREFAS_DAS_LICOES[lab.licao] },
   ],
 });
 

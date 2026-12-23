@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from 'react';
+import { useEffect, useState, useMemo, useCallback, lazy, Suspense } from 'react';
 import { motorDoLaboratorio } from '../lib/motorDoLaboratorio';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
@@ -7,6 +7,7 @@ import { nomeCompleto } from '../types';
 import { sortearQuestoes } from '../lib/questoes';
 import { partirNasTelas } from '../lib/telasDaLicao';
 import { PassoAPasso } from '../components/ui/PassoAPasso';
+import { EsqueletoDePagina } from '../components/ui/Esqueleto';
 
 import type { RequirementStatus, RespostaDaQuestao } from '../types';
 import {
@@ -19,37 +20,46 @@ import { porqueDaEscolha } from '../lib/porque';
 import { supabase } from '../lib/supabase';
 import FinalExam from '../components/FinalExam';
 import QuestionRenderer from '../components/questions/QuestionRenderer';
-import RedacaoGuiadaLab from '../labs/RedacaoGuiadaLab';
-import PactBuilderLab from '../labs/PactBuilderLab';
-import ThreatLab from '../labs/ThreatLab';
-import SitesEducativosLab from '../labs/SitesEducativosLab';
-import NavegadorLab from '../labs/NavegadorLab';
-import MailLab from '../labs/MailLab';
-import FilipensesLab from '../labs/FilipensesLab';
-import CodeLab from '../labs/CodeLab';
-import ImageCompressLab from '../labs/ImageCompressLab';
-import ImageCreateLab from '../labs/ImageCreateLab';
-import SiteLab from '../labs/SiteLab';
-import FileManagerLab from '../labs/FileManagerLab';
-import ComputerCareLab from '../labs/ComputerCareLab';
-import AILab from '../labs/AILab';
-import FormatacaoTextoLab from '../labs/FormatacaoTextoLab';
-import OperacoesArquivoLab from '../labs/OperacoesArquivoLab';
-import InsercaoTextoLab from '../labs/InsercaoTextoLab';
-import EstilosTextoLab from '../labs/EstilosTextoLab';
-import BancoDeDadosLab from '../labs/BancoDeDadosLab';
-import ApresentacaoLab from '../labs/ApresentacaoLab';
-import PlanilhaAvancadaLab from '../labs/PlanilhaAvancadaLab';
-import CorreioLab from '../labs/CorreioLab';
-import ConfiguracoesLab from '../labs/ConfiguracoesLab';
-import PlanilhaLab from '../labs/PlanilhaLab';
-import AreaDeTrabalhoLab from '../labs/AreaDeTrabalhoLab';
-import DiagramaBinarioLab from '../labs/DiagramaBinarioLab';
-import PesquisaWebLab from '../labs/PesquisaWebLab';
-import RelatorioDePesquisaLab from '../labs/RelatorioDePesquisaLab';
 import { CheckCircle2, CircleX, ArrowRight, BookOpen, RefreshCw, Loader2, HardHat } from 'lucide-react';
 
-export default function LessonPage() {
+/*
+  Cada laboratório chega quando é aberto, e não com a página. Eles somavam
+  mais de seis megabytes de simuladores no pacote de entrada, que toda tela
+  baixava antes de desenhar a primeira coisa, a de login e a de verificar
+  certificado inclusive: no computador do clube, e no celular, isso se vê.
+  Quem espera o pedaço do laboratório é o Suspense do pé deste arquivo, e não
+  o do App: o estado da página (a lição aberta) fica de pé enquanto ele chega.
+*/
+const RedacaoGuiadaLab = lazy(() => import('../labs/RedacaoGuiadaLab'));
+const PactBuilderLab = lazy(() => import('../labs/PactBuilderLab'));
+const ThreatLab = lazy(() => import('../labs/ThreatLab'));
+const SitesEducativosLab = lazy(() => import('../labs/SitesEducativosLab'));
+const NavegadorLab = lazy(() => import('../labs/NavegadorLab'));
+const MailLab = lazy(() => import('../labs/MailLab'));
+const FilipensesLab = lazy(() => import('../labs/FilipensesLab'));
+const CodeLab = lazy(() => import('../labs/CodeLab'));
+const ImageCompressLab = lazy(() => import('../labs/ImageCompressLab'));
+const ImageCreateLab = lazy(() => import('../labs/ImageCreateLab'));
+const SiteLab = lazy(() => import('../labs/SiteLab'));
+const FileManagerLab = lazy(() => import('../labs/FileManagerLab'));
+const ComputerCareLab = lazy(() => import('../labs/ComputerCareLab'));
+const AILab = lazy(() => import('../labs/AILab'));
+const FormatacaoTextoLab = lazy(() => import('../labs/FormatacaoTextoLab'));
+const OperacoesArquivoLab = lazy(() => import('../labs/OperacoesArquivoLab'));
+const InsercaoTextoLab = lazy(() => import('../labs/InsercaoTextoLab'));
+const EstilosTextoLab = lazy(() => import('../labs/EstilosTextoLab'));
+const BancoDeDadosLab = lazy(() => import('../labs/BancoDeDadosLab'));
+const ApresentacaoLab = lazy(() => import('../labs/ApresentacaoLab'));
+const PlanilhaAvancadaLab = lazy(() => import('../labs/PlanilhaAvancadaLab'));
+const CorreioLab = lazy(() => import('../labs/CorreioLab'));
+const ConfiguracoesLab = lazy(() => import('../labs/ConfiguracoesLab'));
+const PlanilhaLab = lazy(() => import('../labs/PlanilhaLab'));
+const AreaDeTrabalhoLab = lazy(() => import('../labs/AreaDeTrabalhoLab'));
+const DiagramaBinarioLab = lazy(() => import('../labs/DiagramaBinarioLab'));
+const PesquisaWebLab = lazy(() => import('../labs/PesquisaWebLab'));
+const RelatorioDePesquisaLab = lazy(() => import('../labs/RelatorioDePesquisaLab'));
+
+function Conteudo() {
   const { specialtyCode, moduleCode, lessonCode } = useParams();
   const navigate = useNavigate();
   const { profile } = useAuth();
@@ -389,5 +399,13 @@ export default function LessonPage() {
         );
       })()}
     </div>
+  );
+}
+
+export default function LessonPage() {
+  return (
+    <Suspense fallback={<EsqueletoDePagina rotulo="Abrindo a lição..." />}>
+      <Conteudo />
+    </Suspense>
   );
 }

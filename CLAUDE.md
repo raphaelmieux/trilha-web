@@ -710,6 +710,26 @@ na zona morta do `const` e o módulo inteiro estoura com "Cannot access before
 initialization" — em toda tela que mostra insígnia. É a irmã do ciclo de ESM
 que tirou o `LIMIAR_DOMINIO` de `progress.ts`.
 
+**O pacote de entrada não leva laboratório.** Ele levava tudo: treze megabytes
+minificados, 3,9 comprimidos, com as trinta telas de laboratório e os motores
+de C, C++, Go, Rust, Java, C#, Kotlin, Swift, Dart, bash e Docker. A tela de
+entrar e a de verificar um Token.Web() baixavam isso antes de desenhar o
+primeiro botão, e no computador do clube e no celular isso se vê. Hoje as
+páginas de quem entrou chegam por `lazy()` no `App`, e cada laboratório chega
+por `lazy()` no despacho da `LessonPage` e da `VeredaPage`, com um `Suspense`
+**dentro** da página: o do `App` trocaria a página inteira pelo esqueleto e,
+ao voltar, a lição aberta voltaria fechada. O pacote de entrada ficou em 4,8
+MB, 1,4 comprimido, e o que sobra é o currículo, que o painel precisa.
+
+Volta calado, e por isso há trava. Os motores tinham entrado pelo currículo:
+quatro veredas de projeto calculavam as tarefas de cada lição chamando as
+metas, e as metas importam os motores. As listas agora são escritas no
+currículo, e `tarefasDosProjetos.test.ts` as compara com as metas.
+`pacoteDeEntrada.test.ts` monta o pacote com o esbuild e reprova tela de
+laboratório, motor e meta que voltem a entrar. A regra que ela cobra: **o
+currículo e a moldura importam do laboratório só tipo** (`import type`) e
+dados pequenos, nunca função de meta nem motor.
+
 **Laboratório que abre resolvido não ensina nada.** Já aconteceu duas vezes, e
 das duas o erro é invisível de dentro: o painel mostra tarefas concluídas, que é
 exatamente o que se espera de um laboratório funcionando.
@@ -10208,6 +10228,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/lib/insignias.test.ts` | ícone ou classe do catálogo divergindo do que a migration semeia |
 | `src/lib/insignias.test.ts` | classe de insígnia de vereda ou de trilha divergindo da que a estante desenha |
 | `src/lib/insignias.test.ts` | insígnia de laboratório cujo laboratório nenhuma lição aberta usa, que fica na estante sem ninguém poder ganhá-la |
+| `src/pacoteDeEntrada.test.ts` | tela de laboratório, motor de linguagem ou meta de laboratório que volte para o pacote que toda tela baixa antes de desenhar |
+| `src/curriculum/tarefasDosProjetos.test.ts` | lista de tarefas escrita no currículo das veredas de projeto divergindo do que as metas dão |
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | efeito que escreve estado depois de esperar sem saber se a tela ainda está lá |
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | `setTimeout` que escreve estado fora de um efeito, sem `useAgendar` para cancelá-lo quando a tela sai |
 | `src/lib/ofensiva.test.ts` | evento de laboratório que ninguém classificou, e que por isso não faria a ofensiva andar |
