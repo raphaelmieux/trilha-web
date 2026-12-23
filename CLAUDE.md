@@ -7260,6 +7260,13 @@ os enganos que as lições mostram, cobrando o mesmo destino e o mesmo
 primeiro erro. É `-typecheck`, e não build: o que pode divergir é o que o
 compilador aceita, e montar o app pediria assinatura sem conferir nada a mais.
 
+Ele roda **só em pull request**. No push em `main` ele repetia o que o PR já
+tinha conferido no mesmo código, e a fila de macOS do GitHub muitas vezes não
+o atendia ("The job was not acquired by Runner of type hosted"): o job saía
+cancelado, e `main` ficou vermelho em quatro de seis merges de dezembro de
+2026 sem nenhum teste ter falhado. Vermelho que não quer dizer nada ensina a
+não olhar a cor de `main`. Merge continua exigindo o `swiftui` verde no PR.
+
 O parêntese esquecido no fim do arquivo ficou fora dos casos: o `swiftc`
 6.0.3 o descreve só com uma nota, sem linha de erro que se compare.
 

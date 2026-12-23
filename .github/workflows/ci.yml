@@ -379,7 +379,17 @@ jobs:
   # checks that every program the simulator rejects is rejected by Xcode with
   # the same first error. Xcode is pinned for the reason the compilers above
   # are: a message changing should be a deliberate update.
+  #
+  # It runs on pull requests only. On a push to main it repeated what the pull
+  # request had already checked on the same code before the merge, and the
+  # hosted macOS queue often never picked it up: "The job was not acquired by
+  # Runner of type hosted even after multiple attempts". The run was then
+  # cancelled and main showed red in four of six merges in December 2026 with
+  # no test failing, which teaches everyone to stop reading the color of main.
+  # A branch push already ran it twice per pull request, once for the push and
+  # once for the pull request; now it runs once.
   swiftui:
+    if: github.event_name == 'pull_request'
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
