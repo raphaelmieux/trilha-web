@@ -78,3 +78,131 @@ export function siteDeReferencia(): Site {
   s = mudarEstilo(s, id, { fundo: '#1B4D3E', texto: '#FFFFFF' });
   return s;
 }
+
+/* ── A página dinâmica (6.1) ─────────────────────────────────────────────── */
+
+/** O servidor da página dinâmica, com cadastro, senha embaralhada e contato. */
+export const SERVIDOR_DO_SITE_DINAMICO = `const express = require('express');
+const { DatabaseSync } = require('node:sqlite');
+const { scryptSync, randomBytes } = require('node:crypto');
+
+const app = express();
+// Os campos do formulário chegam no corpo do pedido, codificados como num endereço.
+app.use(express.urlencoded({ extended: false }));
+// A folha de estilo e as imagens moram na pasta public.
+app.use(express.static('public'));
+
+// O banco do site é um arquivo: os cadastros continuam lá amanhã.
+const banco = new DatabaseSync('clube.db');
+banco.exec(\`CREATE TABLE IF NOT EXISTS usuarios (
+  id INTEGER PRIMARY KEY,
+  nome TEXT NOT NULL,
+  email TEXT NOT NULL UNIQUE,
+  senha TEXT NOT NULL
+)\`);
+banco.exec(\`CREATE TABLE IF NOT EXISTS contatos (
+  id INTEGER PRIMARY KEY,
+  nome TEXT NOT NULL,
+  email TEXT NOT NULL,
+  mensagem TEXT NOT NULL
+)\`);
+
+// O que alguém escreveu vai para a página como texto, e não como etiqueta.
+function escapar(texto) {
+  return String(texto).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+// Escreve a página inteira em volta do conteúdo de cada rota.
+function pagina(titulo, conteudo) {
+  return \`<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <title>\${titulo} — Clube Pioneiros</title>
+  <link rel="stylesheet" href="/estilo.css">
+</head>
+<body>
+  <header>
+    <h1>Clube Pioneiros</h1>
+    <nav><a href="/">Início</a> <a href="/cadastro">Cadastre-se</a> <a href="/contato">Fale conosco</a></nav>
+  </header>
+  <main>\${conteudo}</main>
+</body>
+</html>\`;
+}
+
+const aviso = erro => (erro ? \`<p class="erro">\${escapar(erro)}</p>\` : '');
+
+app.get('/', (req, res) => {
+  const { total } = banco.prepare('SELECT COUNT(*) AS total FROM usuarios').get();
+  res.send(pagina('Início', \`<p>Bem-vindo ao site do clube!</p>
+<p>\${total} desbravadores cadastrados.</p>\`));
+});
+
+function formularioDeCadastro(erro) {
+  return pagina('Cadastro', \`\${aviso(erro)}
+<form action="/cadastro" method="post">
+  <label for="nome">Nome</label>
+  <input id="nome" name="nome" required>
+  <label for="email">E-mail</label>
+  <input id="email" name="email" type="email" required>
+  <label for="senha">Senha</label>
+  <input id="senha" name="senha" type="password" minlength="6" required>
+  <button>Cadastrar</button>
+</form>\`);
+}
+
+app.get('/cadastro', (req, res) => {
+  res.send(formularioDeCadastro());
+});
+
+app.post('/cadastro', (req, res) => {
+  const nome = (req.body.nome ?? '').trim();
+  const email = (req.body.email ?? '').trim().toLowerCase();
+  const senha = req.body.senha ?? '';
+  if (!nome) return res.status(400).send(formularioDeCadastro('Escreva o seu nome.'));
+  if (!email.includes('@')) return res.status(400).send(formularioDeCadastro('Confira o e-mail: falta a arroba.'));
+  if (senha.length < 6) return res.status(400).send(formularioDeCadastro('A senha precisa de pelo menos 6 letras ou números.'));
+  if (banco.prepare('SELECT id FROM usuarios WHERE email = ?').get(email)) {
+    return res.status(409).send(formularioDeCadastro('Este e-mail já está cadastrado.'));
+  }
+  // A senha vai embaralhada, com um sal sorteado para cada pessoa.
+  const sal = randomBytes(16).toString('hex');
+  const hash = scryptSync(senha, sal, 32).toString('hex');
+  banco.prepare('INSERT INTO usuarios (nome, email, senha) VALUES (?, ?, ?)').run(nome, email, sal + ':' + hash);
+  res.send(pagina('Bem-vindo', \`<p>Cadastro feito. Bem-vindo, \${escapar(nome)}!</p>
+<p><a href="/">Voltar ao início</a></p>\`));
+});
+
+function formularioDeContato(erro) {
+  return pagina('Contato', \`\${aviso(erro)}
+<form action="/contato" method="post">
+  <label for="nome">Nome</label>
+  <input id="nome" name="nome" required>
+  <label for="email">E-mail</label>
+  <input id="email" name="email" type="email" required>
+  <label for="mensagem">Mensagem</label>
+  <textarea id="mensagem" name="mensagem" rows="4" required></textarea>
+  <button>Enviar</button>
+</form>\`);
+}
+
+app.get('/contato', (req, res) => {
+  res.send(formularioDeContato());
+});
+
+app.post('/contato', (req, res) => {
+  const nome = (req.body.nome ?? '').trim();
+  const email = (req.body.email ?? '').trim();
+  const mensagem = (req.body.mensagem ?? '').trim();
+  if (!nome || !email.includes('@') || !mensagem) {
+    return res.status(400).send(formularioDeContato('Preencha o nome, um e-mail com arroba e a mensagem.'));
+  }
+  banco.prepare('INSERT INTO contatos (nome, email, mensagem) VALUES (?, ?, ?)').run(nome, email, mensagem);
+  res.send(pagina('Mensagem recebida', '<p>Mensagem recebida. Obrigado! A secretaria responde por e-mail.</p>'));
+});
+
+app.listen(3000, () => {
+  console.log('Site do clube em http://localhost:3000');
+});
+`;

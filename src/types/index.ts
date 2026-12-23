@@ -149,6 +149,7 @@ export type LabType =
   /* O segundo é a mesma página montada num construtor visual e aberta no
      navegador. */
   | 'construtor_de_site'
+  | 'site_dinamico'
   | 'final_exam';
 
 export interface Requirement {

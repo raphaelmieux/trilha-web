@@ -201,5 +201,13 @@ export const modulo6: Module = {
         },
       ],
     },
+    {
+      code: 'AP064.6-L2',
+      title: 'Construindo o site do clube com cadastro e contato',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP064-6.1'],
+      labType: 'site_dinamico',
+    },
   ],
 };

@@ -29,6 +29,7 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   /* A página com validação da AP064 também grava o evento do site da AP035. */
   pagina_com_validacao: 'site_lab',
   construtor_de_site: 'site_lab',
+  site_dinamico: 'site_lab',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

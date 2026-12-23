@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, Eraser, FilePlus2, Play, RotateCcw, Square } from 'lucide-react';
 import ClienteDeTestes from './ClienteDeTestes';
+import NavegadorDoServidor from './NavegadorDoServidor';
 import { tamanho } from '../labs/clienteHttp';
 import { CSS_DO_SERVIDOR } from '../labs/cssDoServidor';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
@@ -44,12 +45,14 @@ import type { Vereda, LicaoDeVereda } from '../curriculum/veredas';
 
 interface Guardado { arquivos: Pasta; modulos: Record<string, string>; colecao: ItemDaColecao[] }
 
-export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer, aoSair, criarServidor, projeto, extra }: {
-  vereda: Vereda;
+export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer, aoSair, criarServidor, projeto, extra, definicao: propria, navegador = false, voltarPara, textoDaVolta = 'Voltar para a vereda' }: {
+  /** De quem é a lição: a vereda, ou a trilha quando quem a monta é uma lição de trilha. */
+  vereda: Pick<Vereda, 'code'>;
   /** A lição da CC-BE001, ou só o id e o título quando quem a monta é o projeto da CC-BE006. */
   licao: Pick<Extract<LicaoDeVereda, { tipo: 'servidor' }>, 'id' | 'titulo'> & { licao?: LicaoDaCcBe001 };
   userId: string;
-  aoVencer: () => Promise<void> | void;
+  /** Devolve falso quando o progresso não foi guardado: a lição continua aberta, com o projeto no lugar. */
+  aoVencer: () => Promise<void | boolean> | void | boolean;
   aoSair: () => void;
   /** Quem sobe o servidor: o worker na tela, o mesmo processo nas travas. */
   criarServidor?: () => ServidorDaTela;
@@ -61,10 +64,20 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
   projeto?: DefinicaoDoProjetoNode;
   /** Um botão a mais no painel de tarefas: o de trocar de linguagem. */
   extra?: ReactNode;
+  /** A lição de fora da CC-BE001 — a página dinâmica da AP064 —, com a pasta, os cenários e as tarefas dela. */
+  definicao?: DefinicaoDaLicaoDeServidor;
+  /**
+   * O navegador no lugar do cliente de testes. A página dinâmica se usa como
+   * um visitante a usaria — clicando e preenchendo —, e é o que a lição de
+   * trilha pede; a API da vereda se usa pelo pedido cru.
+   */
+  navegador?: boolean;
+  voltarPara?: string;
+  textoDaVolta?: string;
 }) {
   const definicao: DefinicaoDaLicaoDeServidor = projeto
     ? { projeto: projeto.projeto, arquivos: projeto.arquivos, modulos: projeto.modulos, editaveis: projeto.editaveis, criaveis: projeto.criaveis, abre: projeto.abre, cenarios: [], metas: [] }
-    : LICOES_DA_CC_BE001[licao.licao!];
+    : propria ?? LICOES_DA_CC_BE001[licao.licao!];
   const chave = `${vereda.code}-${licao.id}`;
   const criar = useMemo(() => criarServidor ?? (() => new ServidorNoNavegador()), [criarServidor]);
   const montado = useMontado();
@@ -89,7 +102,7 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
   const [aberto, setAberto] = useState(definicao.abre);
   const [entregue, setEntregue] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  const [aba, setAba] = useState<'codigo' | 'terminal' | 'cliente'>('codigo');
+  const [aba, setAba] = useState<'codigo' | 'terminal' | 'cliente' | 'navegador'>('codigo');
 
   const paraGuardar = useMemo<Guardado>(() => ({
     arquivos: Object.fromEntries(Object.entries(arquivos).filter(([n]) => definicao.editaveis.includes(n) || n === 'package.json')),
@@ -293,7 +306,13 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
 
   const entregar = async () => {
     setSalvando(true);
-    await aoVencer();
+    const guardou = await aoVencer();
+    if (!montado.current) return;
+    if (guardou === false) {
+      setSalvando(false);
+      setAviso('Não deu para guardar o seu progresso agora. Confira a conexão e tente de novo: o projeto continua aqui.');
+      return;
+    }
     descartarRascunho(userId, chave);
     servidor.current?.encerrar();
     setSalvando(false);
@@ -325,7 +344,7 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
         <CheckCircle2 className="w-16 h-16 mx-auto mb-4" style={{ color: 'var(--color-success)' }} />
         <h1 className="text-2xl font-bold mb-2">{licao.titulo} — vencido!</h1>
         <p className="mb-6" style={{ color: 'var(--color-text-muted)' }}>O servidor responde o que devia.</p>
-        <button onClick={aoSair} className="btn-primary">Voltar para a vereda</button>
+        <button onClick={aoSair} className="btn-primary">{textoDaVolta}</button>
       </div>
     );
   }
@@ -368,16 +387,16 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
   const ouvindo = situacao === 'ouvindo';
 
   return (
-    <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`} titulo={licao.titulo}
+    <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={voltarPara ?? `/vereda/${vereda.code}`} titulo={licao.titulo}
       programa="editor-de-codigo" tarefas={tarefas} aviso={aviso} acoes={acoes} rodape={26}>
       <style>{CSS_IDE}</style>
       <style>{CSS_DO_SERVIDOR}</style>
       <div className="ide" data-aba={aba}>
         <CabecalhoDaIde arquivo={aberto} projeto={definicao.projeto} aoAvisar={setAviso} />
         <div className="sv-abas" role="tablist" aria-label="Painéis">
-          {(['codigo', 'terminal', 'cliente'] as const).map(a => (
+          {(['codigo', 'terminal', navegador ? 'navegador' : 'cliente'] as const).map(a => (
             <button key={a} role="tab" aria-selected={aba === a} onClick={() => setAba(a)}>
-              {a === 'codigo' ? 'Código' : a === 'terminal' ? 'Terminal' : 'Cliente'}
+              {a === 'codigo' ? 'Código' : a === 'terminal' ? 'Terminal' : a === 'navegador' ? 'Navegador' : 'Cliente'}
             </button>
           ))}
         </div>
@@ -433,7 +452,9 @@ export default function LaboratorioDeServidor({ vereda, licao, userId, aoVencer,
               </label>
             </div>
           </div>
-          <ClienteDeTestes porta={3000} colecao={colecao} aoMudarColecao={setColecao} enviar={enviarPedido} aoAvisar={setAviso} />
+          {navegador
+            ? <section className="sv-site" aria-label="Navegador"><NavegadorDoServidor enviar={enviarPedido} aoAvisar={setAviso} /></section>
+            : <ClienteDeTestes porta={3000} colecao={colecao} aoMudarColecao={setColecao} enviar={enviarPedido} aoAvisar={setAviso} />}
         </div>
         <StatusDaIde problemas={0} linhas={contarLinhas(conteudo)} aoAvisar={setAviso}
           linguagem={nomeDaLinguagem} somenteLeitura={!podeEscrever} />

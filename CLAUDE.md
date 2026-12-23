@@ -5574,6 +5574,70 @@ O bloco novo entra depois do escolhido e já escolhido, e o id dele sai de um
 React pode rodar o atualizador de novo, e a primeira versão escolhia um bloco
 que ainda não existia.
 
+**A página dinâmica da AP064 é a mesa da CC-BE001, com um navegador no lugar
+do cliente de testes.** O requisito 6.1 pede cadastro de usuário e formulário
+de contato "usando PHP ou uma linguagem de sua preferência", e o dono da
+plataforma escolheu Node com Express, o servidor simulado da vereda, com o
+banco do node:sqlite. `LaboratorioDeServidor` passou a receber a lição de fora
+(`definicao`), a trilha no lugar da vereda e `navegador`: a página dinâmica se
+usa como um visitante a usaria, clicando no link e enviando o formulário, e o
+cliente de testes mostraria o pedido cru. `SiteDinamicoLab` grava o requisito
+e o `site_lab_completed` com a lição, como os outros laboratórios de site.
+
+O servidor chega com o banco aberto num arquivo, as duas tabelas criadas e a
+função que escreve a página; as rotas do cadastro e do contato se escrevem.
+As tarefas sobem o servidor escondido com os pedidos que um navegador
+mandaria, em `x-www-form-urlencoded`, e quatro decisões erram calado se
+invertidas:
+
+- **a contagem se confere com três cadastros, e não com um**: o "1" escrito à
+  mão acerta um e erra três;
+- **o que ficou gravado se lê nos bytes do arquivo do banco** no fim do
+  cenário (`bancos`, no resultado de `rodarCenario`): a senha digitada não pode
+  estar lá, nem em base64, nem em hex, nem de trás para a frente — e o e-mail
+  precisa estar, senão "não achei a senha" seria verdade num banco vazio;
+- **o e-mail repetido é a recusa que mais ensina**: o banco o recusa pelo
+  UNIQUE, e sem tratar o servidor responde 500, que a tarefa nomeia;
+- **o apóstrofo do "Zé d'Ávila" é a injeção de SQL** que a teoria descreve:
+  com o SQL colado ele fecha o texto antes da hora, e com os pontos de
+  interrogação passa inteiro.
+
+O banco na memória grava e esquece ao parar, e a conferência sobe o servidor
+de novo para ver o cadastro continuar lá. Sem arquivo de banco nenhum, as
+tarefas dizem isso, e não "falta o INSERT", que mandaria procurar no lugar
+errado.
+
+**O Node simulado tem `node:crypto`, e as contas são as de verdade.** A teoria
+diz que a senha nunca é guardada como foi digitada, e sem crypto o laboratório
+só podia dizê-lo em palavras. `cryptoNoNode.ts` tem o `scryptSync`, o
+`randomBytes`, o `timingSafeEqual`, o `createHash('sha256')` e o
+`randomUUID`, e dá os mesmos bytes que o OpenSSL do Node: um hash gravado por
+um servidor simulado é conferido pelo próximo que o laboratório sobe. O Buffer
+aprendeu hex e base64 pelo mesmo motivo. Os erros que o Node lança de dentro
+do C++ trazem o código e não o escrevem entre colchetes no cabeçalho — o
+`timingSafeEqual` de tamanhos diferentes é "RangeError: Input buffers…" —, e
+`DO_NUCLEO` marca quais são.
+
+**O navegador fala com o servidor simulado por um bastidor dentro da página.**
+O servidor não tem porta de verdade, e o iframe não pede nada a ele. A página
+vai para o iframe com um script pequeno (`navegadorDoServidor.ts`) que ouve o
+clique no link e o envio do formulário, impede a saída e conta à tela; a tela
+manda o pedido, segue o redirecionamento e põe a resposta no lugar. Três
+decisões erram calado se invertidas:
+
+- **quem confere o campo obrigatório e o `type="email"` é o navegador de
+  verdade**: o envio só chega ao bastidor se ele deixou, como no computador do
+  clube;
+- **depois do 301, do 302 e do 303 o navegador pede com GET**, e o 307 repete;
+  repetir o POST depois de um 303 cadastraria duas vezes quem recarregou;
+- **a folha do site vai para dentro da página**, no lugar do `<link>`: o
+  iframe não alcança o servidor, e a página sairia sem estilo nenhum.
+
+Voltar e avançar mostram a página guardada; recarregar pede de novo com GET.
+Cada pedido do navegador passa pelo mesmo `enviar` do cliente de testes, e por
+isso fica registrado com as fontes do servidor que respondeu: a tarefa do
+cadastro pelo navegador não vale com o servidor de antes da mudança.
+
 **Toda tela abre no começo dela.** Num aplicativo de uma página só, trocar de
 rota **não** mexe na rolagem: o navegador guarda o ponto em que a pessoa estava
 e a tela nova nasce ali. Quem rolasse o painel até as certificações e abrisse
@@ -10447,6 +10511,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/PaginaComValidacaoLab.test.tsx` | página da AP064 impossível de vencer pela tela, entrega que não grava os seis requisitos e o evento com a lição, ou código mudado valendo pela conferência velha |
 | `src/labs/construtorDeSite.test.ts` | site do construtor que exporta texto sem escapar, formulário sem script valendo pela conferência, centro sem a regra de CSS, ou exportação antiga valendo depois de a página mudar |
 | `src/labs/ConstrutorDeSiteLab.test.tsx` | construtor da AP064 impossível de vencer pela tela, bloco novo que não fica escolhido, Ctrl+Z que não desfaz, ou navegador mostrando o construtor em vez do arquivo exportado |
+| `src/labs/siteDinamico.test.ts` | página dinâmica da AP064 que abre feita, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — contagem escrita à mão, banco na memória, senha como veio ou em base64, e-mail repetido sem tratar, mensagem do contato na página pública, SQL colado, navegador com o servidor velho — passando |
+| `src/labs/SiteDinamicoLab.test.tsx` | página dinâmica impossível de vencer pela tela, navegador que não segue o link ou não envia o formulário, folha do site que não entra na página, ou servidor de antes da mudança respondendo ao navegador sem ninguém ver |
+| `src/labs/navegadorDoServidor.test.ts` | formulário GET mandando os campos no corpo, POST repetido depois de um 303, endereço de outro site aberto como se fosse o do laboratório, ou folha do site que fica como `<link>` |
+| `src/labs/nodeSimulado.test.ts` | `node:crypto` simulado dando outros bytes que o OpenSSL do Node no SHA-256 ou no scrypt, ou cabeçalho de erro com colchetes onde o Node não os escreve |
 | `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |
