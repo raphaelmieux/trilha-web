@@ -5529,6 +5529,17 @@ trilha supõe o que não ensina. As veredas de CSS, de DOM e de servidor ficam
 recomendadas, e a trava de "a vereda concluída destrava" passou a usar a
 AP049, que supõe programação e não a ensina.
 
+**As folhas corrigidas das trilhas chegaram, e só uma mudou um requisito.**
+As treze folhas de trilha voltaram com erros de digitação consertados — letra
+de item, espaço sobrando, a palavra hifenizada —, e quase nada disso tinha
+chegado à plataforma. Uma mudança chegou: a AP035-3.5 dizia "<i><li>", que o
+seed leu como dois elementos, e a corrigida diz "<i></i>". O requisito passou
+a ser só o itálico, e o laboratório de HTML deixou de cobrar o <li> como
+"exigido pela especialidade". O título corrigido vai ao banco por migration, e
+`requisitosOficiais.test.ts` aprendeu a ler os `UPDATE` de título escritos
+depois do seed: sem isso, consertar o currículo pela folha reprovaria a trava,
+e a saída fácil seria deixá-lo errado.
+
 **Dois laboratórios de trilha não dividem o nome.** O da AP063 se chamava
 "Página escrita à mão", como o de HTML da AP035, e na Faixa os dois pins
 diziam a mesma coisa. Virou "Página no Bloco de Notas", com o mesmo código —
@@ -10551,6 +10562,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/siteDinamico.test.ts` | página dinâmica da AP064 que abre feita, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — contagem escrita à mão, banco na memória, senha como veio ou em base64, e-mail repetido sem tratar, mensagem do contato na página pública, SQL colado, navegador com o servidor velho — passando |
 | `src/labs/SiteDinamicoLab.test.tsx` | página dinâmica impossível de vencer pela tela, navegador que não segue o link ou não envia o formulário, folha do site que não entra na página, ou servidor de antes da mudança respondendo ao navegador sem ninguém ver |
 | `src/lib/insignias.test.ts` | dois laboratórios de trilha com o mesmo nome, que a Faixa mostra como um só |
+| `src/curriculum/requisitosOficiais.test.ts` | título de requisito que diverge do que a última migration gravou, ou correção de título que a leitura deixa de achar |
 | `src/labs/projetoDoSite.test.ts` | projeto do site da AP064 que abre feito, que a referência não fecha, ou caminho errado — página de segundo nível dada por solta, página sem dono, objetivo vago ou copiado da justificativa, domínio no nome de uma pessoa, cronograma que volta no tempo ou sem teste, conclusão sem próximo passo, documento revisado antes da última mudança — passando |
 | `src/labs/ProjetoDoSiteLab.test.tsx` | projeto do site impossível de vencer pela tela, página tirada que deixa links para ela, rascunho que não volta ao recarregar, ou mudança depois de revisar que não envelhece o documento |
 | `src/labs/navegadorDoServidor.test.ts` | formulário GET mandando os campos no corpo, POST repetido depois de um 303, endereço de outro site aberto como se fosse o do laboratório, ou folha do site que fica como `<link>` |

@@ -23,10 +23,10 @@
 /**
  * Dois desafios, um editor.
  *
- * `elementos` é a passagem guiada pelos requisitos AP035-3.1 … 3.13: dezesseis
+ * `elementos` é a passagem guiada pelos requisitos AP035-3.1 … 3.13: quinze
  * verificações, uma por elemento. `tabela` é o AP035-4.1, "criar página
  * completa" — e existe como desafio separado porque o currículo já apontou
- * essa lição para as mesmas dezesseis verificações, e o desbravador encontrava
+ * essa lição para as mesmas verificações, e o desbravador encontrava
  * a tela idêntica duas vezes. Aqui o que se julga é a página pronta.
  */
 export type CodeLabVariant = 'elementos' | 'tabela';
@@ -34,7 +34,7 @@ export type CodeLabVariant = 'elementos' | 'tabela';
 export const STARTERS: Record<CodeLabVariant, string> = {
   /*
     A primeira lição de HTML da trilha. O esqueleto vem escrito porque é a
-    primeira vez que o desbravador vê um: as dezesseis verificações são sobre
+    primeira vez que o desbravador vê um: as quinze verificações são sobre
     os elementos que vão dentro dele.
   */
   elementos: `<!DOCTYPE html>
@@ -71,10 +71,11 @@ export const STARTERS: Record<CodeLabVariant, string> = {
 };
 
 export const CHECK_IDS: Record<CodeLabVariant, string[]> = {
-  // Espelha os requisitos AP035-3.1 … 3.13.
+  // Espelha os requisitos AP035-3.1 … 3.13. O 3.5 é só o <i>: a folha antiga
+  // escrevia "<i><li>", lido como dois elementos, e a corrigida diz "<i></i>".
   elementos: [
     'html', 'head', 'body', 'title', 'heading', 'paragraph', 'bold', 'italic',
-    'listItem', 'link', 'lineBreak', 'image', 'horizontalRule',
+    'link', 'lineBreak', 'image', 'horizontalRule',
     'table', 'tableRow', 'tableCell',
   ],
   // Requisito AP035-4.1, que nomeia cada uma destas.
@@ -99,7 +100,7 @@ export const PROJETO: Record<CodeLabVariant, string> = {
   não tem como falar de um requisito e a lista falar de outro.
 */
 export const PASSOS: Record<string, string[]> = {
-  /* ── Os dezesseis elementos ── */
+  /* ── Os elementos ── */
   doctype: ['Na primeira linha do arquivo, escreva <!DOCTYPE html>.'],
   html: ['Envolva a página inteira: <html> na segunda linha e </html> na última.'],
   head: ['Depois de <html>, abra <head> e feche </head>. É onde vão as informações da página.'],
