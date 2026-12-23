@@ -5512,6 +5512,36 @@ depois desfaz a tarefa.
 `site_lab_completed`, que é o da AP035. Com a lição no evento, o tipo sai
 dela; sem a lição, é o motor que deixa a trilha desempatar.
 
+**A AP064 abre por partes, e a teoria vem primeiro.** Os oito módulos de
+teoria e a prova estão escritos e conferidos pelas travas de currículo, que
+olham `getAllSpecialties()` e não só as abertas; a trilha continua
+`emConstrucao` até os quatro laboratórios chegarem. Ela saiu de
+`anunciadas.ts` para `ap064.ts` com o pré-requisito AP063 de sempre. As
+insígnias entram no PR que a abre: semeadas antes, a estante cobraria lugar
+para laboratório de trilha fechada.
+
+**A página com validação da AP064 é a mesa da CC-FE004.**
+`LaboratorioDaPaginaViva`, em `LaboratorioDeDom.tsx`, é o editor de três
+arquivos com o navegador e as ferramentas, sem saber se a lição é de trilha ou
+de vereda; a vereda o chama por `LaboratorioDeDom`, e a AP064 por
+`PaginaComValidacaoLab`, que grava os requisitos e o `site_lab_completed` com
+a lição. As páginas escondidas da conferência moram em `paginasEscondidas.ts`,
+para o construtor visual conferir a página que exporta com os mesmos cenários.
+
+O e-mail errado da conferência é **"ana@gmail"**: tem arroba e passa pelo
+`type="email"` do navegador, e não passa pela expressão que a lição ensina, que
+pede o ponto. Com um e-mail sem arroba o navegador recusaria sozinho, o script
+nunca seria chamado, e a tarefa aprovaria uma página sem script. É também o que
+derruba o `includes('@')`. O alerta que sai igual nos dois casos é o que sai
+sempre, e não conta como conferência.
+
+**O bastidor anota o `alert()`.** A conferência roda sem `allow-modals`, onde
+o navegador ignora o alerta calado, e o jsdom não o implementa; o bastidor
+guarda o texto em `alertas`, antes de passar a chamada adiante — na prévia a
+caixinha abre de verdade. O passo `preencher` enche os campos obrigatórios
+vazios, senão um nome obrigatório deixado vazio faria o navegador recusar o
+envio antes de o script do e-mail ser chamado.
+
 **Toda tela abre no começo dela.** Num aplicativo de uma página só, trocar de
 rota **não** mexe na rolagem: o navegador guarda o ponto em que a pessoa estava
 e a tela nova nasce ali. Quem rolasse o painel até as certificações e abrisse
@@ -10371,6 +10401,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/PaginaNoBlocoDeNotasLab.test.tsx` | página da AP063 impossível de vencer clicando, ou .txt que o navegador abre |
 | `src/labs/apresentacaoDeFerramentas.test.ts` | slide do Visual Studio sem o Code valendo pelo VS Code, tela trocada, rótulo no lugar da função, o mesmo corpo nos dois slides, ou apresentação mexida depois de apresentada |
 | `src/labs/ApresentacaoDeFerramentasLab.test.tsx` | apresentação da AP063 impossível de vencer clicando, Delete da imagem que apaga o slide, ou passagem do slide atual valendo pela inteira |
+| `src/labs/paginaComValidacao.test.ts` | página da AP064 que confere só a arroba, que alerta igual no certo e no errado, sem `preventDefault`, com o script no head sem `defer`, ou com enunciado em comentário fechando tarefa |
+| `src/labs/PaginaComValidacaoLab.test.tsx` | página da AP064 impossível de vencer pela tela, entrega que não grava os seis requisitos e o evento com a lição, ou código mudado valendo pela conferência velha |
 | `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |

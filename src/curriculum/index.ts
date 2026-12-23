@@ -7,7 +7,8 @@ import { ap043 } from './ap043';
 import { ap044 } from './ap044';
 import { ap045 } from './ap045';
 import { ap063 } from './ap063';
-import { ap049, ap052, ap064, hm079, hm090 } from './anunciadas';
+import { ap064 } from './ap064';
+import { ap049, ap052, hm079, hm090 } from './anunciadas';
 
 const specialties: Record<string, Specialty> = {
   AP034: ap034,
