@@ -7,6 +7,7 @@ import {
 } from './servidorSimulado';
 import { criarSqlite, type Bancos, type MotorSqlJs } from './sqliteNoNode';
 import { criarFetch } from './fetchNoNode';
+import { criarCrypto, DO_NUCLEO, deBase64, deHex, paraBase64, paraHex } from './cryptoNoNode';
 import { criarAssert } from './assertDoNode';
 import { criarNodeTest, type ArvoreDeTestes } from './testesNoNode';
 import type { ModoDaRede } from './redeExterna';
@@ -107,8 +108,10 @@ class BufferSimulado {
   constructor(bytes: Uint8Array) { this.bytes = bytes; }
   get length() { return this.bytes.length; }
   toString(codificacao?: string) {
-    if (codificacao && !/^utf-?8$/i.test(codificacao)) return Array.from(this.bytes, b => String.fromCharCode(b)).join('');
-    return new TextDecoder().decode(this.bytes);
+    return codificarBytes(this.bytes, codificacao ?? 'utf8');
+  }
+  equals(outro: unknown) {
+    return outro instanceof BufferSimulado && outro.length === this.length && this.bytes.every((b, i) => b === outro.bytes[i]);
   }
   toJSON() { return { type: 'Buffer', data: Array.from(this.bytes) }; }
   /* O Node escreve os primeiros cinquenta bytes em hexadecimal: é o que se vê
@@ -118,12 +121,31 @@ class BufferSimulado {
     const resto = this.bytes.length > 50 ? ` ... ${this.bytes.length - 50} more bytes` : '';
     return `<Buffer${mostra ? ` ${mostra}` : ''}${resto}>`;
   }
-  static from(v: unknown) {
+  static from(v: unknown, codificacao?: unknown) {
     if (v instanceof BufferSimulado) return new BufferSimulado(v.bytes.slice());
     if (Array.isArray(v)) return new BufferSimulado(Uint8Array.from(v as number[]));
-    return new BufferSimulado(new TextEncoder().encode(String(v)));
+    return new BufferSimulado(bytesDoTexto(String(v), typeof codificacao === 'string' ? codificacao : 'utf8'));
   }
   static isBuffer(v: unknown) { return v instanceof BufferSimulado; }
+}
+
+/* As codificações que o Buffer e o digest entendem. O hex e o base64 são os
+   que um hash de senha usa para virar texto que cabe numa coluna. */
+function codificarBytes(b: Uint8Array, codificacao: string): string {
+  const c = codificacao.toLowerCase();
+  if (c === 'hex') return paraHex(b);
+  if (c === 'base64') return paraBase64(b);
+  if (c === 'base64url') return paraBase64(b, true);
+  if (c === 'latin1' || c === 'binary' || c === 'ascii') return Array.from(b, x => String.fromCharCode(c === 'ascii' ? x & 0x7f : x)).join('');
+  return new TextDecoder().decode(b);
+}
+
+function bytesDoTexto(t: string, codificacao: string): Uint8Array {
+  const c = codificacao.toLowerCase();
+  if (c === 'hex') return deHex(t);
+  if (c === 'base64' || c === 'base64url') return deBase64(t);
+  if (c === 'latin1' || c === 'binary' || c === 'ascii') return Uint8Array.from(t, ch => ch.charCodeAt(0) & 0xff);
+  return new TextEncoder().encode(t);
 }
 
 function erroDoSistema(codigo: 'ENOENT' | 'EISDIR', operacao: string, caminho: string): Error {
@@ -496,8 +518,20 @@ export async function iniciarNode(pastaInicial: Pasta, principal: string, opcoes
   const buscar = criarFetch({ agendar: (fn, ms) => { agendar(fn, ms, [], false); }, amb, modo: opcoes.rede ?? 'normal' });
   const sqlite = opcoes.sqlite ? criarSqlite(opcoes.sqlite, bancos) : null;
   let avisouSqlite = false;
+  const crypto = criarCrypto(
+    (v, codificacao) => (typeof v === 'string' ? bytesDoTexto(v, codificacao ?? 'utf8')
+      : v instanceof BufferSimulado ? v.bytes : v instanceof Uint8Array ? v : null),
+    b => new BufferSimulado(b),
+    codificarBytes,
+    n => {
+      /* O getRandomValues recusa mais de 64 KiB de uma vez. */
+      const b = new Uint8Array(n);
+      for (let o = 0; o < n; o += 65536) globalThis.crypto.getRandomValues(b.subarray(o, Math.min(n, o + 65536)));
+      return b;
+    },
+  );
   const EMBUTIDOS: Record<string, unknown> = {
-    fs, 'fs/promises': fsPromessas, path: caminho, http, assert, 'assert/strict': assert,
+    fs, 'fs/promises': fsPromessas, path: caminho, http, assert, 'assert/strict': assert, crypto,
     events: Object.assign(Emissor, { EventEmitter: Emissor }),
   };
   const SO_COM_PREFIXO: Record<string, () => unknown> = {
@@ -921,7 +955,8 @@ export function mensagemDoErro(e: unknown, pasta: Pasta, linhasAMais: Record<str
   /* E a classe que discorda do nome aparece ao lado dele: o PathError do
      Express 5 é um TypeError, e o terminal escreve "PathError [TypeError]". */
   const classe = original instanceof Error ? (original.constructor as { name?: string })?.name : undefined;
-  const nome = original instanceof Error && typeof codigoDoErro === 'string' && codigoDoErro.startsWith('ERR_') && !original.name.includes('[')
+  const doNucleo = original instanceof Error && (original as Error & { [DO_NUCLEO]?: boolean })[DO_NUCLEO] === true;
+  const nome = original instanceof Error && typeof codigoDoErro === 'string' && codigoDoErro.startsWith('ERR_') && !original.name.includes('[') && !doNucleo
     ? `${original.name} [${codigoDoErro}]`
     : original instanceof Error && classe && classe !== original.name && !original.name.includes('[') && !original.name.includes(classe)
       ? `${classe} [${original.name}]`

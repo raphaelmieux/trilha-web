@@ -16,6 +16,27 @@ const CASOS: [string, Pasta][] = [
     'programa.js': "const a = 1;\nlet b = 2;\nb = b + a;\nconsole.log('soma', b, [1, 2], { x: 'y' });\nconsole.log('%s tem %d anos', 'Ana', 12);\n",
   }],
   ['nome que não existe', { 'programa.js': "const total = 5;\nconsole.log(totl);\n" }],
+  ['sha256 em hex e base64, encadeado', {
+    'programa.js': "const crypto = require('crypto');\nconsole.log(crypto.createHash('sha256').update('senha123').digest('hex'));\nconsole.log(crypto.createHash('sha256').update('ação').update(Buffer.from('!')).digest('base64'));\nconsole.log(crypto.createHash('sha256').update('x').digest());\n",
+  }],
+  ['scrypt com sal fixo, guardado como sal:hash e conferido', {
+    'programa.js': "import { scryptSync, timingSafeEqual } from 'node:crypto';\nconst sal = Buffer.from('0011aabbccddeeff', 'hex');\nconst hash = scryptSync('senha-forte', sal, 32);\nconst guardado = sal.toString('hex') + ':' + hash.toString('hex');\nconsole.log(guardado);\nconst [s, h] = guardado.split(':');\nconst outra = scryptSync('senha-forte', Buffer.from(s, 'hex'), 32);\nconsole.log(timingSafeEqual(outra, Buffer.from(h, 'hex')));\nconsole.log(timingSafeEqual(scryptSync('errada', Buffer.from(s, 'hex'), 32), Buffer.from(h, 'hex')));\nconsole.log(scryptSync('pw', 'salt', 16, { N: 1024 }).toString('base64url'));\n",
+  }],
+  ['randomBytes e randomUUID têm o tamanho e a forma certos', {
+    'programa.js': "const { randomBytes, randomUUID } = require('node:crypto');\nconst b = randomBytes(16);\nconsole.log(b.length, b.toString('hex').length, Buffer.isBuffer(b));\nconsole.log(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(randomUUID()));\nconsole.log(Buffer.from('Clube').toString('base64'), Buffer.from('Q2x1YmU=', 'base64').toString());\n",
+  }],
+  ['digest chamado duas vezes', {
+    'programa.js': "const crypto = require('crypto');\nconst h = crypto.createHash('sha256').update('a');\nh.digest('hex');\nh.digest('hex');\n",
+  }],
+  ['scrypt com o custo que não é potência de dois', {
+    'programa.js': "const { scryptSync } = require('crypto');\nscryptSync('a', 'b', 16, { N: 3 });\n",
+  }],
+  ['hash de um número', {
+    'programa.js': "const crypto = require('crypto');\ncrypto.createHash('sha256').update(5);\n",
+  }],
+  ['comparar hashes de tamanhos diferentes', {
+    'programa.js': "const { timingSafeEqual } = require('crypto');\ntimingSafeEqual(Buffer.from('ab'), Buffer.from('abc'));\n",
+  }],
   ['const reatribuída', { 'programa.js': 'const c = 1;\nc = 2;\n' }],
   ['erro de sintaxe', { 'programa.js': "console.log('antes');\nlet x = ;\n" }],
   ['ler sem utf8 mostra o Buffer', {
