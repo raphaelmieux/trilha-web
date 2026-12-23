@@ -22,6 +22,10 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   redacao_historia_dos_computadores: 'redacao_guiada',
   redacao_evolucao_da_computacao: 'redacao_guiada',
   sites_educativos: 'web_lab',
+  /* As duas da AP063 também são telas próprias que gravam o evento de outra
+     trilha: a apresentação o da AP044, a página o do site da AP035. */
+  apresentacao_de_ferramentas: 'apresentacao',
+  pagina_no_bloco_de_notas: 'site_lab',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

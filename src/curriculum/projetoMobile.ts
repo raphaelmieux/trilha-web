@@ -23,8 +23,17 @@
 
 import type { ModuloDeVereda, TopicoDeVereda } from './veredas';
 import { QUESTOES_DO_PROJETO_MOBILE } from './questoesDoProjetoMobile';
-import { VERIFICACOES_DAS_VERSOES, type LicaoDaCcMb005 } from '../labs/metasDaCcMb005';
-import { METAS_DO_INSTALAVEL } from '../labs/instalavelDoApp';
+import type { LicaoDaCcMb005 } from '../labs/metasDaCcMb005';
+
+/*
+  As tarefas de cada laboratório, escritas aqui, e não calculadas das metas. As
+  metas importam os motores das linguagens, e o registro das veredas é lido por
+  toda tela, a de entrar inclusive: calculadas, elas traziam megabytes de
+  simulador para o pacote de entrada. A trava de `tarefasDosProjetos.test.ts`
+  compara cada lista com o que as metas dão, e reprova a que divergir.
+*/
+export const TAREFAS_DO_INSTALAVEL = ['gerou-o-instalavel', 'mandou-o-que-abre', 'instalou-sem-ide', 'abre-a-versao-de-agora'];
+export const TAREFAS_DAS_VERSOES = ['vinteCommits', 'cincoDias', 'umAssuntoPorCommit', 'mensagensQueDizem', 'arvoreLimpa', 'leiameDoAppInstala', 'leiameDoAppPermissoes', 'leiameDoAppVersionado'];
 
 const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
   {
@@ -507,10 +516,10 @@ export const MODULOS_DO_PROJETO_MOBILE: ModuloDeVereda[] = [
     { titulo: 'As Saídas no tablet', resumo: 'Duas colunas, girar com a anotação no meio, e trocar de feriado.', licao: 'adaptar', verificacoes: ['duas-colunas-no-tablet', 'deitado', 'troca-o-feriado'] }),
   modulo('instalavel', 8, 'O instalável', 'O arquivo que se instala no celular de outra pessoa, sem a IDE.',
     { titulo: 'Gerar e instalar fora da IDE', resumo: 'O APK, o App Bundle, os apps desconhecidos e o TestFlight.' },
-    { titulo: 'As Saídas no celular da Ana', resumo: 'Gerar o arquivo de agora, mandar o que abre, e ver o app certo abrir.', licao: 'instalavel', verificacoes: METAS_DO_INSTALAVEL.map(m => m.id) }),
+    { titulo: 'As Saídas no celular da Ana', resumo: 'Gerar o arquivo de agora, mandar o que abre, e ver o app certo abrir.', licao: 'instalavel', verificacoes: TAREFAS_DO_INSTALAVEL }),
   modulo('versoes', 9, 'Versões e README', 'Vinte commits em cinco dias, e o README que instala o app.',
     { titulo: 'Versionar e documentar', resumo: 'Um assunto por commit, a instalação e as permissões.' },
-    { titulo: 'O repositório das Saídas', resumo: 'Guardar as cinco mudanças, uma por commit, e escrever o README.', licao: 'versoes', verificacoes: VERIFICACOES_DAS_VERSOES }),
+    { titulo: 'O repositório das Saídas', resumo: 'Guardar as cinco mudanças, uma por commit, e escrever o README.', licao: 'versoes', verificacoes: TAREFAS_DAS_VERSOES }),
   modulo('teste', 10, 'O teste e a apresentação', 'Alguém de fora usando o aplicativo, e quinze minutos com o aparelho na mão.',
     { titulo: 'Teste de uso e apresentação', resumo: 'Quem testa, o que anotar, o que mudar, e o roteiro.' },
     { titulo: 'O teste das Saídas', resumo: 'Três dificuldades, o que mudou, e o roteiro da apresentação.', licao: 'teste', verificacoes: ['quem-testa', 'tres-dificuldades', 'o-que-mudou', 'cabe-em-quinze', 'aparelho-fisico'] }),

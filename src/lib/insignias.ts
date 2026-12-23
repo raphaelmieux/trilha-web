@@ -141,6 +141,8 @@ const LABORATORIOS: [LabType, string, string][] = [
   ['diagrama_binario', 'Caminho dos bits', 'Montou o diagrama do teclado à tela, com o código binário nas setas.'],
   ['pesquisa_web', 'Fonte conferida', 'Pesquisou em sites especializados e fez fichas com a fonte presa.'],
   ['relatorio_de_pesquisa', 'Relatório com referências', 'Escreveu um relatório a partir das próprias fichas de pesquisa.'],
+  ['apresentacao_de_ferramentas', 'Ferramentas apresentadas', 'Apresentou para que servem o Visual Studio Code e o Figma, um slide para cada um.'],
+  ['pagina_no_bloco_de_notas', 'Página escrita à mão', 'Escreveu uma página no Bloco de Notas, salvou como .html e a abriu no navegador.'],
 ];
 
 /*

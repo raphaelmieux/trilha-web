@@ -71,7 +71,8 @@ export const ap052 = anunciada('AP052', 'Informática Programável', 'intermedia
   'Fazer o computador executar o que se escreveu. Os requisitos oficiais já saíram; as lições ainda não.');
 
 /*
-  Web Design: o par básico e avançado, como Internet e Internet Avançado.
+  Web Design: o par básico e avançado, como Internet e Internet Avançado. A
+  básica, AP063, já abriu e mora em `ap063.ts`; daqui só falta a avançada.
 
   A AP064 traz o pré-requisito escrito no próprio nome, e por isso ele fica
   registrado desde já: é `preRequisitoCumprido` que segura a trilha, e não um
@@ -79,9 +80,6 @@ export const ap052 = anunciada('AP052', 'Informática Programável', 'intermedia
   agora, o cartão avançado já nasce com o cadeado certo em vez de ganhá-lo no
   dia em que o conteúdo chegar.
 */
-export const ap063 = anunciada('AP063', 'Web Designer', 'intermediario', 'Web Design',
-  'Desenhar e construir páginas para a web. Os requisitos oficiais já saíram; as lições ainda não.');
-
 export const ap064 = anunciada('AP064', 'Web Designer, Avançado', 'avancado', 'Web Design',
   'A continuação da Web Designer, no nível avançado. Os requisitos oficiais já saíram; as lições ainda não.',
   'AP063');
@@ -111,4 +109,4 @@ export const hm079 = anunciada('HM079', 'Desenho Vetorial', 'intermediario', 'Ar
 export const hm090 = anunciada('HM090', 'Arte Digital', 'intermediario', 'Artes e Habilidades Manuais',
   'As formas da arte feita por computador, e dois projetos de autoria própria. Os requisitos oficiais já saíram; as lições ainda não.');
 
-export const anunciadas = [ap049, ap052, ap063, ap064, hm079, hm090];
+export const anunciadas = [ap049, ap052, ap064, hm079, hm090];

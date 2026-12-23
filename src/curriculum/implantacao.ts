@@ -18,7 +18,26 @@
 
 import type { ModuloDeVereda, TopicoDeVereda } from './veredas';
 import { QUESTOES_DA_IMPLANTACAO } from './questoesDaImplantacao';
-import { verificacoesDaImplantacao, type LicaoDaImplantacao } from '../labs/metasDaCcIe003';
+import type { LicaoDaImplantacao } from '../labs/metasDaCcIe003';
+
+/*
+  As tarefas de cada laboratório, escritas aqui, e não calculadas das metas. As
+  metas importam os motores das linguagens, e o registro das veredas é lido por
+  toda tela, a de entrar inclusive: calculadas, elas traziam megabytes de
+  simulador para o pacote de entrada. A trava de `tarefasDosProjetos.test.ts`
+  compara cada lista com o que as metas dão, e reprova a que divergir.
+*/
+export const TAREFAS_DAS_LICOES: Record<LicaoDaImplantacao, string[]> = {
+  proposta: ['projeto', 'decisoes', 'publico', 'aprovado-antes'],
+  servidor: ['chave', 'entrou', 'clonou', 'env', 'no-ar', 'de-fora'],
+  segredos: ['fora-do-repo', 'exemplo', 'senha-nova'],
+  dominio: ['registro', 'porta-fechada', 'certificado-guardado', 'https'],
+  esteira: ['chave-da-esteira', 'verifica-antes', 'publicou-sozinha'],
+  log: ['achou', 'consertado', 'pela-esteira'],
+  backup: ['script', 'agendada', 'fora-do-servidor'],
+  recuperacao: ['manual', 'restaurado', 'esteira-de-volta', 'no-tempo'],
+  apresentacao: ['cabe-em-quinze', 'derruba-de-verdade', 'ordem-da-restauracao'],
+};
 
 const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
   {
@@ -378,7 +397,7 @@ const modulo = (id: string, n: number, titulo: string, resumo: string, teoria: {
   resumo,
   licoes: [
     { id: `m${n}-teoria`, tipo: 'teoria', questoes: QUESTOES_DA_IMPLANTACAO[`m${n}-teoria`], titulo: teoria.titulo, resumo: teoria.resumo, topicos: cap(id) },
-    { id: `m${n}-lab`, tipo: 'implantacao', titulo: lab.titulo, resumo: lab.resumo, licao: lab.licao, verificacoes: verificacoesDaImplantacao(lab.licao) },
+    { id: `m${n}-lab`, tipo: 'implantacao', titulo: lab.titulo, resumo: lab.resumo, licao: lab.licao, verificacoes: TAREFAS_DAS_LICOES[lab.licao] },
   ],
 });
 

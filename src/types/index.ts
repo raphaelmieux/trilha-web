@@ -137,6 +137,11 @@ export type LabType =
   | 'diagrama_binario'
   | 'pesquisa_web'
   | 'relatorio_de_pesquisa'
+  /* A AP063 tem dois: a apresentação que explica o VS Code e o Figma, no
+     PowerPoint da plataforma, e a página escrita só no Bloco de Notas e
+     aberta no navegador. */
+  | 'apresentacao_de_ferramentas'
+  | 'pagina_no_bloco_de_notas'
   | 'final_exam';
 
 export interface Requirement {

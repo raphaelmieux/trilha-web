@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { FileText, type LucideIcon } from 'lucide-react';
+import { CARACTERES_PROIBIDOS, ROTULO_DO_TIPO, nomeAoSalvar, type TipoAoSalvar } from './salvarComo';
 
 /*
  * O Bloco de Notas, e a barra de tarefas que o põe ao lado da planilha.
@@ -34,6 +35,13 @@ import { FileText, type LucideIcon } from 'lucide-react';
  * a aspa escrevendo um ponto e vírgula dentro de uma resposta. Num editor que
  * aceitasse digitação, digitar a aspa à mão fecharia a tarefa sem nada ter sido
  * provocado — é a família do "Figura 1" digitado da CC-ES002.
+ *
+ * ── E o documento sem título, que a AP063 escreve do zero ────────────────
+ * O requisito 3 da AP063 pede uma página escrita **só** no Bloco de Notas, e
+ * aí o programa precisa do que todo Bloco de Notas tem: escrever num documento
+ * novo, "Sem título", e dar nome a ele na caixa Salvar como. Isso entra pela
+ * presença de `aoSalvarComo`, pela regra de sempre: os laboratórios que só
+ * abrem arquivos continuam abrindo só arquivos.
  */
 
 export const CSS_DO_BLOCO_DE_NOTAS = `
@@ -173,7 +181,7 @@ export interface ArquivoDeTexto {
   conteudo: string;
 }
 
-export function BlocoDeNotas({ aberto, naPasta, aoAbrir, aoSalvar, pasta = 'Downloads' }: {
+export function BlocoDeNotas({ aberto, naPasta, aoAbrir, aoSalvar, aoSalvarComo, aoNovo, pasta = 'Downloads' }: {
   /** O arquivo aberto, ou `null` para a janela sem título, que é como ele abre. */
   aberto: ArquivoDeTexto | null;
   /** O que existe na pasta de downloads. Vazia, a caixa de abrir diz isso. */
@@ -191,28 +199,70 @@ export function BlocoDeNotas({ aberto, naPasta, aoAbrir, aoSalvar, pasta = 'Down
    * o único caminho até esta.
    */
   aoSalvar?: (nome: string, conteudo: string) => void;
+  /**
+   * Salvar com um nome escolhido na caixa Salvar como. Com ele, o documento sem
+   * título se escreve, e o Ctrl+S nele abre a caixa, como no programa de verdade.
+   * O nome que chega já passou pela regra do tipo (`nomeAoSalvar`).
+   */
+  aoSalvarComo?: (nome: string, conteudo: string) => void;
+  /** Arquivo › Novo: começar de novo num documento sem título. */
+  aoNovo?: () => void;
   /** O nome da pasta que a caixa de abrir mostra. */
   pasta?: string;
 }) {
   const [menu, setMenu] = useState<string | null>(null);
   const [caixa, setCaixa] = useState(false);
   const [rascunho, setRascunho] = useState(aberto?.conteudo ?? '');
+  /* A caixa Salvar como: aberta ou não, o nome digitado, o tipo, e o que ela
+     está perguntando — um nome inválido, ou se substitui o que já existe. */
+  const [salvandoComo, setSalvandoComo] = useState(false);
+  const [nomeDigitado, setNomeDigitado] = useState('*.txt');
+  const [tipo, setTipo] = useState<TipoAoSalvar>('txt');
+  const [problema, setProblema] = useState('');
+  const [substituir, setSubstituir] = useState<string | null>(null);
   /* O rascunho é do arquivo aberto: abrir outro, ou o mesmo salvo por fora,
      troca o que está no campo. */
   useEffect(() => { setRascunho(aberto?.conteudo ?? ''); }, [aberto?.nome, aberto?.conteudo]);
-  const editavel = !!aoSalvar && !!aberto;
-  const mudado = editavel && rascunho !== aberto!.conteudo;
-  const salvar = () => { if (editavel && mudado) aoSalvar!(aberto!.nome, rascunho); };
+  const semTitulo = !aberto && !!aoSalvarComo;
+  const editavel = (!!aoSalvar && !!aberto) || semTitulo;
+  const mudado = editavel && rascunho !== (aberto?.conteudo ?? '');
 
-  const linhas = aberto ? aberto.conteudo.replace(/\n$/, '').split('\n') : [];
+  const abrirSalvarComo = () => {
+    setMenu(null);
+    /* Sem título, o campo vem com "*.txt" escolhido, que é o que o Windows
+       propõe; com arquivo aberto, vem o nome dele. */
+    setNomeDigitado(aberto ? aberto.nome : '*.txt');
+    setTipo(aberto && !/\.txt$/i.test(aberto.nome) ? 'todos' : 'txt');
+    setProblema(''); setSubstituir(null);
+    setSalvandoComo(true);
+  };
+  const salvar = () => {
+    if (semTitulo) { abrirSalvarComo(); return; }
+    if (editavel && mudado && aoSalvar) aoSalvar(aberto!.nome, rascunho);
+  };
+  const confirmarSalvarComo = (sobrescrever = false) => {
+    if (!aoSalvarComo) return;
+    if (CARACTERES_PROIBIDOS.test(nomeDigitado.trim())) {
+      setProblema('O nome do arquivo não é válido. Ele não pode ter nenhum destes caracteres: \\ / : * ? " < > |');
+      return;
+    }
+    const nome = nomeAoSalvar(nomeDigitado, tipo);
+    const jaExiste = naPasta.some(a => a.nome.toLowerCase() === nome.toLowerCase());
+    if (jaExiste && !sobrescrever && nome !== aberto?.nome) { setSubstituir(nome); return; }
+    aoSalvarComo(nome, rascunho);
+    setSalvandoComo(false);
+  };
+
+  const linhas = (editavel ? rascunho : aberto?.conteudo ?? '').replace(/\n$/, '').split('\n');
 
   return (
-    <div className="bn-janela">
+    <div className="bn-janela" style={{ position: 'relative' }}>
       <div className="bn-titulo">
         <FileText size={15} aria-hidden />
         {/* O nome do arquivo no alto, como o programa de verdade mostra — e
-            "Sem título" quando nada foi aberto, que é o que ele escreve. */}
-        <span>{aberto ? aberto.nome : 'Sem título'} — Bloco de Notas</span>
+            "Sem título" quando nada foi aberto, que é o que ele escreve. O
+            asterisco é o aviso de que há o que salvar. */}
+        <span>{mudado ? '*' : ''}{aberto ? aberto.nome : 'Sem título'} — Bloco de Notas</span>
       </div>
 
       <div className="bn-menus" style={{ position: 'relative' }}>
@@ -229,18 +279,34 @@ export function BlocoDeNotas({ aberto, naPasta, aoAbrir, aoSalvar, pasta = 'Down
               onPointerDown={() => setMenu(null)}
             />
             <div className="bn-lista" role="menu" style={{ left: 6, top: 28 }}>
+              {aoNovo && (
+                <button
+                  type="button" className="bn-item" role="menuitem"
+                  onClick={() => { setMenu(null); aoNovo(); }}
+                >
+                  Novo (Ctrl+N)
+                </button>
+              )}
               <button
                 type="button" className="bn-item" role="menuitem"
                 onClick={() => { setMenu(null); setCaixa(true); }}
               >
                 Abrir…
               </button>
-              {aoSalvar && (
+              {(aoSalvar || aoSalvarComo) && (
                 <button
-                  type="button" className="bn-item" role="menuitem" disabled={!mudado}
+                  type="button" className="bn-item" role="menuitem" disabled={!semTitulo && !mudado}
                   onClick={() => { setMenu(null); salvar(); }}
                 >
                   Salvar (Ctrl+S)
+                </button>
+              )}
+              {aoSalvarComo && (
+                <button
+                  type="button" className="bn-item" role="menuitem" disabled={!editavel}
+                  onClick={abrirSalvarComo}
+                >
+                  Salvar como… (Ctrl+Shift+S)
                 </button>
               )}
             </div>
@@ -248,13 +314,17 @@ export function BlocoDeNotas({ aberto, naPasta, aoAbrir, aoSalvar, pasta = 'Down
         )}
       </div>
 
-      {aberto && editavel
+      {editavel
         ? (
           <textarea
-            className="bn-texto bn-editavel" aria-label={`Conteúdo de ${aberto.nome}`} spellCheck={false}
+            className="bn-texto bn-editavel" aria-label={`Conteúdo de ${aberto ? aberto.nome : 'Sem título'}`} spellCheck={false}
             value={rascunho} onChange={e => setRascunho(e.target.value)}
             onKeyDown={e => {
-              if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 's') { e.preventDefault(); salvar(); }
+              const ctrl = e.ctrlKey || e.metaKey;
+              const tecla = e.key.toLowerCase();
+              if (ctrl && tecla === 's' && e.shiftKey && aoSalvarComo) { e.preventDefault(); abrirSalvarComo(); return; }
+              if (ctrl && tecla === 's') { e.preventDefault(); salvar(); return; }
+              if (ctrl && tecla === 'n' && aoNovo) { e.preventDefault(); aoNovo(); }
             }}
           />
         )
@@ -271,7 +341,7 @@ export function BlocoDeNotas({ aberto, naPasta, aoAbrir, aoSalvar, pasta = 'Down
         )}
 
       <div className="bn-status">
-        <span>{aberto ? `${linhas.length} ${linhas.length === 1 ? 'linha' : 'linhas'}` : 'Ln 1, Col 1'}</span>
+        <span>{aberto || semTitulo ? `${linhas.length} ${linhas.length === 1 ? 'linha' : 'linhas'}` : 'Ln 1, Col 1'}</span>
         <span>UTF-8</span>
         {/* Só de leitura, e a régua diz isso: o arquivo é o retrato que saiu da
             planilha, e consertar dentro dele deixaria a planilha e o arquivo
@@ -321,6 +391,71 @@ export function BlocoDeNotas({ aberto, naPasta, aoAbrir, aoSalvar, pasta = 'Down
               </button>
             </div>
           </div>
+        </>
+      )}
+
+      {salvandoComo && (
+        <>
+          <div
+            style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.25)', zIndex: 6 }}
+            onPointerDown={() => setSalvandoComo(false)}
+          />
+          <form
+            role="dialog" aria-modal="true" aria-label="Salvar como"
+            onSubmit={e => { e.preventDefault(); confirmarSalvarComo(); }}
+            style={{
+              position: 'absolute', zIndex: 7, left: '50%', top: '50%',
+              transform: 'translate(-50%, -50%)', width: 'min(420px, 92%)',
+              background: '#FFFFFF', border: '1px solid #C8C6C4', borderRadius: 6,
+              boxShadow: '0 12px 32px rgba(0,0,0,0.3)', padding: 14, color: '#1B1B1B',
+              display: 'flex', flexDirection: 'column', gap: 8, fontSize: 12.5,
+            }}
+          >
+            <h3 style={{ fontSize: 14, fontWeight: 700 }}>Salvar como</h3>
+            <p style={{ fontSize: 12, color: '#605E5C' }}>Este Computador › {pasta}</p>
+            <label style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: 6 }}>
+              <span>Nome do arquivo:</span>
+              <input
+                autoFocus value={nomeDigitado}
+                onFocus={e => e.currentTarget.select()}
+                onChange={e => { setNomeDigitado(e.target.value); setProblema(''); setSubstituir(null); }}
+                style={{ border: '1px solid #8A8886', borderRadius: 3, padding: '4px 6px', background: '#FFFFFF', color: '#1B1B1B' }}
+              />
+            </label>
+            <label style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: 6 }}>
+              <span>Tipo:</span>
+              <select
+                value={tipo} onChange={e => { setTipo(e.target.value as TipoAoSalvar); setSubstituir(null); }}
+                style={{ border: '1px solid #8A8886', borderRadius: 3, padding: '4px 6px', background: '#FFFFFF', color: '#1B1B1B' }}
+              >
+                <option value="txt">{ROTULO_DO_TIPO.txt}</option>
+                <option value="todos">{ROTULO_DO_TIPO.todos}</option>
+              </select>
+            </label>
+            <label style={{ display: 'grid', gridTemplateColumns: '120px 1fr', alignItems: 'center', gap: 6 }}>
+              <span>Codificação:</span>
+              <select
+                value="UTF-8" onChange={() => undefined}
+                style={{ border: '1px solid #8A8886', borderRadius: 3, padding: '4px 6px', background: '#FFFFFF', color: '#1B1B1B' }}
+              >
+                <option value="UTF-8">UTF-8</option>
+              </select>
+            </label>
+            {problema && <p role="alert" style={{ color: '#A4262C' }}>{problema}</p>}
+            {substituir && (
+              <div role="alertdialog" aria-label="Confirmar Salvar como" style={{ border: '1px solid #C8C6C4', borderRadius: 4, padding: 8, background: '#FAF9F8' }}>
+                <p>{substituir} já existe. Deseja substituí-lo?</p>
+                <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 6 }}>
+                  <button type="button" className="bn-item" style={{ width: 'auto' }} onClick={() => confirmarSalvarComo(true)}>Sim</button>
+                  <button type="button" className="bn-item" style={{ width: 'auto' }} onClick={() => setSubstituir(null)}>Não</button>
+                </div>
+              </div>
+            )}
+            <div style={{ display: 'flex', gap: 6, justifyContent: 'flex-end', marginTop: 4 }}>
+              <button type="submit" className="bn-item" style={{ width: 'auto', border: '1px solid #8A8886' }}>Salvar</button>
+              <button type="button" className="bn-item" style={{ width: 'auto' }} onClick={() => setSalvandoComo(false)}>Cancelar</button>
+            </div>
+          </form>
         </>
       )}
     </div>

@@ -106,10 +106,18 @@ describe.each([
 ])('a migration %s, que deu o pin a quem já tinha concluído', arquivo => {
   const sql = readFileSync(join(__dirname, '../../supabase/migrations', arquivo), 'utf8');
 
+  /*
+    A conferência é das trilhas que a migration conhece. Trilha que abriu
+    depois dela não precisa de concessão retroativa nenhuma — ninguém a terá
+    concluído antes de ela existir —, e exigir as lições dela aqui reprovaria
+    toda trilha nova numa migration que já aplicou e não se edita.
+  */
   it('liga cada lição de laboratório à insígnia do tipo dela', () => {
     const naMigration = new Map([...sql.matchAll(/\('(AP\d{3}\.\d+-L\d+)',\s*'(lab_[a-z0-9_]+)'\)/g)]
       .map(m => [m[1], m[2]]));
-    const noCodigo = new Map(getOpenSpecialties().flatMap(t => t.modules.flatMap(m => m.lessons))
+    const trilhas = new Set([...naMigration.keys()].map(c => c.slice(0, 5)));
+    const noCodigo = new Map(getOpenSpecialties().filter(t => trilhas.has(t.code))
+      .flatMap(t => t.modules.flatMap(m => m.lessons))
       .filter(l => l.type === 'lab' && l.labType && l.labType !== 'final_exam')
       .map(l => [l.code, `lab_${l.labType}`]));
     expect(noCodigo.size, 'a trava não achou laboratório nenhum').toBeGreaterThan(20);

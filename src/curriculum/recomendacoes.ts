@@ -94,18 +94,20 @@ export const VEREDAS_RECOMENDADAS: Record<string, RecomendacaoDeVereda[]> = {
     },
   ],
 
+  /* A AP063 nasceu trancada atrás das duas, quando só se tinha o nome dela.
+     Os requisitos dizem outra coisa: ela define HTML, tags, body e CSS e
+     escreve uma página simples à mão — ensina o assunto, como a AP035, e
+     trancá-la exigiria um curso opcional que repete a própria trilha. */
   AP063: [
     {
       vereda: 'html',
-      porque: 'Web Designer supõe a página já sabida: a trilha trata de desenhar, e não de '
-        + 'marcar o que cada pedaço é.',
-      essencial: true,
+      porque: 'A trilha escreve uma página simples; a vereda vai da tag ao site inteiro, '
+        + 'com tabela, imagem e formulário.',
     },
     {
       vereda: 'css',
-      porque: 'É a linguagem com que se desenha uma página. Sem ela, a trilha não tem '
-        + 'ferramenta para o que pede.',
-      essencial: true,
+      porque: 'A trilha define CSS em uma lição; a vereda é onde a página ganha cor, '
+        + 'espaço e lugar na tela.',
     },
   ],
 

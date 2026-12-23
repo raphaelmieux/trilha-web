@@ -46,7 +46,7 @@ pela metade.
 ```bash
 npm install
 npm run dev        # servidor local em :5173
-npm test           # vitest, ~10.800 testes
+npm test           # vitest, ~10.900 testes
 npm run typecheck
 npm run lint
 npm run build
@@ -709,6 +709,26 @@ laboratório. Com as tabelas de classe declaradas **abaixo** dele, a chamada cai
 na zona morta do `const` e o módulo inteiro estoura com "Cannot access before
 initialization" — em toda tela que mostra insígnia. É a irmã do ciclo de ESM
 que tirou o `LIMIAR_DOMINIO` de `progress.ts`.
+
+**O pacote de entrada não leva laboratório.** Ele levava tudo: treze megabytes
+minificados, 3,9 comprimidos, com as trinta telas de laboratório e os motores
+de C, C++, Go, Rust, Java, C#, Kotlin, Swift, Dart, bash e Docker. A tela de
+entrar e a de verificar um Token.Web() baixavam isso antes de desenhar o
+primeiro botão, e no computador do clube e no celular isso se vê. Hoje as
+páginas de quem entrou chegam por `lazy()` no `App`, e cada laboratório chega
+por `lazy()` no despacho da `LessonPage` e da `VeredaPage`, com um `Suspense`
+**dentro** da página: o do `App` trocaria a página inteira pelo esqueleto e,
+ao voltar, a lição aberta voltaria fechada. O pacote de entrada ficou em 4,8
+MB, 1,4 comprimido, e o que sobra é o currículo, que o painel precisa.
+
+Volta calado, e por isso há trava. Os motores tinham entrado pelo currículo:
+quatro veredas de projeto calculavam as tarefas de cada lição chamando as
+metas, e as metas importam os motores. As listas agora são escritas no
+currículo, e `tarefasDosProjetos.test.ts` as compara com as metas.
+`pacoteDeEntrada.test.ts` monta o pacote com o esbuild e reprova tela de
+laboratório, motor e meta que voltem a entrar. A regra que ela cobra: **o
+currículo e a moldura importam do laboratório só tipo** (`import type`) e
+dados pequenos, nunca função de meta nem motor.
 
 **Laboratório que abre resolvido não ensina nada.** Já aconteceu duas vezes, e
 das duas o erro é invisível de dentro: o painel mostra tarefas concluídas, que é
@@ -5449,6 +5469,48 @@ recorte se guarda e não conta para a tarefa das fichas.
 quem desenha isto pela primeira vez, e é ele que a simulação mostra parando. A
 paleta lista as peças pelo nome, e não por papel: agrupar entrada e saída
 escreveria na tela metade da resposta.
+
+**A AP063 escreve a página no Bloco de Notas, e o Salvar como é a matéria.**
+O requisito 3 diz "usando apenas o bloco de notas", e o Bloco de Notas faz
+uma coisa que derruba a primeira página de todo mundo: com o tipo
+"Documentos de texto", ele acrescenta `.txt` ao nome. A página sai
+`contato.html.txt`, o Explorador esconde a última extensão e mostra
+`contato.html`, e dois cliques abrem o arquivo como texto. O laboratório
+(`PaginaNoBlocoDeNotasLab`) faz as três coisas acontecerem, e a tarefa da
+extensão diz quando o nome terminou em `.html.txt`. O Salvar como mora em
+`blocoDeNotas.tsx` e entra pela presença de `aoSalvarComo`: na CC-ES008 e na
+CC-DG002 o editor continua como era.
+
+Salvar não muda o navegador. A tarefa do navegador compara o que ele mostra
+com o arquivo salvo, e só o F5 os junta — é o gesto que todo mundo esquece
+na primeira vez e repete pelo resto da vida.
+
+**As ferramentas da AP063 se apresentam em slides, e a tela se reconhece pela
+captura.** O requisito 2 pede "ilustração ou multimídia", e o dono da
+plataforma escolheu a apresentação: um slide por ferramenta, no PowerPoint da
+AP044. A pasta Imagens traz quatro capturas com o nome que o Windows dá a uma
+captura — data e hora —, e não "tela do Figma.png": com o nome dizendo de
+quê, o slide certo sairia de ler o arquivo. Entre elas estão o Visual Studio
+sem o Code, que é a confusão que a teoria nomeia, e o Bloco de Notas.
+
+As capturas são desenhadas (`telasDeFerramentas.tsx`), e não fotografadas,
+pela regra das telas da teoria: a licença não comporta captura de programa
+comercial. O desenho guarda o que se reconhece e não leva logotipo nem o nome
+do programa na barra de título. `FolhaDoSlide` ganhou `desenharImagem` para
+isso, e sem ele a imagem continua o retângulo cinza da AP044.
+
+A função se confere pela palavra do trabalho de cada uma — código para um,
+desenho de tela para o outro — e por um mínimo de palavras, e não por uma
+frase exata: o requisito diz "em frases suas". O mesmo corpo nos dois slides
+não conta, porque a frase que fala das duas passaria nas duas. E apresentar
+é ir do primeiro slide ao último, com o retrato do que foi mostrado: mexer
+depois desfaz a tarefa.
+
+**O laboratório de trilha novo que grava o evento de outro entra em
+`motorDoLaboratorio.ts`.** A apresentação da AP063 grava
+`apresentacao_concluida`, que é o da AP044, e a página grava
+`site_lab_completed`, que é o da AP035. Com a lição no evento, o tipo sai
+dela; sem a lição, é o motor que deixa a trilha desempatar.
 
 **Toda tela abre no começo dela.** Num aplicativo de uma página só, trocar de
 rota **não** mexe na rolagem: o navegador guarda o ponto em que a pessoa estava
@@ -10208,6 +10270,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/lib/insignias.test.ts` | ícone ou classe do catálogo divergindo do que a migration semeia |
 | `src/lib/insignias.test.ts` | classe de insígnia de vereda ou de trilha divergindo da que a estante desenha |
 | `src/lib/insignias.test.ts` | insígnia de laboratório cujo laboratório nenhuma lição aberta usa, que fica na estante sem ninguém poder ganhá-la |
+| `src/pacoteDeEntrada.test.ts` | tela de laboratório, motor de linguagem ou meta de laboratório que volte para o pacote que toda tela baixa antes de desenhar |
+| `src/curriculum/tarefasDosProjetos.test.ts` | lista de tarefas escrita no currículo das veredas de projeto divergindo do que as metas dão |
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | efeito que escreve estado depois de esperar sem saber se a tela ainda está lá |
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | `setTimeout` que escreve estado fora de um efeito, sem `useAgendar` para cancelá-lo quando a tela sai |
 | `src/lib/ofensiva.test.ts` | evento de laboratório que ninguém classificou, e que por isso não faria a ofensiva andar |
@@ -10303,6 +10367,10 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/pesquisaDoBug.test.ts` | página que responde às quatro perguntas sozinha, primeiro resultado confiável, ou ficha de fonte ruim valendo no caderno |
 | `src/labs/relatorioDePesquisa.test.ts` | etapa de fato sem ficha citada, cópia sem aspas passando, ou referências contando palavras |
 | `src/labs/laboratoriosDaAp045.test.tsx` | laboratório da AP045 impossível de vencer clicando, ou pesquisa que diz se a página é confiável |
+| `src/labs/paginaNoBlocoDeNotas.test.ts` | página da AP063 salva como .html.txt valendo por .html, navegador mostrando a mudança sem o F5, ou formulário com campo sem `name` |
+| `src/labs/PaginaNoBlocoDeNotasLab.test.tsx` | página da AP063 impossível de vencer clicando, ou .txt que o navegador abre |
+| `src/labs/apresentacaoDeFerramentas.test.ts` | slide do Visual Studio sem o Code valendo pelo VS Code, tela trocada, rótulo no lugar da função, o mesmo corpo nos dois slides, ou apresentação mexida depois de apresentada |
+| `src/labs/ApresentacaoDeFerramentasLab.test.tsx` | apresentação da AP063 impossível de vencer clicando, Delete da imagem que apaga o slide, ou passagem do slide atual valendo pela inteira |
 | `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |
