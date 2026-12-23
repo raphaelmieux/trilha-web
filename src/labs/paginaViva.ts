@@ -361,6 +361,8 @@ export interface Parada { linha: number; variaveis: VariavelNaParada[]; vez: num
 
 export type Passo =
   | { acao: 'clicar' | 'limpar' | 'enviar'; seletor: string }
+  /** Preenche os campos obrigatórios vazios dentro do elemento, com um valor que o tipo aceita. */
+  | { acao: 'preencher'; seletor: string }
   | { acao: 'digitar' | 'escolher'; seletor: string; texto: string }
   | { acao: 'esperar' }
   /** Vai a um endereço, como quem digita na barra: `#/unidade/ipe`. */
@@ -387,6 +389,8 @@ export interface ResultadoDoCenario {
   requisicoes: { url: string; estado: string; status: number | null }[];
   /** As passagens pelas paradas, quando a página foi montada com alguma. */
   paradas: Parada[];
+  /** O texto de cada `alert()`, na ordem. Opcional para os resultados guardados antes dele. */
+  alertas?: string[];
 }
 
 export type MensagemDaPagina =
@@ -399,6 +403,7 @@ export type MensagemDaPagina =
   | { tipo: 'detalhes'; detalhes: DetalhesDoElemento | null }
   | { tipo: 'escolhido'; id: number; arvore: NoDaArvore | null; detalhes: DetalhesDoElemento | null }
   | { tipo: 'parada'; parada: Parada }
+  | { tipo: 'alerta'; texto: string }
   | { tipo: 'endereco'; hash: string }
   | { tipo: 'resultado'; vez: number; resultado: ResultadoDoCenario };
 

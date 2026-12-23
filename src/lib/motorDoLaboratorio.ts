@@ -26,6 +26,8 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
      trilha: a apresentação o da AP044, a página o do site da AP035. */
   apresentacao_de_ferramentas: 'apresentacao',
   pagina_no_bloco_de_notas: 'site_lab',
+  /* A página com validação da AP064 também grava o evento do site da AP035. */
+  pagina_com_validacao: 'site_lab',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

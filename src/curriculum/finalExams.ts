@@ -3655,6 +3655,398 @@ const rawAp063Final: Question[] = [
   },
 ];
 
+/*
+  A prova da AP064.
+
+  O requisito 2 são quinze definições, e as que se confundem entre si vão em
+  questões de ligar: os três formatos de imagem, e o nome, o envio e o link. O
+  3, criar e registrar um domínio, tem a ordem dos passos e quem registra. Os
+  de fazer — a página com validação, a mesma página na ferramenta gráfica, o
+  site dinâmico e o projeto escrito — os laboratórios medem pelo gesto, e a
+  prova mede a decisão por trás de cada um: por que o center saiu do HTML, por
+  que o servidor confere de novo o que o navegador já conferiu, por que a senha
+  não se guarda como foi digitada, e o que separa a justificativa do objetivo.
+  O requisito 1 é o bloqueio da trilha e não tem questão.
+
+  Vinte e seis questões. As três de ligar cobrem onze requisitos, e o piso de
+  cobertura fica em dezoito. Sorteiam-se vinte e duas.
+*/
+const rawAp064Final: Question[] = [
+  {
+    id: 'AP064-F-Q1', type: 'multiple_choice',
+    requisitos: ['AP064-2.1'],
+    prompt: 'O que é uma imagem bitmap?',
+    data: { options: [
+      { id: 'a', text: 'Uma imagem guardada ponto por ponto.', correct: true },
+      { id: 'b', text: 'Uma imagem guardada como formas, que se redesenha em qualquer tamanho sem perder qualidade.',
+        porque: 'Essa é a vetorial. O bitmap guarda a cor de cada pixel, e por isso serrilha quando se amplia.' },
+      { id: 'c', text: 'Qualquer imagem em preto e branco.',
+        porque: 'Bitmap pode ter milhões de cores. O que o define é ser feito de pontos.' },
+      { id: 'd', text: 'O arquivo que guarda só a animação.',
+        porque: 'Animação é outra coisa. Uma foto parada é bitmap.' },
+    ]},
+    explanation: 'Foto do celular e print de tela são bitmaps; logotipo costuma ser vetorial.',
+  },
+  {
+    id: 'AP064-F-Q2', type: 'scenario',
+    requisitos: ['AP064-2.14'],
+    prompt: 'A foto do campori tem 4000 pontos de largura e vai aparecer com 800 na página do clube. O que fazer antes de publicar?',
+    data: { scenarios: [
+      { id: 'a', text: 'Reduzir a foto para 800 de largura.', correct: true },
+      { id: 'b', text: 'Publicar como está, porque mais pontos sempre deixam a página mais bonita para quem visita.',
+        porque: 'O visitante baixaria cinco vezes mais do que vê. No celular, a página demora e às vezes não abre.' },
+      { id: 'c', text: 'Trocar o formato para GIF.',
+        porque: 'O GIF tem só 256 cores e estraga foto. O problema é a resolução, e não o formato.' },
+      { id: 'd', text: 'Aumentar para 8000.',
+        porque: 'Aumentar só deixa mais pesada. A resolução certa é a do lugar onde ela aparece.' },
+    ]},
+    explanation: 'Toda imagem entra na página do tamanho em que vai aparecer.',
+  },
+  {
+    id: 'AP064-F-Q3', type: 'matching',
+    requisitos: ['AP064-2.12', 'AP064-2.13', 'AP064-2.15'],
+    prompt: 'Ligue cada imagem do site do clube ao formato que ela pede.',
+    data: { pairs: [
+      { left: 'A foto da unidade no acampamento', right: 'JPEG' },
+      { left: 'O emblema do clube sobre a faixa verde do topo', right: 'PNG' },
+      { left: 'A bandeirinha que balança sem parar', right: 'GIF' },
+    ]},
+    explanation: 'Foto em JPEG, logotipo com fundo transparente em PNG, animação curta em GIF.',
+  },
+  {
+    id: 'AP064-F-Q4', type: 'multiple_choice',
+    requisitos: ['AP064-2.13'],
+    prompt: 'O emblema salvo em JPEG aparece num quadrado branco em cima do topo verde. Por quê?',
+    data: { options: [
+      { id: 'a', text: 'O JPEG não tem fundo transparente.', correct: true },
+      { id: 'b', text: 'Porque o navegador sempre pinta de branco o fundo de qualquer imagem que entra na página.',
+        porque: 'O navegador respeita a transparência quando ela existe, como no PNG.' },
+      { id: 'c', text: 'Porque a resolução está baixa.',
+        porque: 'Resolução baixa serrilha, mas não cria fundo branco.' },
+      { id: 'd', text: 'Porque falta o center.',
+        porque: 'O center só centraliza. O quadrado branco é o formato.' },
+    ]},
+    explanation: 'Logotipo que vai em cima de uma cor vai em PNG.',
+  },
+  {
+    id: 'AP064-F-Q5', type: 'multiple_choice',
+    requisitos: ['AP064-2.2'],
+    prompt: 'O que é uma animação, numa página?',
+    data: { options: [
+      { id: 'a', text: 'Imagens ou mudanças que se sucedem e dão movimento.', correct: true },
+      { id: 'b', text: 'Qualquer foto colorida que aparece no alto da página, logo embaixo do título principal.',
+        porque: 'Foto parada não tem movimento. Animação é mudança ao longo do tempo.' },
+      { id: 'c', text: 'O vídeo que só toca em tela cheia.',
+        porque: 'Vídeo é uma forma, mas há animação de GIF e de CSS também.' },
+      { id: 'd', text: 'O menu que abre ao passar o mouse.',
+        porque: 'Esse é o drop-down. Ele pode até abrir animado, mas é outra coisa.' },
+    ]},
+    explanation: 'Quadros que se sucedem, num GIF, ou propriedades que mudam aos poucos, no CSS.',
+  },
+  {
+    id: 'AP064-F-Q6', type: 'multiple_choice',
+    requisitos: ['AP064-2.3'],
+    prompt: 'O que o DNS faz quando alguém digita o endereço do site do clube?',
+    data: { options: [
+      { id: 'a', text: 'Traduz o nome no endereço do servidor.', correct: true },
+      { id: 'b', text: 'Envia os arquivos do site do computador de quem o fez para o servidor da hospedagem.',
+        porque: 'Isso é o FTP, ou o SFTP. O DNS só diz onde o nome mora.' },
+      { id: 'c', text: 'Desenha a página na tela.',
+        porque: 'Quem desenha é o navegador. O DNS diz aonde ele deve ir buscar.' },
+      { id: 'd', text: 'Guarda as senhas do site.',
+        porque: 'Senha não tem nada com o DNS, que é a lista telefônica da internet.' },
+    ]},
+    explanation: 'O computador fala com números; o DNS é quem diz que número tem cada nome.',
+  },
+  {
+    id: 'AP064-F-Q7', type: 'matching',
+    requisitos: ['AP064-2.3', 'AP064-2.10', 'AP064-2.11'],
+    prompt: 'Ligue cada termo ao que ele faz.',
+    data: { pairs: [
+      { left: 'DNS', right: 'Diz em que servidor um nome mora' },
+      { left: 'FTP', right: 'Leva os arquivos do site até o servidor' },
+      { left: 'Hyperlink', right: 'Leva quem clica a outro endereço' },
+    ]},
+    explanation: 'O nome, o envio e o link: três pedaços diferentes do caminho de um site.',
+  },
+  {
+    id: 'AP064-F-Q8', type: 'multiple_choice',
+    requisitos: ['AP064-2.10'],
+    prompt: 'Por que se prefere o SFTP ao FTP comum para enviar o site?',
+    data: { options: [
+      { id: 'a', text: 'O SFTP protege a senha no caminho.', correct: true },
+      { id: 'b', text: 'Porque o SFTP envia os arquivos sem precisar de servidor nenhum do outro lado.',
+        porque: 'Os dois precisam de servidor. A diferença é que o FTP comum manda a senha sem proteção.' },
+      { id: 'c', text: 'Porque o FTP só envia imagens.',
+        porque: 'O FTP envia qualquer arquivo. O problema dele é a falta de proteção.' },
+      { id: 'd', text: 'Porque o SFTP é o DNS.',
+        porque: 'São coisas diferentes: o SFTP envia arquivos, o DNS traduz nomes.' },
+    ]},
+    explanation: 'No FTP comum, quem estiver no meio do caminho pode ler a senha.',
+  },
+  {
+    id: 'AP064-F-Q9', type: 'ordering',
+    requisitos: ['AP064-3.1'],
+    prompt: 'Ordene os passos para o domínio do clube funcionar na rede.',
+    data: { items: [
+      { id: 'a', text: 'Escolher o nome e ver se está livre', order: 1 },
+      { id: 'b', text: 'Registrar e pagar a anuidade', order: 2 },
+      { id: 'c', text: 'Contratar a hospedagem', order: 3 },
+      { id: 'd', text: 'Apontar o DNS para a hospedagem', order: 4 },
+      { id: 'e', text: 'Esperar a propagação e enviar o site', order: 5 },
+    ]},
+    explanation: 'O nome primeiro, a casa depois, e o DNS liga os dois.',
+  },
+  {
+    id: 'AP064-F-Q10', type: 'multiple_choice',
+    requisitos: ['AP064-3.1'],
+    prompt: 'O domínio do clube foi registrado no CPF de um conselheiro que se mudou de cidade, e ninguém consegue renovar. Como evitar isso?',
+    data: { options: [
+      { id: 'a', text: 'Registrar no nome da associação.', correct: true },
+      { id: 'b', text: 'Registrar sempre no nome do desbravador mais novo, que vai ficar mais tempo no clube.',
+        porque: 'O registro pede um adulto responsável ou um CNPJ, e o desbravador também sai um dia.' },
+      { id: 'c', text: 'Não registrar.',
+        porque: 'Sem registro não há domínio. O certo é registrar no nome de quem fica.' },
+      { id: 'd', text: 'Trocar de nome todo ano.',
+        porque: 'Trocar o nome perde quem já conhecia o endereço. O problema é o titular.' },
+    ]},
+    explanation: 'No nome da associação, e com a renovação anotada na agenda da secretaria.',
+  },
+  {
+    id: 'AP064-F-Q11', type: 'multiple_choice',
+    requisitos: ['AP064-2.6'],
+    prompt: 'O que faz o webmaster do site do clube?',
+    data: { options: [
+      { id: 'a', text: 'Cuida do site depois que ele está no ar.', correct: true },
+      { id: 'b', text: 'Escreve as regras que dizem o que cada tag do HTML significa para todos os navegadores.',
+        porque: 'Quem escreve as regras é o W3C. O webmaster cuida de um site.' },
+      { id: 'c', text: 'Só desenha o emblema.',
+        porque: 'Desenhar é outro trabalho. O webmaster publica, confere links e renova o domínio.' },
+      { id: 'd', text: 'Vende domínios.',
+        porque: 'Quem vende é o registro. O webmaster cuida do site.' },
+    ]},
+    explanation: 'Sem webmaster, o calendário mostra o campori do ano passado.',
+  },
+  {
+    id: 'AP064-F-Q12', type: 'multiple_choice',
+    requisitos: ['AP064-2.7'],
+    prompt: 'O que é o W3C?',
+    data: { options: [
+      { id: 'a', text: 'A organização que escreve os padrões da web.', correct: true },
+      { id: 'b', text: 'A empresa que aprova cada site antes de ele poder ser publicado na internet.',
+        porque: 'O W3C não aprova sites nem dá licença. Ele publica as regras.' },
+      { id: 'c', text: 'Um navegador.',
+        porque: 'Navegador segue as regras do W3C, mas não é o W3C.' },
+      { id: 'd', text: 'Outro nome para a internet.',
+        porque: 'W3 é apelido da World Wide Web; o W3C é o consórcio que escreve as regras dela.' },
+    ]},
+    explanation: 'Por seguir as regras do W3C, a página abre igual em navegadores diferentes.',
+  },
+  {
+    id: 'AP064-F-Q13', type: 'scenario',
+    requisitos: ['AP064-2.8'],
+    prompt: 'O site novo ficou lindo, e as famílias não acham o botão de inscrição, escondido no fim da página. O que está ruim?',
+    data: { scenarios: [
+      { id: 'a', text: 'A UX.', correct: true },
+      { id: 'b', text: 'A UI, porque um site em que as famílias não acham o botão nunca pode ser bonito.',
+        porque: 'A UI é o que se vê, e ela está bonita. Quem trava a pessoa é a experiência de usar.' },
+      { id: 'c', text: 'O DNS.',
+        porque: 'O site abriu: o DNS fez a parte dele. O problema é usar a página.' },
+      { id: 'd', text: 'O formato das imagens.',
+        porque: 'As imagens não escondem o botão. É a experiência de quem usa.' },
+    ]},
+    explanation: 'UI bonita com UX ruim: tudo lindo, e o que se procura escondido.',
+  },
+  {
+    id: 'AP064-F-Q14', type: 'multiple_choice',
+    requisitos: ['AP064-2.4'],
+    prompt: 'O que não deve morar dentro de um menu suspenso?',
+    data: { options: [
+      { id: 'a', text: 'O horário e o contato.', correct: true },
+      { id: 'b', text: 'A lista das unidades do clube, porque são muitas e não cabem no menu de jeito nenhum.',
+        porque: 'Lista longa é justamente o que o drop-down guarda bem. O que todo mundo procura fica à vista.' },
+      { id: 'c', text: 'Qualquer link.',
+        porque: 'Menu suspenso existe para guardar links. Só o mais procurado fica fora.' },
+      { id: 'd', text: 'Opções com acento.',
+        porque: 'O acento não tem nada com isso.' },
+    ]},
+    explanation: 'O drop-down economiza espaço e esconde; o que todo mundo procura não pode estar escondido.',
+  },
+  {
+    id: 'AP064-F-Q15', type: 'multiple_choice',
+    requisitos: ['AP064-2.5'],
+    prompt: 'O que é o MySQL?',
+    data: { options: [
+      { id: 'a', text: 'Um sistema de banco de dados.', correct: true },
+      { id: 'b', text: 'Uma linguagem que deixa a página mais bonita, com cores, letras e espaços entre os blocos.',
+        porque: 'Isso é o CSS. O MySQL guarda dados em tabelas, no servidor.' },
+      { id: 'c', text: 'Um construtor visual.',
+        porque: 'Construtor monta páginas. O MySQL guarda os dados que elas mostram.' },
+      { id: 'd', text: 'Um formato de imagem.',
+        porque: 'Formatos são JPEG, PNG e GIF. O MySQL é banco de dados.' },
+    ]},
+    explanation: 'Os cadastros, as mensagens e as notícias de um site dinâmico moram num banco como ele.',
+  },
+  {
+    id: 'AP064-F-Q16', type: 'multiple_choice',
+    requisitos: ['AP064-2.9'],
+    prompt: 'Para que serve um CMS, como o WordPress?',
+    data: { options: [
+      { id: 'a', text: 'Publicar conteúdo sem mexer no código.', correct: true },
+      { id: 'b', text: 'Registrar o domínio do clube no Registro.br sem precisar de CPF nem de CNPJ de ninguém.',
+        porque: 'O registro sempre pede um titular. O CMS cuida do conteúdo do site.' },
+      { id: 'c', text: 'Traduzir nomes em endereços.',
+        porque: 'Isso é o DNS. O CMS gerencia o conteúdo.' },
+      { id: 'd', text: 'Proteger a senha no envio.',
+        porque: 'Isso é o SFTP. O CMS deixa a secretaria publicar a notícia num painel.' },
+    ]},
+    explanation: 'Content Management System: o painel em que se escreve a notícia e ela aparece no site.',
+  },
+  {
+    id: 'AP064-F-Q17', type: 'matching',
+    requisitos: ['AP064-4.1', 'AP064-4.2', 'AP064-4.3', 'AP064-4.4', 'AP064-4.5'],
+    prompt: 'Ligue cada elemento da página ao que ele faz.',
+    data: { pairs: [
+      { left: '<title>', right: 'O nome na aba do navegador' },
+      { left: '<body>', right: 'Guarda tudo o que aparece na página' },
+      { left: '<menu>', right: 'A lista das opções de navegação' },
+      { left: '<center>', right: 'Centraliza o que está dentro dele' },
+      { left: '<footer>', right: 'O rodapé, com endereço e contato' },
+    ]},
+    explanation: 'Os cinco elementos que a página do requisito 4 pede.',
+  },
+  {
+    id: 'AP064-F-Q18', type: 'multiple_choice',
+    requisitos: ['AP064-4.4'],
+    prompt: 'Por que hoje se centraliza com CSS, e não com <center>?',
+    data: { options: [
+      { id: 'a', text: 'O HTML diz o que é, e o CSS como aparece.', correct: true },
+      { id: 'b', text: 'Porque os navegadores de hoje apagam da página tudo o que estiver dentro de um center.',
+        porque: 'Os navegadores ainda desenham o center, para não quebrar páginas antigas. Ele saiu das regras do HTML, e não da tela.' },
+      { id: 'c', text: 'Porque o CSS é mais rápido de digitar.',
+        porque: 'O motivo é separar o conteúdo da aparência, que deixa mudar o site inteiro numa linha.' },
+      { id: 'd', text: 'Porque o center só centraliza imagens.',
+        porque: 'Ele centraliza qualquer coisa. O problema é misturar aparência com conteúdo.' },
+    ]},
+    explanation: 'Com CSS, mudar o alinhamento dos títulos do site inteiro é trocar uma linha.',
+  },
+  {
+    id: 'AP064-F-Q19', type: 'scenario',
+    requisitos: ['AP064-4.6'],
+    prompt: 'O formulário do clube foi enviado com o e-mail "ana.gmail.com", e o alerta de sucesso apareceu. O que falta no script?',
+    data: { scenarios: [
+      { id: 'a', text: 'Conferir o formato do e-mail antes do alerta.', correct: true },
+      { id: 'b', text: 'Nada, porque o alerta só aparece quando o navegador já conferiu tudo o que a pessoa escreveu.',
+        porque: 'O alerta aparece quando o script mandar. Se ninguém conferir o e-mail, ele aparece com qualquer coisa.' },
+      { id: 'c', text: 'Um center em volta do formulário.',
+        porque: 'Centralizar não confere nada. Falta a validação.' },
+      { id: 'd', text: 'Trocar o alerta por uma cor.',
+        porque: 'O requisito pede o alerta. O que falta é conferir antes de mostrá-lo.' },
+    ]},
+    explanation: 'Primeiro confere, e só então avisa: o alerta vem no final.',
+  },
+  {
+    id: 'AP064-F-Q20', type: 'multiple_choice',
+    requisitos: ['AP064-4.6'],
+    prompt: 'No script que confere o e-mail, para que serve o preventDefault()?',
+    data: { options: [
+      { id: 'a', text: 'Segura o envio para o script conferir.', correct: true },
+      { id: 'b', text: 'Apaga tudo o que a pessoa escreveu no formulário, para ela começar a preencher de novo.',
+        porque: 'Ele não apaga nada: impede o envio padrão, que recarregaria a página antes de o script terminar.' },
+      { id: 'c', text: 'Mostra o alerta.',
+        porque: 'Quem mostra o alerta é o alert(). O preventDefault segura o envio.' },
+      { id: 'd', text: 'Centraliza o botão.',
+        porque: 'Centralizar é CSS. O preventDefault impede o envio padrão.' },
+    ]},
+    explanation: 'Sem ele, a página recarrega no envio e o alerta nem chega a aparecer.',
+  },
+  {
+    id: 'AP064-F-Q21', type: 'multiple_choice',
+    requisitos: ['AP064-5.1'],
+    prompt: 'A página foi montada num construtor visual. O que o navegador recebe?',
+    data: { options: [
+      { id: 'a', text: 'HTML e CSS escritos pela ferramenta.', correct: true },
+      { id: 'b', text: 'Os blocos arrastados, que o navegador entende sem precisar de código nenhum por trás.',
+        porque: 'O navegador só entende HTML, CSS e JavaScript. A ferramenta escreve o código por você.' },
+      { id: 'c', text: 'Uma imagem da página.',
+        porque: 'A página exportada é código de verdade, com texto que se seleciona e links que se clicam.' },
+      { id: 'd', text: 'Nada: a página só existe dentro da ferramenta.',
+        porque: 'A ferramenta exporta ou publica os arquivos, e o navegador os abre.' },
+    ]},
+    explanation: 'Cada bloco vira uma tag, e cada cor escolhida vira uma regra de CSS.',
+  },
+  {
+    id: 'AP064-F-Q22', type: 'multiple_choice',
+    requisitos: ['AP064-6.1'],
+    prompt: 'O formulário de cadastro já confere o e-mail no navegador. Por que o servidor confere de novo?',
+    data: { options: [
+      { id: 'a', text: 'O que chega ao servidor pode não ter passado pela página.', correct: true },
+      { id: 'b', text: 'Porque o servidor sempre esquece o que o navegador conferiu, e precisa ver tudo outra vez.',
+        porque: 'Não é esquecimento: qualquer um pode mandar um pedido direto ao servidor, sem passar pelo script.' },
+      { id: 'c', text: 'Para a página carregar mais rápido.',
+        porque: 'Conferir de novo não acelera nada. É segurança.' },
+      { id: 'd', text: 'Porque o JavaScript não funciona em celular.',
+        porque: 'Funciona. O motivo é que o pedido pode vir de fora da página.' },
+    ]},
+    explanation: 'A validação do navegador ajuda quem preenche; a do servidor protege o banco.',
+  },
+  {
+    id: 'AP064-F-Q23', type: 'true_false',
+    requisitos: ['AP064-6.1'],
+    prompt: 'No cadastro de usuário do site do clube, a senha deve ser guardada embaralhada, num hash que não se desfaz.',
+    data: { options: [
+      { id: 'a', text: 'Verdadeiro', correct: true },
+      { id: 'b', text: 'Falso', porque: 'Guardada como foi digitada, quem pegar o banco lê a senha de todos — e muita gente usa a mesma senha em vários lugares.' },
+    ]},
+    explanation: 'Quem esquece a senha cria uma nova; ninguém precisa ler a antiga.',
+  },
+  {
+    id: 'AP064-F-Q24', type: 'multiple_choice',
+    requisitos: ['AP064-7.1'],
+    prompt: 'No projeto do site do clube, o que separa a justificativa do objetivo?',
+    data: { options: [
+      { id: 'a', text: 'Uma diz por que; a outra, o quê.', correct: true },
+      { id: 'b', text: 'Nada: as duas partes dizem a mesma coisa, e por isso se escreve a mesma frase nas duas.',
+        porque: 'A justificativa é o problema; o objetivo é aonde se quer chegar. Repetidas, falta a meta.' },
+      { id: 'c', text: 'O tamanho.',
+        porque: 'Não é o tamanho, é a pergunta que cada uma responde.' },
+      { id: 'd', text: 'A justificativa vai na capa.',
+        porque: 'A capa traz o nome e quem escreveu. A justificativa vem depois.' },
+    ]},
+    explanation: 'Justificativa: as famílias não acham a autorização. Objetivo: deixá-la a dois cliques da página inicial.',
+  },
+  {
+    id: 'AP064-F-Q25', type: 'multiple_choice',
+    requisitos: ['AP064-8.1'],
+    prompt: 'Como um site ajuda na pregação do evangelho?',
+    data: { options: [
+      { id: 'a', text: 'Leva a mensagem aonde a pessoa já procura.', correct: true },
+      { id: 'b', text: 'Substitui a igreja, porque quem lê um site não precisa mais visitar nem conversar com ninguém.',
+        porque: 'O site abre a porta; a conversa e a visita continuam sendo o caminho.' },
+      { id: 'c', text: 'Só quando tem animação.',
+        porque: 'Animação é enfeite. O que prega é o conteúdo e o testemunho.' },
+      { id: 'd', text: 'Não ajuda.',
+        porque: 'Ajuda: a Bíblia, o estudo e o endereço da igreja chegam a quem procura de madrugada.' },
+    ]},
+    explanation: 'Exemplos que existem: bible.com, novotempo.com, adventistas.org e adventist.org.',
+  },
+  {
+    id: 'AP064-F-Q26', type: 'scenario',
+    requisitos: ['AP064-8.1'],
+    prompt: 'O site do clube vai mostrar o mutirão que os desbravadores fizeram no bairro. Qual cuidado vem antes de publicar as fotos?',
+    data: { scenarios: [
+      { id: 'a', text: 'A autorização dos responsáveis.', correct: true },
+      { id: 'b', text: 'Nenhum, porque o mutirão foi na rua e qualquer foto tirada na rua pode ir para a internet.',
+        porque: 'Foto e nome de criança só com o consentimento dos responsáveis, onde quer que a foto tenha sido tirada.' },
+      { id: 'c', text: 'Trocar o formato para GIF.',
+        porque: 'O formato não protege ninguém. O cuidado é a autorização.' },
+      { id: 'd', text: 'Pôr o center em volta.',
+        porque: 'Centralizar não é cuidado com quem aparece.' },
+    ]},
+    explanation: 'O site fala em nome da igreja, e protege quem aparece nele.',
+  },
+];
+
 const PROVAS: Record<string, Question[]> = {
   AP034: rawAp034Final,
   AP035: rawAp035Final,
@@ -3664,6 +4056,7 @@ const PROVAS: Record<string, Question[]> = {
   AP044: rawAp044Final,
   AP045: rawAp045Final,
   AP063: rawAp063Final,
+  AP064: rawAp064Final,
 };
 
 /*
@@ -3682,6 +4075,7 @@ const PERGUNTAS_POR_PROVA: Record<string, number | undefined> = {
   AP044: 24,   /* de 40 */
   AP045: 19,   /* de 22 */
   AP063: 18,   /* de 22 */
+  AP064: 22,   /* de 26 */
 };
 
 /*

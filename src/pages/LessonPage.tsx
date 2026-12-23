@@ -60,6 +60,7 @@ const PesquisaWebLab = lazy(() => import('../labs/PesquisaWebLab'));
 const RelatorioDePesquisaLab = lazy(() => import('../labs/RelatorioDePesquisaLab'));
 const ApresentacaoDeFerramentasLab = lazy(() => import('../labs/ApresentacaoDeFerramentasLab'));
 const PaginaNoBlocoDeNotasLab = lazy(() => import('../labs/PaginaNoBlocoDeNotasLab'));
+const PaginaComValidacaoLab = lazy(() => import('../labs/PaginaComValidacaoLab'));
 
 function Conteudo() {
   const { specialtyCode, moduleCode, lessonCode } = useParams();
@@ -182,6 +183,7 @@ function Conteudo() {
         {lesson.labType === 'relatorio_de_pesquisa' && <RelatorioDePesquisaLab {...labProps} />}
         {lesson.labType === 'pagina_no_bloco_de_notas' && <PaginaNoBlocoDeNotasLab {...labProps} />}
         {lesson.labType === 'apresentacao_de_ferramentas' && <ApresentacaoDeFerramentasLab {...labProps} />}
+        {lesson.labType === 'pagina_com_validacao' && <PaginaComValidacaoLab {...labProps} />}
       </div>
     );
   }

@@ -9,8 +9,9 @@
  * texto é o mesmo no navegador e no jsdom das travas: é por isso que a
  * conferência que a tela faz e a que o teste faz são uma conferência só.
  *
- * Ele faz cinco coisas, e nenhuma aparece na página:
+ * Ele faz seis coisas, e nenhuma aparece na página:
  *   — anota o que o console escreve e os erros que escapam, com a linha;
+ *   — anota cada `alert()`, com o texto dele;
  *   — responde ao `fetch` dos endereços guardados da BrasilAPI, e finge a
  *     rede caída quando o painel Rede manda;
  *   — percebe o formulário enviado sem `preventDefault`, que no navegador
@@ -34,6 +35,7 @@
     erros: [],
     requisicoes: [],
     paradas: [],
+    alertas: [],
     recarregou: false,
     offline: !!CONFIG.offline,
     pendentes: 0,
@@ -240,6 +242,23 @@
   /* O jsdom das travas não dispara `unhandledrejection`: quem ouve lá é o
      próprio teste, que avisa por aqui. */
   window.__trilhaRejeicao = anotarRejeicao;
+
+  /* ── O alerta ─────────────────────────────────────────────────────────── */
+
+  /* A página da AP064 avisa com `alert()` no fim da validação, e é isso que o
+     requisito pede. A conferência roda num iframe sem `allow-modals`, onde o
+     navegador ignora o alerta sem dizer nada à página — e o jsdom das travas
+     não o implementa. Então o bastidor anota o texto antes de passar adiante:
+     na prévia, que tem `allow-modals`, a caixinha abre como abriria; nas
+     escondidas e no jsdom, não abre, e a anotação é o que fica. */
+  var alertaOriginal = typeof window.alert === 'function' ? window.alert.bind(window) : null;
+  window.alert = function (mensagem) {
+    var texto = arguments.length ? String(mensagem) : '';
+    estado.alertas.push(texto);
+    avisar({ tipo: 'alerta', texto: texto });
+    if (!alertaOriginal) return;
+    try { alertaOriginal(texto); } catch (e) { /* sem caixinha onde ela não existe */ }
+  };
 
   /* ── Rede ─────────────────────────────────────────────────────────────── */
 
@@ -598,6 +617,30 @@
     el.dispatchEvent(new Event('change', { bubbles: true }));
   }
 
+  /* Os campos obrigatórios vazios de um formulário, preenchidos com um valor
+     que o tipo aceita. A conferência quer saber o que o script faz com o
+     e-mail, e um campo de nome obrigatório deixado vazio faria o navegador
+     recusar o envio antes de o script ser chamado. */
+  var VALOR_DO_TIPO = { email: 'teste@clube.org.br', tel: '61999990000', number: '12', url: 'https://clube.org.br', date: '2026-07-04' };
+  function preencherObrigatorios(raiz) {
+    var campos = raiz.querySelectorAll('input[required], textarea[required], select[required]');
+    for (var i = 0; i < campos.length; i++) {
+      var c = campos[i];
+      if (c.tagName === 'SELECT') {
+        if (!c.value && c.options.length) {
+          for (var j = 0; j < c.options.length; j++) if (c.options[j].value) { c.selectedIndex = j; break; }
+          c.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        continue;
+      }
+      var tipo = (c.getAttribute('type') || 'text').toLowerCase();
+      if (tipo === 'checkbox' || tipo === 'radio') { if (!c.checked) { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); } continue; }
+      if (c.value) continue;
+      escreverValor(c, VALOR_DO_TIPO[tipo] || 'Teste');
+      c.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  }
+
   async function rodar(passos) {
     var leituras = {};
     var falhas = [];
@@ -627,6 +670,7 @@
         if (p.acao === 'clicar') el.click();
         else if (p.acao === 'digitar') digitar(el, p.texto || '');
         else if (p.acao === 'limpar') { escreverValor(el, ''); el.dispatchEvent(new Event('input', { bubbles: true })); }
+        else if (p.acao === 'preencher') preencherObrigatorios(el);
         else if (p.acao === 'escolher') {
           escreverValor(el, p.texto);
           el.dispatchEvent(new Event('input', { bubbles: true }));
@@ -651,6 +695,7 @@
       console: estado.console.slice(),
       requisicoes: estado.requisicoes.map(function (r) { return { url: r.url, estado: r.estado, status: r.status }; }),
       paradas: estado.paradas.slice(),
+      alertas: estado.alertas.slice(),
     };
   }
 

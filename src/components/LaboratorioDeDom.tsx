@@ -9,8 +9,9 @@ import {
   type Parada, type Passo, type RequisicaoDaPagina, type ResultadoDoCenario,
 } from '../labs/paginaViva';
 import { respostaDaBrasilApi } from '../labs/brasilApiGuardada';
+import { CSS_DAS_ESCONDIDAS, responderPedido, usePaginasEscondidas } from '../labs/paginasEscondidas';
 import {
-  LICOES_DA_CC_FE004, arquivosDoCenario, type ContextoDoDom, type DescobertasDoDom,
+  LICOES_DA_CC_FE004, arquivosDoCenario, type ContextoDoDom, type DefinicaoDaLicaoDeDom, type DescobertasDoDom,
 } from '../labs/metasDaCcFe004';
 import { CSS_DAS_FERRAMENTAS, FerramentasDoNavegador, type GuiaDasFerramentas } from '../labs/ferramentasDoNavegador';
 import { lerRascunho, descartarRascunho } from '../lib/rascunho';
@@ -40,24 +41,14 @@ import type { LicaoDeVereda, Vereda } from '../curriculum/veredas';
  */
 
 const SANDBOX_DA_PREVIA = 'allow-scripts allow-forms allow-modals';
-/* As escondidas não abrem `alert`: sem allow-modals ele volta na hora, em vez
-   de parar a conferência com uma caixa na frente de quem estuda. */
-const SANDBOX_DA_CONFERENCIA = 'allow-scripts allow-forms';
-
-const responder = (alvo: MessageEventSource | null, id: number, url: string) => {
-  (alvo as Window | null)?.postMessage({ fonte: FONTE_DA_PAGINA, tipo: 'resposta', id, resposta: respostaDaBrasilApi(url) }, '*');
-};
 
 const CORPO_GUARDADO = (url: string) => {
   const r = respostaDaBrasilApi(url);
   return r ? JSON.stringify(r.corpo, null, 2) : null;
 };
 
-const naoRespondeu = (): ResultadoDoCenario => ({
-  leituras: {}, falhas: ['A página não respondeu — um laço que não termina segura a página inteira.'],
-  recarregou: false, erros: [{ nivel: 'error', texto: 'A página não respondeu a tempo.', erro: true }],
-  console: [], requisicoes: [], paradas: [],
-});
+/** Quem roda um cenário da conferência — ver `rodarCenario`, abaixo. */
+export type RodarCenario = (html: string, passos: Passo[]) => Promise<ResultadoDoCenario>;
 
 export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSair, rodarCenario }: {
   vereda: Vereda;
@@ -71,10 +62,40 @@ export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSa
    * roda o `srcdoc` de um `iframe` com sandbox. O que se conferem são os
    * mesmos cenários sobre a mesma página montada — só muda onde ela roda.
    */
-  rodarCenario?: (html: string, passos: Passo[]) => Promise<ResultadoDoCenario>;
+  rodarCenario?: RodarCenario;
 }) {
-  const definicao = LICOES_DA_CC_FE004[licao.licao];
-  const chave = `${vereda.code}-${licao.id}`;
+  return (
+    <LaboratorioDaPaginaViva definicao={LICOES_DA_CC_FE004[licao.licao]} chave={`${vereda.code}-${licao.id}`}
+      userId={userId} titulo={licao.titulo} trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`}
+      textoDaVolta="Voltar para a vereda" aoVencer={aoVencer} aoSair={aoSair} rodarCenario={rodarCenario} />
+  );
+}
+
+/**
+ * O laboratório em si, sem saber se é de vereda ou de trilha.
+ *
+ * Nasceu dentro da CC-FE004 e saiu de lá quando a AP064 precisou dele: a
+ * página com validação do requisito 4 é o mesmo editor de três arquivos com o
+ * mesmo navegador ao lado, e uma segunda cópia seria o segundo editor da
+ * plataforma, que diverge do primeiro no primeiro ajuste. Quem o chama diz de
+ * que lição ele é, o caminho de volta e o que fazer ao vencer.
+ */
+export function LaboratorioDaPaginaViva({
+  definicao, chave, userId, titulo, trilha, voltarPara, textoDaVolta, aoVencer, aoSair, rodarCenario,
+}: {
+  definicao: DefinicaoDaLicaoDeDom;
+  /** A chave do rascunho guardado no navegador. */
+  chave: string;
+  userId: string;
+  titulo: string;
+  /** O código que a moldura mostra, da trilha ou da vereda. */
+  trilha: string;
+  voltarPara: string;
+  textoDaVolta: string;
+  aoVencer: () => Promise<boolean | void> | boolean | void;
+  aoSair: () => void;
+  rodarCenario?: RodarCenario;
+}) {
   const metas = definicao.metas;
 
   const [arquivos, setArquivos] = useState<Arquivos>(() => {
@@ -143,36 +164,7 @@ export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSa
 
   /* ── As páginas escondidas da conferência ────────────────────────────── */
 
-  const caixaEscondida = useRef<HTMLDivElement>(null);
-  const escondidas = useRef(new Map<MessageEventSource, (m: MensagemDaPagina) => void>());
-
-  const rodarEscondido = useCallback((html: string, passos: Passo[]) => new Promise<ResultadoDoCenario>(resolve => {
-    const caixa = caixaEscondida.current;
-    if (!caixa) { resolve(naoRespondeu()); return; }
-    const f = document.createElement('iframe');
-    f.setAttribute('sandbox', SANDBOX_DA_CONFERENCIA);
-    f.setAttribute('aria-hidden', 'true');
-    f.setAttribute('title', 'Conferência');
-    f.tabIndex = -1;
-    caixa.appendChild(f);
-    const janela = f.contentWindow;
-    let acabou = false;
-    const fim = (r: ResultadoDoCenario) => {
-      if (acabou) return;
-      acabou = true;
-      clearTimeout(prazo);
-      if (janela) escondidas.current.delete(janela);
-      f.remove();
-      resolve(r);
-    };
-    const prazo = setTimeout(() => fim(naoRespondeu()), 10000);
-    if (!janela) { fim(naoRespondeu()); return; }
-    escondidas.current.set(janela, m => {
-      if (m.tipo === 'pronta') janela.postMessage({ fonte: FONTE_DA_PAGINA, tipo: 'cenario', passos, vez: 1 }, '*');
-      else if (m.tipo === 'resultado') fim(m.resultado);
-    });
-    f.srcdoc = html;
-  }), []);
+  const { caixa: caixaEscondida, rodar: rodarEscondido } = usePaginasEscondidas();
 
   /* ── O que as páginas dizem ──────────────────────────────────────────── */
 
@@ -180,11 +172,9 @@ export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSa
     const ouvir = (e: MessageEvent) => {
       if (!ehDaPagina(e.data)) return;
       const m = e.data as MensagemDaPagina;
-      const daPrevia = e.source !== null && e.source === previa.current?.contentWindow;
-      const escondida = e.source ? escondidas.current.get(e.source) : undefined;
-      if (!daPrevia && !escondida) return;
-      if (m.tipo === 'pedido') { responder(e.source, m.id, m.url); return; }
-      if (escondida) { escondida(m); return; }
+      /* As escondidas têm quem as ouça em `usePaginasEscondidas`. */
+      if (e.source === null || e.source !== previa.current?.contentWindow) return;
+      if (m.tipo === 'pedido') { responderPedido(e.source, m.id, m.url); return; }
       switch (m.tipo) {
         case 'pronta': case 'arvore': setArvore(m.arvore); break;
         case 'console': setEntradas(l => [...l, m.entrada].slice(-500)); break;
@@ -247,11 +237,14 @@ export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSa
   });
   const faltam = tarefas.filter(t => !t.feita).length;
 
+  /* Quem chama pode dizer que não conseguiu guardar — devolvendo `false` —,
+     e aí a lição continua aberta, com o código no lugar. */
   const entregar = async () => {
     setSalvando(true);
-    await aoVencer();
-    descartarRascunho(userId, chave);
+    const guardou = await aoVencer();
     setSalvando(false);
+    if (guardou === false) return;
+    descartarRascunho(userId, chave);
     setEntregue(true);
   };
 
@@ -268,9 +261,9 @@ export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSa
     return (
       <div className="card p-8 text-center">
         <CheckCircle2 className="w-16 h-16 mx-auto mb-4" style={{ color: 'var(--color-success)' }} />
-        <h1 className="text-2xl font-bold mb-2">{licao.titulo} — vencido!</h1>
+        <h1 className="text-2xl font-bold mb-2">{titulo} — vencido!</h1>
         <p className="mb-6" style={{ color: 'var(--color-text-muted)' }}>A página passou em todas as tarefas.</p>
-        <button onClick={aoSair} className="btn-primary">Voltar para a vereda</button>
+        <button onClick={aoSair} className="btn-primary">{textoDaVolta}</button>
       </div>
     );
   }
@@ -297,11 +290,12 @@ export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSa
   const nomeDaLinguagem = linguagem === 'css' ? 'CSS' : linguagem === 'javascript' ? 'JavaScript' : 'HTML';
 
   return (
-    <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`} titulo={licao.titulo}
+    <LaboratorioEmTelaCheia trilha={trilha} voltarPara={voltarPara} titulo={titulo}
       programa="editor-de-codigo" tarefas={tarefas} aviso={aviso} acoes={acoes} rodape={26}>
       <style>{CSS_IDE}</style>
       <style>{CSS_DAS_FERRAMENTAS}</style>
       <style>{CSS_DO_DOM}</style>
+      <style>{CSS_DAS_ESCONDIDAS}</style>
       <div className="ide">
         <CabecalhoDaIde arquivo={aberto} projeto={definicao.projeto} aoAvisar={setAviso} />
         <AlternadorDaIde vendo={vendo} aoTrocar={setVendo} />
@@ -346,7 +340,7 @@ export default function LaboratorioDeDom({ vereda, licao, userId, aoVencer, aoSa
         <StatusDaIde problemas={faltam} linhas={contarLinhas(arquivos[aberto] ?? '')} aoAvisar={setAviso}
           linguagem={nomeDaLinguagem} somenteLeitura={!podeEscrever} />
       </div>
-      <div ref={caixaEscondida} className="dom-escondidas" aria-hidden="true" />
+      <div ref={caixaEscondida} className="paginas-escondidas" aria-hidden="true" />
     </LaboratorioEmTelaCheia>
   );
 }
@@ -358,8 +352,6 @@ const CSS_DO_DOM = `
 .dom-recarregar { background: none; border: 0; color: #CCCCCC; cursor: pointer; display: grid; place-items: center; }
 .dom-ferramentas { height: 46%; min-height: 170px; flex: none; display: flex; }
 .dom-ferramentas > * { flex: 1; min-width: 0; }
-.dom-escondidas { position: fixed; left: -10000px; top: 0; width: 1024px; height: 768px; overflow: hidden; pointer-events: none; }
-.dom-escondidas iframe { width: 1024px; height: 768px; border: 0; }
 @media (max-width: 1023px) {
   .dom-lado { border-left: 0; }
 }

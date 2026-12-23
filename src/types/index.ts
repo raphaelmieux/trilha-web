@@ -142,6 +142,10 @@ export type LabType =
      aberta no navegador. */
   | 'apresentacao_de_ferramentas'
   | 'pagina_no_bloco_de_notas'
+  /* A AP064, que continua a AP063, tem quatro, um por requisito de fazer. O
+     primeiro é a página escrita com HTML, CSS e JavaScript, com o formulário
+     que confere o e-mail. */
+  | 'pagina_com_validacao'
   | 'final_exam';
 
 export interface Requirement {
