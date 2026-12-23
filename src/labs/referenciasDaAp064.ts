@@ -1,5 +1,6 @@
 import type { Arquivos } from './paginaViva';
 import { SITE_INICIAL, adicionarBloco, mudarBloco, mudarEstilo, type Site } from './construtorDeSite';
+import type { ProjetoDoSite } from './projetoDoSite';
 
 /**
  * As soluções de referência dos laboratórios da AP064.
@@ -206,3 +207,34 @@ app.listen(3000, () => {
   console.log('Site do clube em http://localhost:3000');
 });
 `;
+
+/**
+ * O projeto escrito do site do clube (requisito 7), com todas as partes
+ * feitas. A Agenda se alcança pelo Sobre, e não pelo Início: o mapa pede
+ * caminho, e não link direto.
+ */
+export const PROJETO_DO_SITE: ProjetoDoSite = {
+  capa: { titulo: 'Site do Clube Pioneiros', clube: 'Clube Pioneiros', autor: 'Ana Clara Ribeiro', cidade: 'Sobradinho', data: '2026-12-20' },
+  justificativa: 'Toda semana as famílias perguntam no grupo do clube a mesma coisa: que horas começa a reunião, onde fica a autorização do acampamento e quanto custa a camiseta. A secretaria responde uma por uma, e a resposta some no meio das mensagens. Quem chega novo não acha nada.',
+  objetivo: 'Reunir em um só lugar a agenda do semestre, as autorizações para imprimir e o contato da secretaria.',
+  publico: ['As famílias dos desbravadores', 'Quem procura um clube para o filho'],
+  paginas: [
+    { id: 'inicio', nome: 'Início', levaA: ['sobre', 'cadastro', 'contato'], conteudo: 'O emblema, o próximo encontro e os atalhos para as outras páginas.', quemEscreve: 'A secretaria' },
+    { id: 'sobre', nome: 'Sobre o clube', levaA: ['agenda'], conteudo: 'A história do clube, as unidades e quem são os conselheiros.', quemEscreve: 'O diretor' },
+    { id: 'agenda', nome: 'Agenda', levaA: ['inicio'], conteudo: 'As reuniões do semestre, o acampamento e as autorizações para imprimir.', quemEscreve: 'A secretaria' },
+    { id: 'cadastro', nome: 'Cadastro', levaA: ['inicio'], conteudo: 'O formulário para a família receber os avisos por e-mail.', quemEscreve: 'O conselheiro de comunicação' },
+    { id: 'contato', nome: 'Contato', levaA: ['inicio'], conteudo: 'O formulário de mensagem, o endereço da igreja e o horário das reuniões.', quemEscreve: 'A secretaria' },
+  ],
+  layout: 'O verde e o amarelo do clube, o emblema no alto de toda página, letra grande, e no celular o menu vira uma lista embaixo do emblema.',
+  tecnologia: 'HTML, CSS e JavaScript, com um servidor em Node para o cadastro e o contato.',
+  dominio: { endereco: 'clubepioneiros.org.br', registradoEm: 'clube', hospedagem: 'Um serviço de hospedagem com Node, pago pela tesouraria' },
+  cronograma: [
+    { id: 'e1', nome: 'Aprovar o projeto com a diretoria', data: '2027-01-10' },
+    { id: 'e2', nome: 'Desenhar o rascunho das telas', data: '2027-01-24' },
+    { id: 'e3', nome: 'Fazer as páginas', data: '2027-02-21' },
+    { id: 'e4', nome: 'Testar com algumas famílias', data: '2027-03-07' },
+    { id: 'e5', nome: 'Publicar o site', data: '2027-03-14' },
+  ],
+  manutencao: 'A secretaria atualiza a agenda toda semana, e o conselheiro de comunicação põe as fotos depois de cada evento.',
+  conclusao: 'Com o site no ar, as famílias acham sozinhas a agenda e as autorizações, e a secretaria deixa de responder a mesma pergunta toda semana. O próximo passo é apresentar o projeto à diretoria na reunião de janeiro.',
+};

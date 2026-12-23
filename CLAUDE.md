@@ -5638,6 +5638,28 @@ Cada pedido do navegador passa pelo mesmo `enviar` do cliente de testes, e por
 isso fica registrado com as fontes do servidor que respondeu: a tarefa do
 cadastro pelo navegador não vale com o servidor de antes da mudança.
 
+**O projeto escrito do site é um caderno, e o mapa é um mapa.** O requisito 7
+pede capa, justificativa, objetivo, conclusão e "todos os elementos
+necessários para o desenvolvimento do site". As partes do meio são as que a
+teoria do módulo 7 ensina — público, mapa, conteúdo e quem escreve, layout,
+tecnologia, domínio, cronograma e quem cuida —, e cada uma tem um lugar no
+caderno (`ProjetoDoSiteLab`), porque um editor de texto não tem onde guardar o
+mapa como mapa. "Ver o documento" monta a folha que a diretoria lê, e a
+revisão vale para o projeto daquela hora: mexer depois a envelhece, pela
+regra do sumário que guarda o que leu. Quatro contas erram calado se
+invertidas (`projetoDoSite.ts`):
+
+- **o mapa pede caminho, e não link direto**: toda página se alcança a partir
+  do Início, por quantos links for. A primeira versão tirava da fila dentro
+  do `find` — uma vez por página comparada —, e a página de segundo nível
+  ficava solta com o mapa certo;
+- **o objetivo não é a justificativa reescrita**, nem o desejo vago com
+  enchimento: "mostrar o clube para todo mundo ver na internet" é "divulgar o
+  clube" mais comprido. É heurística, e escrita para não reprovar o certo;
+- **o domínio fica no nome do clube**, e as duas pessoas da lista estão ali de
+  propósito: quem programou e o conselheiro que pagou;
+- **o cronograma anda para a frente e testa antes de publicar.**
+
 **Toda tela abre no começo dela.** Num aplicativo de uma página só, trocar de
 rota **não** mexe na rolagem: o navegador guarda o ponto em que a pessoa estava
 e a tela nova nasce ali. Quem rolasse o painel até as certificações e abrisse
@@ -10513,6 +10535,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/ConstrutorDeSiteLab.test.tsx` | construtor da AP064 impossível de vencer pela tela, bloco novo que não fica escolhido, Ctrl+Z que não desfaz, ou navegador mostrando o construtor em vez do arquivo exportado |
 | `src/labs/siteDinamico.test.ts` | página dinâmica da AP064 que abre feita, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — contagem escrita à mão, banco na memória, senha como veio ou em base64, e-mail repetido sem tratar, mensagem do contato na página pública, SQL colado, navegador com o servidor velho — passando |
 | `src/labs/SiteDinamicoLab.test.tsx` | página dinâmica impossível de vencer pela tela, navegador que não segue o link ou não envia o formulário, folha do site que não entra na página, ou servidor de antes da mudança respondendo ao navegador sem ninguém ver |
+| `src/labs/projetoDoSite.test.ts` | projeto do site da AP064 que abre feito, que a referência não fecha, ou caminho errado — página de segundo nível dada por solta, página sem dono, objetivo vago ou copiado da justificativa, domínio no nome de uma pessoa, cronograma que volta no tempo ou sem teste, conclusão sem próximo passo, documento revisado antes da última mudança — passando |
+| `src/labs/ProjetoDoSiteLab.test.tsx` | projeto do site impossível de vencer pela tela, página tirada que deixa links para ela, rascunho que não volta ao recarregar, ou mudança depois de revisar que não envelhece o documento |
 | `src/labs/navegadorDoServidor.test.ts` | formulário GET mandando os campos no corpo, POST repetido depois de um 303, endereço de outro site aberto como se fosse o do laboratório, ou folha do site que fica como `<link>` |
 | `src/labs/nodeSimulado.test.ts` | `node:crypto` simulado dando outros bytes que o OpenSSL do Node no SHA-256 ou no scrypt, ou cabeçalho de erro com colchetes onde o Node não os escreve |
 | `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |

@@ -186,5 +186,13 @@ export const modulo7: Module = {
         },
       ],
     },
+    {
+      code: 'AP064.7-L2',
+      title: 'Escrevendo o projeto do site do clube',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP064-7.1'],
+      labType: 'projeto_do_site',
+    },
   ],
 };

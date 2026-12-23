@@ -30,6 +30,7 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   pagina_com_validacao: 'site_lab',
   construtor_de_site: 'site_lab',
   site_dinamico: 'site_lab',
+  projeto_do_site: 'site_lab',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

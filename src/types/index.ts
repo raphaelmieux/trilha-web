@@ -149,7 +149,10 @@ export type LabType =
   /* O segundo é a mesma página montada num construtor visual e aberta no
      navegador. */
   | 'construtor_de_site'
+  /* O terceiro é o site do clube com servidor, cadastro e contato. */
   | 'site_dinamico'
+  /* O quarto é o projeto escrito do site, num caderno da plataforma. */
+  | 'projeto_do_site'
   | 'final_exam';
 
 export interface Requirement {
