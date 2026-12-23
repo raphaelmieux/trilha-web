@@ -9828,6 +9828,29 @@ servidor reconstruído ganha outro IP), o banco de volta pelo `psql` e a chave
 da esteira cadastrada de novo — sem ela, o próximo push não publica, e o site
 parece de volta até a primeira mudança.
 
+**O plano e a apresentação da CC-IE003 são caderno, e o plano é feito de
+decisões.** O requisito 2 pede o plano aprovado antes de começar; o caderno
+(`propostaDaImplantacao.ts`) tem sete decisões — onde roda, o banco, as
+senhas, o endereço, o HTTPS, a publicação e a cópia —, e cada uma traz ao lado
+a opção que se escolhe quando o tempo aperta: o banco no contêiner do
+aplicativo, a senha no compose, o IP, o certificado autoassinado, o `git pull`
+à mão, a cópia que fica no servidor. O examinador devolve com o que cada uma
+custa, e não só dizendo que está errada. Implantar antes da aprovação é o
+`comecouAntes` da CC006. O projeto é o almoxarifado, e escolhê-lo ainda é um
+gesto, porque o requisito diz "um projeto concluído" e o plano diz qual.
+
+Na apresentação, parar os contêineres, o servidor reserva e o vídeo aparecem
+como opção e não derrubam nada: o `down` deixa servidor, volume e certificado
+de pé, e a reserva restaura sem o manual, que é o que se veio mostrar. A
+restauração se escreve um passo por linha, e a ordem se confere: o `.env`
+antes de subir, a cópia depois de o banco estar de pé, e o domínio e a chave
+da esteira depois de o servidor existir.
+
+As duas lições moram no mesmo tipo `implantacao` das outras sete:
+`LicaoDaImplantacao` é a união, e o laboratório desenha o caderno quando a
+lição não é do mundo (`ehLicaoDoMundo`). Foi a última vereda anunciada, e o
+ajudante `anunciada` saiu de `veredas.ts` com ela.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10575,6 +10598,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/mundoDaImplantacao.test.ts` | chave privada aceita no painel do provedor, `.env` de casa indo para o GitHub, ou o caminho do servidor de ponta a ponta que deixa de responder de fora |
 | `src/labs/metasDaCcIe003.test.ts` | tarefa da CC-IE003 que abre feita, que a referência não fecha, ou caminho errado — o `.env` de casa copiado com `scp`, a pasta copiada sem o git, a senha trocada só no `.env`, o `down -v`, o main limpo com a senha no histórico, o Caddy sem registro, o `%` no crontab, a cópia que só existe no servidor, o domínio que ainda aponta para o servidor destruído, a esteira sem a chave de volta — passando |
 | `src/components/LaboratorioDeImplantacao.test.tsx` | lição da CC-IE003 impossível de vencer pela tela, pergunta do ssh que não se responde na linha de baixo, chave privada colada sem a recusa, relógio que não anda até a madrugada, ou histórico do terminal que volta no exercício de recuperação |
+| `src/labs/propostaDaImplantacao.test.ts` | plano aprovado com uma decisão que custa caro, implantar antes da aprovação, parar os contêineres ou o servidor reserva valendo por derrubar, ou restauração com a cópia antes de o banco subir |
+| `src/components/CadernoDaImplantacao.test.tsx` | plano ou apresentação da CC-IE003 impossíveis de vencer pela tela, ou plano devolvido sem o custo da decisão errada |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

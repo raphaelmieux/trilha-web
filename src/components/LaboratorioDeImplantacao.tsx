@@ -3,7 +3,9 @@ import { CheckCircle2, RotateCcw, TerminalSquare, FileCode2, Save, X, Loader2, S
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import { CSS_DOCKER, PainelDoGithub } from './LaboratorioDeDocker';
 import { absoluto } from '../labs/bashSistema';
-import { LICOES_DA_CC_IE003 } from '../labs/metasDaCcIe003';
+import { LICOES_DA_CC_IE003, ehLicaoDoMundo, type LicaoDaCcIe003 } from '../labs/metasDaCcIe003';
+import { CadernoDaImplantacao } from '../labs/cadernoDaImplantacao';
+import { contextoDoCadernoDaCcIe003, metasDoCadernoDaCcIe003, type ContextoDoCadernoDaCcIe003, type LicaoDoCadernoDaCcIe003 } from '../labs/propostaDaImplantacao';
 import { DOMINIO, SITE } from '../labs/mundoDaImplantacao';
 import { motorDaImplantacaoNoNavegador, type FalhaDaImplantacao, type MotorDaImplantacao, type PedidoDaTela } from '../labs/implantacaoRuntime';
 import type { PaginaNoNavegador, PedidoDoPainel, RespostaDaImplantacao, RetratoDaImplantacao } from '../labs/laboratorioDeImplantacao';
@@ -61,7 +63,7 @@ function Prompt({ texto }: { texto: string }) {
   return <span className="dk-prompt"><span className="dk-usuario">{m[1]}</span>:<span className="dk-caminho">{m[2]}</span>{m[3]}&nbsp;</span>;
 }
 
-export default function LaboratorioDeImplantacao({ vereda, licao, aoVencer, aoSair, extra, motor: motorDado }: {
+type PropsDoLaboratorio = {
   vereda: Vereda;
   licao: LicaoDeImplantacao;
   userId?: string;
@@ -70,6 +72,52 @@ export default function LaboratorioDeImplantacao({ vereda, licao, aoVencer, aoSa
   motor?: MotorDaImplantacao;
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
+};
+
+/**
+ * O plano e a apresentação são tela da plataforma: não abrem servidor nenhum,
+ * e não imitam programa nenhum. As outras sete abrem o mundo.
+ */
+export default function LaboratorioDeImplantacao(props: PropsDoLaboratorio) {
+  const l = props.licao.licao;
+  if (ehLicaoDoMundo(l)) return <LaboratorioDoMundo {...props} licao={{ ...props.licao, licao: l }} />;
+  return <CadernoDaVereda {...props} caderno={l} />;
+}
+
+function CadernoDaVereda({ vereda, licao, caderno, aoVencer, aoSair }: PropsDoLaboratorio & { caderno: LicaoDoCadernoDaCcIe003 }) {
+  const [ctx, setCtx] = useState<ContextoDoCadernoDaCcIe003>(contextoDoCadernoDaCcIe003);
+  const [vida, setVida] = useState(0);
+  const [salvando, setSalvando] = useState(false);
+  const tarefas = useMemo(
+    () => metasDoCadernoDaCcIe003(caderno).map(m => ({ id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(ctx) })),
+    [caderno, ctx],
+  );
+  const tudoFeito = tarefas.every(t => t.feita);
+  const acoes = (
+    <div className="flex flex-col gap-2">
+      <button onClick={async () => { setSalvando(true); await aoVencer(); aoSair(); }} disabled={!tudoFeito || salvando}
+        className="btn-primary text-sm w-full justify-center disabled:opacity-50">
+        {tudoFeito ? 'Concluir a lição' : `Faltam ${tarefas.filter(t => !t.feita).length}`}
+      </button>
+      <button onClick={() => { setCtx(contextoDoCadernoDaCcIe003()); setVida(v => v + 1); }}
+        className="btn-ghost text-sm w-full inline-flex items-center justify-center gap-1.5">
+        <RotateCcw className="w-3.5 h-3.5" /> Recomeçar
+      </button>
+    </div>
+  );
+  return (
+    <LaboratorioEmTelaCheia trilha={vereda.code} voltarPara={`/vereda/${vereda.code}`} titulo={licao.titulo}
+      programa="projeto-de-implantacao" imitaPrograma={false} tarefas={tarefas} acoes={acoes} rodape={0}>
+      {/* O fim da lista sobe acima da cápsula da plataforma, que mora no canto de baixo. */}
+      <div className="p-4 sm:p-6 pb-24 overflow-auto h-full">
+        <CadernoDaImplantacao key={vida} ctx={ctx} mudar={setCtx} licao={caderno} />
+      </div>
+    </LaboratorioEmTelaCheia>
+  );
+}
+
+function LaboratorioDoMundo({ vereda, licao, aoVencer, aoSair, extra, motor: motorDado }: Omit<PropsDoLaboratorio, 'licao'> & {
+  licao: LicaoDeImplantacao & { licao: LicaoDaCcIe003 };
 }) {
   const def = LICOES_DA_CC_IE003[licao.licao];
   const motor = useMemo(() => motorDado ?? motorDaImplantacaoNoNavegador(), [motorDado]);
@@ -571,13 +619,13 @@ const CSS_IMPLANTACAO = `
 .im-form { display: flex; flex-direction: column; gap: 6px; padding: 6px 10px 10px; border-bottom: 1px solid #3A3A3A; }
 .im-form label { display: flex; flex-direction: column; gap: 2px; color: #BDBDBD; font-size: 11.5px; }
 .im-form button { align-self: flex-start; }
-.im-input { background: #1B1B1B; color: #E6E6E6; border: 1px solid #4A4A4A; border-radius: 4px; padding: 4px 6px; font: 12px ui-monospace, 'Cascadia Code', Consolas, monospace; min-width: 0; }
+.im-input { background: #1B1B1B; color: #E6E6E6; border: 1px solid #4A4A4A; border-radius: 4px; padding: 4px 6px; font: 12px ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; min-width: 0; }
 .im-input:focus-visible { outline: 2px solid #729FCF; outline-offset: 1px; }
 .im-area { min-height: 64px; resize: vertical; word-break: break-all; }
 .im-erro { margin: 6px 10px; padding: 6px 8px; border-radius: 4px; background: #4A1F1F; color: #FFD7D7; }
 .im-aviso { margin: 6px 0; padding: 4px 6px; border-radius: 4px; background: #4A3A1E; color: #F5DFB0; }
 .im-servidor { margin: 4px 10px 8px; padding: 6px 8px; border: 1px solid #3A3A3A; border-radius: 4px; display: flex; flex-direction: column; gap: 2px; }
-.im-impressao { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-size: 11px; word-break: break-all; }
+.im-impressao { font-family: ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; font-size: 11px; word-break: break-all; }
 .im-perigo { align-self: flex-start; background: #5A2A2A; }
 .im-icone { width: 12px; height: 12px; display: inline; vertical-align: -1px; }
 .im-segredo { display: flex; align-items: center; gap: 6px; }
@@ -593,6 +641,6 @@ const CSS_IMPLANTACAO = `
 .im-pagina .dk-fraco { color: #555555; }
 .im-pagina .im-erro { margin: 0; background: #FCE8E8; color: #7A1212; }
 .im-pagina .im-aviso { background: #FFF4D6; color: #5A4200; }
-.im-corpo { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font: 12.5px ui-monospace, 'Cascadia Code', Consolas, monospace; color: #1B1B1B; }
+.im-corpo { margin: 6px 0 0; white-space: pre-wrap; word-break: break-word; font: 12.5px ui-monospace, 'Cascadia Code', Consolas, monospace; font-variant-ligatures: none; color: #1B1B1B; }
 .im-caminho { word-break: break-all; }
 `;

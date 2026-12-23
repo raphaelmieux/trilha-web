@@ -31,6 +31,7 @@ import { APP_DO_ALMOXARIFADO } from './computadorDaCcIe002';
 import { parse } from 'yaml';
 import type { ExecucaoDaEsteira } from './esteiraDoGithub';
 import type { MotorSqlJs } from './sqliteNoNode';
+import { metasDoCadernoDaCcIe003, type LicaoDoCadernoDaCcIe003 } from './propostaDaImplantacao';
 
 export type LicaoDaCcIe003 = 'servidor' | 'segredos' | 'dominio' | 'esteira' | 'log' | 'backup' | 'recuperacao';
 
@@ -878,3 +879,19 @@ export function mundoDaLicao(licao: LicaoDaCcIe003, ctx: Contexto): MundoDaImpla
   m.marcoDoCron = m.cron.length;
   return m;
 }
+
+/*
+ * As nove lições da vereda: as sete do mundo da implantação, e as duas do
+ * caderno — o plano e a apresentação —, que não abrem servidor nenhum.
+ */
+export type LicaoDaImplantacao = LicaoDaCcIe003 | LicaoDoCadernoDaCcIe003;
+
+export const ehLicaoDoMundo = (l: LicaoDaImplantacao): l is LicaoDaCcIe003 => l in LICOES_DA_CC_IE003;
+
+/** Os ids das tarefas de uma lição, do mundo ou do caderno. */
+export const verificacoesDaImplantacao = (l: LicaoDaImplantacao): string[] =>
+  ehLicaoDoMundo(l) ? LICOES_DA_CC_IE003[l].metas.map(m => m.id) : metasDoCadernoDaCcIe003(l).map(m => m.id);
+
+/** O passo a passo de cada tarefa, que a moldura mostra em "Como fazer?". */
+export const passosDaImplantacao = (l: LicaoDaImplantacao): Record<string, string[]> =>
+  Object.fromEntries((ehLicaoDoMundo(l) ? LICOES_DA_CC_IE003[l].metas : metasDoCadernoDaCcIe003(l)).map(m => [m.id, m.passos]));

@@ -1,7 +1,7 @@
 import { supabase } from './supabase';
 import { logActivity } from './progress';
 import {
-  VEREDAS, veredasAbertas, licoesDaVereda, codigoDaInsigniaDoLaboratorioDeVereda,
+  VEREDAS, licoesDaVereda, codigoDaInsigniaDoLaboratorioDeVereda,
   type Vereda, type LicaoDeVereda,
 } from '../curriculum/veredas';
 import { objeto, type EventoDeAtividade } from './atividade';
@@ -253,7 +253,11 @@ export function conquistasNasVeredas(
  * certo: existe material novo que essa pessoa não viu. A insígnia já
  * conquistada não se perde, porque insígnia não se perde.
  */
-export function veredasConcluidas(eventos: EventoDeAtividade[]): string[] {
+export function veredasConcluidas(
+  eventos: EventoDeAtividade[],
+  /* O registro inteiro, com as anunciadas: parâmetro para a trava ter onde pôr uma. */
+  registro: Vereda[] = VEREDAS,
+): string[] {
   const percurso = percursoDosEventos(eventos);
   /*
     Só as abertas, e só as que têm lição.
@@ -264,7 +268,7 @@ export function veredasConcluidas(eventos: EventoDeAtividade[]): string[] {
     verificação de links quebrados — comparação que o nada satisfaz precisa
     exigir que algo exista primeiro.
   */
-  return veredasAbertas()
+  return registro.filter(v => !v.emConstrucao)
     .filter(v => {
       const total = licoesDaVereda(v).length;
       return total > 0 && licoesVencidas(v, percurso[v.id]) === total;
