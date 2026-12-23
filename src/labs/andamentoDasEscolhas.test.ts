@@ -12,6 +12,7 @@ import * as es011 from './metasDaCcEs011';
 import * as mb003 from './metasDaCcMb003';
 import * as ap044 from './metasDaAp044';
 import * as pesquisa from './pesquisaDoBug';
+import * as ferramentas from './apresentacaoDeFerramentas';
 import * as diagrama from './diagramaDoComputador';
 import * as navegacao from './navegacaoDaAp034';
 import * as sitesEducativos from './navegacaoDaAp044';
@@ -69,6 +70,7 @@ const ESCOLHAS: Record<string, [Record<string, unknown>, string[]]> = {
   'AP045 diagrama': [diagrama, ['setas']],
   'AP034 navegação': [navegacao, ['enquete', 'cinco-arquivos']],
   'AP044 sites educativos': [sitesEducativos, ['cinco-fichas']],
+  'AP063 ferramentas': [ferramentas, ['telas']],
 };
 
 describe('as tarefas de escolha exata dizem quanto já confere', () => {

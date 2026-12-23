@@ -3336,6 +3336,325 @@ const rawAp045Final: Question[] = [
   },
 ];
 
+/*
+  A prova da AP063.
+
+  O requisito 1 são dez definições, e cada uma tem a sua questão; o 2 pede a
+  função de duas ferramentas, e a prova cobra a decisão por trás da
+  apresentação: qual ferramenta entra em que momento do trabalho. O 3 é a
+  página escrita no Bloco de Notas, e quem mede o gesto é o laboratório — a
+  prova mede o que governa cada parte dela: onde o title aparece, o que vai no
+  rodapé, que campo pede que tipo, e por que o arquivo salvo com .txt abre
+  como texto.
+
+  Vinte e duas questões. As cinco partes da página cabem numa questão de
+  ligar, e os quatro campos do formulário numa de cenário, então o piso de
+  cobertura fica em quinze. Sorteiam-se dezoito, a margem de três abaixo do
+  total.
+*/
+const rawAp063Final: Question[] = [
+  {
+    id: 'AP063-F-Q1', type: 'multiple_choice',
+    requisitos: ['AP063-1.10'],
+    prompt: 'Qual frase descreve a World Wide Web, e não a internet?',
+    data: { options: [
+      { id: 'a', text: 'As páginas ligadas por links, abertas no navegador.', correct: true },
+      { id: 'b', text: 'A rede de cabos, fibras e antenas que liga os computadores.',
+        porque: 'Isso é a internet, a estrada. A web é um dos serviços que andam por ela.' },
+      { id: 'c', text: 'O programa que mostra as páginas na tela do computador.',
+        porque: 'Esse é o navegador. Ele abre a web, mas não é a web.' },
+      { id: 'd', text: 'O aplicativo de correio que recebe as mensagens do clube.',
+        porque: 'O e-mail anda pela internet e não faz parte da web, que são as páginas.' },
+    ]},
+    explanation: 'A internet é a rede; a web é o conjunto de páginas que corre em cima dela.',
+  },
+  {
+    id: 'AP063-F-Q2', type: 'true_false',
+    requisitos: ['AP063-1.10'],
+    prompt: 'Um site só funciona se o endereço dele começar com "www.".',
+    data: { options: [
+      { id: 'a', text: 'Falso', correct: true },
+      { id: 'b', text: 'Verdadeiro', porque: 'O "www." vem do nome World Wide Web e é um costume: muito site funciona sem ele.' },
+    ]},
+    explanation: 'W3 e WWW são apelidos da World Wide Web, e o "www." no endereço é tradição, não regra.',
+  },
+  {
+    id: 'AP063-F-Q3', type: 'multiple_choice',
+    requisitos: ['AP063-1.9'],
+    prompt: 'O que é um link?',
+    data: { options: [
+      { id: 'a', text: 'Um texto ou imagem que leva a outro lugar no clique.', correct: true },
+      { id: 'b', text: 'O nome da página que aparece escrito na aba do navegador.',
+        porque: 'Esse é o title da página, e não leva a lugar nenhum.' },
+      { id: 'c', text: 'O arquivo que guarda a página no computador de quem visita.',
+        porque: 'O link não guarda a página: ele aponta para um endereço.' },
+      { id: 'd', text: 'A senha que libera uma página fechada para os membros.',
+        porque: 'Link não tem nada de senha: qualquer um que clica é levado ao endereço.' },
+    ]},
+    explanation: 'O link é o fio da teia: um pedaço da página que leva a outra página, a outro site ou a um arquivo.',
+  },
+  {
+    id: 'AP063-F-Q4', type: 'scenario',
+    requisitos: ['AP063-1.9'],
+    prompt: 'No site do clube, alguém clica no link da ficha do campori do ano passado e cai numa página de erro. O que aconteceu?',
+    data: { scenarios: [
+      { id: 'a', text: 'O link está quebrado: o endereço que ele guarda não existe mais.', correct: true },
+      { id: 'b', text: 'O navegador da pessoa não sabe abrir arquivos em PDF.',
+        porque: 'Se o navegador não abrisse PDF, ele baixaria o arquivo; a página de erro diz que o endereço não foi achado.' },
+      { id: 'c', text: 'A página do clube é dinâmica, e o link só vale para quem fez login.',
+        porque: 'Ser dinâmica não quebra link. O erro vem de um endereço que deixou de existir.' },
+      { id: 'd', text: 'O link foi escrito sem o "www." no começo do endereço.',
+        porque: 'O "www." é costume, e não regra: tirar ele não leva a uma página de erro.' },
+    ]},
+    explanation: 'Link quebrado é o fio que leva a lugar nenhum, e quem cuida do site confere os links de tempos em tempos.',
+  },
+  {
+    id: 'AP063-F-Q5', type: 'multiple_choice',
+    requisitos: ['AP063-1.7'],
+    prompt: 'O que define uma página estática?',
+    data: { options: [
+      { id: 'a', text: 'O arquivo que chega é o mesmo para todo visitante.', correct: true },
+      { id: 'b', text: 'Ela não tem imagem, animação nem botão nenhum.',
+        porque: 'Estática não quer dizer parada: ela pode ter imagem e animação, e o que a define é o arquivo ser sempre o mesmo.' },
+      { id: 'c', text: 'Ela só pode ser aberta no computador de quem a escreveu.',
+        porque: 'A página estática fica num servidor e qualquer um a abre; o que não muda é o conteúdo do arquivo.' },
+      { id: 'd', text: 'Ela é montada por um programa a cada visita.',
+        porque: 'Essa é a página dinâmica. A estática foi escrita antes e espera pronta no servidor.' },
+    ]},
+    explanation: 'O que está numa página estática só muda quando alguém edita o arquivo e salva de novo.',
+  },
+  {
+    id: 'AP063-F-Q6', type: 'scenario',
+    requisitos: ['AP063-1.8'],
+    prompt: 'Qual destas páginas do clube precisa ser dinâmica?',
+    data: { scenarios: [
+      { id: 'a', text: 'A lista de inscritos, que cresce a cada inscrição.', correct: true },
+      { id: 'b', text: 'A história do clube, desde a fundação até hoje.',
+        porque: 'A história muda pouco, e um arquivo escrito uma vez dá conta dela.' },
+      { id: 'c', text: 'O endereço da sede e o horário das reuniões.',
+        porque: 'É o mesmo para todo mundo e muda raramente: cabe numa página estática.' },
+      { id: 'd', text: 'A foto da diretoria, com o nome e o cargo de cada um.',
+        porque: 'A foto é a mesma para quem abrir; muda só quando alguém troca o arquivo.' },
+    ]},
+    explanation: 'Quando o conteúdo muda a cada visita ou depende de quem pede, a página precisa ser montada na hora.',
+  },
+  {
+    id: 'AP063-F-Q7', type: 'true_false',
+    requisitos: ['AP063-1.8'],
+    prompt: 'Duas pessoas que abrem ao mesmo tempo o mesmo endereço de uma página dinâmica podem receber páginas diferentes.',
+    data: { options: [
+      { id: 'a', text: 'Verdadeiro', correct: true },
+      { id: 'b', text: 'Falso', porque: 'É verdadeiro: a página dinâmica é montada para cada pedido, como o painel que mostra o nome e o progresso de quem entrou.' },
+    ]},
+    explanation: 'É esse o teste que separa as duas: o mesmo arquivo para todo mundo é estática; montada na hora é dinâmica.',
+  },
+  {
+    id: 'AP063-F-Q8', type: 'multiple_choice',
+    requisitos: ['AP063-1.2'],
+    prompt: 'O que o HTML faz numa página?',
+    data: { options: [
+      { id: 'a', text: 'Marca o que cada pedaço do conteúdo é.', correct: true },
+      { id: 'b', text: 'Escolhe a cor e a fonte de cada título.',
+        porque: 'Cor e fonte são trabalho do CSS. O HTML diz que aquilo é um título.' },
+      { id: 'c', text: 'Calcula as contas que a página precisa fazer.',
+        porque: 'O HTML não calcula nada: é uma linguagem de marcação, e quem programa é o JavaScript.' },
+      { id: 'd', text: 'Guarda os dados dos visitantes num banco.',
+        porque: 'Guardar dados é trabalho de um programa no servidor, e não do HTML.' },
+    ]},
+    explanation: 'HTML é linguagem de marcação: isto é um título, isto é um parágrafo, isto é um link.',
+  },
+  {
+    id: 'AP063-F-Q9', type: 'fill_blank',
+    requisitos: ['AP063-1.5'],
+    prompt: 'Complete as lacunas sobre as tags.',
+    data: {
+      blanks: [
+        { id: 'b1', answer: '</p>', hint: 'A tag que fecha um parágrafo aberto com <p>' },
+        { id: 'b2', answer: 'href', hint: 'O atributo da tag <a> que diz para onde o link leva' },
+        { id: 'b3', answer: '<br>', hint: 'A tag sem par que quebra a linha' },
+      ],
+    },
+    explanation: 'A tag de fechamento repete o nome com uma barra; o href guarda o endereço; o <br> não tem conteúdo e por isso não tem par.',
+  },
+  {
+    id: 'AP063-F-Q10', type: 'multiple_choice',
+    requisitos: ['AP063-1.5'],
+    prompt: 'Em <h1>Clube Pioneiros</h1>, o que é "Clube Pioneiros"?',
+    data: { options: [
+      { id: 'a', text: 'O conteúdo marcado pelo par de tags.', correct: true },
+      { id: 'b', text: 'Um atributo da tag de abertura.',
+        porque: 'Atributo fica dentro da tag, como o href de <a href="...">; aqui o texto está entre as duas.' },
+      { id: 'c', text: 'O nome que aparece na aba do navegador.',
+        porque: 'Quem vai na aba é o <title>. O <h1> é o título dentro da página.' },
+      { id: 'd', text: 'Uma tag sem par, como o <br>.',
+        porque: 'Ele é texto, e não tag: está entre a abertura <h1> e o fechamento </h1>.' },
+    ]},
+    explanation: 'A maioria das tags vem em par, e o que fica entre a abertura e o fechamento é o conteúdo marcado.',
+  },
+  {
+    id: 'AP063-F-Q11', type: 'multiple_choice',
+    requisitos: ['AP063-1.6'],
+    prompt: 'O que fica dentro do <body>?',
+    data: { options: [
+      { id: 'a', text: 'Tudo o que aparece na página.', correct: true },
+      { id: 'b', text: 'Só o nome da página, que aparece na aba do navegador.',
+        porque: 'O nome da aba é o <title>, e ele mora no <head>, e não no <body>.' },
+      { id: 'c', text: 'Só as regras de cor e de fonte da página.',
+        porque: 'As regras de aparência são CSS; o <body> guarda o conteúdo que se vê.' },
+      { id: 'd', text: 'As informações para o navegador, que não aparecem na tela.',
+        porque: 'Isso é o <head>. O <body> é o corpo, com o que se vê.' },
+    ]},
+    explanation: 'O <head> fala com o navegador; o <body> guarda o que a pessoa vê.',
+  },
+  {
+    id: 'AP063-F-Q12', type: 'matching',
+    requisitos: ['AP063-1.1', 'AP063-1.3', 'AP063-1.4'],
+    prompt: 'Ligue cada palavra ao que ela cuida numa página.',
+    data: { pairs: [
+      { left: 'Layout', right: 'A arrumação dos elementos na tela' },
+      { left: 'CSS', right: 'A cor, a fonte e o espaço de cada elemento' },
+      { left: 'JavaScript', right: 'O que a página faz quando alguém clica' },
+      { left: 'HTML', right: 'O que cada pedaço do conteúdo é' },
+    ]},
+    explanation: 'O layout é o desenho; o HTML diz o que cada coisa é, o CSS como ela aparece e o JavaScript o que ela faz.',
+  },
+  {
+    id: 'AP063-F-Q13', type: 'scenario',
+    requisitos: ['AP063-1.1'],
+    prompt: 'A unidade vai fazer o site dela. Qual é o melhor primeiro passo?',
+    data: { scenarios: [
+      { id: 'a', text: 'Desenhar o layout da página.', correct: true },
+      { id: 'b', text: 'Escrever todo o HTML e decidir a arrumação no fim.',
+        porque: 'Escrever primeiro e arrumar depois dá trabalho dobrado, como montar a barraca sem olhar as estacas.' },
+      { id: 'c', text: 'Escolher a cor dos títulos no CSS.',
+        porque: 'A cor vem depois de saber onde cada coisa fica, e é o layout que diz isso.' },
+      { id: 'd', text: 'Pôr o JavaScript que confere o formulário.',
+        porque: 'O comportamento é a última camada; sem o desenho, nem se sabe onde fica o formulário.' },
+    ]},
+    explanation: 'Quem trabalha com sites desenha o layout antes de escrever o código.',
+  },
+  {
+    id: 'AP063-F-Q14', type: 'multiple_choice',
+    requisitos: ['AP063-1.3'],
+    prompt: 'Uma folha de estilo serve às dez páginas do site do clube. O que acontece quando a regra h1 { color: darkgreen; } muda para navy?',
+    data: { options: [
+      { id: 'a', text: 'O h1 das dez páginas fica azul-marinho.', correct: true },
+      { id: 'b', text: 'Só a primeira página do site muda de cor.',
+        porque: 'A mesma folha serve às dez, e por isso a regra vale em todas.' },
+      { id: 'c', text: 'Os títulos são trocados pela palavra "navy".',
+        porque: 'O CSS muda a aparência do que o HTML marcou; ele não troca o texto.' },
+      { id: 'd', text: 'O fundo de todas as páginas fica azul.',
+        porque: 'A regra começa com h1, e por isso vale só para os títulos h1.' },
+    ]},
+    explanation: 'É por isso que o CSS mora numa folha à parte: mudar a cor do título no site inteiro é mudar uma linha.',
+  },
+  {
+    id: 'AP063-F-Q15', type: 'true_false',
+    requisitos: ['AP063-1.4'],
+    prompt: 'O JavaScript é uma linguagem de programação que o navegador executa.',
+    data: { options: [
+      { id: 'a', text: 'Verdadeiro', correct: true },
+      { id: 'b', text: 'Falso', porque: 'É verdadeiro: é ele que responde ao clique, abre o menu e confere o e-mail antes de enviar.' },
+    ]},
+    explanation: 'O HTML marca e o CSS pinta; quem programa o comportamento da página é o JavaScript.',
+  },
+  {
+    id: 'AP063-F-Q16', type: 'multiple_choice',
+    requisitos: ['AP063-2.2'],
+    prompt: 'Para que serve o Figma no trabalho de fazer um site?',
+    data: { options: [
+      { id: 'a', text: 'Para desenhar as telas antes do código.', correct: true },
+      { id: 'b', text: 'Para escrever o HTML e o CSS das páginas.',
+        porque: 'Código se escreve no editor, como o VS Code. No Figma se desenha.' },
+      { id: 'c', text: 'Para guardar as páginas no servidor.',
+        porque: 'O Figma não publica site nenhum: o que sai dele é o layout aprovado.' },
+      { id: 'd', text: 'Para abrir as páginas como um navegador.',
+        porque: 'Quem abre as páginas é o navegador. O Figma é uma ferramenta de design.' },
+    ]},
+    explanation: 'No Figma se desenham as pranchas, os componentes e o protótipo; o que sai dele é o layout que quem programa segue.',
+  },
+  {
+    id: 'AP063-F-Q17', type: 'multiple_choice',
+    requisitos: ['AP063-2.1'],
+    prompt: 'Para que serve o Visual Studio Code no trabalho de fazer um site?',
+    data: { options: [
+      { id: 'a', text: 'Para escrever o HTML, o CSS e o JavaScript.', correct: true },
+      { id: 'b', text: 'Para desenhar as telas e testar o protótipo.',
+        porque: 'Desenhar telas e ligar o protótipo é o trabalho do Figma.' },
+      { id: 'c', text: 'Para editar as fotos do site.',
+        porque: 'Foto se trata num editor de imagens; o VS Code é editor de código.' },
+      { id: 'd', text: 'Para mandar o site por e-mail para a diretoria.',
+        porque: 'O VS Code não envia mensagens: ele é onde o código é escrito.' },
+    ]},
+    explanation: 'Cores no código, autocompletar e a pasta do projeto inteira à vista: o VS Code é o editor onde o site vira código.',
+  },
+  {
+    id: 'AP063-F-Q18', type: 'ordering',
+    requisitos: ['AP063-2.1', 'AP063-2.2'],
+    prompt: 'Ordene o caminho de um site, do começo ao fim.',
+    data: { items: [
+      { id: 'a', text: 'O layout é desenhado no Figma', order: 1 },
+      { id: 'b', text: 'Quem pediu o site aprova o desenho', order: 2 },
+      { id: 'c', text: 'O código é escrito no VS Code', order: 3 },
+      { id: 'd', text: 'A página é aberta no navegador para conferir', order: 4 },
+    ]},
+    explanation: 'O desenho entra antes e o código depois, e o navegador mostra se o código ficou como o desenho.',
+  },
+  {
+    id: 'AP063-F-Q19', type: 'matching',
+    requisitos: ['AP063-3.1', 'AP063-3.2', 'AP063-3.3', 'AP063-3.4', 'AP063-3.5'],
+    prompt: 'Ligue cada elemento ao lugar dele na página do clube.',
+    data: { pairs: [
+      { left: '<title>', right: 'O nome escrito na aba do navegador' },
+      { left: '<header>', right: 'A faixa do alto, com o nome do clube' },
+      { left: '<menu>', right: 'A lista de itens li com os links' },
+      { left: '<footer>', right: 'O rodapé, com o endereço da sede' },
+      { left: '<body>', right: 'O corpo, onde moram os outros três' },
+    ]},
+    explanation: 'O title vai na aba; header, menu e footer moram dentro do body, na ordem em que aparecem.',
+  },
+  {
+    id: 'AP063-F-Q20', type: 'multiple_choice',
+    requisitos: ['AP063-3.1'],
+    prompt: 'A página foi escrita no Bloco de Notas e salva sem trocar o tipo. Ela abriu no navegador mostrando as tags como texto. O que aconteceu?',
+    data: { options: [
+      { id: 'a', text: 'O arquivo ficou como .html.txt.', correct: true },
+      { id: 'b', text: 'Faltou a linha do <title> no começo da página.',
+        porque: 'Sem title a página abre normalmente, só sem nome na aba. Quem mostra as tags como texto é a extensão errada.' },
+      { id: 'c', text: 'O Bloco de Notas não consegue gravar páginas.',
+        porque: 'Ele grava, desde que se escolha "Todos os arquivos" no tipo e o nome termine em .html.' },
+      { id: 'd', text: 'O navegador precisa de internet para abrir a página.',
+        porque: 'Um arquivo do próprio computador abre sem internet nenhuma.' },
+    ]},
+    explanation: 'Com o tipo "Documentos de texto", o Bloco de Notas acrescenta .txt ao nome; para salvar a página, escolhe-se "Todos os arquivos".',
+  },
+  {
+    id: 'AP063-F-Q21', type: 'true_false',
+    requisitos: ['AP063-3.1'],
+    prompt: 'Depois de mudar a página no Bloco de Notas e salvar, o navegador que já estava com ela aberta mostra a mudança sozinho.',
+    data: { options: [
+      { id: 'a', text: 'Falso', correct: true },
+      { id: 'b', text: 'Verdadeiro', porque: 'O navegador mostra o arquivo como ele estava quando foi aberto; para ver a mudança, recarrega-se com F5.' },
+    ]},
+    explanation: 'Salvar muda o arquivo, e recarregar faz o navegador ler o arquivo de novo.',
+  },
+  {
+    id: 'AP063-F-Q22', type: 'scenario',
+    requisitos: ['AP063-3.6.1', 'AP063-3.6.2', 'AP063-3.6.3', 'AP063-3.6.4'],
+    prompt: 'O formulário de contato tem nome, e-mail, telefone e mensagem. Qual escolha de tags é a certa?',
+    data: { scenarios: [
+      { id: 'a', text: 'text, email e tel, e textarea para a mensagem.', correct: true },
+      { id: 'b', text: 'Um input type="text" para os quatro campos.',
+        porque: 'Funciona, mas perde o que cada tipo dá: o email recusa o envio sem arroba e o tel abre o teclado de números.' },
+      { id: 'c', text: 'textarea para os quatro, que aceita qualquer coisa.',
+        porque: 'O textarea é para texto de várias linhas; nome, e-mail e telefone cabem numa e ganham com o tipo certo.' },
+      { id: 'd', text: 'text, email e tel para os três, e input type="text" para a mensagem.',
+        porque: 'A mensagem pode ter várias linhas, e o input só tem uma: por isso ela é um textarea.' },
+    ]},
+    explanation: 'Cada campo pede o tipo do dado que espera, e a mensagem de várias linhas é um textarea.',
+  },
+];
+
 const PROVAS: Record<string, Question[]> = {
   AP034: rawAp034Final,
   AP035: rawAp035Final,
@@ -3344,6 +3663,7 @@ const PROVAS: Record<string, Question[]> = {
   AP043: rawAp043Final,
   AP044: rawAp044Final,
   AP045: rawAp045Final,
+  AP063: rawAp063Final,
 };
 
 /*
@@ -3361,6 +3681,7 @@ const PERGUNTAS_POR_PROVA: Record<string, number | undefined> = {
   AP043: 16,   /* de 20 */
   AP044: 24,   /* de 40 */
   AP045: 19,   /* de 22 */
+  AP063: 18,   /* de 22 */
 };
 
 /*

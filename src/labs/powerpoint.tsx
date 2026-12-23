@@ -8,7 +8,7 @@ import {
 } from './office';
 import {
   PX_POR_PONTO, NIVEIS_DO_TOPICO, aparenciaDoSlide, nivelDoTopico, semVaziosNoFim,
-  type CaixaAMao, type GraficoNoSlide, type Slide, type SlideMestre,
+  type CaixaAMao, type GraficoNoSlide, type Imagem, type Slide, type SlideMestre,
 } from './apresentacao';
 
 /**
@@ -508,6 +508,7 @@ export function ItemDeMenuDoPowerPoint({ aoClicar, ativo, children }: {
 export function FolhaDoSlide({
   slide, mestre, mini, numero, caminhoDoVideo, nomeDoAudio, caminhoDoAudio,
   aoEscreverNoTitulo, rotuloDoTitulo, aoEscreverNoCorpo, rotuloDoCorpo, desenharGrafico, aoMexerNaCaixa,
+  desenharImagem,
 }: {
   slide: Slide;
   mestre: SlideMestre;
@@ -542,6 +543,15 @@ export function FolhaDoSlide({
    * mudança — `null` é a caixa apagada. Sem isso, ela é desenho.
    */
   aoMexerNaCaixa?: (id: string, mudanca: Partial<CaixaAMao> | null) => void;
+  /**
+   * O que a imagem mostra, desenhado por quem sabe o que há no arquivo.
+   *
+   * Sem isso a imagem é o retângulo cinza com o nome dele, que é o que basta
+   * quando a lição é alinhar ou pesar a foto. Na AP063 a lição é reconhecer a
+   * tela de um programa, e um retângulo cinza não se reconhece. Desenhada,
+   * ela entra na proporção do arquivo, e não na de uma foto.
+   */
+  desenharImagem?: (img: Imagem, mini: boolean) => React.ReactNode;
 }) {
   const f = mini ? 0.28 : 1;
   const s = slide;
@@ -644,18 +654,23 @@ export function FolhaDoSlide({
           display: 'flex', gap: 10 * f, padding: `${10 * f}px ${28 * f}px`,
           alignItems: s.imagensAlinhadas ? 'flex-start' : 'baseline',
         }}>
-          {s.imagens.map((img, i) => (
-            <div key={img.id} style={{
-              width: `${img.largura}%`, aspectRatio: '4 / 3', background: '#C9C9C9',
-              border: '1px solid #A6A6A6', display: 'grid', placeItems: 'center',
-              color: '#5A5A5A', fontSize: 9 * f,
-              /* Sem alinhar, a segunda entra alguns pixels abaixo — que é o
-                 "quase" que se vê projetado. */
-              marginTop: s.imagensAlinhadas ? 0 : i * 9 * f,
-            }}>
-              {mini ? '' : img.legenda}
-            </div>
-          ))}
+          {s.imagens.map((img, i) => {
+            const desenho = desenharImagem?.(img, !!mini);
+            return (
+              <div key={img.id} style={{
+                width: `${img.largura}%`,
+                aspectRatio: desenho ? `${img.pixelsLargura} / ${img.pixelsAltura}` : '4 / 3',
+                background: '#C9C9C9',
+                border: '1px solid #A6A6A6', display: 'grid', placeItems: 'center',
+                color: '#5A5A5A', fontSize: 9 * f,
+                /* Sem alinhar, a segunda entra alguns pixels abaixo — que é o
+                   "quase" que se vê projetado. */
+                marginTop: s.imagensAlinhadas ? 0 : i * 9 * f,
+              }}>
+                {desenho ?? (mini ? '' : img.legenda)}
+              </div>
+            );
+          })}
         </div>
       )}
       {s.video !== 'nenhuma' && (
@@ -1346,7 +1361,7 @@ export function AchadoDoPainel({ tom = 'aviso', children }: {
  */
 export function TelaDeApresentacao({
   slide, mestre, numero, total, luz, apresentador,
-  aoAvancar, aoVoltar, aoSair, desenharGrafico, nomeDoAudio,
+  aoAvancar, aoVoltar, aoSair, desenharGrafico, nomeDoAudio, desenharImagem,
 }: {
   slide: Slide;
   mestre: SlideMestre;
@@ -1361,11 +1376,13 @@ export function TelaDeApresentacao({
   aoSair: () => void;
   desenharGrafico?: (g: GraficoNoSlide) => React.ReactNode;
   nomeDoAudio?: string;
+  desenharImagem?: (img: Imagem, mini: boolean) => React.ReactNode;
 }) {
   const folha = (
     <FolhaDoSlide
       slide={slide} mestre={mestre} numero={numero}
       desenharGrafico={desenharGrafico} nomeDoAudio={nomeDoAudio}
+      desenharImagem={desenharImagem}
     />
   );
   return (

@@ -58,6 +58,8 @@ const AreaDeTrabalhoLab = lazy(() => import('../labs/AreaDeTrabalhoLab'));
 const DiagramaBinarioLab = lazy(() => import('../labs/DiagramaBinarioLab'));
 const PesquisaWebLab = lazy(() => import('../labs/PesquisaWebLab'));
 const RelatorioDePesquisaLab = lazy(() => import('../labs/RelatorioDePesquisaLab'));
+const ApresentacaoDeFerramentasLab = lazy(() => import('../labs/ApresentacaoDeFerramentasLab'));
+const PaginaNoBlocoDeNotasLab = lazy(() => import('../labs/PaginaNoBlocoDeNotasLab'));
 
 function Conteudo() {
   const { specialtyCode, moduleCode, lessonCode } = useParams();
@@ -178,6 +180,8 @@ function Conteudo() {
         {lesson.labType === 'diagrama_binario' && <DiagramaBinarioLab {...labProps} />}
         {lesson.labType === 'pesquisa_web' && <PesquisaWebLab {...labProps} />}
         {lesson.labType === 'relatorio_de_pesquisa' && <RelatorioDePesquisaLab {...labProps} />}
+        {lesson.labType === 'pagina_no_bloco_de_notas' && <PaginaNoBlocoDeNotasLab {...labProps} />}
+        {lesson.labType === 'apresentacao_de_ferramentas' && <ApresentacaoDeFerramentasLab {...labProps} />}
       </div>
     );
   }
