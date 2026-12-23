@@ -9753,6 +9753,104 @@ tabela vazia existe, e o restauro diz "already exists" em quase tudo e ainda
 assim copia os dados — quem lê só o fim acha que falhou, e quem lê só o
 código de saída acha que tudo deu certo.
 
+**A senha do banco mora no volume, e o `.env` só vale na primeira vez.** O
+`POSTGRES_PASSWORD` é lido pelo `initdb`, e o volume que já tem banco o
+ignora: trocar a senha no `.env` e subir de novo não muda o que o banco
+aceita. O simulado guarda a senha no cluster, e só o `ALTER USER ... PASSWORD`
+a troca, com a tag `ALTER ROLE` do 16. E o caso que o Docker de verdade
+escreveu ensinou a ordem: trocado só o `.env`, o aplicativo **morre ao
+subir** — o `criar_tabela()` do começo não entra —, e depois do `ALTER USER`
+ele continua morto até outro `up`. A lição de segredos manda fazer nessa
+ordem, e o `down -v` que "resolve" recomeça o banco sem o material do clube.
+
+**O mundo da CC-IE003 é um só: o computador de casa, a internet e três
+painéis.** `mundoDaImplantacao.ts` tem as máquinas, a zona do domínio
+`pioneiros.example` (o domínio reservado, que não é de ninguém), o GitHub que
+todas as máquinas veem e os painéis — o do provedor, onde se cadastra a chave
+e se cria o servidor; o do domínio, onde se cria o registro A; e os segredos
+do GitHub. Os painéis são da plataforma, e não um programa imitado: cada
+provedor desenha o seu, e o que eles pedem — a chave pública, o endereço, o
+segredo pelo nome — é o que todos pedem. Três decisões erram calado se
+invertidas:
+
+- **o git é de cada máquina, e o GitHub é de todas.** Cada máquina tem o seu
+  `EstadoDoGit`, com o mesmo objeto de `remotos`: o servidor reconstruído
+  chega sem o clone de antes, e o push de casa é o que o servidor puxa;
+- **o endereço do servidor novo é o seguinte da lista**, da faixa de
+  documentação 203.0.113.0/24: reconstruir é ganhar outro IP, e o registro do
+  domínio precisa mudar junto;
+- **cada Docker tem a sua semente.** Com a mesma, dois daemons dariam os mesmos
+  ids de contêiner, e o servidor do Python de um seria achado pelo outro.
+
+As tarefas não batem no site para conferir. Cada pedido ao almoxarifado vira
+uma linha no log dele, e o log é o que a lição 6 manda ler: uma tela que
+conferisse batendo poria no log visitas que ninguém fez. O que se confere é o
+que ficou no servidor (o disco, os contêineres, o cluster no volume), o que o
+GitHub tem e já teve, e o gesto registrado — o `curl` de casa, a visita do
+navegador.
+
+**Cada lição parte do mundo que a anterior deixou, montado pelas
+referências.** `mundoDaLicao` aplica as referências das lições de antes, e não
+um estado escrito à parte: escrito duas vezes, o começo de uma divergiria do fim
+da anterior no primeiro ajuste. A lição de segredos acrescenta o que aconteceu
+na semana — alguém pôs o `.env` do servidor no repositório com um `git add -f`,
+"para ninguém precisar perguntar a senha" —, e é por isso que tirar o arquivo
+do main não basta: a senha está nos commits de antes, e quem clonou antes a tem.
+A tarefa confere a senha que o **volume** aceita contra todo texto que já passou
+por um commit.
+
+E o `git pull` apaga o arquivo que saiu do repositório: o `.env` do servidor,
+que estava acompanhado, some na hora em que o main deixa de tê-lo. A tarefa diz
+isso quando o servidor fica sem `.env`, porque é a surpresa da lição.
+
+**O `scp -r` copia a pasta, e sem o `-r` recusa com as palavras do OpenSSH.**
+"local ... is not a regular file", código 1 e as outras fontes seguem. A lição
+do servidor cobra o `git clone`, e a pasta copiada inteira chega sem o `.git` —
+sem de onde se atualizar. `sshDeVerdade.test.ts` confere a ida e a volta.
+
+**A cópia só vale se rodou sozinha, e se saiu do servidor.** A lição de backup
+confere o gesto do cron, e não o script rodado à mão: a tarefa casa uma
+execução do cron que saiu com zero com um dump cujo horário cai nela. Rodar o
+`backup.sh` no terminal mostra que ele funciona; só o cron mostra que ele roda
+sem ninguém olhando, com o PATH curto e o `%` cortando a linha. O tempo não
+anda sozinho até as três da manhã, e por isso a lição tem o relógio do mundo e
+os botões de esperar, que andam o relógio de todas as máquinas e rodam o cron
+do servidor. E a cópia que só existe no servidor some com ele: a terceira
+tarefa pede o arquivo no computador de casa.
+
+**A recuperação se mede contra o relógio, e sem o histórico.** O requisito 6
+pede derrubar o serviço por completo e restaurar só pela documentação, sem o
+histórico de comandos. A lição começa do Destruir no painel do provedor, o
+cronômetro conta dali, e a seta para cima do terminal não devolve nada nessa
+lição: o que vale é o `OPERACAO.md` que a pessoa escreveu antes. Restaurar
+pede o servidor novo, o registro do domínio apontando para o endereço novo (o
+servidor reconstruído ganha outro IP), o banco de volta pelo `psql` e a chave
+da esteira cadastrada de novo — sem ela, o próximo push não publica, e o site
+parece de volta até a primeira mudança.
+
+**O plano e a apresentação da CC-IE003 são caderno, e o plano é feito de
+decisões.** O requisito 2 pede o plano aprovado antes de começar; o caderno
+(`propostaDaImplantacao.ts`) tem sete decisões — onde roda, o banco, as
+senhas, o endereço, o HTTPS, a publicação e a cópia —, e cada uma traz ao lado
+a opção que se escolhe quando o tempo aperta: o banco no contêiner do
+aplicativo, a senha no compose, o IP, o certificado autoassinado, o `git pull`
+à mão, a cópia que fica no servidor. O examinador devolve com o que cada uma
+custa, e não só dizendo que está errada. Implantar antes da aprovação é o
+`comecouAntes` da CC006. O projeto é o almoxarifado, e escolhê-lo ainda é um
+gesto, porque o requisito diz "um projeto concluído" e o plano diz qual.
+
+Na apresentação, parar os contêineres, o servidor reserva e o vídeo aparecem
+como opção e não derrubam nada: o `down` deixa servidor, volume e certificado
+de pé, e a reserva restaura sem o manual, que é o que se veio mostrar. A
+restauração se escreve um passo por linha, e a ordem se confere: o `.env`
+antes de subir, a cópia depois de o banco estar de pé, e o domínio e a chave
+da esteira depois de o servidor existir.
+
+As duas lições moram no mesmo tipo `implantacao` das outras sete:
+`LicaoDaImplantacao` é a união, e o laboratório desenha o caderno quando a
+lição não é do mundo (`ehLicaoDoMundo`). Foi a última vereda anunciada, e o
+ajudante `anunciada` saiu de `veredas.ts` com ela.
+
 **Texto do banco vira união do domínio por `umDe`, nunca por `as`.** Não há enum
 no Postgres aqui: `public_name_form`, `status`, `level` e `tier` são `text` com
 CHECK, e chegam como `string`. `umDe` confere contra a lista e reclama no
@@ -10497,6 +10595,11 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/caddyDeVerdade.test.ts` | Caddy simulado escrevendo outra sequência de log, outro redirecionamento ou outra resposta que o Caddy 2.10.2 com o Pebble, ou curl escrevendo diferente do 8.5.0 |
 | `src/labs/esteiraDeDeploy.test.ts` | segredo que aparece no log, chave sem chmod aceita pelo ssh, runner sem known_hosts que entra assim mesmo, trabalho do `needs:` que roda depois de o outro falhar, ou contexto escrito errado virando texto vazio |
 | `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
+| `src/labs/mundoDaImplantacao.test.ts` | chave privada aceita no painel do provedor, `.env` de casa indo para o GitHub, ou o caminho do servidor de ponta a ponta que deixa de responder de fora |
+| `src/labs/metasDaCcIe003.test.ts` | tarefa da CC-IE003 que abre feita, que a referência não fecha, ou caminho errado — o `.env` de casa copiado com `scp`, a pasta copiada sem o git, a senha trocada só no `.env`, o `down -v`, o main limpo com a senha no histórico, o Caddy sem registro, o `%` no crontab, a cópia que só existe no servidor, o domínio que ainda aponta para o servidor destruído, a esteira sem a chave de volta — passando |
+| `src/components/LaboratorioDeImplantacao.test.tsx` | lição da CC-IE003 impossível de vencer pela tela, pergunta do ssh que não se responde na linha de baixo, chave privada colada sem a recusa, relógio que não anda até a madrugada, ou histórico do terminal que volta no exercício de recuperação |
+| `src/labs/propostaDaImplantacao.test.ts` | plano aprovado com uma decisão que custa caro, implantar antes da aprovação, parar os contêineres ou o servidor reserva valendo por derrubar, ou restauração com a cópia antes de o banco subir |
+| `src/components/CadernoDaImplantacao.test.tsx` | plano ou apresentação da CC-IE003 impossíveis de vencer pela tela, ou plano devolvido sem o custo da decisão errada |
 | `src/labs/nucleoDoR.test.ts` | console do R que não leva o prompt da linha, aviso ou erro fora da ordem do R, Source que imprime o valor solto, gráfico repetido a cada comando, abline que abre outro gráfico, ou comando sem fim que trava o console |
 | `src/labs/tarDoR.test.ts` | pacote do ggplot2 desempacotado sem o DESCRIPTION ou o NAMESPACE, ou nome longo do tar cortado |
 | `src/labs/pacotesDoR.test.ts` | pacote de R da lista sem MD5, com licença que a AGPL não aceita, ou fecho que segue o que vem com o R |

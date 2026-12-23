@@ -1,4 +1,4 @@
-import { absoluto, acharSh, arquivoSh, gravar, pastaSh, porNo, type Sistema } from './bashSistema';
+import { absoluto, acharSh, arquivoSh, gravar, pastaSh, porNo, type NoSh, type Sistema } from './bashSistema';
 import type { Fds, Shell } from './bashExecucao';
 import { bashC } from './bashSimulado';
 import {
@@ -236,12 +236,27 @@ function rodarLa(c: Conectado, programasDe: (m: Maquina) => Programas, comando: 
 
 /* ── scp ──────────────────────────────────────────────────────────────────── */
 
+const lerQualquer = (sis: Sistema, caminho: string) => acharSh(sis.disco, caminho) ?? null;
+
+/** A cópia que chega do outro lado: as mesmas permissões, e a hora de agora, como o scp sem -p. */
+function copiaDoNo(no: NoSh, agora: number): NoSh {
+  if (no.tipo === 'arquivo') return { ...arquivoSh(no.conteudo ?? '', agora, no.modo & 0o777), binario: no.binario };
+  return { tipo: 'pasta', modo: no.modo & 0o777, mtime: agora, filhos: Object.fromEntries(Object.entries(no.filhos ?? {}).map(([k, f]) => [k, copiaDoNo(f, agora)])) };
+}
+
+/** Os arquivos de uma pasta, na ordem em que o scp -r os manda, com o caminho de cada um. */
+function arquivosDe(no: NoSh, nome: string): { nome: string; bytes: number }[] {
+  if (no.tipo === 'arquivo') return [{ nome, bytes: new TextEncoder().encode(no.conteudo ?? '').length }];
+  return Object.entries(no.filhos ?? {}).flatMap(([k, f]) => arquivosDe(f, k));
+}
+
 function scp(net: Internet, m: Maquina, args: string[], fds: Fds, sh: Shell): number {
   m.sis = sh.sis;
   const err = (t: string) => fds[2].escrever(t);
   const l = lerOpcoes(args.filter(a => a !== '-r' && a !== '-q' && a !== '-p'), fds);
   if (typeof l === 'number') return l;
   const quieto = args.includes('-q');
+  const recursivo = args.includes('-r');
   const ops = l.resto;
   if (ops.length < 2) { err('usage: scp [-346ABCOpqRrsTv] [-c cipher] [-D sftp_server_path] [-F ssh_config]\n           [-i identity_file] [-J destination] [-l limit] [-o ssh_option]\n           [-P port] [-S program] [-X sftp_option] source ... target\n'); return 1; }
   const remoto = (x: string) => /^([^/:]+@)?[^/:]+:/.test(x);
@@ -256,7 +271,7 @@ function scp(net: Internet, m: Maquina, args: string[], fds: Fds, sh: Shell): nu
   };
   if (remoto(alvoTxt)) {
     for (const f of fontes) {
-      if (!ler(m.sis, local(f))) { err(`scp: stat local "${f}": No such file or directory\n`); return 255; }
+      if (!lerQualquer(m.sis, local(f))) { err(`scp: stat local "${f}": No such file or directory\n`); return 255; }
     }
     const { dest, caminho } = partir(alvoTxt);
     const { usuario, host } = destino(dest, l.op, m.sis);
@@ -265,8 +280,14 @@ function scp(net: Internet, m: Maquina, args: string[], fds: Fds, sh: Shell): nu
     const s = c.maquina.sis;
     let codigo = 0;
     for (const f of fontes) {
-      const no = ler(m.sis, local(f))!;
-      const nome = f.split('/').pop()!;
+      const no = lerQualquer(m.sis, local(f))!;
+      const nome = f.replace(/\/+$/, '').split('/').pop()!;
+      if (no.tipo === 'pasta' && !recursivo) {
+        /* Sem o -r, a pasta é recusada e as outras fontes seguem: o código só diz que alguma falhou. */
+        err(`scp: local "${local(f)}" is not a regular file\nscp: failed to upload file ${f} to ${caminho || '.'}\n`);
+        codigo = 1;
+        continue;
+      }
       const base = caminho ? absoluto(c.casa, caminho.replace(/^~(?=\/|$)/, c.casa)) : c.casa;
       const existente = acharSh(s.disco, base);
       let final = base;
@@ -276,8 +297,8 @@ function scp(net: Internet, m: Maquina, args: string[], fds: Fds, sh: Shell): nu
         codigo = 1;
         continue;
       }
-      porNo(s, final, { ...arquivoSh(no.conteudo ?? '', s.agora, no.modo & 0o777), binario: no.binario });
-      progresso(nome, new TextEncoder().encode(no.conteudo ?? '').length);
+      porNo(s, final, copiaDoNo(no, s.agora));
+      for (const a of arquivosDe(no, nome)) progresso(a.nome, a.bytes);
     }
     return codigo;
   }
@@ -287,13 +308,14 @@ function scp(net: Internet, m: Maquina, args: string[], fds: Fds, sh: Shell): nu
   const c = conectar(net, m, fds, host, usuario, l.op);
   if (typeof c === 'number') { if (c !== PAROU_NA_PERGUNTA) err('scp: Connection closed\n'); return c; }
   const origem = absoluto(c.casa, caminho.replace(/^~(?=\/|$)/, c.casa));
-  const no = ler(c.maquina.sis, origem);
+  const no = lerQualquer(c.maquina.sis, origem);
   if (!no) { err(`scp: ${caminho}: No such file or directory\n`); return 1; }
+  if (no.tipo === 'pasta' && !recursivo) { err(`scp: download ${origem}: not a regular file\n`); return 1; }
   const nome = origem.split('/').pop()!;
   const base = local(alvoTxt);
   const final = acharSh(m.sis.disco, base)?.tipo === 'pasta' ? `${base}/${nome}` : base;
-  porNo(m.sis, final, { ...arquivoSh(no.conteudo ?? '', m.sis.agora, no.modo & 0o777), binario: no.binario });
-  progresso(nome, new TextEncoder().encode(no.conteudo ?? '').length);
+  porNo(m.sis, final, copiaDoNo(no, m.sis.agora));
+  for (const a of arquivosDe(no, nome)) progresso(a.nome, a.bytes);
   return 0;
 }
 

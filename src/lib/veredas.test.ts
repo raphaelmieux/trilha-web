@@ -16,6 +16,7 @@ import { LICOES_DA_CC_SI003 } from '../labs/metasDaCcSi003';
 import { LICOES_DA_CC_SI004 } from '../labs/metasDaCcSi004';
 import { LICOES_DA_CC_IE001 } from '../labs/metasDaCcIe001';
 import { LICOES_DA_CC_IE002 } from '../labs/metasDaCcIe002';
+import { passosDaImplantacao } from '../labs/metasDaCcIe003';
 import { PROJETO_DA_CC_SI003 } from '../labs/projetoDaCcSi003';
 import { LICOES_DA_CC_BE004 } from '../labs/metasDaCcBe004';
 import { LICOES_DA_CC_BE005 } from '../labs/metasDaCcBe005';
@@ -659,6 +660,7 @@ describe('os modelos dos laboratórios da vereda', () => {
           LICOES_DA_CC_IE001[l.licao].metas.map(m => [m.id, m.passos]));
         case 'docker': return Object.fromEntries(
           LICOES_DA_CC_IE002[l.licao].metas.map(m => [m.id, m.passos]));
+        case 'implantacao': return passosDaImplantacao(l.licao);
         case 'rstudio': return Object.fromEntries(
           LICOES_DA_CC_BE005[l.licao].metas.map(m => [m.id, m.passos]));
         /* A CC-BE006 escreve cada passo uma vez por linguagem: as cinco precisam existir. */
@@ -735,10 +737,19 @@ describe('as veredas ainda em construção', () => {
     expect(veredasConcluidas(tudo)).toEqual([vereda.id]);
   });
 
+  /*
+    Não há mais vereda anunciada no registro — a CC-IE003 foi a última —, e a
+    trava continua de pé com uma posta à mão: a próxima que se anunciar cai
+    na mesma conta.
+  */
   it('ficam de fora do que se cobra insígnia', () => {
-    const anunciadas = VEREDAS.filter(v => v.emConstrucao).map(v => v.id);
-    expect(anunciadas.length).toBeGreaterThan(0);
-    for (const id of anunciadas) expect(veredasConcluidas(tudo)).not.toContain(id);
+    const anunciada: Vereda = { id: 'anunciada', code: 'CC-XX999', name: 'Anunciada', familia: 'Base', description: '', emConstrucao: true, mostraResultado: false, modulos: [] };
+    const comLicoes: Vereda = { ...vereda, id: 'em-construcao', emConstrucao: true };
+    const eventos = [...tudo, ...tudo.map(e => ({ ...e, metadata: { ...(e.metadata as Record<string, unknown>), vereda: comLicoes.id } }))];
+    const registro = [...VEREDAS, anunciada, comLicoes];
+    expect(veredasConcluidas(eventos, registro)).toContain(vereda.id);
+    expect(veredasConcluidas(eventos, registro)).not.toContain(anunciada.id);
+    expect(veredasConcluidas(eventos, registro)).not.toContain(comLicoes.id);
   });
 });
 
@@ -958,8 +969,10 @@ describe('zero de zero não é tudo, em nenhuma das contas', () => {
     abaixo.
   */
   it('vereda sem lição nenhuma nunca conta como concluída', () => {
-    const vazias = VEREDAS.filter(v => licoesDaVereda(v).length === 0);
-    expect(vazias.length).toBeGreaterThan(0);
+    /* Nenhuma vazia sobrou no registro; a trava confere uma posta à mão. */
+    const vazias: Vereda[] = [...VEREDAS.filter(v => licoesDaVereda(v).length === 0),
+      { id: 'vazia', code: 'CC-XX999', name: 'Vazia', familia: 'Base', description: '', mostraResultado: false, modulos: [] }];
+    expect(veredasConcluidas([], vazias)).toEqual([]);
     for (const v of vazias) {
       /* A conta do hook: `total > 0 && vencidas === total`. Sem o `total > 0`,
          isto seria verdadeiro para todas elas. */

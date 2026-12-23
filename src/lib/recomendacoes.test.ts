@@ -51,8 +51,10 @@ describe('a trava nunca é permanente', () => {
   });
 
   it('recomendação de vereda ainda fechada não chega à tela', () => {
-    const fechada = VEREDAS.find(v => v.emConstrucao);
-    expect(fechada, 'era esperado haver vereda em construção').toBeDefined();
+    /* Nenhuma vereda ficou em construção; a trava fecha uma à mão, e ela some. */
+    const [trilha, rs] = todas.find(([, rs]) => rs.length > 0)!;
+    const semUma = new Set([...idsAbertas].filter(id => id !== rs[0].vereda));
+    expect(recomendacoesDaTrilha(trilha, semUma).map(r => r.vereda)).not.toContain(rs[0].vereda);
     for (const [trilha] of todas) {
       for (const r of recomendacoesDaTrilha(trilha)) {
         expect(idsAbertas.has(r.vereda), `${trilha} → ${r.vereda}`).toBe(true);

@@ -10,6 +10,7 @@ import { MODULOS_DE_GO } from './go';
 import { MODULOS_DE_RUST } from './rust';
 import { MODULOS_DE_BASH } from './bash';
 import { MODULOS_DE_DOCKER } from './docker';
+import { MODULOS_DA_IMPLANTACAO } from './implantacao';
 import { MODULOS_DE_PANDAS } from './pandas';
 import { MODULOS_DE_R } from './linguagemR';
 import { MODULOS_DE_DART } from './dart';
@@ -1198,6 +1199,21 @@ export type LicaoDeVereda =
   }
   | {
     /*
+      O mundo da CC-IE003: o terminal do computador de casa, que entra no
+      servidor pelo ssh, e os painéis do provedor, do domínio e do GitHub, com
+      um navegador para ver o site como o clube o vê. Quem diz de que ponto da
+      implantação se parte e o que se cobra é \`licao\`.
+    */
+    id: string;
+    tipo: 'implantacao';
+    titulo: string;
+    resumo: string;
+    licao: import('../labs/metasDaCcIe003').LicaoDaImplantacao;
+    /** Os ids das metas, na lista daquela lição. */
+    verificacoes: string[];
+  }
+  | {
+    /*
       O caderno da CC-BE004: um Jupyter com o pandas e o matplotlib de
       verdade, sobre os dados do IBGE. Quem diz de que caderno se parte, que
       arquivos ficam na pasta e o que se cobra é \`licao\`.
@@ -1337,18 +1353,13 @@ export interface Vereda {
   modulos: ModuloDeVereda[];
 }
 
-/** Uma vereda ainda por escrever: só o cartão, para o clube saber o que vem. */
-const anunciada = (
-  code: string, name: string, familia: string, description: string,
-  preRequisitos?: string[],
-): Vereda => ({
-  id: code.toLowerCase(),
-  code, name, familia, description,
-  ...(preRequisitos ? { preRequisitos } : {}),
-  emConstrucao: true,
-  mostraResultado: false,
-  modulos: [],
-});
+/*
+ * As veredas anunciadas — só o cartão, sem lições, para o clube saber o que
+ * vinha — eram feitas por um ajudante que morava aqui. A CC-IE003 foi a
+ * última, e com ela o ajudante saiu. Vereda nova que se anuncie antes de ter
+ * conteúdo volta a ter `emConstrucao: true` e `modulos: []`, escritos na
+ * entrada dela.
+ */
 
 export const VEREDAS: Vereda[] = [
   /* ── Base ── */
@@ -2431,8 +2442,23 @@ export const VEREDAS: Vereda[] = [
     mostraResultado: true,
     modulos: MODULOS_DE_DOCKER,
   },
-  anunciada('CC-IE003', 'Projeto de Implantação', 'Infraestrutura',
-    'Pôr no ar o que foi construído, e mantê-lo no ar quando alguém usar.'),
+  {
+    id: 'cc-ie003',
+    code: 'CC-IE003',
+    name: 'Projeto de Implantação',
+    familia: 'Infraestrutura',
+    description: 'Pôr no ar o que foi construído, e mantê-lo no ar quando alguém usar.',
+    /*
+      O requisito 1 pede a CC-IE002, onde o almoxarifado foi numa imagem com o
+      banco ao lado. Aqui ele vai para um servidor público, com nome, cadeado,
+      esteira, cópia de madrugada e um manual que o devolve quando o servidor
+      some. O id é o que o cartão anunciado já tinha.
+    */
+    origem: 'CC-IE002',
+    preRequisitos: ['cc-ie002'],
+    mostraResultado: true,
+    modulos: MODULOS_DA_IMPLANTACAO,
+  },
 ];
 
 /**

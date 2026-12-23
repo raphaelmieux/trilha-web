@@ -390,8 +390,8 @@ const ICONE = { sucesso: CheckCircle2, falha: XCircle, pulado: CircleDashed } as
  * um. O resultado aparece ao lado do commit, que é como o GitHub diz a quem
  * enviou se o push passou.
  */
-function PainelDoGithub({ github, aberta, aoAbrir }: {
-  github: RetratoDoDocker['github'];
+export function PainelDoGithub({ github, aberta, aoAbrir }: {
+  github: Pick<RetratoDoDocker['github'], 'commits' | 'execucoes'>;
   aberta: number | null;
   aoAbrir: (numero: number) => void;
 }) {
@@ -458,7 +458,7 @@ function PainelDoGithub({ github, aberta, aoAbrir }: {
 }
 
 /* As cores do terminal são as do CC003 e da CC-IE001: é o mesmo computador. */
-const CSS_DOCKER = `
+export const CSS_DOCKER = `
 .dk-janela {
   flex: 1; display: flex; flex-direction: column; min-height: 0;
   background: #1B1B1B; color: #D6D6D6;

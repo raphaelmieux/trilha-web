@@ -64,6 +64,16 @@ const CASOS: Caso[] = [
     { linha: `scp /tmp/nada deploy@${NOME}:` },
     { linha: `scp deploy@${NOME}:.env copia.env && cat copia.env` },
   ] },
+  { nome: 'a pasta inteira pelo scp', passos: [
+    { linha: 'ssh-keygen -q -t ed25519 -f ~/.ssh/id_ed25519 -N ""' },
+    { autorizar: true },
+    { linha: `ssh -o StrictHostKeyChecking=accept-new deploy@${NOME} true` },
+    { linha: 'mkdir -p /tmp/proj/sub && echo a > /tmp/proj/a.txt && echo b > /tmp/proj/sub/b.txt' },
+    { linha: `scp /tmp/proj deploy@${NOME}:` },
+    { linha: `scp -r /tmp/proj deploy@${NOME}:` },
+    { linha: `ssh deploy@${NOME} "find proj | sort; cat proj/sub/b.txt"` },
+    { linha: `scp -r deploy@${NOME}:proj volta && find volta | sort` },
+  ] },
   { nome: 'o servidor reconstruído', passos: [
     { linha: 'ssh-keygen -q -t ed25519 -f ~/.ssh/id_ed25519 -N ""' },
     { autorizar: true },

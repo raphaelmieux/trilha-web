@@ -17,8 +17,11 @@ export interface RecomendacaoResolvida extends RecomendacaoDeVereda {
 
 const abertas = () => new Set(veredasAbertas().map(v => v.id));
 
-export function recomendacoesDaTrilha(codigoDaTrilha: string): RecomendacaoResolvida[] {
-  const disponiveis = abertas();
+export function recomendacoesDaTrilha(
+  codigoDaTrilha: string,
+  /* As abertas de agora: parâmetro para a trava poder fechar uma. */
+  disponiveis: Set<string> = abertas(),
+): RecomendacaoResolvida[] {
   return (VEREDAS_RECOMENDADAS[codigoDaTrilha] ?? [])
     .flatMap(r => {
       if (!disponiveis.has(r.vereda)) return [];

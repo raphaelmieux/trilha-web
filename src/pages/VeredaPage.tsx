@@ -38,6 +38,7 @@ import LaboratorioDeGo from '../components/LaboratorioDeGo';
 import LaboratorioDeRust from '../components/LaboratorioDeRust';
 import LaboratorioDeBash from '../components/LaboratorioDeBash';
 import LaboratorioDeDocker from '../components/LaboratorioDeDocker';
+import LaboratorioDeImplantacao from '../components/LaboratorioDeImplantacao';
 import LaboratorioDeCaderno from '../components/LaboratorioDeCaderno';
 import LaboratorioDeR from '../components/LaboratorioDeR';
 import LaboratorioDoProjetoDeServidor from '../components/LaboratorioDoProjetoDeServidor';
@@ -687,6 +688,14 @@ export default function VeredaPage() {
   if (licaoAberta?.tipo === 'docker' && profile?.id) {
     return (
       <LaboratorioDeDocker vereda={vereda} licao={licaoAberta} userId={profile.id}
+        aoVencer={vencer} aoSair={fechar} />
+    );
+  }
+
+  /* A CC-IE003: o terminal de casa que entra no servidor, e os painéis do provedor, do domínio e do GitHub. */
+  if (licaoAberta?.tipo === 'implantacao' && profile?.id) {
+    return (
+      <LaboratorioDeImplantacao vereda={vereda} licao={licaoAberta} userId={profile.id}
         aoVencer={vencer} aoSair={fechar} />
     );
   }
