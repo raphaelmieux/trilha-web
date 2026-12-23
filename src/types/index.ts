@@ -146,6 +146,9 @@ export type LabType =
      primeiro é a página escrita com HTML, CSS e JavaScript, com o formulário
      que confere o e-mail. */
   | 'pagina_com_validacao'
+  /* O segundo é a mesma página montada num construtor visual e aberta no
+     navegador. */
+  | 'construtor_de_site'
   | 'final_exam';
 
 export interface Requirement {

@@ -5542,6 +5542,38 @@ caixinha abre de verdade. O passo `preencher` enche os campos obrigatórios
 vazios, senão um nome obrigatório deixado vazio faria o navegador recusar o
 envio antes de o script do e-mail ser chamado.
 
+**O construtor visual da AP064 é um programa, e o que se confere é o arquivo
+que ele exporta.** O requisito 5.1 pede a mesma página feita numa ferramenta
+gráfica e aberta no navegador. `ConstrutorDeSiteLab` imita o arranjo que o
+Wix, o Google Sites e o Webflow têm em comum — blocos à esquerda, a página no
+meio, propriedades à direita, Configurações da página e Exportar em cima —, e
+`construtorDeSite.ts` guarda o modelo (blocos com texto e estilo) e o que ele
+escreve: `index.html`, `estilo.css` e, com o formulário que confere, o
+`script.js`. As tarefas leem a página exportada pelos mesmos cenários da página
+escrita à mão, nas páginas escondidas de `paginasEscondidas.ts`: o construtor
+que escrevesse um formulário sem script passaria se a conferência olhasse o
+modelo, e não o arquivo.
+
+Três decisões erram calado se invertidas:
+
+- **a exportação é um retrato.** Mudar a página depois de exportar deixa o
+  arquivo baixado para trás, e as tarefas pedem exportar de novo; abrir no
+  navegador abre o arquivo, e não o construtor. É o PDF que congela, da
+  CC-ES004;
+- **o centro é CSS, e não `<center>`.** O requisito diz "usando o CSS", e é o
+  que toda ferramenta gráfica escreve: o bloco centralizado ganha a classe
+  `cv-centro` e a folha diz `text-align: center` para ela. O `<center>` é cobrado
+  na página escrita à mão do requisito 4, e a lição de lá mostra os dois jeitos;
+- **o código é só de leitura.** "Ver código" mostra os três arquivos no editor
+  da plataforma, e quem escreve neles é o construtor: editável, a pessoa
+  consertaria à mão o que a ferramenta não faz, e a lição deixaria de ser a da
+  ferramenta.
+
+O bloco novo entra depois do escolhido e já escolhido, e o id dele sai de um
+`ref` com o site de agora, e não de dentro de um atualizador de `setState`: o
+React pode rodar o atualizador de novo, e a primeira versão escolhia um bloco
+que ainda não existia.
+
 **Toda tela abre no começo dela.** Num aplicativo de uma página só, trocar de
 rota **não** mexe na rolagem: o navegador guarda o ponto em que a pessoa estava
 e a tela nova nasce ali. Quem rolasse o painel até as certificações e abrisse
@@ -9585,6 +9617,14 @@ simulador escreve uma das formas que o compose escreve. O `ci.yml` fixa o
 compose e o buildx junto do Docker, porque o compose constrói pelo bake do
 buildx e a saída do build muda com ele.
 
+E a espera que um contêiner derruba tem um sorteio a mais. Quando o aplicativo
+sai no meio do `--wait`, o compose para de esperar os outros, e o "Healthy" do
+banco que ficou saudável naquele mesmo instante sai ou não conforme quem chegou
+primeiro: a senha trocada só no `.env` reprovou o `ci.yml` assim, num PR que
+não mexia em Docker. Nessa espera, o "Healthy" de quem não saiu sai da
+comparação, dos dois lados; a espera que termina bem continua com ele, porque
+é a que o `depends_on` lê.
+
 O arquivo é lido em `composeArquivo.ts` pela biblioteca `yaml` (ISC), e as
 recusas são as do go-yaml que o compose usa: "found character that cannot start
 any token" para o tab, "mapping values are not allowed in this context" para o
@@ -9808,7 +9848,9 @@ compara a sequência do log e o que o curl escreve. Três coisas saem da
 comparação por serem corrida de goroutines no Caddy de verdade: a ordem das
 linhas de subida, a limpeza do armazenamento, e por qual desafio ele começa
 — começando pelo http-01 e falhando, ele tenta o tls-alpn-01; começando pelo
-tls-alpn-01, para ali.
+tls-alpn-01, para ali. E uma quarta, que só apareceu depois de dezenas de
+execuções verdes: os dois avisos da porta 80, sem HTTP/2 e sem HTTP/3, saem no
+mesmo instante em que o primeiro certificado é pedido, e vão para antes dele.
 
 **A porta publicada tem endereço.** `127.0.0.1:8000:8000` só se alcança da
 própria máquina, e é como o aplicativo fica atrás do Caddy sem ninguém de
@@ -10403,6 +10445,8 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/ApresentacaoDeFerramentasLab.test.tsx` | apresentação da AP063 impossível de vencer clicando, Delete da imagem que apaga o slide, ou passagem do slide atual valendo pela inteira |
 | `src/labs/paginaComValidacao.test.ts` | página da AP064 que confere só a arroba, que alerta igual no certo e no errado, sem `preventDefault`, com o script no head sem `defer`, ou com enunciado em comentário fechando tarefa |
 | `src/labs/PaginaComValidacaoLab.test.tsx` | página da AP064 impossível de vencer pela tela, entrega que não grava os seis requisitos e o evento com a lição, ou código mudado valendo pela conferência velha |
+| `src/labs/construtorDeSite.test.ts` | site do construtor que exporta texto sem escapar, formulário sem script valendo pela conferência, centro sem a regra de CSS, ou exportação antiga valendo depois de a página mudar |
+| `src/labs/ConstrutorDeSiteLab.test.tsx` | construtor da AP064 impossível de vencer pela tela, bloco novo que não fica escolhido, Ctrl+Z que não desfaz, ou navegador mostrando o construtor em vez do arquivo exportado |
 | `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |
@@ -10689,7 +10733,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeBash.test.tsx` | lição da CC-IE001 impossível de vencer pelo terminal, editor que tira o x do script ao salvar, ou relógio que aparece fora das lições de agendar |
 | `src/curriculum/exemplosDeBash.test.ts` | exemplo de Bash da teoria cujo terminal não é o que a lição mostra, ou que o bash 5.2.21 de verdade escreve diferente |
 | `src/labs/dockerSimulado.test.ts` | simulador de Docker escrevendo outra saída, outro erro ou outro código que o Docker 29.9.3 de verdade numa linha dos casos, ou o Docker de verdade deixando de escrever o que o caso guarda |
-| `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou |
+| `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou, ou que mantém o "Healthy" que corre com a saída de outro contêiner na mesma espera |
 | `src/labs/dockerSimulado.test.ts` | `docker compose` escrevendo outra saída que o Compose 5.7.1, YAML recusado com outra mensagem que a do go-yaml, `compose up` sem `-d` que devolve o prompt, ou Ctrl+C que não para os contêineres |
 | `src/labs/dockerSimulado.test.ts` | almoxarifado na web respondendo, logando ou guardando diferente do http.server, do psycopg 3.2.3 e do Postgres 16 de verdade; aplicativo que acha o banco antes de ele aceitar conexão; senha errada sem o FATAL no log do banco; servidor do 127.0.0.1 alcançado de fora |
 | `src/labs/metasDaCcIe002.test.ts` | tarefa da CC-IE002 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — o Dockerfile apagado depois do build, o COPY antes do pip, o volume na pasta errada, o JSON no compose.yaml, o aplicativo que chega antes do banco, a senha no compose, o fluxo que só constrói, o README sem o volume, o Dockerfile nunca enviado — passando |
@@ -10699,7 +10743,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/sshSimulado.test.ts` | chave privada aberta usada assim mesmo, host reconstruído aceito sem o `ssh-keygen -R`, ou pergunta que mexe em alguma coisa antes de ser respondida |
 | `src/labs/sshDeVerdade.test.ts` | ssh, scp, ssh-keygen ou ssh-keyscan escrevendo diferente do OpenSSH 9.6 do Ubuntu 24.04 |
 | `src/labs/caddySimulado.test.ts` | certificado pedido de novo com o volume em /data, sexto certificado da semana emitido, porta 80 que serve em vez de redirecionar, ou porta do 127.0.0.1 alcançada de fora |
-| `src/labs/caddyDeVerdade.test.ts` | Caddy simulado escrevendo outra sequência de log, outro redirecionamento ou outra resposta que o Caddy 2.10.2 com o Pebble, ou curl escrevendo diferente do 8.5.0 |
+| `src/labs/caddyDeVerdade.test.ts` | Caddy simulado escrevendo outra sequência de log, outro redirecionamento ou outra resposta que o Caddy 2.10.2 com o Pebble, curl escrevendo diferente do 8.5.0, ou aviso da porta 80 que corre com o pedido do certificado reprovando a comparação |
 | `src/labs/esteiraDeDeploy.test.ts` | segredo que aparece no log, chave sem chmod aceita pelo ssh, runner sem known_hosts que entra assim mesmo, trabalho do `needs:` que roda depois de o outro falhar, ou contexto escrito errado virando texto vazio |
 | `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
 | `src/labs/mundoDaImplantacao.test.ts` | chave privada aceita no painel do provedor, `.env` de casa indo para o GitHub, ou o caminho do servidor de ponta a ponta que deixa de responder de fora |

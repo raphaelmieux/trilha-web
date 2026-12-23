@@ -1,4 +1,5 @@
 import type { Arquivos } from './paginaViva';
+import { SITE_INICIAL, adicionarBloco, mudarBloco, mudarEstilo, type Site } from './construtorDeSite';
 
 /**
  * As soluções de referência dos laboratórios da AP064.
@@ -59,3 +60,21 @@ form.addEventListener('submit', (evento) => {
 
 /** Troca um arquivo da referência, para os enganos que as travas conferem. */
 export const comArquivo = (base: Arquivos, nome: string, conteudo: string): Arquivos => ({ ...base, [nome]: conteudo });
+/* ── O construtor visual ────────────────────────────────────────────────── */
+
+/** A página do requisito 5 montada pelos gestos do construtor: os mesmos que a tela chama. */
+export function siteDeReferencia(): Site {
+  let s: Site = { ...SITE_INICIAL, titulo: 'Clube Pioneiros — Contato' };
+  let id: number;
+  [s, id] = adicionarBloco(s, 'menu', null);
+  s = mudarBloco(s, id, { itens: [{ texto: 'Início', link: '#inicio' }, { texto: 'Contato', link: '#contato' }] });
+  [s, id] = adicionarBloco(s, 'titulo', id);
+  s = mudarBloco(s, id, { texto: 'Clube Pioneiros' });
+  s = mudarEstilo(s, id, { alinhamento: 'centro' });
+  [s, id] = adicionarBloco(s, 'formulario', id);
+  s = mudarBloco(s, id, { conferirEmail: true, avisoFinal: 'Mensagem enviada. Obrigado!' });
+  [s, id] = adicionarBloco(s, 'rodape', id);
+  s = mudarBloco(s, id, { texto: 'Rua das Acácias, 120 — Sobradinho, DF' });
+  s = mudarEstilo(s, id, { fundo: '#1B4D3E', texto: '#FFFFFF' });
+  return s;
+}
