@@ -720,6 +720,18 @@ menos** — `'anonymous'`, `'revoked'`, `'basico'`, `'not_started'`. A assimetri
 o ponto: exibir como válido um certificado cujo estado não se conseguiu ler é
 afirmar o que não foi conferido.
 
+**Função que lista dado de outra pessoa entrega só o que ela escolheu mostrar,
+e a escolha se aplica no banco.** O `leaderboard` devolvia o nome inteiro e a
+forma escolhida ao lado, e quem aplicava a forma era a tela: o "Anônimo" e as
+iniciais existiam só no desenho, e o nome completo estava na resposta, a uma
+aba das ferramentas do navegador. E a função era concedida a `anon`, então a
+chave publicável bastava para pedir a lista sem conta nenhuma. Nada disso
+estoura, e a tela mostra o nome certo, que é por que durou. Hoje o nome sai
+formatado de lá, a foto de quem é anônimo não sai, e só quem entrou chama
+(`20261223200000_ranking_com_o_nome_publico`). Função `security definer` nova
+que lê de outra pessoa segue a mesma régua: a tela é desenho, e o que a
+resposta traz é o que se entregou. `rankingPrivado.test.ts` cobra.
+
 ## Onde mora o resto
 
 O porquê de cada decisão de assunto — de cada vereda, de cada programa

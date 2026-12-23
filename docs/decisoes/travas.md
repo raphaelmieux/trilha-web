@@ -237,6 +237,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | `setTimeout` que escreve estado fora de um efeito, sem `useAgendar` para cancelá-lo quando a tela sai |
 | `src/lib/ofensiva.test.ts` | evento de laboratório que ninguém classificou, e que por isso não faria a ofensiva andar |
 | `src/lib/ofensiva.test.ts` | a lista de eventos do banco divergindo da do navegador, que daria duas ofensivas à mesma pessoa |
+| `src/lib/rankingPrivado.test.ts` | ranking que devolve o nome inteiro ou a foto de quem escolheu outra forma, ou que volta a responder a quem não entrou |
 | `src/lib/fonteDeCodigo.test.ts` | letra do código trocada por um recorte, tela de código com outra letra na frente, ou saída juntando sinais |
 | `src/components/ui/marca.test.tsx` | `Trilha.Web()` ou `Token.Web()` escrito à mão no JSX, parênteses sem o vermelho da plataforma, ou o vermelho do PDF divergindo do token |
 | `src/components/TokenDaVereda.test.tsx` | Token.Web() de vereda que espera clique, que pede duas vezes, ou que reemite um revogado |

@@ -28,6 +28,9 @@ export default function LeaderboardPage() {
       /* Mesma história da contagem de certificados: `returns table` entrega
          tudo anulável. O ranking só lista quem tem nome e forma de exibição,
          então a linha sem eles não teria o que mostrar. */
+      /* O nome já chega na forma que cada um escolheu, e a forma que vem junto
+         é a de mostrá-lo como veio: quem aplica a escolha é o banco, porque o
+         que a resposta traz qualquer um lê, e o desenho não esconde nada. */
       setEntries((data ?? []).slice(0, 50).map(l => ({
         id: l.id ?? '',
         display_name: l.display_name ?? '',
