@@ -5542,6 +5542,124 @@ caixinha abre de verdade. O passo `preencher` enche os campos obrigatórios
 vazios, senão um nome obrigatório deixado vazio faria o navegador recusar o
 envio antes de o script do e-mail ser chamado.
 
+**O construtor visual da AP064 é um programa, e o que se confere é o arquivo
+que ele exporta.** O requisito 5.1 pede a mesma página feita numa ferramenta
+gráfica e aberta no navegador. `ConstrutorDeSiteLab` imita o arranjo que o
+Wix, o Google Sites e o Webflow têm em comum — blocos à esquerda, a página no
+meio, propriedades à direita, Configurações da página e Exportar em cima —, e
+`construtorDeSite.ts` guarda o modelo (blocos com texto e estilo) e o que ele
+escreve: `index.html`, `estilo.css` e, com o formulário que confere, o
+`script.js`. As tarefas leem a página exportada pelos mesmos cenários da página
+escrita à mão, nas páginas escondidas de `paginasEscondidas.ts`: o construtor
+que escrevesse um formulário sem script passaria se a conferência olhasse o
+modelo, e não o arquivo.
+
+Três decisões erram calado se invertidas:
+
+- **a exportação é um retrato.** Mudar a página depois de exportar deixa o
+  arquivo baixado para trás, e as tarefas pedem exportar de novo; abrir no
+  navegador abre o arquivo, e não o construtor. É o PDF que congela, da
+  CC-ES004;
+- **o centro é CSS, e não `<center>`.** O requisito diz "usando o CSS", e é o
+  que toda ferramenta gráfica escreve: o bloco centralizado ganha a classe
+  `cv-centro` e a folha diz `text-align: center` para ela. O `<center>` é cobrado
+  na página escrita à mão do requisito 4, e a lição de lá mostra os dois jeitos;
+- **o código é só de leitura.** "Ver código" mostra os três arquivos no editor
+  da plataforma, e quem escreve neles é o construtor: editável, a pessoa
+  consertaria à mão o que a ferramenta não faz, e a lição deixaria de ser a da
+  ferramenta.
+
+O bloco novo entra depois do escolhido e já escolhido, e o id dele sai de um
+`ref` com o site de agora, e não de dentro de um atualizador de `setState`: o
+React pode rodar o atualizador de novo, e a primeira versão escolhia um bloco
+que ainda não existia.
+
+**A página dinâmica da AP064 é a mesa da CC-BE001, com um navegador no lugar
+do cliente de testes.** O requisito 6.1 pede cadastro de usuário e formulário
+de contato "usando PHP ou uma linguagem de sua preferência", e o dono da
+plataforma escolheu Node com Express, o servidor simulado da vereda, com o
+banco do node:sqlite. `LaboratorioDeServidor` passou a receber a lição de fora
+(`definicao`), a trilha no lugar da vereda e `navegador`: a página dinâmica se
+usa como um visitante a usaria, clicando no link e enviando o formulário, e o
+cliente de testes mostraria o pedido cru. `SiteDinamicoLab` grava o requisito
+e o `site_lab_completed` com a lição, como os outros laboratórios de site.
+
+O servidor chega com o banco aberto num arquivo, as duas tabelas criadas e a
+função que escreve a página; as rotas do cadastro e do contato se escrevem.
+As tarefas sobem o servidor escondido com os pedidos que um navegador
+mandaria, em `x-www-form-urlencoded`, e quatro decisões erram calado se
+invertidas:
+
+- **a contagem se confere com três cadastros, e não com um**: o "1" escrito à
+  mão acerta um e erra três;
+- **o que ficou gravado se lê nos bytes do arquivo do banco** no fim do
+  cenário (`bancos`, no resultado de `rodarCenario`): a senha digitada não pode
+  estar lá, nem em base64, nem em hex, nem de trás para a frente — e o e-mail
+  precisa estar, senão "não achei a senha" seria verdade num banco vazio;
+- **o e-mail repetido é a recusa que mais ensina**: o banco o recusa pelo
+  UNIQUE, e sem tratar o servidor responde 500, que a tarefa nomeia;
+- **o apóstrofo do "Zé d'Ávila" é a injeção de SQL** que a teoria descreve:
+  com o SQL colado ele fecha o texto antes da hora, e com os pontos de
+  interrogação passa inteiro.
+
+O banco na memória grava e esquece ao parar, e a conferência sobe o servidor
+de novo para ver o cadastro continuar lá. Sem arquivo de banco nenhum, as
+tarefas dizem isso, e não "falta o INSERT", que mandaria procurar no lugar
+errado.
+
+**O Node simulado tem `node:crypto`, e as contas são as de verdade.** A teoria
+diz que a senha nunca é guardada como foi digitada, e sem crypto o laboratório
+só podia dizê-lo em palavras. `cryptoNoNode.ts` tem o `scryptSync`, o
+`randomBytes`, o `timingSafeEqual`, o `createHash('sha256')` e o
+`randomUUID`, e dá os mesmos bytes que o OpenSSL do Node: um hash gravado por
+um servidor simulado é conferido pelo próximo que o laboratório sobe. O Buffer
+aprendeu hex e base64 pelo mesmo motivo. Os erros que o Node lança de dentro
+do C++ trazem o código e não o escrevem entre colchetes no cabeçalho — o
+`timingSafeEqual` de tamanhos diferentes é "RangeError: Input buffers…" —, e
+`DO_NUCLEO` marca quais são.
+
+**O navegador fala com o servidor simulado por um bastidor dentro da página.**
+O servidor não tem porta de verdade, e o iframe não pede nada a ele. A página
+vai para o iframe com um script pequeno (`navegadorDoServidor.ts`) que ouve o
+clique no link e o envio do formulário, impede a saída e conta à tela; a tela
+manda o pedido, segue o redirecionamento e põe a resposta no lugar. Três
+decisões erram calado se invertidas:
+
+- **quem confere o campo obrigatório e o `type="email"` é o navegador de
+  verdade**: o envio só chega ao bastidor se ele deixou, como no computador do
+  clube;
+- **depois do 301, do 302 e do 303 o navegador pede com GET**, e o 307 repete;
+  repetir o POST depois de um 303 cadastraria duas vezes quem recarregou;
+- **a folha do site vai para dentro da página**, no lugar do `<link>`: o
+  iframe não alcança o servidor, e a página sairia sem estilo nenhum.
+
+Voltar e avançar mostram a página guardada; recarregar pede de novo com GET.
+Cada pedido do navegador passa pelo mesmo `enviar` do cliente de testes, e por
+isso fica registrado com as fontes do servidor que respondeu: a tarefa do
+cadastro pelo navegador não vale com o servidor de antes da mudança.
+
+**O projeto escrito do site é um caderno, e o mapa é um mapa.** O requisito 7
+pede capa, justificativa, objetivo, conclusão e "todos os elementos
+necessários para o desenvolvimento do site". As partes do meio são as que a
+teoria do módulo 7 ensina — público, mapa, conteúdo e quem escreve, layout,
+tecnologia, domínio, cronograma e quem cuida —, e cada uma tem um lugar no
+caderno (`ProjetoDoSiteLab`), porque um editor de texto não tem onde guardar o
+mapa como mapa. "Ver o documento" monta a folha que a diretoria lê, e a
+revisão vale para o projeto daquela hora: mexer depois a envelhece, pela
+regra do sumário que guarda o que leu. Quatro contas erram calado se
+invertidas (`projetoDoSite.ts`):
+
+- **o mapa pede caminho, e não link direto**: toda página se alcança a partir
+  do Início, por quantos links for. A primeira versão tirava da fila dentro
+  do `find` — uma vez por página comparada —, e a página de segundo nível
+  ficava solta com o mapa certo;
+- **o objetivo não é a justificativa reescrita**, nem o desejo vago com
+  enchimento: "mostrar o clube para todo mundo ver na internet" é "divulgar o
+  clube" mais comprido. É heurística, e escrita para não reprovar o certo;
+- **o domínio fica no nome do clube**, e as duas pessoas da lista estão ali de
+  propósito: quem programou e o conselheiro que pagou;
+- **o cronograma anda para a frente e testa antes de publicar.**
+
 **Toda tela abre no começo dela.** Num aplicativo de uma página só, trocar de
 rota **não** mexe na rolagem: o navegador guarda o ponto em que a pessoa estava
 e a tela nova nasce ali. Quem rolasse o painel até as certificações e abrisse
@@ -9585,6 +9703,14 @@ simulador escreve uma das formas que o compose escreve. O `ci.yml` fixa o
 compose e o buildx junto do Docker, porque o compose constrói pelo bake do
 buildx e a saída do build muda com ele.
 
+E a espera que um contêiner derruba tem um sorteio a mais. Quando o aplicativo
+sai no meio do `--wait`, o compose para de esperar os outros, e o "Healthy" do
+banco que ficou saudável naquele mesmo instante sai ou não conforme quem chegou
+primeiro: a senha trocada só no `.env` reprovou o `ci.yml` assim, num PR que
+não mexia em Docker. Nessa espera, o "Healthy" de quem não saiu sai da
+comparação, dos dois lados; a espera que termina bem continua com ele, porque
+é a que o `depends_on` lê.
+
 O arquivo é lido em `composeArquivo.ts` pela biblioteca `yaml` (ISC), e as
 recusas são as do go-yaml que o compose usa: "found character that cannot start
 any token" para o tab, "mapping values are not allowed in this context" para o
@@ -9808,7 +9934,9 @@ compara a sequência do log e o que o curl escreve. Três coisas saem da
 comparação por serem corrida de goroutines no Caddy de verdade: a ordem das
 linhas de subida, a limpeza do armazenamento, e por qual desafio ele começa
 — começando pelo http-01 e falhando, ele tenta o tls-alpn-01; começando pelo
-tls-alpn-01, para ali.
+tls-alpn-01, para ali. E uma quarta, que só apareceu depois de dezenas de
+execuções verdes: os dois avisos da porta 80, sem HTTP/2 e sem HTTP/3, saem no
+mesmo instante em que o primeiro certificado é pedido, e vão para antes dele.
 
 **A porta publicada tem endereço.** `127.0.0.1:8000:8000` só se alcança da
 própria máquina, e é como o aplicativo fica atrás do Caddy sem ninguém de
@@ -10403,6 +10531,14 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/ApresentacaoDeFerramentasLab.test.tsx` | apresentação da AP063 impossível de vencer clicando, Delete da imagem que apaga o slide, ou passagem do slide atual valendo pela inteira |
 | `src/labs/paginaComValidacao.test.ts` | página da AP064 que confere só a arroba, que alerta igual no certo e no errado, sem `preventDefault`, com o script no head sem `defer`, ou com enunciado em comentário fechando tarefa |
 | `src/labs/PaginaComValidacaoLab.test.tsx` | página da AP064 impossível de vencer pela tela, entrega que não grava os seis requisitos e o evento com a lição, ou código mudado valendo pela conferência velha |
+| `src/labs/construtorDeSite.test.ts` | site do construtor que exporta texto sem escapar, formulário sem script valendo pela conferência, centro sem a regra de CSS, ou exportação antiga valendo depois de a página mudar |
+| `src/labs/ConstrutorDeSiteLab.test.tsx` | construtor da AP064 impossível de vencer pela tela, bloco novo que não fica escolhido, Ctrl+Z que não desfaz, ou navegador mostrando o construtor em vez do arquivo exportado |
+| `src/labs/siteDinamico.test.ts` | página dinâmica da AP064 que abre feita, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — contagem escrita à mão, banco na memória, senha como veio ou em base64, e-mail repetido sem tratar, mensagem do contato na página pública, SQL colado, navegador com o servidor velho — passando |
+| `src/labs/SiteDinamicoLab.test.tsx` | página dinâmica impossível de vencer pela tela, navegador que não segue o link ou não envia o formulário, folha do site que não entra na página, ou servidor de antes da mudança respondendo ao navegador sem ninguém ver |
+| `src/labs/projetoDoSite.test.ts` | projeto do site da AP064 que abre feito, que a referência não fecha, ou caminho errado — página de segundo nível dada por solta, página sem dono, objetivo vago ou copiado da justificativa, domínio no nome de uma pessoa, cronograma que volta no tempo ou sem teste, conclusão sem próximo passo, documento revisado antes da última mudança — passando |
+| `src/labs/ProjetoDoSiteLab.test.tsx` | projeto do site impossível de vencer pela tela, página tirada que deixa links para ela, rascunho que não volta ao recarregar, ou mudança depois de revisar que não envelhece o documento |
+| `src/labs/navegadorDoServidor.test.ts` | formulário GET mandando os campos no corpo, POST repetido depois de um 303, endereço de outro site aberto como se fosse o do laboratório, ou folha do site que fica como `<link>` |
+| `src/labs/nodeSimulado.test.ts` | `node:crypto` simulado dando outros bytes que o OpenSSL do Node no SHA-256 ou no scrypt, ou cabeçalho de erro com colchetes onde o Node não os escreve |
 | `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |
@@ -10689,7 +10825,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/components/LaboratorioDeBash.test.tsx` | lição da CC-IE001 impossível de vencer pelo terminal, editor que tira o x do script ao salvar, ou relógio que aparece fora das lições de agendar |
 | `src/curriculum/exemplosDeBash.test.ts` | exemplo de Bash da teoria cujo terminal não é o que a lição mostra, ou que o bash 5.2.21 de verdade escreve diferente |
 | `src/labs/dockerSimulado.test.ts` | simulador de Docker escrevendo outra saída, outro erro ou outro código que o Docker 29.9.3 de verdade numa linha dos casos, ou o Docker de verdade deixando de escrever o que o caso guarda |
-| `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou |
+| `src/labs/dockerSimulado.test.ts` | servidor rodado sem `-d` que devolve o prompt, `sleep` que acorda fora da hora, ou normalização que muda o que já normalizou, ou que mantém o "Healthy" que corre com a saída de outro contêiner na mesma espera |
 | `src/labs/dockerSimulado.test.ts` | `docker compose` escrevendo outra saída que o Compose 5.7.1, YAML recusado com outra mensagem que a do go-yaml, `compose up` sem `-d` que devolve o prompt, ou Ctrl+C que não para os contêineres |
 | `src/labs/dockerSimulado.test.ts` | almoxarifado na web respondendo, logando ou guardando diferente do http.server, do psycopg 3.2.3 e do Postgres 16 de verdade; aplicativo que acha o banco antes de ele aceitar conexão; senha errada sem o FATAL no log do banco; servidor do 127.0.0.1 alcançado de fora |
 | `src/labs/metasDaCcIe002.test.ts` | tarefa da CC-IE002 que abre feita, que a referência pelo terminal não fecha, ou caminho errado — o Dockerfile apagado depois do build, o COPY antes do pip, o volume na pasta errada, o JSON no compose.yaml, o aplicativo que chega antes do banco, a senha no compose, o fluxo que só constrói, o README sem o volume, o Dockerfile nunca enviado — passando |
@@ -10699,7 +10835,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/sshSimulado.test.ts` | chave privada aberta usada assim mesmo, host reconstruído aceito sem o `ssh-keygen -R`, ou pergunta que mexe em alguma coisa antes de ser respondida |
 | `src/labs/sshDeVerdade.test.ts` | ssh, scp, ssh-keygen ou ssh-keyscan escrevendo diferente do OpenSSH 9.6 do Ubuntu 24.04 |
 | `src/labs/caddySimulado.test.ts` | certificado pedido de novo com o volume em /data, sexto certificado da semana emitido, porta 80 que serve em vez de redirecionar, ou porta do 127.0.0.1 alcançada de fora |
-| `src/labs/caddyDeVerdade.test.ts` | Caddy simulado escrevendo outra sequência de log, outro redirecionamento ou outra resposta que o Caddy 2.10.2 com o Pebble, ou curl escrevendo diferente do 8.5.0 |
+| `src/labs/caddyDeVerdade.test.ts` | Caddy simulado escrevendo outra sequência de log, outro redirecionamento ou outra resposta que o Caddy 2.10.2 com o Pebble, curl escrevendo diferente do 8.5.0, ou aviso da porta 80 que corre com o pedido do certificado reprovando a comparação |
 | `src/labs/esteiraDeDeploy.test.ts` | segredo que aparece no log, chave sem chmod aceita pelo ssh, runner sem known_hosts que entra assim mesmo, trabalho do `needs:` que roda depois de o outro falhar, ou contexto escrito errado virando texto vazio |
 | `src/labs/postgresSimulado.test.ts` | SERIAL que reaproveita o número da linha recusada, texto aceito em coluna de número, transação que segue depois do erro, ou o que ficou sem commit valendo para a próxima conexão |
 | `src/labs/mundoDaImplantacao.test.ts` | chave privada aceita no painel do provedor, `.env` de casa indo para o GitHub, ou o caminho do servidor de ponta a ponta que deixa de responder de fora |

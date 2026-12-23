@@ -60,6 +60,8 @@ export interface ResultadoDoCenario {
   saida: string;
   erro: string | null;
   rotas: RotaRegistrada[];
+  /** Os arquivos de banco no fim do cenário: é por eles que se confere o que ficou gravado. */
+  bancos?: Bancos;
 }
 
 export interface ContextoDoServidor {
@@ -177,6 +179,7 @@ export async function rodarCenario(
   return {
     subiu: a.subiu, respostas: a.respostas, reinicio: b?.respostas ?? [],
     saida: a.saida + (b?.saida ?? ''), erro: a.erro ?? b?.erro ?? null, rotas: a.rotas,
+    bancos: b?.bancos ?? a.bancos,
   };
 }
 

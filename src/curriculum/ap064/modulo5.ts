@@ -5,7 +5,7 @@ import type { Module } from '../../types';
  * gráfica (5.1).
  *
  * O documento diz "alguma ferramenta gráfica", e o dono da plataforma
- * escolheu um construtor visual próprio: arrasta-se o bloco, ajusta-se o
+ * escolheu um construtor visual próprio: põe-se o bloco na página, ajusta-se o
  * estilo num painel, e a ferramenta escreve o HTML e o CSS por baixo. A teoria
  * fala da categoria — construtores visuais, editores de blocos — e não de uma
  * marca, porque o desbravador pode encontrar qualquer uma delas.
@@ -16,13 +16,13 @@ import type { Module } from '../../types';
  */
 
 const conteudo_L1 = `
-<h2 class="text-xl font-bold mb-3">Montar a página arrastando</h2>
+<h2 class="text-xl font-bold mb-3">Montar a página sem escrever código</h2>
 <p class="mb-3">No módulo anterior você escreveu cada tag. Uma
 <strong>ferramenta gráfica</strong> de site — chamada também de
 <strong>construtor visual</strong> — deixa montar a mesma página sem digitar
-código: arrasta-se um bloco de título para a tela, escreve-se o texto em cima
-dele, escolhe-se a cor num painel, e a página aparece pronta enquanto se
-monta. Construtores como o Google Sites, o Wix e o editor de blocos do
+código: põe-se um bloco de título na página — arrastando ou clicando, conforme
+a ferramenta —, escreve-se o texto dele, escolhe-se a cor num painel, e a
+página aparece pronta enquanto se monta. Construtores como o Google Sites, o Wix e o editor de blocos do
 WordPress funcionam assim.</p>
 <p class="mb-3">O nome técnico disso é <strong>WYSIWYG</strong>, do inglês
 "what you see is what you get": o que você vê enquanto monta é o que vai sair.
@@ -32,7 +32,7 @@ e não como uma marcação.</p>
 <h3 class="font-bold mt-4 mb-2">O código continua lá</h3>
 <p class="mb-3">O navegador só entende HTML, CSS e JavaScript. A ferramenta
 gráfica não troca isso: ela <strong>escreve o código por você</strong>. Cada
-bloco arrastado vira uma tag, e cada cor escolhida no painel vira uma regra de
+bloco posto na página vira uma tag, e cada cor escolhida no painel vira uma regra de
 CSS. Toda boa ferramenta deixa ver o código que escreveu — e quem fez a página
 à mão no módulo 4 reconhece o <code>&lt;footer&gt;</code> e o
 <code>text-align</code> que apareceram ali.</p>
@@ -66,7 +66,7 @@ arquivos e levar para outro lugar?</p>
 
 <div class="p-3 rounded-lg mt-4" style="background: rgba(59,130,246,.12)">
 <p class="text-sm"><strong>Para guardar:</strong> a ferramenta gráfica monta a
-página arrastando e escreve o HTML e o CSS por você. O código continua
+página por blocos e escreve o HTML e o CSS por você. O código continua
 existindo, as decisões continuam suas, e a página só está pronta quando abre
 no navegador.</p>
 </div>
@@ -89,9 +89,9 @@ export const modulo5: Module = {
           id: 'AP064.5-L1-Q1', type: 'multiple_choice',
           prompt: 'O que é um construtor visual de sites?',
           data: { options: [
-            { id: 'a', text: 'Uma ferramenta que monta a página arrastando blocos.', correct: true },
+            { id: 'a', text: 'Uma ferramenta que monta a página por blocos.', correct: true },
             { id: 'b', text: 'Uma pessoa contratada para desenhar o site do clube à mão, numa folha de papel.',
-              porque: 'O construtor é um programa: arrasta-se o bloco e ele escreve o código.' },
+              porque: 'O construtor é um programa: põe-se o bloco e ele escreve o código.' },
             { id: 'c', text: 'Um servidor que guarda o site.',
               porque: 'O servidor guarda e entrega. O construtor é onde se monta a página.' },
             { id: 'd', text: 'Um tipo de domínio.',
@@ -190,6 +190,14 @@ export const modulo5: Module = {
           explanation: 'Ferramenta que guarda o site só nela pode prender o clube quando ele quiser mudar.',
         },
       ],
+    },
+    {
+      code: 'AP064.5-L2',
+      title: 'Montando a página no construtor visual',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP064-5.1'],
+      labType: 'construtor_de_site',
     },
   ],
 };

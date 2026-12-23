@@ -33,6 +33,9 @@ export const CSS_DO_SERVIDOR = `
   font-family: ui-monospace, monospace; font-size: 12px; }
 .sv-linha input { flex: 1; min-width: 0; background: transparent; border: 0; outline: none; color: #D7DCE6; font: inherit; }
 .sv-linha input::placeholder { color: #8B93A7; }
+/* O navegador da página dinâmica, no lugar do cliente: mais largo, porque mostra uma página. */
+.sv-site { width: 46%; min-width: 320px; flex: none; display: flex; flex-direction: column; border-left: 1px solid #2A2F3A; }
+.sv-site > * { flex: 1; min-height: 0; }
 
 @media (max-width: 900px) {
   .sv-abas { display: flex; border-bottom: 1px solid #2A2F3A; background: #1B1E24; }
@@ -42,12 +45,13 @@ export const CSS_DO_SERVIDOR = `
   .ide-corpo { flex-direction: column; overflow: auto; }
   .sv-pasta { display: none; }
   .ide[data-aba="codigo"] .sv-pasta { display: flex; }
-  .ide[data-aba="codigo"] .sv-terminal, .ide[data-aba="codigo"] .sv-cliente { display: none; }
-  .ide[data-aba="terminal"] .sv-codigo, .ide[data-aba="terminal"] .sv-cliente { display: none; }
-  .ide[data-aba="cliente"] .sv-centro { display: none; }
+  .ide[data-aba="codigo"] .sv-terminal, .ide[data-aba="codigo"] .sv-cliente, .ide[data-aba="codigo"] .sv-site { display: none; }
+  .ide[data-aba="terminal"] .sv-codigo, .ide[data-aba="terminal"] .sv-cliente, .ide[data-aba="terminal"] .sv-site { display: none; }
+  .ide[data-aba="cliente"] .sv-centro, .ide[data-aba="navegador"] .sv-centro { display: none; }
   .sv-codigo { min-height: 300px; }
   .ide[data-aba="terminal"] .sv-terminal { height: auto; flex: 1; min-height: 360px; }
   /* Mais específica que a do cliente, que vem depois no documento. */
   .ide .sv-cliente { width: 100%; border-left: 0; flex: 1; }
+  .ide .sv-site { width: 100%; min-width: 0; border-left: 0; flex: 1; min-height: 480px; }
 }
 `;

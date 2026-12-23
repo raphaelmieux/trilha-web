@@ -216,7 +216,18 @@ export function ordenarIrmaosDoCompose(t: string): string {
         const k = `${x[1]} ${x[2]}`;
         grupos.set(k, [...(grupos.get(k) ?? []), ls[i++]]);
       }
-      for (const k of [...grupos.keys()].sort()) out.push(...grupos.get(k)!);
+      /*
+        Quando um contêiner sai no meio da espera, o compose para de esperar
+        os outros, e o "Healthy" de quem ainda estava esperando sai ou não
+        conforme quem chegou primeiro: o banco que fica saudável no mesmo
+        instante em que o aplicativo cai. O "Waiting" sai sempre, o
+        "Healthy" dos outros nessa espera sai daqui.
+      */
+      const saiu = /^container (\S+) exited \(\d+\)$/.exec(ls[i] ?? '')?.[1];
+      for (const k of [...grupos.keys()].sort()) {
+        const linhas = grupos.get(k)!;
+        out.push(...(saiu && k !== `Container ${saiu}` ? linhas.filter(l => re.exec(l)![3] !== 'Healthy') : linhas));
+      }
     }
     ls = out;
   }
