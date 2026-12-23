@@ -14,6 +14,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | --- | --- |
 | `supabase/migrations/migrations.test.ts` | migration que não fecha um bloco que abre; timestamp repetido |
 | `supabase/migrations/migrations.test.ts` | `ON CONFLICT` citando coluna sem restrição UNIQUE, que derruba o arquivo inteiro |
+| `supabase/migrations/regrasDeAcesso.test.ts` | regra de acesso nova com `auth.uid()` ou `is_admin()` solto, refeito a cada linha, ou `for all`, que junta a leitura à escrita |
 | `supabase/migrations/migrations.test.ts` | `DELETE FROM badges` sem reconceder a conquista antes, que apaga insígnia de quem a tinha, ou aposentadoria sem herdeira que não nomeia exatamente o que apaga |
 | `src/lib/certificados.test.ts` | o padrão de um certificado ilegível — inverter para `'active'` reprova |
 | `src/lib/insignias.test.ts` | insígnia com critério no código e sem linha no catálogo |

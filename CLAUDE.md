@@ -157,6 +157,18 @@ merge, em `main`. `migrations.test.ts` passou a ler as restrições UNIQUE
 declaradas nas próprias migrations e a conferir toda cláusula contra elas, sem
 subir Postgres.
 
+**Regra de acesso pergunta pela pessoa uma vez por consulta.** `auth.uid()`
+solto numa regra é chamado para cada linha que a consulta toca; escrito
+`(select auth.uid())`, o Postgres o calcula uma vez e reaproveita. O mesmo
+vale para `is_admin()`. E regra `for all` inclui a leitura: na tabela que já
+tem leitura pública, cada `select` avaliava duas regras. As regras de escrita
+do administrador são três — inserir, mudar, apagar —, e `user_profiles` tem uma
+leitura só, com as duas condições no `or`
+(`20261223220000_regras_de_acesso_sem_reavaliar`, conferida num Postgres
+descartável contra o comportamento de antes). Nada disso estoura: a resposta é
+a mesma, só que mais devagar a cada linha. `regrasDeAcesso.test.ts` cobra das
+migrations dali em diante.
+
 **Publicação em paralelo, não em ordem.** O frontend e o Supabase saem do mesmo
 push e correm ao mesmo tempo. Quando a mudança precisa do schema primeiro —
 trilha nova, coluna nova que a tela já lê — separe em dois pushes: o de
