@@ -154,6 +154,17 @@ export function eventosDoLog(texto: string): string[] {
     out.push(l.texto);
   }
   out.push(...subida.sort(), ...lado);
+  /*
+    O servidor da porta 80 avisa que fica sem HTTP/2 e sem HTTP/3 no mesmo
+    instante em que a manutenção dos certificados pede o primeiro, e cada
+    execução escreve um antes do outro. Os dois avisos vão para antes do pedido.
+  */
+  for (let i = 0; i < out.length; i++) {
+    if (!out[i].startsWith('info tls.obtain acquiring lock')) continue;
+    let j = i + 1;
+    while (j < out.length && /^warn http HTTP\/[23] skipped/.test(out[j])) j++;
+    if (j > i + 1) out.splice(i, j - i, ...out.slice(i + 1, j), out[i]);
+  }
   return out;
 }
 
@@ -313,6 +324,14 @@ describe.skipIf(!temCaddy)('o Caddy simulado contra o Caddy 2.10.2 e o Pebble', 
 });
 
 describe('a normalização da trava do Caddy', () => {
+  it('põe os avisos da porta 80 antes do pedido do certificado, que correm juntos', () => {
+    const log = (msg: string, logger: string, nivel = 'info') => `caddy-1  | ${JSON.stringify({ level: nivel, ts: 1, logger, msg })}`;
+    const pedido = log('acquiring lock', 'tls.obtain');
+    const avisos = [log('HTTP/2 skipped because it requires TLS', 'http', 'warn'), log('HTTP/3 skipped because it requires TLS', 'http', 'warn')];
+    expect(eventosDoLog([pedido, ...avisos].join('\n'))).toEqual(eventosDoLog([...avisos, pedido].join('\n')));
+    expect(eventosDoLog([...avisos, pedido].join('\n'))[2]).toBe('info tls.obtain acquiring lock');
+  });
+
   it('tira do log o que é do relógio e do Pebble, e guarda o que aconteceu', () => {
     const ev = eventosDoLog('caddy-1  | {"level":"error","ts":1.5,"logger":"tls.obtain","msg":"will retry","error":"x","attempt":1,"retrying_in":60,"elapsed":1.05}\n');
     expect(ev).toEqual(['error tls.obtain will retry attempt=1 retrying_in=60']);

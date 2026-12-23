@@ -76,6 +76,16 @@ describe('a normalização do Docker de verdade', () => {
     const lento = '\n2026-12-22 15:16:00.123 UTC [61] LOG:  received fast shutdown request\nwaiting for server to shut down....2026-12-22 15:16:00.124 UTC [61] LOG:  aborting any active transactions\n';
     expect(normalizarDocker(lento)).toBe('\nwaiting for server to shut down...<DATA> [<PID>] LOG:  received fast shutdown request\n<DATA> [<PID>] LOG:  aborting any active transactions\n');
   });
+
+  it('tira o "Healthy" que corre com a saída de outro contêiner na mesma espera', () => {
+    const comO = ' Container p-banco-1 Waiting \n Container p-banco-1 Healthy \n Container p-web-1 Waiting \ncontainer p-web-1 exited (1)\n';
+    const semO = ' Container p-banco-1 Waiting \n Container p-web-1 Waiting \ncontainer p-web-1 exited (1)\n';
+    expect(normalizarDocker(comO)).toBe(semO);
+    expect(normalizarDocker(semO)).toBe(semO);
+    /* Espera que termina bem continua com o "Healthy": é a que o depends_on lê. */
+    const bem = ' Container p-banco-1 Waiting \n Container p-banco-1 Healthy \n Container p-web-1 Starting \n';
+    expect(normalizarDocker(bem)).toBe(bem);
+  });
 });
 
 describe.runIf(dockerDisponivel())('o Docker de verdade escreve o que os casos dizem', () => {
