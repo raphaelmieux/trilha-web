@@ -7501,7 +7501,22 @@ tinha conferido no mesmo código, e a fila de macOS do GitHub muitas vezes não
 o atendia ("The job was not acquired by Runner of type hosted"): o job saía
 cancelado, e `main` ficou vermelho em quatro de seis merges de dezembro de
 2026 sem nenhum teste ter falhado. Vermelho que não quer dizer nada ensina a
-não olhar a cor de `main`. Merge continua exigindo o `swiftui` verde no PR.
+não olhar a cor de `main`.
+
+**E só no PR cujas mudanças alcançam o que ele confere.** A fila continuou
+cancelando o job nos PRs, quase sempre na primeira tentativa e às vezes na
+repetição também, e o merge da abertura da AP064 esperou por um job que não
+tinha o que olhar: o PR não mexia em Swift. O dono da plataforma decidiu que
+o macOS roda só quando precisa. O job `mudancas` passa a lista de arquivos do
+PR por `scripts/precisaDoMacos.mjs`, que responde pelas importações do próprio
+teste, lidas pelo esbuild, e não por uma lista escrita à mão: lista à mão
+envelhece no primeiro arquivo novo, e o job deixaria de rodar justamente na
+mudança que ele existia para pegar. O registro de veredas é fronteira — o
+teste o importa só para achar a vereda de Swift, e por ele entrariam cento e
+tantos arquivos de currículo —, e no lugar dele entra `swift.ts`. O workflow,
+o `package.json`, o lockfile e o `vite.config.ts` sempre contam. Job pulado
+não reprova a rodada; quando ele roda, o merge continua exigindo o verde
+dele.
 
 O parêntese esquecido no fim do arquivo ficou fora dos casos: o `swiftc`
 6.0.3 o descreve só com uma nota, sem linha de erro que se compare.
@@ -10562,6 +10577,7 @@ roda em push de qualquer branch, então elas te encontram antes de existir PR.
 | `src/labs/siteDinamico.test.ts` | página dinâmica da AP064 que abre feita, que a referência não fecha, que o Express de verdade responderia diferente, ou caminho errado — contagem escrita à mão, banco na memória, senha como veio ou em base64, e-mail repetido sem tratar, mensagem do contato na página pública, SQL colado, navegador com o servidor velho — passando |
 | `src/labs/SiteDinamicoLab.test.tsx` | página dinâmica impossível de vencer pela tela, navegador que não segue o link ou não envia o formulário, folha do site que não entra na página, ou servidor de antes da mudança respondendo ao navegador sem ninguém ver |
 | `src/lib/insignias.test.ts` | dois laboratórios de trilha com o mesmo nome, que a Faixa mostra como um só |
+| `src/labs/precisaDoMacos.test.ts` | arquivo de Swift ou SwiftUI que o job do macOS deixaria de olhar, ou currículo de outra vereda que o faria rodar à toa |
 | `src/curriculum/requisitosOficiais.test.ts` | título de requisito que diverge do que a última migration gravou, ou correção de título que a leitura deixa de achar |
 | `src/labs/projetoDoSite.test.ts` | projeto do site da AP064 que abre feito, que a referência não fecha, ou caminho errado — página de segundo nível dada por solta, página sem dono, objetivo vago ou copiado da justificativa, domínio no nome de uma pessoa, cronograma que volta no tempo ou sem teste, conclusão sem próximo passo, documento revisado antes da última mudança — passando |
 | `src/labs/ProjetoDoSiteLab.test.tsx` | projeto do site impossível de vencer pela tela, página tirada que deixa links para ela, rascunho que não volta ao recarregar, ou mudança depois de revisar que não envelhece o documento |
