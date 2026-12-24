@@ -444,6 +444,64 @@ export const ROTEIROS: Record<string, RoteiroRedacao> = {
     O documento oficial também não pede tamanho aqui; as 200 palavras e os
     mínimos das etapas, que somam 210, são os mesmos da AP045.
   */
+  /*
+    O estudo de caso da AP049, escrito da sprint que a pessoa fez no
+    laboratório anterior. As cinco partes são as da teoria do módulo 5, na
+    ordem dela, e o diário da sprint fica ao lado de cada pergunta
+    (`EstudoDeCasoLab`): o estudo conta um projeto que aconteceu, e é ali que
+    ele aconteceu. A última parte é a única de opinião — o que a pessoa faria
+    diferente.
+  */
+  AP049: {
+    titulo: 'Estudo de caso: uma sprint em Scrum',
+    introducao:
+      'Você vai contar a sprint que planejou no laboratório anterior, em cinco partes. O diário da sprint fica '
+      + 'ao lado de cada pergunta: escreva com as suas palavras, e no fim o estudo de caso é montado a partir delas.',
+    minPalavrasTotal: 200,
+    etapas: [
+      {
+        id: 'contexto',
+        titulo: 'O contexto',
+        pergunta: 'Que projeto era esse, para quem ele servia, e quem estava na equipe, com o papel de cada um?',
+        paraPesquisar: 'No diário da sprint, ao lado: o projeto, as pessoas que usam o sistema e os três papéis do Scrum.',
+        exemplo: 'O projeto era ... , para ... . Na equipe, ... era a Product Owner, ... ',
+        minPalavras: 45,
+      },
+      {
+        id: 'tecnica',
+        titulo: 'A técnica, e por quê',
+        pergunta: 'Que técnica ágil a equipe usou, e por que ela serve a esse tipo de projeto?',
+        paraPesquisar: 'Releia, na teoria do módulo, em que tipo de trabalho o Scrum se aplica melhor, e compare com este projeto.',
+        exemplo: 'A equipe usou o ... , porque o projeto era ... e ... ',
+        minPalavras: 40,
+      },
+      {
+        id: 'aplicacao',
+        titulo: 'Como foi aplicada',
+        pergunta: 'Como o Scrum foi aplicado? Conte o que se fez no backlog, na planning e na daily, com os nomes certos.',
+        paraPesquisar: 'No diário: a meta, o Sprint Backlog com os pontos, a capacidade da equipe e o que apareceu na daily do segundo dia.',
+        exemplo: 'O Product Backlog foi ordenado ... . Na planning, a meta foi ... . Na daily ... ',
+        minPalavras: 50,
+      },
+      {
+        id: 'resultado',
+        titulo: 'O resultado',
+        pergunta: 'O que ficou pronto no fim da sprint, o que não ficou, e por quê? O que aconteceu na review?',
+        paraPesquisar: 'No diário: o que ficou pronto, o que não ficou, e o pedido da diretora na review.',
+        exemplo: 'Ficaram prontos ... . Não ficou pronto ... , porque ... . Na review ... ',
+        minPalavras: 40,
+      },
+      {
+        id: 'aprendizado',
+        titulo: 'O que se aprendeu',
+        pergunta: 'O que a equipe decidiu mudar na retrospectiva, e o que você faria diferente na próxima sprint?',
+        paraPesquisar: 'No diário: as duas mudanças da retrospectiva. Depois, pense no que você mesmo mudaria.',
+        exemplo: 'Na retrospectiva, a equipe decidiu ... . Eu ... ',
+        minPalavras: 35,
+        opiniao: true,
+      },
+    ],
+  },
   'AP052-historia-das-linguagens': {
     titulo: 'A história das linguagens de programação',
     introducao:

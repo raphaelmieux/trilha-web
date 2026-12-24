@@ -11,8 +11,8 @@ import type { Module } from '../../types';
  *
  * A segunda metade é fazer: o dono da plataforma escolheu o Scrum, numa sprint
  * de um projeto do clube planejada no laboratório e contada depois no estudo de
- * caso. Os dois laboratórios entram junto com as telas deles; a teoria já diz
- * o que um estudo de caso precisa ter, para que a pessoa chegue lá sabendo.
+ * caso. A sprint mora em `src/labs/sprintDoClube.ts`, e a teoria já diz o que
+ * um estudo de caso precisa ter, para que a pessoa chegue lá sabendo.
  */
 
 const conteudo_L1 = `
@@ -215,6 +215,22 @@ export const modulo5: Module = {
           explanation: 'O que a equipe faria diferente é o que poupa outra equipe do mesmo erro.',
         },
       ],
+    },
+    {
+      code: 'AP049.5-L2',
+      title: 'Planejando a sprint do projeto do clube',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP049-7.1'],
+      labType: 'sprint_do_clube',
+    },
+    {
+      code: 'AP049.5-L3',
+      title: 'Escrevendo o estudo de caso da sprint',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP049-7.1'],
+      labType: 'estudo_de_caso_agil',
     },
   ],
 };

@@ -1,6 +1,6 @@
 # Os laboratórios das trilhas
 
-O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, e a AP052.
+O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, a AP052 e a AP049.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -363,7 +363,7 @@ validação em JavaScript, o servidor com banco —, e o pré-requisito dela já
 escreveu a página à mão. É a regra de `recomendacoes.ts`: trava só onde a
 trilha supõe o que não ensina. As veredas de CSS, de DOM e de servidor ficam
 recomendadas, e a trava de "a vereda concluída destrava" passou a usar a
-AP049, que supõe programação e não a ensina.
+AP049 — até a AP049 abrir sem tranca também (logo abaixo).
 
 **As folhas corrigidas das trilhas chegaram, e só uma mudou um requisito.**
 As treze folhas de trilha voltaram com erros de digitação consertados — letra
@@ -622,3 +622,36 @@ empréstimo" são o mesmo caso de uso. Três decisões erram calado se invertida
 
 O evento é o `diagrama_concluido` da AP045, com a lição: já conta na ofensiva e
 no XP, e por isso o motor do tipo é o diagrama da AP045.
+
+**A sprint da AP049 acontece no laboratório, e o estudo de caso a conta.** O
+requisito 7 pede as técnicas ágeis e um estudo de caso, e um estudo de caso
+conta um projeto que aconteceu. O projeto é o mesmo sistema de empréstimo que
+o módulo 4 desenhou, e a primeira sprint dele acontece num quadro ágil
+(`sprintDoClube.ts`): o backlog que chega fora de ordem, a planning com a meta
+e os doze pontos da equipe, dez dailies, a review e a retrospectiva. Quem
+estima é quem faz, e por isso os pontos e a capacidade vêm escritos; a pessoa
+decide o que o Scrum pede de quem conduz. Três decisões erram calado se
+invertidas:
+
+- **a sprint não termina bem, de propósito**: o computador para no segundo dia,
+  e a devolução funciona no último sem ter sido testada. O quadro só fecha com
+  ela fora de Feito — pronto é testado e mostrado —, e uma sprint em que tudo
+  desse certo não ensinaria a parte que mais ensina;
+- **a fala do terceiro dia depende de quem tirou o obstáculo**: igual para
+  todo mundo, ela diria a resposta a quem escolheu errado;
+- **a planning fecha antes de a sprint começar, e depois não muda**: deixar
+  mexer no Sprint Backlog no meio ensinaria que a meta é uma sugestão.
+
+O estudo de caso é a redação guiada com o roteiro da AP049, e o diário da
+sprint — gravado no evento dela — fica ao lado de cada pergunta
+(`EstudoDeCasoLab`). As cinco partes são as da teoria; a última é a de opinião.
+Os eventos são os de outros laboratórios com a lição junto — o do diagrama da
+AP045 e o da agenda da AP044 —, porque eles já contam na ofensiva e no XP.
+
+**E a AP049 abriu sem a CC001 como tranca.** Ela nasceu trancada quando só se
+tinha o nome e o palpite era o de uma trilha que supõe programar. Os
+requisitos dizem outra coisa: a teoria define os termos sozinha, e os três
+laboratórios não pedem uma linha de código. O dono da plataforma escolheu
+recomendar, como na AP052. Nenhuma trilha trava hoje; a trava continua escrita
+para a que um dia supuser o que não ensina, e `recomendacoes.test.ts` a
+confere sobre uma linha posta só no teste.

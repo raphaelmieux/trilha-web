@@ -39,6 +39,12 @@ type Props = PropsDeLaboratorio & {
    * quê.
    */
   fichas?: FichaEntregue[];
+  /**
+   * O que a pessoa consulta enquanto escreve, quando o texto conta algo que
+   * ela mesma fez — o diário da sprint da AP049. Fica ao lado de cada
+   * pergunta, e não vai para o texto: o texto é o que ela escreve dele.
+   */
+  material?: { titulo: string; itens: string[] };
 };
 
 /*
@@ -67,7 +73,7 @@ type EstadoIA = 'ok' | 'indisponivel';
 interface RascunhoRedacao { respostas: RespostasRedacao; textoFinal: string }
 
 export default function RedacaoGuiadaLab({
-  specialtyCode, lessonCode, lessonTitle, requirementCodes, userId, aoVencer, projeto: projetoDado, fichas,
+  specialtyCode, lessonCode, lessonTitle, requirementCodes, userId, aoVencer, projeto: projetoDado, fichas, material,
 }: Props) {
   const projeto = projetoDado ?? specialtyCode;
   const roteiro = ROTEIROS[projeto];
@@ -462,6 +468,15 @@ export default function RedacaoGuiadaLab({
             <Search className="w-4 h-4 flex-shrink-0 mt-0.5" style={{ color: 'var(--color-tertiary-light)' }} />
             <span><strong>Para pesquisar:</strong> {etapa.paraPesquisar}</span>
           </div>
+
+          {material && (
+            <details open className="p-3 rounded-lg mb-3 text-sm" style={{ border: '1px solid var(--color-border)' }}>
+              <summary className="font-bold cursor-pointer">{material.titulo}</summary>
+              <ul className="list-disc pl-5 mt-2 space-y-1" style={{ color: 'var(--color-text-muted)' }}>
+                {material.itens.map(i => <li key={i}>{i}</li>)}
+              </ul>
+            </details>
+          )}
 
           {fichas && !etapa.opiniao && (
             <fieldset className="mb-3">

@@ -60,6 +60,8 @@ const PesquisaWebLab = lazy(() => import('../labs/PesquisaWebLab'));
 const RelatorioDePesquisaLab = lazy(() => import('../labs/RelatorioDePesquisaLab'));
 const ProgramaParaOClubeLab = lazy(() => import('../labs/ProgramaParaOClubeLab'));
 const UmlDoClubeLab = lazy(() => import('../labs/UmlDoClubeLab'));
+const SprintDoClubeLab = lazy(() => import('../labs/SprintDoClubeLab'));
+const EstudoDeCasoLab = lazy(() => import('../labs/EstudoDeCasoLab'));
 const ApresentacaoDeFerramentasLab = lazy(() => import('../labs/ApresentacaoDeFerramentasLab'));
 const PaginaNoBlocoDeNotasLab = lazy(() => import('../labs/PaginaNoBlocoDeNotasLab'));
 const PaginaComValidacaoLab = lazy(() => import('../labs/PaginaComValidacaoLab'));
@@ -188,6 +190,8 @@ function Conteudo() {
         {motorDoLaboratorio(lesson.labType) === 'relatorio_de_pesquisa' && <RelatorioDePesquisaLab {...labProps} />}
         {lesson.labType === 'programa_para_o_clube' && <ProgramaParaOClubeLab {...labProps} />}
         {lesson.labType === 'uml_do_clube' && <UmlDoClubeLab {...labProps} />}
+        {lesson.labType === 'sprint_do_clube' && <SprintDoClubeLab {...labProps} />}
+        {lesson.labType === 'estudo_de_caso_agil' && <EstudoDeCasoLab {...labProps} />}
         {lesson.labType === 'pagina_no_bloco_de_notas' && <PaginaNoBlocoDeNotasLab {...labProps} />}
         {lesson.labType === 'apresentacao_de_ferramentas' && <ApresentacaoDeFerramentasLab {...labProps} />}
         {lesson.labType === 'pagina_com_validacao' && <PaginaComValidacaoLab {...labProps} />}

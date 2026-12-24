@@ -38,7 +38,6 @@ export const ap049: Specialty = {
   level: 'avancado',
   familia: 'Programação',
   description: 'Levar um sistema do problema ao programa que funciona: o que é software, os jeitos de programar, os passos e os processos para construir — o RUP e o ágil — e a UML que desenha tudo isso.',
-  emConstrucao: true,
 
   requirements: [
     // 1 — Software

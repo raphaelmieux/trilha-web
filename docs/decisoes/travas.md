@@ -352,6 +352,9 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/pesquisaDasLinguagens.test.ts` | pesquisa da AP052 que a solução de referência não fecha, ficha do blog valendo por desmentido, ou vídeo com nome e data tratado como fonte |
 | `src/labs/umlDoClube.test.ts` | diagrama da AP049 que abre com tarefa feita, ator repetido dizendo "confere", desbravador ligado direto ao material, ou dica da multiplicidade que escreve o número |
 | `src/labs/UmlDoClubeLab.test.tsx` | lição de UML da AP049 impossível de vencer pela paleta, pelo painel e pela ferramenta Ligar, ou linha puxada entre dois atores |
+| `src/labs/sprintDoClube.test.ts` | sprint da AP049 que abre com tarefa feita, devolução não testada aceita em Feito, pedido novo posto na sprint que acabou, retrospectiva que procura culpado, ou fala do terceiro dia que entrega quem tirava o obstáculo |
+| `src/labs/SprintDoClubeLab.test.tsx` | sprint impossível de vencer do backlog à retrospectiva, ou planning que muda depois de a sprint começar |
+| `src/labs/EstudoDeCasoLab.test.tsx` | estudo de caso que abre sem a sprint guardada, ou que aceita o evento de outra lição como diário |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |
 | `src/labs/projetoDocumental.test.ts` | peça sem identidade nenhuma dada por coerente, que abre o 3.6 verde |

@@ -345,6 +345,56 @@ export const ROTEIROS: Record<string, RoteiroServidor> = {
     regra de lá: conferir contra o que a pesquisa não podia ter achado
     reprovaria quem pesquisou direito.
   */
+  AP049: {
+    assunto: 'uma sprint em Scrum do sistema de empréstimo do almoxarifado do clube',
+    etapas: {
+      'contexto': {
+        titulo: 'O contexto',
+        pergunta: 'Que projeto era esse, para quem ele servia, e quem estava na equipe, com o papel de cada um?',
+        fatos: [
+          'O projeto era o sistema de empréstimo do almoxarifado do clube, que empresta barracas, lanternas, cordas e panelas para as saídas.',
+          'O sistema serve ao almoxarife, que registra o empréstimo e a devolução, aos desbravadores, que consultam o que está disponível, e ao diretor, que vê os empréstimos atrasados.',
+          'Rute, a diretora, era a Product Owner; Marcos, o conselheiro, era o Scrum Master; Lia, Davi e Caio eram os desenvolvedores.',
+        ],
+      },
+      'tecnica': {
+        titulo: 'A técnica, e por quê',
+        pergunta: 'Que técnica ágil a equipe usou, e por que ela serve a esse tipo de projeto?',
+        fatos: [
+          'A técnica usada foi o Scrum, que organiza o trabalho em sprints curtas.',
+          'O Scrum se aplica bem a um produto novo, feito por uma equipe fixa, com pedidos que mudam: a sprint dá ritmo e a review traz a opinião de quem vai usar.',
+          'O sistema do almoxarifado era um produto novo, a equipe era fixa e a diretora podia mudar os pedidos depois de ver o sistema funcionando.',
+        ],
+      },
+      'aplicacao': {
+        titulo: 'Como foi aplicada',
+        pergunta: 'Como o Scrum foi aplicado? Conte o que se fez no backlog, na planning e na daily, com os nomes certos.',
+        fatos: [
+          'O Product Backlog foi ordenado pelo que a Product Owner pediu: primeiro cadastrar os materiais, registrar o empréstimo e registrar a devolução, depois ver os atrasados e consultar o disponível, e por último escolher a cor do sistema.',
+          'Uma história não podia ficar antes daquela de que depende: registrar o empréstimo depende de cadastrar os materiais, e registrar a devolução depende de registrar o empréstimo.',
+          'Na planning, a meta da sprint foi o almoxarife emprestar e receber de volta pelo sistema.',
+          'A sprint durou duas semanas, a equipe tinha capacidade de 12 pontos, e entraram no Sprint Backlog o cadastro dos materiais, o registro do empréstimo e o registro da devolução, que somam 11 pontos.',
+          'Na daily do segundo dia, o Davi disse que estava parado porque o computador do clube não ligava, e o Scrum Master conseguiu um computador reserva com a secretaria.',
+        ],
+      },
+      'resultado': {
+        titulo: 'O resultado',
+        pergunta: 'O que ficou pronto no fim da sprint, o que não ficou, e por quê? O que aconteceu na review?',
+        fatos: [
+          'Ficaram prontos, testados e mostrados ao almoxarife, o cadastro dos materiais e o registro do empréstimo.',
+          'O registro da devolução funcionou no computador de quem o fez, mas não foi testado com o almoxarife, e por isso não ficou pronto.',
+          'A meta da sprint não foi cumprida por inteiro: o almoxarife já empresta pelo sistema, mas ainda não registra a devolução.',
+          'Na review, a diretora pediu que o sistema mandasse uma mensagem para quem atrasa a devolução; esse pedido e o registro da devolução voltaram para o Product Backlog.',
+        ],
+      },
+      'aprendizado': {
+        titulo: 'O que se aprendeu',
+        pergunta: 'O que a equipe decidiu mudar na retrospectiva, e o que você faria diferente na próxima sprint?',
+        fatos: [],
+        opiniao: true,
+      },
+    },
+  },
   'AP052-historia-das-linguagens': {
     assunto: 'a história das linguagens de programação',
     etapas: {
