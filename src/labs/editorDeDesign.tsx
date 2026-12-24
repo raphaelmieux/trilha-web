@@ -13,16 +13,21 @@ import {
   alinhar, alturaDe, alturaDaLinha, caixaDe, caixaEntre, objetosNoLaco, cmykDe, colarEstilo, contrasteDoTexto, contrasteMinimo, copiarEstilo,
   distribuir, duplicarPrancha, ehHex, ehTextoGrande, excluir, foraDaGama, fundosDoTexto, hexDeHsl,
   hslDe, idNovo, linhasDoTexto, mudarObjetos, mudarOrdem, mudarPrancha, provaDeImpressao, umaPrancha,
-  EXTREMIDADE_NO_SVG, NOME_DA_EXTREMIDADE, agrupar, combinar, comCaixaRefeita, desagrupar, emCaminho,
+  EXTREMIDADE_NO_SVG, NOME_DA_BOOLEANA, NOME_DA_EXTREMIDADE, agrupar, combinar, comCaixaRefeita, desagrupar, emCaminho,
   TAMANHOS_DE_PRANCHA, comTamanho, copiasParaColar, escalarPorIgual, moverObjeto, novaPrancha, posicionar, recolorir, redimensionar, tintasDe, umObjeto,
   type Arte, type Borda, type Caminho, type EstiloCopiado, type Extremidade, type Objeto,
   type Papel, type Prancha, type Texto, type Traco,
 } from './design';
 import {
-  contornoDoPoligono, dDoContorno, dDosContornos, moverAlca, moverNo, trocarTipo,
+  dDoContorno, dDosContornos, moverAlca, moverNo, trocarTipo,
   type Booleana, type Contorno, type No, type Ponto,
 } from './vetor';
 import { FAMILIA_CONVERTIVEL, carregarFonte, podeConverter, textoEmCaminho } from './textoEmCurvas';
+import {
+  SEM_GUIAS, ajusteDaCaixa, apagarComBorracha, areaDoRastro, caixaDeTodos, centroDe, contornoNaCaixa,
+  cortarContorno, encaixar, encaixarPonto, girarObjeto, refletirObjeto, riscoEmContorno, simplificarContorno, suavizar,
+  type FormaDeVertices,
+} from './ferramentasVetoriais';
 import { pranchaDoSvg, svgDaPrancha } from './svg';
 import { contrastRatio, hexToRgb } from '../lib/imageTools';
 import { CSS_DO_SELETOR_DE_FONTE, SeletorDeFonte } from './seletorDeFonte';
@@ -188,6 +193,17 @@ export const CSS_DO_EDITOR_DE_DESIGN = `
    margem automática vira zero quando não cabe, e a rolagem começa nela. */
 .dz-prancha-e-guias { position: relative; flex: none; margin: 0 auto; }
 .dz-guias { position: absolute; left: 0; top: 0; overflow: visible; }
+.dz-linhas-guia { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
+.dz-gestos { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: all; touch-action: none; }
+.dz-mesa[data-ferramenta="mao"] { cursor: grab; }
+.dz-mesa[data-ferramenta="zoom"] .dz-gestos { cursor: zoom-in; }
+.dz-mesa[data-ferramenta="lapis"] .dz-gestos, .dz-mesa[data-ferramenta="pincel"] .dz-gestos,
+.dz-mesa[data-ferramenta="linha"] .dz-gestos { cursor: crosshair; }
+.dz-mesa[data-ferramenta="borracha"] .dz-gestos { cursor: cell; }
+.dz-mesa[data-ferramenta="prancheta"] .dz-gestos { cursor: nwse-resize; }
+.dz-como { color: #A6A8AF; font-size: 11.5px; padding: 0 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.dz-guias-lista { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+.dz-guias-lista button { font-size: 11px; }
 .dz-laco {
   position: absolute; pointer-events: none;
   border: 1px solid #3D6FE0; background: rgba(61, 111, 224, .14);
@@ -263,16 +279,9 @@ export interface PropsDoDesenho {
  * triângulo se refaz dentro da caixa, com a ponta no meio de cima; o texto só
  * ganha largura, porque a altura dele sai das linhas.
  */
-function formaNaCaixa(o: Objeto, c: { x: number; y: number; largura: number; altura: number }): Objeto {
+function formaNaCaixa(o: Objeto, c: { x: number; y: number; largura: number; altura: number }, vertices: FormaDeVertices = 'triangulo'): Objeto {
   if (o.tipo === 'texto') return { ...o, x: c.x, y: c.y, largura: Math.max(c.largura, 20) };
-  if (o.tipo === 'caminho') {
-    return comCaixaRefeita<Caminho>({
-      ...o,
-      contornos: [contornoDoPoligono([
-        { x: c.x + c.largura / 2, y: c.y }, { x: c.x + c.largura, y: c.y + c.altura }, { x: c.x, y: c.y + c.altura },
-      ])],
-    });
-  }
+  if (o.tipo === 'caminho') return comCaixaRefeita<Caminho>({ ...o, contornos: [contornoNaCaixa(vertices, c)] });
   if (o.tipo === 'retangulo' || o.tipo === 'elipse') return { ...o, ...c };
   return o;
 }
@@ -489,9 +498,27 @@ export interface PropsDoEditor {
   aoAvisar?: (texto: string) => void;
   /** Quem lê o arquivo da fonte, para converter texto em curvas. */
   carregarFonte?: () => Promise<Font>;
+  /**
+   * Uma ferramenta que acabou de **fazer** alguma coisa: o nome dela, como a
+   * coluna o escreve, sem o atalho. Escolher a ferramenta não avisa nada — o
+   * aviso sai quando a forma nasce, o caminho gira, a borracha apaga. É o que
+   * "demonstrar o uso" quer dizer, e é o laboratório que decide o que conta.
+   */
+  aoUsar?: (ferramenta: string) => void;
+  /** Um atalho de teclado ou de mouse que acabou de agir, pelo nome com que se escreve: `Ctrl+Z`, `Shift+clique`. */
+  aoAtalho?: (atalho: string) => void;
 }
 
-type Ferramenta = 'selecionar' | 'texto' | 'retangulo' | 'elipse' | 'triangulo' | 'caneta' | 'nos';
+type Ferramenta = 'selecionar' | 'nos' | 'prancheta' | 'caneta' | 'curvatura' | 'lapis' | 'texto'
+  | 'linha' | 'retangulo' | 'elipse' | 'triangulo' | 'poligono' | 'estrela' | 'pincel' | 'borracha'
+  | 'tesoura' | 'girar' | 'refletir' | 'escala' | 'contaGotas' | 'mao' | 'zoom';
+
+/** As ferramentas que se usam arrastando por cima da prancha, e não clicando numa peça. */
+const DE_GESTO: ReadonlySet<Ferramenta> = new Set<Ferramenta>([
+  'prancheta', 'lapis', 'linha', 'pincel', 'borracha', 'girar', 'refletir', 'escala', 'mao', 'zoom',
+]);
+/** As que fazem uma forma nova no aperto, e a fazem crescer no arrasto. */
+const DE_FORMA: ReadonlySet<Ferramenta> = new Set<Ferramenta>(['texto', 'retangulo', 'elipse', 'triangulo', 'poligono', 'estrela']);
 type Aba = 'propriedades' | 'cores' | 'medidor' | 'tamanhos';
 type Menu = string | null;
 
@@ -508,7 +535,7 @@ const noDeCanto = (x: number, y: number): No => ({ x, y, entrada: null, saida: n
 
 export function EditorDeDesign({
   arte, mudar, pranchaInicial, nomeDoArquivo = 'Arquivo do clube', aoVer, aoMedir,
-  aoExportar, svgsParaReabrir, aoAvisar, carregarFonte: lerFonte = carregarFonte,
+  aoExportar, svgsParaReabrir, aoAvisar, carregarFonte: lerFonte = carregarFonte, aoUsar, aoAtalho,
 }: PropsDoEditor) {
   const [ativa, setAtiva] = useState(pranchaInicial);
   const [selecao, setSelecao] = useState<string[]>([]);
@@ -532,6 +559,24 @@ export function EditorDeDesign({
   const [noEscolhido, setNoEscolhido] = useState<NoEscolhido | null>(null);
   const [rascunho, setRascunho] = useState<Contorno | null>(null);
   const [recado, setRecado] = useState('');
+  /* Segurar o Espaço põe a mão na tela sem trocar de ferramenta, como em
+     todo programa de desenho: solta o Espaço, volta a que estava. */
+  const [maoTemporaria, setMaoTemporaria] = useState(false);
+  const [mostrarGuias, setMostrarGuias] = useState(true);
+  /* A suavização do lápis e do pincel, em pixels de tela: quanto mais alta,
+     mais o traço fica liso e menos segue cada tremidinha da mão. */
+  const [suavizacao, setSuavizacao] = useState(2);
+  const [guiasTravadas, setGuiasTravadas] = useState(false);
+  /* O risco que o lápis, o pincel, a linha e a borracha vão deixando, antes
+     de virar caminho ao soltar. */
+  const [risco, setRisco] = useState<Ponto[] | null>(null);
+  /* A guia que está sendo puxada: de onde ela veio e onde está agora. */
+  const [guiaNaMao, setGuiaNaMao] = useState<{ eixo: 'x' | 'y'; valor: number; indice: number | null; fora: boolean } | null>(null);
+  const gesto = useRef<{
+    ferramenta: Ferramenta; origem: Arte; moveu: boolean; cx: number; cy: number;
+    centro?: Ponto; angulo?: number; distancia?: number; pontos: Ponto[]; rolagem?: { x: number; y: number };
+    temporaria: boolean;
+  } | null>(null);
   const mesaRef = useRef<HTMLDivElement>(null);
   const pranchaRef = useRef<HTMLDivElement>(null);
   /* O laço de seleção: o retângulo que o arrasto no vazio desenha. A caixa
@@ -553,7 +598,7 @@ export function EditorDeDesign({
     () => selecao.map(id => umObjeto(p, id)).filter((o): o is Objeto => !!o),
     [selecao, p],
   );
-  const caminhoNaMao = ferramenta === 'nos' && selecionados.length === 1 && selecionados[0].tipo === 'caminho'
+  const caminhoNaMao = (ferramenta === 'nos' || ferramenta === 'tesoura') && selecionados.length === 1 && selecionados[0].tipo === 'caminho'
     ? selecionados[0] : null;
 
   /* A seleção é podada contra a prancha à vista: o id de um objeto excluído
@@ -586,13 +631,22 @@ export function EditorDeDesign({
   /* Os avisos ao laboratório vão por ref: quem os passa costuma passar uma
      função nova a cada desenho, e com ela na lista de dependências o efeito
      correria a cada desenho — avisando de novo o que já avisou. */
-  const avisos = useRef({ aoVer, aoMedir, aoAvisar });
-  avisos.current = { aoVer, aoMedir, aoAvisar };
+  const avisos = useRef({ aoVer, aoMedir, aoAvisar, aoUsar, aoAtalho });
+  avisos.current = { aoVer, aoMedir, aoAvisar, aoUsar, aoAtalho };
 
   const avisar = (texto: string) => {
     setRecado(texto);
     avisos.current.aoAvisar?.(texto);
   };
+  const usou = (nome: string) => avisos.current.aoUsar?.(nome);
+  const atalho = (nome: string) => avisos.current.aoAtalho?.(nome);
+
+  const efetiva: Ferramenta = maoTemporaria ? 'mao' : ferramenta;
+  const guias = p.guias ?? SEM_GUIAS;
+  /* As guias só puxam quando estão à vista: guia escondida que continuasse
+     encaixando faria a forma pular para uma linha que ninguém vê. */
+  const guiasQueEncaixam = mostrarGuias ? guias : SEM_GUIAS;
+  const tolerancia = 6 / k;
 
   useEffect(() => {
     if (prova) avisos.current.aoVer?.(`prova:${p.id}`);
@@ -657,16 +711,19 @@ export function EditorDeDesign({
     aplicar(mudarPrancha(agora, p.id, q => mudarObjetos(q, ids, o => (
       o.tipo === 'texto' ? textoEmCaminho(fonte!, o) : emCaminho(o) ?? o
     ))), agora);
+    usou('Converter em curvas');
   };
 
   const comandos = {
-    alinhar: (b: Borda) => selecao.length > 0 && naPrancha(q => alinhar(q, selecao, b)),
-    distribuir: (eixo: 'vertical' | 'horizontal') => selecao.length >= 3 && naPrancha(q => distribuir(q, selecao, eixo)),
+    alinhar: (b: Borda) => { if (selecao.length > 0) { naPrancha(q => alinhar(q, selecao, b)); usou('Alinhar'); } },
+    distribuir: (eixo: 'vertical' | 'horizontal') => {
+      if (selecao.length >= 3) { naPrancha(q => distribuir(q, selecao, eixo)); usou('Distribuir'); }
+    },
     copiarEstilo: () => { if (selecionados.length === 1) setEstilo(copiarEstilo(selecionados[0])); },
-    colarEstilo: () => { if (estilo && selecao.length > 0) naPrancha(q => colarEstilo(q, selecao, estilo)); },
+    colarEstilo: () => { if (estilo && selecao.length > 0) { naPrancha(q => colarEstilo(q, selecao, estilo)); usou('Copiar estilo'); } },
     excluir: () => { if (selecao.length > 0) { naPrancha(q => excluir(q, selecao)); setSelecao([]); } },
-    frente: () => { if (selecao.length === 1) naPrancha(q => mudarOrdem(q, selecao[0], 'frente')); },
-    tras: () => { if (selecao.length === 1) naPrancha(q => mudarOrdem(q, selecao[0], 'tras')); },
+    frente: () => { if (selecao.length === 1) { naPrancha(q => mudarOrdem(q, selecao[0], 'frente')); usou('Organizar'); } },
+    tras: () => { if (selecao.length === 1) { naPrancha(q => mudarOrdem(q, selecao[0], 'tras')); usou('Organizar'); } },
     duplicarPrancha: () => {
       const nova = duplicarPrancha(arte, p.id);
       aplicar(nova);
@@ -727,6 +784,7 @@ export function EditorDeDesign({
       if (q === p) { avisar('Só formas do mesmo nível se combinam: texto, imagem e grupo não entram.'); return; }
       naPrancha(() => q);
       setSelecao(selecao.filter(id => umObjeto(q, id)));
+      usou(NOME_DA_BOOLEANA[op]);
     },
     agrupar: () => {
       if (selecao.length < 2) { avisar('Selecione dois objetos ou mais para agrupar.'); return; }
@@ -735,12 +793,14 @@ export function EditorDeDesign({
       if (!umObjeto(q, id)) { avisar('Só objetos do mesmo nível entram no mesmo grupo.'); return; }
       naPrancha(() => q);
       setSelecao([id]);
+      usou('Agrupar');
     },
     desagrupar: () => {
       const g = selecionados.length === 1 && selecionados[0].tipo === 'grupo' ? selecionados[0] : null;
       if (!g) { avisar('Selecione um grupo para desagrupar.'); return; }
       naPrancha(q => desagrupar(q, g.id));
       setSelecao(g.filhos.map(f => f.id));
+      usou('Desagrupar');
     },
     exportar: (tipo: 'svg' | 'png') => {
       if (!aoExportar) return;
@@ -749,6 +809,24 @@ export function EditorDeDesign({
         nome: `${base}.${tipo}`, tipo, prancha: p.id,
         conteudo: tipo === 'svg' ? svgDaPrancha(p) : '', largura: p.largura, altura: p.altura,
       });
+      usou('Exportar');
+    },
+    simplificar: () => {
+      const cs = selecionados.filter((o): o is Caminho => o.tipo === 'caminho');
+      if (cs.length === 0) { avisar('Selecione um caminho para simplificar.'); return; }
+      let mudou = false;
+      const ids = cs.map(c => c.id);
+      naPrancha(q => mudarObjetos(q, ids, o => {
+        if (o.tipo !== 'caminho') return o;
+        /* A mesma suavização da barra do lápis: quem riscou tremido e quer
+           alisar depois mexe no mesmo controle. */
+        const contornos = o.contornos.map(c => simplificarContorno(c, Math.max(2, suavizacao) / k));
+        if (contornos.every((c, i) => c === o.contornos[i])) return o;
+        mudou = true;
+        return comCaixaRefeita<Caminho>({ ...o, contornos });
+      }));
+      if (mudou) usou('Simplificar');
+      else avisar('Este caminho não tem nós sobrando.');
     },
     reabrir: (arquivo: { nome: string; conteudo: string }) => {
       const lida = pranchaDoSvg(arquivo.conteudo, p);
@@ -765,11 +843,20 @@ export function EditorDeDesign({
    * é um passo só no Ctrl+Z: o aperto já guardou o antes, e o resto é a mesma
    * forma mudando de tamanho.
    */
-  const criacao = useRef<{ id: string; x0: number; y0: number; cx: number; cy: number; depois: Arte } | null>(null);
+  const criacao = useRef<{
+    id: string; x0: number; y0: number; cx: number; cy: number; depois: Arte; vertices: FormaDeVertices; nome: string;
+  } | null>(null);
+
+  const NOME_DA_FORMA: Partial<Record<Ferramenta, string>> = {
+    texto: 'Texto', retangulo: 'Retângulo', elipse: 'Elipse', triangulo: 'Triângulo', poligono: 'Polígono', estrela: 'Estrela',
+  };
 
   const criar = (x: number, y: number, e?: React.PointerEvent) => {
-    const [px, py] = [Math.round(x), Math.round(y)];
+    const ponto = encaixarPonto({ x: Math.round(x), y: Math.round(y) }, guiasQueEncaixam, tolerancia);
+    const [px, py] = [ponto.x, ponto.y];
     const id = idNovo(arte, ferramenta === 'texto' ? 'texto' : 'forma');
+    const vertices: FormaDeVertices = ferramenta === 'poligono' ? 'poligono' : ferramenta === 'estrela' ? 'estrela' : 'triangulo';
+    const nome = NOME_DA_FORMA[ferramenta] ?? 'Retângulo';
     const novo: Objeto = ferramenta === 'texto'
       ? {
         id, nome: 'Texto', tipo: 'texto', texto: 'Texto', x: px, y: py, largura: 200,
@@ -777,10 +864,10 @@ export function EditorDeDesign({
       }
       : ferramenta === 'elipse'
         ? { id, nome: 'Elipse', tipo: 'elipse', x: px, y: py, largura: 100, altura: 100, preenchimento: '#D9D9D9' }
-        : ferramenta === 'triangulo'
+        : ferramenta === 'triangulo' || ferramenta === 'poligono' || ferramenta === 'estrela'
           ? comCaixaRefeita<Caminho>({
-            id, nome: 'Triângulo', tipo: 'caminho', x: 0, y: 0, largura: 0, altura: 0,
-            contornos: [contornoDoPoligono([{ x: px + 50, y: py }, { x: px + 100, y: py + 100 }, { x: px, y: py + 100 }])],
+            id, nome, tipo: 'caminho', x: 0, y: 0, largura: 0, altura: 0,
+            contornos: [contornoNaCaixa(vertices, { x: px, y: py, largura: 100, altura: 100 })],
             preenchimento: '#D9D9D9', traco: null,
           })
           : { id, nome: 'Retângulo', tipo: 'retangulo', x: px, y: py, largura: 120, altura: 60, preenchimento: '#D9D9D9' };
@@ -789,8 +876,9 @@ export function EditorDeDesign({
     setSelecao([id]);
     setFerramenta('selecionar');
     setAba('propriedades');
+    usou(nome);
     if (e) {
-      criacao.current = { id, x0: px, y0: py, cx: e.clientX, cy: e.clientY, depois };
+      criacao.current = { id, x0: px, y0: py, cx: e.clientX, cy: e.clientY, depois, vertices, nome };
       (e.target as Element).setPointerCapture?.(e.pointerId);
     }
   };
@@ -802,12 +890,20 @@ export function EditorDeDesign({
     let dy = (e.clientY - c.cy) / k;
     if (Math.abs(dx) + Math.abs(dy) < 3) return true;
     /* Shift mantém a proporção, que é o que faz o círculo sair redondo. */
-    if (e.shiftKey) { const m = Math.max(Math.abs(dx), Math.abs(dy)); dx = Math.sign(dx || 1) * m; dy = Math.sign(dy || 1) * m; }
+    if (e.shiftKey) {
+      const m = Math.max(Math.abs(dx), Math.abs(dy)); dx = Math.sign(dx || 1) * m; dy = Math.sign(dy || 1) * m;
+      atalho('Shift+arraste');
+    } else {
+      /* O canto que o arrasto leva encaixa na guia; com Shift, não, senão a
+         proporção que a pessoa pediu se perderia no último pixel. */
+      dx = encaixar(c.x0 + dx, guiasQueEncaixam.x, tolerancia) - c.x0;
+      dy = encaixar(c.y0 + dy, guiasQueEncaixam.y, tolerancia) - c.y0;
+    }
     const caixa = {
       x: Math.round(Math.min(c.x0, c.x0 + dx)), y: Math.round(Math.min(c.y0, c.y0 + dy)),
       largura: Math.max(1, Math.round(Math.abs(dx))), altura: Math.max(1, Math.round(Math.abs(dy))),
     };
-    mudar(mudarPrancha(c.depois, p.id, q => mudarObjetos(q, [c.id], o => formaNaCaixa(o, caixa))));
+    mudar(mudarPrancha(c.depois, p.id, q => mudarObjetos(q, [c.id], o => formaNaCaixa(o, caixa, c.vertices))));
     return true;
   };
 
@@ -830,6 +926,7 @@ export function EditorDeDesign({
     naPrancha(q => ({ ...q, objetos: [...q.objetos, novo] }));
     setRascunho(null);
     setSelecao([id]);
+    usou(ferramenta === 'curvatura' ? 'Curvatura' : 'Caneta');
     setFerramenta('selecionar');
   };
 
@@ -837,9 +934,40 @@ export function EditorDeDesign({
     const r = (e.currentTarget as Element).getBoundingClientRect();
     return { x: Math.round((e.clientX - r.left) / k), y: Math.round((e.clientY - r.top) / k) };
   };
+  /* O ponto na prancha, medido pela caixa dela e não de quem recebeu o
+     evento: o arrasto capturado chega à mesa, que tem outra origem. */
+  const pontoNaPrancha = (e: { clientX: number; clientY: number }): Ponto => {
+    const r = pranchaRef.current?.getBoundingClientRect();
+    return r ? { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k } : { x: 0, y: 0 };
+  };
+
+  /**
+   * A curvatura: cada clique põe um ponto por onde a linha passa, e o
+   * programa decide as alças. Fecha no clique sobre o primeiro, como a caneta.
+   */
+  const curvaturaApertou = (e: React.PointerEvent) => {
+    const { x, y } = encaixarPonto(pontoDoPonteiro(e), guiasQueEncaixam, tolerancia);
+    const pontos = rascunho?.nos.map(n => ({ x: n.x, y: n.y })) ?? [];
+    if (pontos.length >= 3 && Math.hypot(pontos[0].x - x, pontos[0].y - y) <= 8 / k) {
+      const fechado = suavizar(pontos, true);
+      const id = idNovo(arte, 'caminho');
+      const novo = comCaixaRefeita<Caminho>({
+        id, nome: 'Caminho', tipo: 'caminho', x: 0, y: 0, largura: 0, altura: 0, contornos: [fechado],
+        preenchimento: '#D9D9D9', traco: { cor: '#1F2A24', espessura: 2, extremidade: 'reta' },
+      });
+      naPrancha(q => ({ ...q, objetos: [...q.objetos, novo] }));
+      setRascunho(null);
+      setSelecao([id]);
+      usou('Curvatura');
+      setFerramenta('selecionar');
+      return;
+    }
+    setRascunho(suavizar([...pontos, { x, y }], false));
+  };
 
   const canetaApertou = (e: React.PointerEvent) => {
-    const { x, y } = pontoDoPonteiro(e);
+    if (ferramenta === 'curvatura') { curvaturaApertou(e); return; }
+    const { x, y } = encaixarPonto(pontoDoPonteiro(e), guiasQueEncaixam, tolerancia);
     if (!rascunho) {
       setRascunho({ nos: [noDeCanto(x, y)], fechado: false });
       arrasteDaCaneta.current = 0;
@@ -897,7 +1025,7 @@ export function EditorDeDesign({
   const soltouNo = () => {
     const a = arrasteDoNo.current;
     arrasteDoNo.current = null;
-    if (a?.moveu) { setDesfazer(h => [...h.slice(-49), a.origem]); setRefazer([]); }
+    if (a?.moveu) { setDesfazer(h => [...h.slice(-49), a.origem]); setRefazer([]); usou('Editar nós'); }
   };
 
   const mudarNoEscolhido = (f: (c: Contorno, n: number) => Contorno) => {
@@ -905,9 +1033,285 @@ export function EditorDeDesign({
     aplicar(mexerNoCaminho(arte, c => f(c, noEscolhido.n), noEscolhido.c));
   };
 
+  /* ── A tesoura ── */
+
+  /** Cortar o caminho na mão no nó apertado. O aberto partido em dois vira dois caminhos, que se movem sozinhos. */
+  const cortarNo = (ci: number, ni: number) => {
+    const c = caminhoNaMao;
+    if (!c || c.tipo !== 'caminho') return;
+    const pedacos = cortarContorno(c.contornos[ci], ni);
+    if (pedacos.length === 1 && pedacos[0] === c.contornos[ci]) {
+      avisar('A ponta de um caminho aberto não tem o que cortar: escolha um nó do meio.');
+      return;
+    }
+    const resto = c.contornos.filter((_, i) => i !== ci);
+    if (pedacos.length === 2 && resto.length === 0) {
+      const id = idNovo(arte, 'caminho');
+      const primeiro = comCaixaRefeita<Caminho>({ ...c, contornos: [pedacos[0]] });
+      const segundo = comCaixaRefeita<Caminho>({ ...c, id, nome: `${c.nome} (parte)`, contornos: [pedacos[1]] });
+      naPrancha(q => {
+        const trocar = (os: Objeto[]): Objeto[] => os.flatMap((o): Objeto[] => (o.id === c.id ? [primeiro, segundo]
+          : o.tipo === 'grupo' ? [comCaixaRefeita({ ...o, filhos: trocar(o.filhos) })] : [o]));
+        return { ...q, objetos: trocar(q.objetos) };
+      });
+      setSelecao([id]);
+    } else {
+      nosSelecionados(o => (o.tipo !== 'caminho' ? o : comCaixaRefeita<Caminho>({
+        ...o, contornos: [...o.contornos.slice(0, ci), ...pedacos, ...o.contornos.slice(ci + 1)],
+      })));
+    }
+    setNoEscolhido(null);
+    usou('Tesoura');
+  };
+
+  /* ── Os gestos sobre a prancha ── */
+
+  const PRECISA_DE_SELECAO: Partial<Record<Ferramenta, string>> = {
+    girar: 'Selecione o que girar.', escala: 'Selecione o que escalar.', refletir: 'Selecione o que refletir.',
+  };
+
+  /** Aplicar a cada selecionado uma transformação que pode recusar, com um recado se alguém recusou. */
+  const transformar = (origem: Arte, f: (o: Objeto) => Objeto | null, recusa: string) => {
+    let recusou = false;
+    const nova = mudarPrancha(origem, p.id, q => mudarObjetos(q, selecao, o => {
+      const r = f(o);
+      if (r === null) { recusou = true; return o; }
+      return r;
+    }));
+    return { nova, recusou, recusa };
+  };
+
+  const iniciarGesto = (e: React.PointerEvent) => {
+    const f = efetiva;
+    const pt = pontoNaPrancha(e);
+    const base = { ferramenta: f, origem: arte, moveu: false, cx: e.clientX, cy: e.clientY, pontos: [pt], temporaria: maoTemporaria };
+    const aviso = PRECISA_DE_SELECAO[f];
+    if (aviso && selecionados.length === 0) { avisar(aviso); return; }
+    if (f === 'zoom') {
+      const i = ZOOMS.indexOf(zoom as typeof ZOOMS[number]);
+      const proximo = e.altKey ? ZOOMS[Math.max(0, i - 1)] : ZOOMS[Math.min(ZOOMS.length - 1, i + 1)];
+      if (proximo !== zoom) { setZoom(proximo); usou('Zoom'); if (e.altKey) atalho('Alt+clique'); }
+      return;
+    }
+    if (f === 'refletir') {
+      const eixo = e.altKey || e.shiftKey ? 'horizontal' : 'vertical';
+      const centro = centroDe(selecionados);
+      const { nova, recusou } = transformar(arte, o => refletirObjeto(o, centro, eixo), '');
+      if (recusou) avisar('Texto e imagem não se refletem neste editor: converta o texto em curvas antes.');
+      if (nova !== arte) { aplicar(nova); usou('Refletir'); if (e.altKey) atalho('Alt+clique'); }
+      return;
+    }
+    if (f === 'mao') {
+      const m = mesaRef.current;
+      gesto.current = { ...base, rolagem: { x: m?.scrollLeft ?? 0, y: m?.scrollTop ?? 0 } };
+    } else if (f === 'girar' || f === 'escala') {
+      const centro = centroDe(selecionados);
+      gesto.current = {
+        ...base, centro,
+        angulo: Math.atan2(pt.y - centro.y, pt.x - centro.x),
+        distancia: Math.max(1, Math.hypot(pt.x - centro.x, pt.y - centro.y)),
+      };
+    } else if (f === 'linha') {
+      const inicio = encaixarPonto(pt, guiasQueEncaixam, tolerancia);
+      gesto.current = { ...base, pontos: [inicio] };
+      setRisco([inicio, inicio]);
+    } else {
+      gesto.current = base;
+      if (f === 'lapis' || f === 'pincel' || f === 'borracha') setRisco([pt]);
+    }
+    (e.target as Element).setPointerCapture?.(e.pointerId);
+    e.stopPropagation();
+  };
+
+  const moverGesto = (e: React.PointerEvent): boolean => {
+    const g = gesto.current;
+    if (!g) return false;
+    const pt = pontoNaPrancha(e);
+    if (!g.moveu && Math.abs(e.clientX - g.cx) + Math.abs(e.clientY - g.cy) < 2) return true;
+    g.moveu = true;
+    switch (g.ferramenta) {
+      case 'mao': {
+        const m = mesaRef.current;
+        if (m && g.rolagem) { m.scrollLeft = g.rolagem.x - (e.clientX - g.cx); m.scrollTop = g.rolagem.y - (e.clientY - g.cy); }
+        break;
+      }
+      case 'lapis': case 'pincel': case 'borracha': {
+        const ultimo = g.pontos[g.pontos.length - 1];
+        if (Math.hypot(pt.x - ultimo.x, pt.y - ultimo.y) >= 1.5 / k) { g.pontos.push(pt); setRisco([...g.pontos]); }
+        break;
+      }
+      case 'linha': {
+        const a = g.pontos[0];
+        let fim = encaixarPonto(pt, guiasQueEncaixam, tolerancia);
+        /* Shift prende a linha de 45 em 45 graus: é como se traça a reta em pé e a deitada sem tremer. */
+        if (e.shiftKey) {
+          const ang = Math.round(Math.atan2(pt.y - a.y, pt.x - a.x) / (Math.PI / 4)) * (Math.PI / 4);
+          const d = Math.hypot(pt.x - a.x, pt.y - a.y);
+          fim = { x: a.x + d * Math.cos(ang), y: a.y + d * Math.sin(ang) };
+        }
+        g.pontos = [a, fim];
+        setRisco([a, fim]);
+        break;
+      }
+      case 'girar': {
+        const c = g.centro!;
+        let graus = ((Math.atan2(pt.y - c.y, pt.x - c.x) - g.angulo!) * 180) / Math.PI;
+        if (e.shiftKey) graus = Math.round(graus / 15) * 15;
+        mudar(transformar(g.origem, o => girarObjeto(o, c, Math.round(graus * 10) / 10), '').nova);
+        break;
+      }
+      case 'escala': {
+        const c = g.centro!;
+        const fator = Math.max(0.05, Math.hypot(pt.x - c.x, pt.y - c.y) / g.distancia!);
+        mudar(transformar(g.origem, o => escalarPorIgual(o, Math.round(fator * 100) / 100, c), '').nova);
+        break;
+      }
+      case 'prancheta': {
+        const [l, a] = [Math.max(16, Math.round(pt.x)), Math.max(16, Math.round(pt.y))];
+        mudar(mudarPrancha(g.origem, p.id, q => comTamanho(q, l, a)));
+        break;
+      }
+      default: break;
+    }
+    return true;
+  };
+
+  const terminarGesto = () => {
+    const g = gesto.current;
+    gesto.current = null;
+    setRisco(null);
+    if (!g) return;
+    const historico = () => { setDesfazer(h => [...h.slice(-49), g.origem]); setRefazer([]); };
+    switch (g.ferramenta) {
+      case 'mao':
+        if (g.moveu) { usou('Mão'); if (g.temporaria) atalho('Espaço+arraste'); }
+        return;
+      case 'girar': {
+        if (!g.moveu) return;
+        historico();
+        usou('Girar');
+        if (selecionados.some(o => girarObjeto(o, { x: 0, y: 0 }, 90) === null)) {
+          avisar('Texto e imagem não giram neste editor: converta o texto em curvas para girar junto.');
+        }
+        return;
+      }
+      case 'escala':
+      case 'prancheta':
+        if (g.moveu) { historico(); usou(g.ferramenta === 'escala' ? 'Escala' : 'Prancheta'); }
+        return;
+      case 'linha': {
+        const [a, b] = g.pontos;
+        if (!b || Math.hypot(b.x - a.x, b.y - a.y) < 2) return;
+        const id = idNovo(arte, 'caminho');
+        const contorno: Contorno = { fechado: false, nos: [noDeCanto(Math.round(a.x), Math.round(a.y)), noDeCanto(Math.round(b.x), Math.round(b.y))] };
+        const novo = comCaixaRefeita<Caminho>({
+          id, nome: 'Linha', tipo: 'caminho', x: 0, y: 0, largura: 0, altura: 0, contornos: [contorno],
+          preenchimento: null, traco: { cor: '#1F2A24', espessura: 2, extremidade: 'reta' },
+        });
+        naPrancha(q => ({ ...q, objetos: [...q.objetos, novo] }));
+        setSelecao([id]);
+        usou('Linha');
+        return;
+      }
+      case 'lapis':
+      case 'pincel': {
+        const lapis = g.ferramenta === 'lapis';
+        const contorno = riscoEmContorno(g.pontos, suavizacao / k, lapis ? 10 / k : null);
+        if (!contorno) return;
+        const id = idNovo(arte, 'caminho');
+        const novo = comCaixaRefeita<Caminho>({
+          id, nome: lapis ? 'Traço de lápis' : 'Pincelada', tipo: 'caminho', x: 0, y: 0, largura: 0, altura: 0,
+          contornos: [contorno],
+          preenchimento: contorno.fechado ? '#D9D9D9' : null,
+          traco: { cor: '#1F2A24', espessura: lapis ? 2 : 8, extremidade: 'redonda' },
+        });
+        naPrancha(q => ({ ...q, objetos: [...q.objetos, novo] }));
+        setSelecao([id]);
+        usou(lapis ? 'Lápis' : 'Pincel');
+        return;
+      }
+      case 'borracha': {
+        const area = areaDoRastro(g.pontos, 8 / k);
+        const alvos = selecao.length > 0 ? selecao : p.objetos.map(o => o.id);
+        let mudou = false;
+        const somem: string[] = [];
+        const q1 = mudarObjetos(p, alvos, o => {
+          const r = apagarComBorracha(o, area);
+          if (r === null) return o;
+          mudou = true;
+          if (r === 'sumiu') { somem.push(o.id); return o; }
+          return r;
+        });
+        if (!mudou) { avisar('A borracha apaga forma preenchida: passe por cima de uma.'); return; }
+        naPrancha(() => excluir(q1, somem));
+        setSelecao(s => s.filter(id => !somem.includes(id)));
+        usou('Borracha');
+        return;
+      }
+      default:
+    }
+  };
+
+  /* ── As guias ── */
+
+  /** Começar a puxar uma guia: da régua (nova) ou de uma que já está na prancha. */
+  const puxarGuia = (eixo: 'x' | 'y', indice: number | null, e: React.PointerEvent) => {
+    e.stopPropagation();
+    e.preventDefault();
+    const pt = pontoNaPrancha(e);
+    setGuiaNaMao({ eixo, valor: Math.round(eixo === 'x' ? pt.x : pt.y), indice, fora: indice === null });
+    mesaRef.current?.setPointerCapture?.(e.pointerId);
+    mesaRef.current?.focus({ preventScroll: true });
+  };
+
+  const moverGuia = (e: React.PointerEvent): boolean => {
+    if (!guiaNaMao) return false;
+    const pt = pontoNaPrancha(e);
+    const valor = Math.round(guiaNaMao.eixo === 'x' ? pt.x : pt.y);
+    const limite = guiaNaMao.eixo === 'x' ? p.largura : p.altura;
+    setGuiaNaMao({ ...guiaNaMao, valor, fora: valor < 0 || valor > limite });
+    return true;
+  };
+
+  /* Soltar dentro da prancha põe a guia; soltar fora dela, de volta na régua,
+     tira — é como se apaga uma guia em todo editor. */
+  const soltarGuia = () => {
+    const g = guiaNaMao;
+    if (!g) return false;
+    setGuiaNaMao(null);
+    const atual = p.guias ?? SEM_GUIAS;
+    const lista = atual[g.eixo].filter((_, i) => i !== g.indice);
+    if (g.fora) {
+      if (g.indice !== null) naPrancha(q => ({ ...q, guias: { ...atual, [g.eixo]: lista } }));
+      return true;
+    }
+    if (g.indice !== null && atual[g.eixo][g.indice] === g.valor) return true;
+    naPrancha(q => ({ ...q, guias: { ...atual, [g.eixo]: [...lista, g.valor].sort((a, b) => a - b) } }));
+    usou('Guias');
+    return true;
+  };
+
+  const novaGuia = (eixo: 'x' | 'y', valor: number) => {
+    const limite = eixo === 'x' ? p.largura : p.altura;
+    if (!Number.isFinite(valor) || valor < 0 || valor > limite) {
+      avisar(`A guia ${eixo === 'x' ? 'vertical' : 'horizontal'} vai de 0 a ${limite}.`);
+      return;
+    }
+    const atual = p.guias ?? SEM_GUIAS;
+    if (atual[eixo].includes(valor)) return;
+    naPrancha(q => ({ ...q, guias: { ...atual, [eixo]: [...atual[eixo], valor].sort((a, b) => a - b) } }));
+    setMostrarGuias(true);
+    usou('Guias');
+  };
+  const tirarGuia = (eixo: 'x' | 'y', indice: number) => {
+    const atual = p.guias ?? SEM_GUIAS;
+    naPrancha(q => ({ ...q, guias: { ...atual, [eixo]: atual[eixo].filter((_, i) => i !== indice) } }));
+  };
+
   /* ── O ponteiro na prancha ── */
 
   const apertar = (id: string, e: React.PointerEvent) => {
+    if (e.shiftKey) atalho('Shift+clique');
     const nova = e.shiftKey
       ? (selecao.includes(id) ? selecao.filter(s => s !== id) : [...selecao, id])
       : (selecao.includes(id) ? selecao : [id]);
@@ -958,25 +1362,39 @@ export function EditorDeDesign({
   };
 
   const mover = (e: React.PointerEvent) => {
+    if (moverGuia(e)) return;
+    if (moverGesto(e)) return;
     if (puxarLaco(e)) return;
     if (crescer(e)) return;
     const a = arraste.current;
     if (!a) return;
-    const dx = Math.round((e.clientX - a.x) / k);
-    const dy = Math.round((e.clientY - a.y) / k);
+    let dx = Math.round((e.clientX - a.x) / k);
+    let dy = Math.round((e.clientY - a.y) / k);
     if (!a.moveu && Math.abs(dx) + Math.abs(dy) < 2) return;
     a.moveu = true;
+    /* A borda que chega perto de uma guia encosta nela: é o que faz a guia
+       servir para alguma coisa além de olhar. */
+    const antes = umaPrancha(a.origem, p.id);
+    const movidos = antes ? selecao.map(id => umObjeto(antes, id)).filter((o): o is Objeto => !!o) : [];
+    if (movidos.length > 0) {
+      const c = caixaDeTodos(movidos);
+      const ajuste = ajusteDaCaixa({ ...c, x: c.x + dx, y: c.y + dy }, guiasQueEncaixam, tolerancia);
+      dx = Math.round(dx + ajuste.dx);
+      dy = Math.round(dy + ajuste.dy);
+    }
     mudar(mudarPrancha(a.origem, p.id, q => mudarObjetos(q, selecao, o => moverObjeto(o, dx, dy))));
   };
 
   const soltar = () => {
+    if (soltarGuia()) return;
+    terminarGesto();
     criacao.current = null;
     lacoAgora.current = null;
     setLaco(null);
     const a = arraste.current;
     arraste.current = null;
     /* O arraste inteiro é um passo só no Ctrl+Z, e não um por pixel. */
-    if (a?.moveu) { setDesfazer(h => [...h.slice(-49), a.origem]); setRefazer([]); }
+    if (a?.moveu) { setDesfazer(h => [...h.slice(-49), a.origem]); setRefazer([]); usou('Selecionar'); }
     /* Clicar sem arrastar numa peça que já fazia parte de uma seleção maior
        fica só com ela, como em todo editor de desenho. O aperto não pode
        estreitar, senão arrastar o grupo levaria uma peça só; quem decide é o
@@ -985,24 +1403,67 @@ export function EditorDeDesign({
     else if (a) setSelecao(s => (s.length > 1 && s.includes(a.id) ? [a.id] : s));
   };
 
+  /* As letras das ferramentas são as que a coluna escreve ao lado de cada
+     nome: as do arranjo comum aos programas vetoriais. */
+  const LETRAS: Record<string, Ferramenta> = {
+    v: 'selecionar', a: 'nos', p: 'caneta', n: 'lapis', t: 'texto', '\\': 'linha', r: 'retangulo', e: 'elipse',
+    b: 'pincel', c: 'tesoura', s: 'escala', i: 'contaGotas', h: 'mao', z: 'zoom', o: 'refletir',
+  };
+  const COM_SHIFT: Record<string, Ferramenta> = { E: 'borracha', O: 'prancheta', '~': 'curvatura' };
+
   const teclas = (e: React.KeyboardEvent) => {
     const alvo = e.target as HTMLElement;
     if (alvo.closest('input, textarea, select')) return;
     const ctrl = e.ctrlKey || e.metaKey;
-    if (rascunho && e.key === 'Enter') { e.preventDefault(); terminarRascunho(false); return; }
-    if (rascunho && e.key === 'Escape') { e.preventDefault(); setRascunho(null); return; }
-    if (ctrl && e.key.toLowerCase() === 'z') { e.preventDefault(); if (e.shiftKey) avancar(); else voltar(); return; }
-    if (ctrl && e.key.toLowerCase() === 'y') { e.preventDefault(); avancar(); return; }
-    if (ctrl && e.key.toLowerCase() === 'a') { e.preventDefault(); comandos.tudo(); return; }
+    const tecla = e.key.toLowerCase();
+    if (rascunho && e.key === 'Enter') { e.preventDefault(); terminarRascunho(false); atalho('Enter'); return; }
+    if (rascunho && e.key === 'Escape') { e.preventDefault(); setRascunho(null); atalho('Esc'); return; }
+    if (ctrl && tecla === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) { if (refazer.length > 0) atalho('Ctrl+Shift+Z'); avancar(); }
+      else { if (desfazer.length > 0) atalho('Ctrl+Z'); voltar(); }
+      return;
+    }
+    if (ctrl && tecla === 'y') { e.preventDefault(); if (refazer.length > 0) atalho('Ctrl+Y'); avancar(); return; }
+    if (ctrl && tecla === 'a') { e.preventDefault(); if (p.objetos.length > 0) atalho('Ctrl+A'); comandos.tudo(); return; }
     /* Ctrl+R recarrega a página no navegador: o programa o toma antes. */
-    if (ctrl && e.key.toLowerCase() === 'r') { e.preventDefault(); setReguas(v => !v); return; }
-    if (ctrl && e.key.toLowerCase() === 'c') { e.preventDefault(); comandos.copiar(); return; }
-    if (ctrl && e.key.toLowerCase() === 'x') { e.preventDefault(); comandos.recortar(); return; }
-    if (ctrl && e.key.toLowerCase() === 'v') { e.preventDefault(); comandos.colar(); return; }
-    if (ctrl && e.key.toLowerCase() === 'd') { e.preventDefault(); comandos.duplicar(); return; }
-    if (ctrl && e.key.toLowerCase() === 'g') { e.preventDefault(); if (e.shiftKey) comandos.desagrupar(); else comandos.agrupar(); return; }
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); comandos.excluir(); return; }
-    if (e.key === 'Escape') { setSelecao([]); setMenu(null); return; }
+    if (ctrl && tecla === 'r') { e.preventDefault(); setReguas(v => !v); atalho('Ctrl+R'); return; }
+    if (ctrl && tecla === 'c') { e.preventDefault(); if (selecao.length > 0) atalho('Ctrl+C'); comandos.copiar(); return; }
+    if (ctrl && tecla === 'x') { e.preventDefault(); if (selecao.length > 0) atalho('Ctrl+X'); comandos.recortar(); return; }
+    if (ctrl && tecla === 'v') { e.preventDefault(); if (copiados) atalho('Ctrl+V'); comandos.colar(); return; }
+    if (ctrl && tecla === 'd') { e.preventDefault(); if (selecao.length > 0) atalho('Ctrl+D'); comandos.duplicar(); return; }
+    if (ctrl && tecla === 'g') {
+      e.preventDefault();
+      if (e.shiftKey) { if (selecionados.length === 1 && selecionados[0].tipo === 'grupo') atalho('Ctrl+Shift+G'); comandos.desagrupar(); }
+      else { if (selecao.length >= 2) atalho('Ctrl+G'); comandos.agrupar(); }
+      return;
+    }
+    /* O zoom do programa, e não o do navegador: Ctrl e mais aumentaria a
+       página inteira, plataforma junto. */
+    if (ctrl && (e.key === '+' || e.key === '=' || e.key === '-' || e.key === '0')) {
+      e.preventDefault();
+      const i = ZOOMS.indexOf(zoom as typeof ZOOMS[number]);
+      const proximo = e.key === '0' ? 1 : e.key === '-' ? ZOOMS[Math.max(0, i - 1)] : ZOOMS[Math.min(ZOOMS.length - 1, i + 1)];
+      if (proximo !== zoom) { setZoom(proximo); atalho(e.key === '0' ? 'Ctrl+0' : e.key === '-' ? 'Ctrl+-' : 'Ctrl++'); }
+      return;
+    }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); if (selecao.length > 0) atalho('Delete'); comandos.excluir(); return; }
+    if (e.key === 'Escape') { if (selecao.length > 0 || menu) atalho('Esc'); setSelecao([]); setMenu(null); return; }
+    if (e.key === ' ' && !ctrl && alvo.closest('.dz-mesa')) {
+      e.preventDefault();
+      if (!e.repeat) setMaoTemporaria(true);
+      return;
+    }
+    if (!ctrl && !e.altKey) {
+      const f = e.shiftKey ? COM_SHIFT[e.key] : LETRAS[tecla];
+      if (f) {
+        e.preventDefault();
+        setFerramenta(f);
+        setRascunho(null);
+        atalho(e.shiftKey ? `Shift+${e.key === '~' ? '~' : e.key.toUpperCase()}` : (e.key === '\\' ? '\\' : e.key.toUpperCase()));
+        return;
+      }
+    }
     const passo = e.shiftKey ? 10 : 1;
     const seta: Record<string, [number, number]> = {
       ArrowLeft: [-passo, 0], ArrowRight: [passo, 0], ArrowUp: [0, -passo], ArrowDown: [0, passo],
@@ -1011,7 +1472,12 @@ export function EditorDeDesign({
       e.preventDefault();
       const [dx, dy] = seta[e.key];
       nosSelecionados(o => moverObjeto(o, dx, dy));
+      atalho(e.shiftKey ? 'Shift+setas' : 'Setas');
     }
+  };
+
+  const teclaSolta = (e: React.KeyboardEvent) => {
+    if (e.key === ' ') setMaoTemporaria(false);
   };
 
   /* ── O que se desenha ── */
@@ -1060,6 +1526,7 @@ export function EditorDeDesign({
       { rotulo: 'Subtrair', acao: () => comandos.combinar('subtracao') },
       { rotulo: 'Intersectar', acao: () => comandos.combinar('intersecao') },
       { rotulo: 'Converter em curvas', acao: () => { void converterEmCurvas(); } },
+      { rotulo: 'Simplificar caminho', acao: comandos.simplificar },
     ],
     texto: [{ rotulo: 'Criar contornos', acao: () => { void converterEmCurvas(); } }],
     selecionar: [
@@ -1074,6 +1541,9 @@ export function EditorDeDesign({
       { rotulo: 'Tons de cinza', acao: () => setVisao('cinza'), marcado: visao === 'cinza' },
       { rotulo: 'Prova de impressão (CMYK)', acao: () => setProva(v => !v), marcado: prova },
       { rotulo: 'Réguas', acao: () => setReguas(v => !v), marcado: reguas },
+      { rotulo: 'Mostrar guias', acao: () => setMostrarGuias(v => !v), marcado: mostrarGuias },
+      { rotulo: 'Bloquear guias', acao: () => setGuiasTravadas(v => !v), marcado: guiasTravadas },
+      { rotulo: 'Limpar guias', acao: () => naPrancha(q => ({ ...q, guias: SEM_GUIAS })) },
     ],
     janela: [
       { rotulo: 'Propriedades', acao: () => setAba('propriedades') },
@@ -1082,23 +1552,48 @@ export function EditorDeDesign({
     plugins: [{ rotulo: 'Medidor de contraste', acao: abrirMedidor }],
   };
   const ferramentas: Record<string, FerramentaDaJanela> = Object.fromEntries(([
-    ['Selecionar (V)', 'selecionar'], ['Editar nós (A)', 'nos'], ['Caneta (P)', 'caneta'], ['Texto (T)', 'texto'],
-    ['Retângulo (R)', 'retangulo'], ['Elipse (E)', 'elipse'], ['Triângulo', 'triangulo'],
+    ['Selecionar (V)', 'selecionar'], ['Editar nós (A)', 'nos'], ['Prancheta (Shift+O)', 'prancheta'],
+    ['Caneta (P)', 'caneta'], ['Curvatura (Shift+~)', 'curvatura'], ['Lápis (N)', 'lapis'], ['Texto (T)', 'texto'],
+    ['Linha (\\)', 'linha'], ['Retângulo (R)', 'retangulo'], ['Elipse (E)', 'elipse'], ['Triângulo', 'triangulo'],
+    ['Polígono', 'poligono'], ['Estrela', 'estrela'], ['Pincel (B)', 'pincel'], ['Borracha (Shift+E)', 'borracha'],
+    ['Tesoura (C)', 'tesoura'], ['Girar', 'girar'], ['Refletir (O)', 'refletir'], ['Escala (S)', 'escala'],
+    ['Conta-gotas (I)', 'contaGotas'], ['Mão (H)', 'mao'], ['Zoom (Z)', 'zoom'],
   ] as [string, Ferramenta][]).map(([rotulo, f]) => [rotulo, {
-    ativo: ferramenta === f, acao: () => { setFerramenta(f); setRascunho(null); },
+    ativo: efetiva === f, acao: () => { setFerramenta(f); setRascunho(null); },
   }]));
   const NOME_DA_FERRAMENTA: Record<Ferramenta, string> = {
-    selecionar: 'Selecionar', nos: 'Editar nós', caneta: 'Caneta', texto: 'Texto',
-    retangulo: 'Retângulo', elipse: 'Elipse', triangulo: 'Triângulo',
+    selecionar: 'Selecionar', nos: 'Editar nós', prancheta: 'Prancheta', caneta: 'Caneta', curvatura: 'Curvatura',
+    lapis: 'Lápis', texto: 'Texto', linha: 'Linha', retangulo: 'Retângulo', elipse: 'Elipse', triangulo: 'Triângulo',
+    poligono: 'Polígono', estrela: 'Estrela', pincel: 'Pincel', borracha: 'Borracha', tesoura: 'Tesoura',
+    girar: 'Girar', refletir: 'Refletir', escala: 'Escala', contaGotas: 'Conta-gotas', mao: 'Mão', zoom: 'Zoom',
+  };
+  /* O que cada ferramenta de gesto pede, escrito onde o programa escreve: na
+     barra de controle, ao lado do nome. */
+  const COMO_USAR: Partial<Record<Ferramenta, string>> = {
+    prancheta: 'Arraste o canto da prancha para mudar o tamanho dela.',
+    curvatura: 'Clique por onde a linha passa; clique no primeiro ponto para fechar, Enter para terminar aberto.',
+    lapis: 'Arraste para riscar; volte perto do começo para fechar a forma.',
+    linha: 'Arraste da ponta à ponta; com Shift, de 45 em 45 graus.',
+    pincel: 'Arraste para pintar uma pincelada.',
+    borracha: 'Arraste por cima da forma para apagar o pedaço por onde passar.',
+    tesoura: 'Escolha um caminho e clique num nó para cortar ali.',
+    girar: 'Arraste em volta do centro da seleção; com Shift, de 15 em 15 graus.',
+    refletir: 'Clique para espelhar da esquerda para a direita; com Alt, de cima para baixo.',
+    escala: 'Arraste para longe ou para perto do centro da seleção.',
+    contaGotas: 'Com a seleção feita, clique na peça de onde vem a cor.',
+    mao: 'Arraste para mover a vista. Segurar o Espaço faz o mesmo com qualquer ferramenta.',
+    zoom: 'Clique para aproximar; com Alt, para afastar.',
   };
   const umSo = selecionados.length === 1 ? selecionados[0] : null;
   const frente = umSo?.tipo === 'texto' ? umSo.cor
     : umSo && (umSo.tipo === 'retangulo' || umSo.tipo === 'elipse' || umSo.tipo === 'caminho') ? umSo.preenchimento : undefined;
   const contorno = umSo && (umSo.tipo === 'retangulo' || umSo.tipo === 'elipse' || umSo.tipo === 'caminho') ? umSo.traco?.cor : undefined;
-  const sobreposicao = ferramenta === 'caneta' || !!caminhoNaMao;
+  const comCaneta = ferramenta === 'caneta' || ferramenta === 'curvatura';
+  const sobreposicao = comCaneta || !!caminhoNaMao;
+  const deGesto = DE_GESTO.has(efetiva);
 
   return (
-    <div className="dz-janela" onKeyDown={teclas}>
+    <div className="dz-janela" onKeyDown={teclas} onKeyUp={teclaSolta}>
       <FiltrosDeVisao />
       <div className="dz-titulo">
         <Layers className="w-4 h-4" aria-hidden="true" />
@@ -1114,8 +1609,17 @@ export function EditorDeDesign({
         comandos={comandosDoMenu} aoAvisar={avisar} />
 
       <div className="dz-barra" role="toolbar" aria-label="Controle">
-        <span className="dz-barra-rotulo">{selecao.length === 0 ? NOME_DA_FERRAMENTA[ferramenta]
+        <span className="dz-barra-rotulo">{selecao.length === 0 ? NOME_DA_FERRAMENTA[efetiva]
           : selecao.length === 1 ? (selecionados[0]?.nome ?? '1 objeto') : `${selecao.length} objetos`}</span>
+        {COMO_USAR[efetiva] && <span className="dz-como">{COMO_USAR[efetiva]}</span>}
+        {(efetiva === 'lapis' || efetiva === 'pincel') && (
+          <label className="dz-como" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+            Suavização
+            <input type="range" min={1} max={10} step={1} value={suavizacao} aria-label="Suavização do traço"
+              onChange={e => setSuavizacao(Number(e.target.value))} />
+            <span aria-hidden="true">{suavizacao}</span>
+          </label>
+        )}
         <span className="dz-separador" />
         {bt('Alinhar à esquerda', AlignStartVertical, () => comandos.alinhar('esquerda'), { desligado: selecao.length === 0 })}
         {bt('Centralizar na horizontal', AlignCenterVertical, () => comandos.alinhar('centro-h'), { desligado: selecao.length === 0 })}
@@ -1179,37 +1683,97 @@ export function EditorDeDesign({
         <AbaDoDocumento programa="design" nome={nomeDoArquivo ?? 'Sem título'} aoAvisar={avisar}
           detalhe={`${Math.round(k * 100)}% (RGB/Visualização)`} />
         <div className="dz-mesa" ref={mesaRef} tabIndex={0} aria-label="Mesa de trabalho"
+          data-ferramenta={efetiva}
           onPointerMove={mover} onPointerUp={soltar} onPointerCancel={soltar}
-          onPointerDown={e => { if (e.target === e.currentTarget) comecarLaco(e); }}>
+          onPointerDown={e => {
+            if (efetiva === 'mao') { iniciarGesto(e); return; }
+            if (e.target === e.currentTarget) comecarLaco(e);
+          }}>
           <div className="dz-prancha-e-guias" ref={pranchaRef} style={{ width: p.largura * k, height: p.altura * k }}>
             {reguas && <>
-              <Regua orientacao="h" inicio={0} fim={p.largura} escala={k} />
-              <Regua orientacao="v" inicio={0} fim={p.altura} escala={k} />
+              <Regua orientacao="h" inicio={0} fim={p.largura} escala={k}
+                aoPuxar={guiasTravadas ? undefined : e => puxarGuia('y', null, e)} />
+              <Regua orientacao="v" inicio={0} fim={p.altura} escala={k}
+                aoPuxar={guiasTravadas ? undefined : e => puxarGuia('x', null, e)} />
             </>}
             <DesenhoDaPrancha
               prancha={p} escala={k} selecionados={selecao} visao={visao} prova={prova}
               aoApertar={(id, e) => {
                 if (ferramenta === 'selecionar' || ferramenta === 'nos') { apertar(id, e); return; }
+                if (ferramenta === 'tesoura') { setSelecao([id]); return; }
+                if (ferramenta === 'contaGotas') {
+                  const fonte = umObjeto(p, id);
+                  if (!fonte) return;
+                  const alvos = selecao.filter(s => s !== id);
+                  if (alvos.length === 0) { avisar('Selecione primeiro o que vai receber a cor, e então clique na peça de onde ela vem.'); return; }
+                  naPrancha(q => colarEstilo(q, alvos, copiarEstilo(fonte)));
+                  usou('Conta-gotas');
+                  return;
+                }
                 /* Com uma ferramenta de forma na mão, apertar em cima de outra
                    forma desenha — o círculo menor por cima do maior é o
                    primeiro passo do logotipo, e a forma de baixo engolia o
                    clique sem nada aparecer. */
-                if (ferramenta === 'caneta') return;
+                if (!DE_FORMA.has(ferramenta)) return;
                 const r = (e.currentTarget as Element).closest('.dz-prancha')?.getBoundingClientRect();
                 if (r) criar((e.clientX - r.left) / k, (e.clientY - r.top) / k, e);
               }}
               aoApertarVazio={(x, y, e) => {
                 if (ferramenta === 'selecionar' || ferramenta === 'nos') comecarLaco(e);
-                else if (ferramenta !== 'caneta') criar(x, y, e);
+                else if (ferramenta === 'tesoura') setSelecao([]);
+                else if (DE_FORMA.has(ferramenta)) criar(x, y, e);
               }}
             />
-            {sobreposicao && (
-              <svg className="dz-guias" aria-label={ferramenta === 'caneta' ? 'Área da caneta' : 'Nós do caminho'}
+            {mostrarGuias && (guias.x.length > 0 || guias.y.length > 0 || guiaNaMao) && (
+              <svg className="dz-linhas-guia" aria-hidden="true"
+                viewBox={`0 0 ${p.largura} ${p.altura}`} width={p.largura * k} height={p.altura * k}>
+                {(['x', 'y'] as const).flatMap(eixo => guias[eixo].map((v, i) => {
+                  if (guiaNaMao?.eixo === eixo && guiaNaMao.indice === i) return null;
+                  const [x1, y1, x2, y2] = eixo === 'x' ? [v, 0, v, p.altura] : [0, v, p.largura, v];
+                  const pega = ferramenta === 'selecionar' && !guiasTravadas;
+                  return (
+                    <g key={`${eixo}${i}`}>
+                      <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="#00B3E6" strokeWidth={1 / k} />
+                      {pega && (
+                        <line x1={x1} y1={y1} x2={x2} y2={y2} stroke="transparent" strokeWidth={6 / k}
+                          data-guia={`${eixo}:${v}`}
+                          style={{ pointerEvents: 'stroke', cursor: eixo === 'x' ? 'col-resize' : 'row-resize' }}
+                          onPointerDown={e => puxarGuia(eixo, i, e)} />
+                      )}
+                    </g>
+                  );
+                }))}
+                {guiaNaMao && !guiaNaMao.fora && (guiaNaMao.eixo === 'x'
+                  ? <line x1={guiaNaMao.valor} y1={0} x2={guiaNaMao.valor} y2={p.altura} stroke="#00B3E6" strokeWidth={1 / k} strokeDasharray={`${4 / k} ${3 / k}`} />
+                  : <line x1={0} y1={guiaNaMao.valor} x2={p.largura} y2={guiaNaMao.valor} stroke="#00B3E6" strokeWidth={1 / k} strokeDasharray={`${4 / k} ${3 / k}`} />)}
+              </svg>
+            )}
+            {deGesto && (
+              <svg className="dz-gestos" aria-label={`Área da ferramenta ${NOME_DA_FERRAMENTA[efetiva]}`}
                 viewBox={`0 0 ${p.largura} ${p.altura}`} width={p.largura * k} height={p.altura * k}
-                onPointerDown={ferramenta === 'caneta' ? canetaApertou : undefined}
+                onPointerDown={iniciarGesto}>
+                {risco && efetiva === 'borracha' && (
+                  <polyline points={risco.map(q => `${q.x},${q.y}`).join(' ')} fill="none"
+                    stroke="rgba(255,255,255,0.55)" strokeWidth={16 / k} strokeLinecap="round" strokeLinejoin="round" />
+                )}
+                {risco && efetiva !== 'borracha' && (
+                  <polyline points={risco.map(q => `${q.x},${q.y}`).join(' ')} fill="none" stroke="#3D6FE0"
+                    strokeWidth={(efetiva === 'pincel' ? 8 : 1.5 / k)} strokeLinecap="round" strokeLinejoin="round"
+                    strokeOpacity={efetiva === 'pincel' ? 0.6 : 1} />
+                )}
+                {efetiva === 'prancheta' && (
+                  <rect x={p.largura - 6 / k} y={p.altura - 6 / k} width={12 / k} height={12 / k}
+                    fill="#FFFFFF" stroke="#3D6FE0" strokeWidth={1.5 / k} />
+                )}
+              </svg>
+            )}
+            {sobreposicao && (
+              <svg className="dz-guias" aria-label={comCaneta ? `Área da ${NOME_DA_FERRAMENTA[ferramenta].toLowerCase()}` : 'Nós do caminho'}
+                viewBox={`0 0 ${p.largura} ${p.altura}`} width={p.largura * k} height={p.altura * k}
+                onPointerDown={comCaneta ? canetaApertou : undefined}
                 onPointerMove={e => { canetaArrastou(e); arrastouNo(e); }}
                 onPointerUp={() => { arrasteDaCaneta.current = null; soltouNo(); }}
-                style={{ pointerEvents: ferramenta === 'caneta' ? 'all' : 'none' }}>
+                style={{ pointerEvents: comCaneta ? 'all' : 'none' }}>
                 {rascunho && (
                   <>
                     <path d={dDoContorno(rascunho)} fill="none" stroke="#3D6FE0" strokeWidth={1.5 / k} />
@@ -1237,7 +1801,10 @@ export function EditorDeDesign({
                         transform={n.tipo === 'suave' ? `rotate(45 ${n.x} ${n.y})` : undefined}
                         role="button" aria-label={`Nó ${ni + 1}${c.nos.length && caminhoNaMao.contornos.length > 1 ? ` do contorno ${ci + 1}` : ''}`}
                         style={{ pointerEvents: 'all', cursor: 'move' }}
-                        onPointerDown={e => apertouNo('no', { c: ci, n: ni }, e)} />
+                        onPointerDown={e => {
+                          if (ferramenta === 'tesoura') { e.stopPropagation(); cortarNo(ci, ni); return; }
+                          apertouNo('no', { c: ci, n: ni }, e);
+                        }} />
                     </g>
                   );
                 }))}
@@ -1271,7 +1838,11 @@ export function EditorDeDesign({
               mudarPranchaAtiva={f => naPrancha(f)}
               no={caminhoNaMao && noEscolhido && caminhoNaMao.tipo === 'caminho'
                 ? caminhoNaMao.contornos[noEscolhido.c]?.nos[noEscolhido.n] ?? null : null}
-              mudarNo={mudarNoEscolhido} />
+              mudarNo={mudarNoEscolhido} aoUsar={usou} />
+          )}
+          {aba === 'propriedades' && selecionados.length === 0 && (
+            <PainelDeGuias guias={guias} largura={p.largura} altura={p.altura}
+              travadas={guiasTravadas} aoPor={novaGuia} aoTirar={tirarGuia} />
           )}
           {aba === 'cores' && (
             <CoresDoDocumento arte={arte} prova={prova}
@@ -1392,8 +1963,61 @@ function CampoCor({ rotulo, valor, aoMudar }: { rotulo: string; valor: string | 
   );
 }
 
-function Propriedades({ prancha, selecionados: os, mudarSelecionados, mudarPranchaAtiva, no, mudarNo }: {
+/**
+ * As guias pelo número, ao lado das que se puxam da régua.
+ *
+ * Puxar da régua é o gesto de todo programa, e é de mouse: no celular o dedo
+ * na régua rola a mesa, e quem navega por teclado não arrasta nada. Digitar a
+ * posição é o outro caminho que os programas também têm, e é o que faz a
+ * guia cair exatamente no 300 que a construção do emblema pede.
+ */
+function PainelDeGuias({ guias, largura, altura, travadas, aoPor, aoTirar }: {
+  guias: { x: number[]; y: number[] }; largura: number; altura: number; travadas: boolean;
+  aoPor: (eixo: 'x' | 'y', valor: number) => void; aoTirar: (eixo: 'x' | 'y', indice: number) => void;
+}) {
+  const [x, setX] = useState('');
+  const [y, setY] = useState('');
+  const por = (eixo: 'x' | 'y', texto: string, limpar: () => void) => {
+    const v = Number(texto.replace(',', '.'));
+    if (texto.trim() === '' || !Number.isFinite(v)) return;
+    aoPor(eixo, Math.round(v));
+    limpar();
+  };
+  return (
+    <div className="dz-secao">
+      <div className="dz-secao-titulo"><span>Guias</span></div>
+      <p className="dz-nota">Puxe uma guia da régua de cima ou da esquerda, ou digite onde ela fica.</p>
+      <div className="dz-campos">
+        {([['x', 'Guia vertical em x', x, setX, largura], ['y', 'Guia horizontal em y', y, setY, altura]] as const).map(([eixo, rotulo, v, set, max]) => (
+          <label key={eixo} className="dz-campo dz-campo-largo">
+            {rotulo}
+            <span style={{ display: 'flex', gap: 4 }}>
+              <input className="dz-entrada" inputMode="decimal" aria-label={rotulo} value={v} disabled={travadas}
+                placeholder={`0 a ${max}`} onChange={e => set(e.target.value)}
+                onKeyDown={e => { if (e.key === 'Enter') por(eixo, v, () => set('')); }} />
+              <button type="button" className="dz-bt" disabled={travadas} onClick={() => por(eixo, v, () => set(''))}>Pôr</button>
+            </span>
+          </label>
+        ))}
+      </div>
+      {(guias.x.length > 0 || guias.y.length > 0) && (
+        <div className="dz-guias-lista">
+          {(['x', 'y'] as const).flatMap(eixo => guias[eixo].map((v, i) => (
+            <button key={`${eixo}${i}`} type="button" className="dz-bt" disabled={travadas}
+              aria-label={`Tirar a guia ${eixo === 'x' ? 'vertical' : 'horizontal'} em ${v}`} onClick={() => aoTirar(eixo, i)}>
+              {eixo === 'x' ? '│' : '─'} {v} ×
+            </button>
+          )))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function Propriedades({ prancha, selecionados: os, mudarSelecionados, mudarPranchaAtiva, no, mudarNo, aoUsar }: {
   prancha: Prancha;
+  /** A cor de preenchimento e a de traço também são ferramentas, e avisam quando pintam. */
+  aoUsar?: (ferramenta: string) => void;
   selecionados: Objeto[];
   mudarSelecionados: (f: (o: Objeto) => Objeto) => void;
   mudarPranchaAtiva: (f: (p: Prancha) => Prancha) => void;
@@ -1561,7 +2185,7 @@ function Propriedades({ prancha, selecionados: os, mudarSelecionados, mudarPranc
             {!os.every(o => o.tipo === 'caminho' && o.preenchimento === null) && (
               <CampoCor rotulo="Preenchimento" valor={comum(os, o => (
                 o.tipo === 'retangulo' || o.tipo === 'elipse' || o.tipo === 'caminho' ? o.preenchimento ?? undefined : undefined))}
-                aoMudar={hex => set(o => (o.tipo === 'retangulo' || o.tipo === 'elipse' || o.tipo === 'caminho' ? { ...o, preenchimento: hex } : o))} />
+                aoMudar={hex => { set(o => (o.tipo === 'retangulo' || o.tipo === 'elipse' || o.tipo === 'caminho' ? { ...o, preenchimento: hex } : o)); aoUsar?.('Preenchimento'); }} />
             )}
             {soCaminhos && (
               <label className="dz-campo dz-campo-largo dz-caixa">
@@ -1578,9 +2202,9 @@ function Propriedades({ prancha, selecionados: os, mudarSelecionados, mudarPranc
             </label>
             {os.every(o => tracoDe(o)) && <>
               <CampoCor rotulo="Cor do traço" valor={comum(os, o => tracoDe(o)?.cor)}
-                aoMudar={cor => set(o => comTraco(o, { ...tracoDe(o)!, cor }))} />
+                aoMudar={cor => { set(o => comTraco(o, { ...tracoDe(o)!, cor })); aoUsar?.('Traço'); }} />
               <CampoNumero rotulo="Espessura do traço" valor={comum(os, o => tracoDe(o)?.espessura)} minimo={0.5}
-                aoMudar={espessura => set(o => comTraco(o, { ...tracoDe(o)!, espessura }))} />
+                aoMudar={espessura => { set(o => comTraco(o, { ...tracoDe(o)!, espessura })); aoUsar?.('Traço'); }} />
               <label className="dz-campo">
                 Extremidade
                 <select className="dz-entrada" aria-label="Extremidade do traço"

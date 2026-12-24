@@ -705,3 +705,21 @@ programas de verdade, e a escolha justificada é de um programa de verdade; e o
 requisito 10 é uma banca simulada, em que cada comentário sai do que o desenho
 tem.
 
+
+**O requisito 8 da HM079 é um caderno e o editor.** A escolha de um programa
+de verdade mora no caderno, com a tabela dos quatro da teoria e as cinco
+perguntas dela, porque nenhum editor guarda por que foi escolhido. O porquê
+se confere pelo que dá para conferir: cada critério marcado tem de aparecer no
+texto, e o texto não pode afirmar do programa o que ele não é — chamar o
+Illustrator de gratuito, ou dizer que o CorelDRAW roda no Linux do clube, é o
+erro que o examinador pegaria. A demonstração conta o que o editor avisou
+(`ferramentasDoPrograma.ts`): vinte ferramentas e cinco atalhos, cada um
+depois de agir. Unir, subtrair e intersectar são uma ferramenta só, como o
+painel que os junta, e as letras de ferramenta contam uma a uma, porque é o
+tipo de atalho que muda de programa para programa. A contagem fica no
+navegador até a entrega: são vinte e cinco gestos, e quem os perde ao
+recarregar não recomeça.
+
+Fato de programa envelhece, e a tabela foi conferida: o Affinity, que a
+teoria chamava de pago, é da Canva e virou um programa só, gratuito, no fim de
+2025.

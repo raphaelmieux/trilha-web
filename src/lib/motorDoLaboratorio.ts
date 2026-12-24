@@ -39,6 +39,10 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   /* Os diagramas de UML da AP049 são tela própria, e gravam o evento do
      diagrama da AP045, que já conta na ofensiva e no XP. */
   uml_do_clube: 'diagrama_binario',
+  /* Os laboratórios da HM079 são telas próprias, e gravam o evento do
+     laboratório de desenhar imagens da AP035, que já conta na ofensiva e no
+     XP. */
+  ferramentas_do_programa: 'image_create',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

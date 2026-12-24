@@ -28,7 +28,9 @@ estúdios de design;</li>
 <li><strong>CorelDRAW</strong>: pago, muito usado em gráficas e empresas de
 comunicação visual no Brasil — a faixa e o adesivo do clube muitas vezes passam
 por ele;</li>
-<li><strong>Affinity Designer</strong>: pago, vendido sem assinatura;</li>
+<li><strong>Affinity</strong>: da Canva, gratuito desde o fim de 2025, para Windows
+e macOS; junta no mesmo programa o desenho vetorial, a foto e a diagramação, e
+pede uma conta gratuita da Canva para baixar;</li>
 <li><strong>Figma</strong>: roda no navegador e é feito para desenhar telas de
 aplicativos e sites, mas desenha vetor também.</li>
 </ul>
