@@ -62,13 +62,11 @@ function anunciada(
   Duas especialidades separadas do resto porque o assunto é outro — a família
   Computação trata da máquina e do que se faz nela; aqui se escreve o que a
   máquina executa. É também para onde as veredas de Back-end e Sistemas
-  apontam quando ganharem conteúdo.
+  apontam quando ganharem conteúdo. A AP052 saiu daqui quando ganhou lições
+  (`ap052.ts`); a AP049 vem depois dela.
 */
 export const ap049 = anunciada('AP049', 'Desenvolvimento de Software', 'avancado', 'Programação',
   'Levar um sistema do problema ao programa que funciona. Os requisitos oficiais já saíram; as lições ainda não.');
-
-export const ap052 = anunciada('AP052', 'Informática Programável', 'intermediario', 'Programação',
-  'Fazer o computador executar o que se escreveu. Os requisitos oficiais já saíram; as lições ainda não.');
 
 /*
   Artes e Habilidades Manuais: a primeira família que não é de computação.
@@ -95,4 +93,4 @@ export const hm079 = anunciada('HM079', 'Desenho Vetorial', 'intermediario', 'Ar
 export const hm090 = anunciada('HM090', 'Arte Digital', 'intermediario', 'Artes e Habilidades Manuais',
   'As formas da arte feita por computador, e dois projetos de autoria própria. Os requisitos oficiais já saíram; as lições ainda não.');
 
-export const anunciadas = [ap049, ap052, hm079, hm090];
+export const anunciadas = [ap049, hm079, hm090];

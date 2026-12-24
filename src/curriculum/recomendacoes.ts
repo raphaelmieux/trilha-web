@@ -73,7 +73,7 @@ export const VEREDAS_RECOMENDADAS: Record<string, RecomendacaoDeVereda[]> = {
     },
   ],
 
-  /* ── As anunciadas, com a regra já escrita para quando abrirem ── */
+  /* ── As que ainda não abriram, com a regra já escrita para quando abrirem ── */
 
   AP049: [
     {
@@ -85,12 +85,18 @@ export const VEREDAS_RECOMENDADAS: Record<string, RecomendacaoDeVereda[]> = {
     },
   ],
 
+  /* A AP052 nasceu trancada atrás da CC001, quando só se tinha o nome dela e o
+     palpite era o de uma placa a programar. Os requisitos dizem outra coisa:
+     ela define lógica, sequência, decisão e repetição no módulo 1, e o
+     programa do requisito 4 é escrito em Python, num laboratório que parte de
+     um programa que já roda. O dono da plataforma escolheu recomendar a
+     vereda de Python, e não exigi-la — trancar exigiria um curso opcional que
+     a ficha oficial não pede. */
   AP052: [
     {
-      vereda: 'cc001',
-      porque: 'Programar uma placa é programar. Sem laço, condição e variável não há por '
-        + 'onde começar, e a trilha não os ensina.',
-      essencial: true,
+      vereda: 'cc002',
+      porque: 'O programa para o clube é escrito em Python. A trilha ensina o necessário '
+        + 'para chegar lá; a vereda é onde a linguagem se aprende inteira.',
     },
   ],
 

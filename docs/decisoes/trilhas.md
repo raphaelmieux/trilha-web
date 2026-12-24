@@ -1,6 +1,6 @@
 # Os laboratórios das trilhas
 
-O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, e a AP063 e a AP064.
+O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, e a AP052.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -521,3 +521,34 @@ invertidas (`projetoDoSite.ts`):
 - **o domínio fica no nome do clube**, e as duas pessoas da lista estão ali de
   propósito: quem programou e o conselheiro que pagou;
 - **o cronograma anda para a frente e testa antes de publicar.**
+
+**A AP052 conta a história das linguagens depois dos conceitos.** A pesquisa
+da história é o requisito 1 da folha, e ela é o módulo 5 da trilha: "a
+primeira linguagem compilada" e "a primeira de alto nível" não dizem nada a
+quem ainda não sabe o que é compilar e o que é nível. As dezenove definições
+dos requisitos 2 e 3 viram quatro módulos pelo assunto — do pensamento ao
+código, quem traduz, níveis e gerações e tipos, e paradigmas —, e não pela
+ordem das alíneas. Cada definição é cobrada pela consequência: o que acontece
+ao rodar um programa com erro na linha 30, o que se entrega a quem vai usar,
+por que "12" + "3" não dá 15.
+
+Três decisões erram calado se invertidas:
+
+- **"compilada" e "interpretada" dizem o costume, e a lição diz isso.** Existe
+  interpretador de C e compilador de Python, e o Java compila para um código
+  intermediário. Uma questão que tratasse a classificação como lei ensinaria
+  uma coisa falsa que a pesquisa do módulo 5 desmentiria;
+- **"programação linear" tem homônimo na matemática**, o método de
+  otimização. Quem pesquisar o termo esbarra nele, e a lição avisa, para a
+  pesquisa não trazer a definição errada;
+- **a nota do topo da folha não vira requisito.** Quem tem certificado de um
+  curso de programação está dispensado dos requisitos, e quem confere o
+  certificado é a liderança do clube: é o jeito de não precisar da trilha, e
+  não algo a cumprir nela.
+
+A AP052 nasceu trancada atrás da CC001, quando só se tinha o nome dela e o
+palpite era o de uma placa a programar. A folha diz outra coisa: a lógica é o
+próprio requisito 2, ensinado no módulo 1, e o programa do requisito 4 é em
+Python. O dono da plataforma escolheu **recomendar** a CC002 em vez de exigi-la,
+e por isso o laboratório do programa parte de um que já roda e ensina o resto
+pelo passo a passo.
