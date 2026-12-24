@@ -6,9 +6,10 @@ import { recomendacoesDaTrilha, veredasQueFaltam } from '../lib/recomendacoes';
 import { useVeredas } from '../hooks/useVeredas';
 import { nomeCompleto, NOME_DO_TIPO } from '../types';
 import {
-  getProgressPercent, getProgressDetail, getModuleStatus, statusDasLicoes,
+  getProgressPercent, getProgressDetail, getModuleStatus, statusDasLicoes, contagemDeLicoes,
   getRequirementId, upsertRequirementProgress,
 } from '../lib/progress';
+import { grupoDoRequisito } from '../lib/gruposDeEscolha';
 import { useRequirementProgress } from '../hooks/useRequirementProgress';
 import { useLicoesConcluidas } from '../hooks/useLicoesConcluidas';
 import { useCertifications } from '../hooks/useCertifications';
@@ -186,8 +187,8 @@ export default function SpecialtyPage() {
   /* O mapa é montado sobre TODAS as lições da trilha, inclusive a prova: é ele
      que descobre quais requisitos são reivindicados por mais de uma lição. */
   const statusPorLicao = statusDasLicoes(specialty.modules.flatMap(m => m.lessons), progress, feitas);
-  const licoes = specialty.modules.flatMap(m => m.lessons).filter(l => l.type !== 'final');
-  const licoesFeitas = licoes.filter(l => statusPorLicao[l.code] === 'completed').length;
+  const contagem = contagemDeLicoes(specialty.modules.flatMap(m => m.lessons), statusPorLicao, progress);
+  const licoesFeitas = contagem.vencidas;
   /*
     Pelo andamento, e não pela trilha.
 
@@ -255,7 +256,7 @@ export default function SpecialtyPage() {
           <span style={{ color: 'var(--color-text-muted)' }}>
             Progresso geral
             <span className="ml-2" style={{ color: 'var(--color-text-dim)' }}>
-              · {licoesFeitas} de {licoes.length} {licoes.length === 1 ? 'lição' : 'lições'}
+              · {licoesFeitas} de {contagem.total} {contagem.total === 1 ? 'lição' : 'lições'}
             </span>
           </span>
           <span className="font-semibold" style={{ color: overallPercent === 100 ? 'var(--color-success)' : accentColor }}>
@@ -328,6 +329,10 @@ export default function SpecialtyPage() {
           const moduleStatus = getModuleStatus(moduleReqCodes, progress);
           const modulePercent = getProgressPercent(moduleReqCodes, progress);
           const moduleDetail = getProgressDetail(moduleReqCodes, progress);
+          /* O módulo que guarda um grupo de escolha diz a regra dele: sem isso,
+             seis laboratórios pendentes parecem seis obrigações. */
+          const grupo = moduleReqCodes.map(c => grupoDoRequisito(c)).find(g => !!g);
+          const feitosNoGrupo = grupo ? grupo.codigos.filter(c => progress[c]?.status === 'completed').length : 0;
           return (
             <div key={module.code} className="card p-5">
               <div className="flex items-center gap-3 mb-3">
@@ -344,6 +349,11 @@ export default function SpecialtyPage() {
                 <div className="flex-1">
                   <h2 className="font-bold text-lg">{module.title}</h2>
                   <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{module.description}</p>
+                  {grupo && (
+                    <p className="text-sm mt-1 font-medium" style={{ color: 'var(--color-text-muted)' }}>
+                      Faça {grupo.minimo} dos {grupo.codigos.length} laboratórios · {Math.min(feitosNoGrupo, grupo.minimo)} de {grupo.minimo} feitos
+                    </p>
+                  )}
                 </div>
                 <div className="text-right flex-shrink-0">
                   <span className="text-sm font-semibold" style={{ color: 'var(--color-text-muted)' }}>{modulePercent}%</span>
@@ -359,7 +369,13 @@ export default function SpecialtyPage() {
               <div className="ml-13 space-y-2">
                 {module.lessons.map(lesson => {
                   const lessonStatus = statusPorLicao[lesson.code];
-                  const lessonPercent = getProgressPercent(lesson.requirementCodes, progress);
+                  const dispensada = contagem.dispensadas.has(lesson.code);
+                  /* A lição de teoria que não cita requisito nenhum avança pela
+                     tentativa aprovada, e sem isto a barra dela ficaria vazia
+                     ao lado do disco de concluída. */
+                  const lessonPercent = lesson.requirementCodes.length === 0
+                    ? (lessonStatus === 'completed' ? 100 : 0)
+                    : getProgressPercent(lesson.requirementCodes, progress);
                   const lessonDetail = getProgressDetail(lesson.requirementCodes, progress);
                   /*
                     O rótulo mostra a NOTA, não o quanto a lição contribui para a
@@ -399,6 +415,11 @@ export default function SpecialtyPage() {
                           <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
                             {NOME_DO_TIPO[lesson.type]}
                           </span>
+                          {dispensada && (
+                            <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-text-dim)' }}>
+                              · não precisa mais
+                            </span>
+                          )}
                           {melhorNota > 0 && (
                             <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-secondary)' }}>
                               · a recuperar ({melhorNota}%)

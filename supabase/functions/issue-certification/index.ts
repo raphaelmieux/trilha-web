@@ -61,6 +61,24 @@ const MESTRADOS_OFICIAIS: Record<string, { trilhas: string[]; minimo: number }> 
   },
 };
 
+/**
+ * Requisitos que a folha oficial pede "N dos seguintes": a HM079 pede três dos
+ * seis desenhos do requisito 9, e cada desenho é uma linha em `requirements`.
+ * Conferidos um a um, os seis seriam exigidos e o certificado de quem fez os
+ * três combinados seria recusado.
+ *
+ * A lista é a de `GRUPOS_DE_ESCOLHA` em `src/lib/gruposDeEscolha.ts`, escrita
+ * aqui outra vez pela razão dos Mestrados logo acima, e
+ * `gruposDeEscolha.test.ts` compara as duas, código por código e o mínimo.
+ */
+const GRUPOS_DE_ESCOLHA: { id: string; codigos: string[]; minimo: number }[] = [
+  {
+    id: "HM079-9",
+    codigos: ["HM079-9.1", "HM079-9.2", "HM079-9.3", "HM079-9.4", "HM079-9.5", "HM079-9.6"],
+    minimo: 3,
+  },
+];
+
 Deno.serve(async (req: Request) => {
   if (req.method === "OPTIONS") {
     return new Response(null, { status: 200, headers: corsHeaders });
@@ -390,6 +408,7 @@ Deno.serve(async (req: Request) => {
       .eq("specialty_id", specialty.id);
 
     if (requirements) {
+      const cumpridos = new Set<string>();
       for (const req of requirements) {
         const { data: prog } = await supabase
           .from("requirement_progress")
@@ -397,13 +416,22 @@ Deno.serve(async (req: Request) => {
           .eq("user_id", userId)
           .eq("requirement_id", req.id)
           .maybeSingle();
+        if (prog?.status === "completed") cumpridos.add(req.code);
+      }
 
-        if (!prog || prog.status !== "completed") {
-          return new Response(JSON.stringify({ error: `Requirement ${req.code} not completed` }), {
-            status: 400,
-            headers: { ...corsHeaders, "Content-Type": "application/json" },
-          });
-        }
+      /* A alternativa que falta não reprova enquanto o grupo dela tiver o
+         mínimo cumprido; o grupo que não tem reprova pelo nome do requisito
+         da folha, e não por uma alternativa qualquer. */
+      const grupoDe = (code: string) => GRUPOS_DE_ESCOLHA.find(g => g.codigos.includes(code));
+      for (const req of requirements) {
+        if (cumpridos.has(req.code)) continue;
+        const g = grupoDe(req.code);
+        if (g && g.codigos.filter(c => cumpridos.has(c)).length >= g.minimo) continue;
+        const nome = g ? `${g.id} (${g.minimo} of ${g.codigos.length})` : req.code;
+        return new Response(JSON.stringify({ error: `Requirement ${nome} not completed` }), {
+          status: 400,
+          headers: { ...corsHeaders, "Content-Type": "application/json" },
+        });
       }
     }
 

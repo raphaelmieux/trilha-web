@@ -757,6 +757,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/lib/logActivity.test.ts` | tabela de lição para insígnia ou lista de eventos da `20261115190000` divergindo do código |
 | `src/lib/faixa/exportarFaixa.test.ts` | Faixa exportada com peça partida na dobra, patch separado dos satélites, arte que não foi embutida, ou SVG que o XML recusa |
 | `src/lib/mestrados.test.ts` | lista ou mínimo de um Mestrado diferente entre o aplicativo e a migration que o concedeu a quem já o tinha alcançado |
+| `src/lib/gruposDeEscolha.test.ts` | trilha que pede "três dos seguintes" exigindo todos, alternativa que sobra cobrada como lição por fazer, teoria que cita alternativa de grupo e a dá por feita, ou a lista da emissão do certificado divergindo da do aplicativo |
 | `ci.yml` | `.env` rastreado pelo git |
 | `supabase.yml` | `src/types/database.ts` divergente do schema; função no repo que o workflow não publica; `Confirm email` religado no painel |
 | `supabase.yml` | token posto e recusado pela Management API, que saía como "Unauthorized" do CLI e parecia projeto apagado |

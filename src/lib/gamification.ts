@@ -1,6 +1,7 @@
 import { supabase } from './supabase';
 import { getOpenSpecialties } from '../curriculum';
 import { laboratorioDoEvento } from './atividade';
+import { todosCumpridos } from './gruposDeEscolha';
 import { insigniasConquistadas, type ResumoDoDesbravador } from './insignias';
 import { veredasConcluidas, conquistasNasVeredas } from './veredas';
 import { curiosidadesConquistadas, type EntradaDasCuriosidades } from './curiosidades';
@@ -123,10 +124,11 @@ export async function montarResumoEHistoria(userId: string): Promise<{ resumo: R
   const trilhas: string[] = [];
   for (const spec of getOpenSpecialties()) {
     const reqCodes = spec.requirements.map(r => r.code);
-    if (reqCodes.length > 0 && reqCodes.every(c => completed.has(c))) trilhas.push(spec.code);
+    /* Valendo os grupos de escolha: a HM079 fecha com três dos seis desenhos. */
+    if (todosCumpridos(reqCodes, c => completed.has(c))) trilhas.push(spec.code);
     for (const m of spec.modules) {
       const codes = m.lessons.flatMap(l => l.requirementCodes);
-      if (codes.length > 0 && codes.every(c => completed.has(c))) modulos++;
+      if (todosCumpridos(codes, c => completed.has(c))) modulos++;
     }
   }
 

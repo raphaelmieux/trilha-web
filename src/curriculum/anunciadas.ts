@@ -58,7 +58,8 @@ function anunciada(
 
 /*
   Programação saiu daqui inteira: a AP052 quando ganhou lições (`ap052.ts`), e
-  a AP049 depois dela (`ap049.ts`).
+  a AP049 depois dela (`ap049.ts`). A HM079 saiu quando ganhou a teoria
+  (`hm079.ts`), e continua em construção lá até os laboratórios chegarem.
 */
 
 /*
@@ -80,10 +81,7 @@ function anunciada(
   entre si, e a ficha oficial não gradua — então é ordenação de vitrine, e nada
   mais, como diz a regra escrita no topo deste arquivo.
 */
-export const hm079 = anunciada('HM079', 'Desenho Vetorial', 'intermediario', 'Artes e Habilidades Manuais',
-  'Desenho que se amplia sem perder qualidade, feito em programa vetorial. Os requisitos oficiais já saíram; as lições ainda não.');
-
 export const hm090 = anunciada('HM090', 'Arte Digital', 'intermediario', 'Artes e Habilidades Manuais',
   'As formas da arte feita por computador, e dois projetos de autoria própria. Os requisitos oficiais já saíram; as lições ainda não.');
 
-export const anunciadas = [hm079, hm090];
+export const anunciadas = [hm090];

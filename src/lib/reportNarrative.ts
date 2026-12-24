@@ -1,5 +1,5 @@
 import { ROTULO_DO_NIVEL, type Specialty, type Certification, type Badge } from '../types';
-import type { ProgressMap } from './progress';
+import { contagemDeRequisitos, requisitoDispensado, type ProgressMap } from './progress';
 import { TIER_LABELS } from './badgeIcons';
 import { NIVEIS_DA_INSIGNIA } from './nivelDaInsignia';
 
@@ -166,10 +166,13 @@ export function buildSpecialtyNarrative(
   const isDone = (code: string) => progress[code]?.status === 'completed';
 
   const completed = requirements.filter(r => isDone(r.code));
-  const pendingReqs = requirements.filter(r => !isDone(r.code));
-  const percent = requirements.length === 0
+  /* O desenho que a pessoa não escolheu, depois de fazer os três que a folha
+     pede, não está "em estudo": ver `gruposDeEscolha.ts`. */
+  const pendingReqs = requirements.filter(r => !isDone(r.code) && !requisitoDispensado(r.code, progress));
+  const contagem = contagemDeRequisitos(requirements.map(r => r.code), progress);
+  const percent = contagem.total === 0
     ? 0
-    : Math.round((completed.length / requirements.length) * 100);
+    : Math.round((contagem.feitos / contagem.total) * 100);
   const started = completed.length > 0;
 
   /* Pelo código da trilha, não pelo grau: três especialidades podem ser
@@ -183,9 +186,9 @@ export function buildSpecialtyNarrative(
   if (!started) {
     opening = `${studentName} ainda não registrou conclusão de requisitos na especialidade ${specialty.code} — ${specialty.name} (nível ${levelLabel.toLowerCase()}). Esta seção permanece em aberto e será preenchida à medida que a trilha for percorrida.`;
   } else if (percent === 100) {
-    opening = `Na especialidade ${specialty.code} — ${specialty.name}, de nível ${levelLabel.toLowerCase()}, ${studentName} concluiu a integralidade dos ${requirements.length} requisitos previstos no currículo oficial, percorrendo todos os módulos teóricos e práticos da trilha. O detalhamento a seguir descreve, módulo a módulo, as competências efetivamente demonstradas.`;
+    opening = `Na especialidade ${specialty.code} — ${specialty.name}, de nível ${levelLabel.toLowerCase()}, ${studentName} concluiu a integralidade dos ${contagem.total} requisitos previstos no currículo oficial, percorrendo todos os módulos teóricos e práticos da trilha. O detalhamento a seguir descreve, módulo a módulo, as competências efetivamente demonstradas.`;
   } else {
-    opening = `Na especialidade ${specialty.code} — ${specialty.name}, de nível ${levelLabel.toLowerCase()}, ${studentName} concluiu ${completed.length} ${plural(completed.length, 'requisito', 'requisitos')} de um total de ${requirements.length} previstos no currículo oficial, o que corresponde a ${percent}% da trilha. O detalhamento a seguir descreve as competências já demonstradas e os pontos que seguem em estudo.`;
+    opening = `Na especialidade ${specialty.code} — ${specialty.name}, de nível ${levelLabel.toLowerCase()}, ${studentName} concluiu ${contagem.feitos} ${plural(contagem.feitos, 'requisito', 'requisitos')} de um total de ${contagem.total} previstos no currículo oficial, o que corresponde a ${percent}% da trilha. O detalhamento a seguir descreve as competências já demonstradas e os pontos que seguem em estudo.`;
   }
 
   const modules: ModuleNarrative[] = [];
@@ -255,8 +258,8 @@ export function buildSpecialtyNarrative(
     code: specialty.code,
     name: specialty.name,
     levelLabel,
-    completedCount: completed.length,
-    totalCount: requirements.length,
+    completedCount: contagem.feitos,
+    totalCount: contagem.total,
     percent,
     started,
     opening,

@@ -1,4 +1,5 @@
 import type { Question } from '../types';
+import { provaHm079 } from './hm079/prova';
 import { sortearCobrindo, quantasPerguntar } from '../lib/questoes';
 
 /*
@@ -4824,6 +4825,7 @@ const PROVAS: Record<string, Question[]> = {
   AP064: rawAp064Final,
   AP052: rawAp052Final,
   AP049: rawAp049Final,
+  HM079: provaHm079,
 };
 
 /*
@@ -4845,6 +4847,7 @@ const PERGUNTAS_POR_PROVA: Record<string, number | undefined> = {
   AP064: 22,   /* de 26 */
   AP052: 22,   /* de 28 */
   AP049: 22,   /* de 28 */
+  HM079: 20,   /* de 26 */
 };
 
 /*

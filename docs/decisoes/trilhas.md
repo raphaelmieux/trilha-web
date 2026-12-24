@@ -1,6 +1,6 @@
 # Os laboratórios das trilhas
 
-O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, a AP052 e a AP049.
+O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, a AP052 e a AP049, e a HM079.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -655,3 +655,53 @@ laboratórios não pedem uma linha de código. O dono da plataforma escolheu
 recomendar, como na AP052. Nenhuma trilha trava hoje; a trava continua escrita
 para a que um dia supuser o que não ensina, e `recomendacoes.test.ts` a
 confere sobre uma linha posta só no teste.
+
+**A HM079 pede três dos seis desenhos, e a conta passou a saber disso.** O
+requisito 9 diz "completar três dos seguintes", e cada desenho é uma linha em
+`requirements`: cada um se pode cumprir, e o relatório cita pelo nome da folha
+os três que a pessoa fez. Contados um a um, como todo requisito, os seis seriam
+exigidos — uma barra parada em 81% para quem fez exatamente o combinado, e o
+certificado recusado no servidor, sem erro em lugar nenhum.
+
+`gruposDeEscolha.ts` diz quais requisitos são alternativas entre si e quantos
+bastam, e toda conta de progresso passa por `osQueContam`: fora de grupo cada
+requisito conta um, e de cada grupo contam no máximo o mínimo, os mais
+adiantados primeiro. O percentual, o status do módulo, a barra detalhada, a
+contagem de requisitos do painel e do relatório, e a trilha e o módulo
+concluídos das escadas de insígnia (`todosCumpridos`) leem daí. Três decisões
+erram calado se invertidas:
+
+- **os presentes valem até o mínimo, e não o mínimo sempre**: o módulo dos
+  desenhos cita os seis e vale três, mas uma lição que cita um desenho só vale
+  um;
+- **o desenho que sobra depois de três deixa de ser "o que falta"**:
+  `contagemDeLicoes` cobra três dos seis laboratórios e marca os outros como
+  dispensados, a fila de continuar não os oferece, e a tela da trilha escreve
+  "não precisa mais" ao lado deles e a regra do grupo no módulo;
+- **a lista existe duas vezes**: a emissão do certificado confere os requisitos
+  no servidor e não importa o aplicativo, então tem a sua cópia, e
+  `gruposDeEscolha.test.ts` compara as duas, pelo motivo dos Mestrados.
+
+O arquivo não importa nada, de propósito: `progress.ts` lê dele, e uma
+importação ali fecharia o laço de ESM que devolve `undefined` calado.
+
+**E a teoria da HM079 não cita requisito de prática.** Passar num
+questionário grava "concluído" em todo requisito que a lição cita, e uma teoria
+das técnicas que citasse os seis desenhos os daria por feitos sem um traço — e
+o grupo de três, por tabela, a trilha. Os requisitos 8, 9 e 10 são citados só
+pelos laboratórios; as lições que preparam para eles não citam requisito
+nenhum e contam pela tentativa aprovada, como toda lição. A barra dessas lições
+sai da tentativa, e não fica vazia ao lado do disco de concluída. E a teoria das
+técnicas mora no mesmo módulo dos seis desenhos: um módulo feito só de lições
+sem requisito mostraria 0% para sempre. `gruposDeEscolha.test.ts` reprova lição
+de teoria que cite alternativa de grupo.
+
+As outras três decisões da trilha foram do dono da plataforma: os seis desenhos
+são oferecidos, e a pessoa escolhe três — o emblema D1 se desenha a partir da
+construção geométrica, sem a arte oficial no repositório, e o rosto sai de uma
+foto que a pessoa carrega e que é lida só no navegador; o requisito 8 se
+demonstra no editor da plataforma, que segue o arranjo e os atalhos comuns aos
+programas de verdade, e a escolha justificada é de um programa de verdade; e o
+requisito 10 é uma banca simulada, em que cada comentário sai do que o desenho
+tem.
+
