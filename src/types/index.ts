@@ -171,6 +171,7 @@ export type LabType =
   | 'desenho_a_mao_livre'
   | 'animal_em_detalhe'
   | 'cartaz_do_evento'
+  | 'rosto_vetorizado'
   | 'emblema_do_clube'
   | 'final_exam';
 

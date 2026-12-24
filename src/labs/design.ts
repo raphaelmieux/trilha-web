@@ -185,6 +185,13 @@ export interface Referencia extends Base {
   altura: number;
   contornos: Contorno[];
   opacidade: number;
+  /**
+   * A foto posta por baixo para decalcar, como endereço `data:`. É a imagem
+   * com o filtro de transparência da HM079: travada, meio apagada e fora do
+   * SVG exportado, como toda referência — o rosto de alguém não sai no
+   * arquivo que vai para o instrutor.
+   */
+  imagem?: string;
 }
 
 /**

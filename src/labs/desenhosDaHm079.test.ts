@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { comCaixaRefeita, type Arte, type Caminho, type Forma, type Grupo, type Objeto, type Prancha, type Texto } from './design';
+import { comCaixaRefeita, type Arte, type Caminho, type Forma, type Grupo, type Objeto, type Prancha, type Referencia, type Texto } from './design';
 import { contornoDoRetangulo, type No } from './vetor';
 import {
   DESENHOS, EMBLEMA, familiaDaCor, simetriaNoEixo, contornosPintados,
@@ -334,5 +334,62 @@ describe('o emblema do clube', () => {
   it('sem olhar o tamanho do crachá, a tarefa de conferir não fecha', () => {
     const c = emblemaDoClube([BASE, COPA, TRONCO, NOME_EM_CURVAS], { vistos: [] });
     expect(meta('emblema_do_clube', 'pequeno').feita(c)).toBe(false);
+  });
+});
+
+/* ── O rosto vetorizado ──────────────────────────────────────────────────── */
+
+const FOTO: Referencia = {
+  id: 'foto-do-rosto', nome: 'Foto do rosto', tipo: 'referencia', x: 40, y: 60, largura: 400, altura: 480,
+  contornos: [contornoDoRetangulo(40, 60, 400, 480)], opacidade: 0.4, imagem: 'data:image/jpeg;base64,AAAA',
+};
+const mancha = (i: number, cor: string, x: number, y: number, l: number, a: number): Caminho => comCaixaRefeita<Caminho>({
+  id: `rastreio-${i}`, nome: `Mancha ${i}`, tipo: 'caminho', x: 0, y: 0, largura: 0, altura: 0,
+  preenchimento: cor, traco: null, contornos: [contornoDoRetangulo(x, y, l, a)],
+});
+const rastreio = (filhos: Caminho[]): Grupo => comCaixaRefeita<Grupo>({
+  id: 'rastreio', nome: 'Rosto vetorizado', tipo: 'grupo', x: 0, y: 0, largura: 0, altura: 0, filhos,
+});
+const MANCHAS = [mancha(1, '#F2E3D3', 40, 60, 400, 480), mancha(2, '#C98F6B', 120, 140, 240, 300), mancha(3, '#3A2A24', 120, 100, 240, 80)];
+const OLHO_A_MAO = { ...caminho('olho', [[180, 250], [220, 240], [240, 260], [200, 270]], '#1F1F1F'), nome: 'Caminho' };
+const rosto = (objetos: Objeto[], extra: Partial<ContextoDoDesenho> = {}): ContextoDoDesenho => ({
+  arte: comPrancha('rosto_vetorizado', p => ({ ...p, objetos })),
+  usos: ['Vetorizar bitmap', 'Caneta'], permissao: true, ...extra,
+});
+
+describe('o rosto vetorizado', () => {
+  it('a permissão, a foto meio apagada, o rastreio de poucas cores e o contorno à mão fecham tudo', () => {
+    const c = rosto([FOTO, rastreio(MANCHAS), OLHO_A_MAO]);
+    expect(feitas('rosto_vetorizado', c)).toEqual(DESENHOS.rosto_vetorizado.metas.map(m => m.id));
+  });
+
+  it('não guarda rascunho nem manda o desenho, e a foto é referência, que não sai no arquivo', () => {
+    expect(DESENHOS.rosto_vetorizado.rosto).toBe(true);
+    expect(FOTO.tipo).toBe('referencia');
+  });
+
+  it('a foto sem o filtro de transparência não é decalque', () => {
+    const c = rosto([{ ...FOTO, opacidade: 1 }, rastreio(MANCHAS), OLHO_A_MAO]);
+    expect(meta('rosto_vetorizado', 'transparencia').feita(c)).toBe(false);
+  });
+
+  it('oito cores são cores demais, e a mancha de um pixel é sujeira', () => {
+    const cores = ['#FFFFFF', '#EEEEEE', '#DDDDDD', '#CCCCCC', '#BBBBBB', '#AAAAAA', '#999999', '#888888'];
+    const muitas = rosto([FOTO, rastreio(cores.map((cor, i) => mancha(i + 1, cor, 40 + i * 10, 60, 40, 40))), OLHO_A_MAO]);
+    expect(meta('rosto_vetorizado', 'cores').feita(muitas)).toBe(false);
+    expect(meta('rosto_vetorizado', 'cores').andamento?.(muitas)).toBe('8 cores');
+    const suja = rosto([FOTO, rastreio([...MANCHAS, mancha(9, '#3A2A24', 300, 400, 2, 2)]), OLHO_A_MAO]);
+    expect(meta('rosto_vetorizado', 'manchas').feita(suja)).toBe(false);
+  });
+
+  it('o rastreio sem ter usado o rastreador não conta, nem o contorno fora da foto', () => {
+    const semRastreador = rosto([FOTO, rastreio(MANCHAS), OLHO_A_MAO], { usos: ['Caneta'] });
+    expect(meta('rosto_vetorizado', 'rastrear').feita(semRastreador)).toBe(false);
+    const fora = { ...caminho('fora', [[2, 2], [30, 2], [30, 30]], '#1F1F1F'), nome: 'Caminho' };
+    expect(meta('rosto_vetorizado', 'caneta').feita(rosto([FOTO, rastreio(MANCHAS), fora]))).toBe(false);
+  });
+
+  it('sem a caixa da permissão marcada, a primeira tarefa não fecha', () => {
+    expect(meta('rosto_vetorizado', 'permissao').feita(rosto([FOTO], { permissao: false }))).toBe(false);
   });
 });

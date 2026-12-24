@@ -1,7 +1,7 @@
 import {
   achatarObjetos, comCaixaRefeita, contrasteFunciona, hierarquiaFunciona, hslDe, margemMinima, margemPedida,
   pesoVisual, silhueta, textos, textosQueNaoSeLeem,
-  type Arte, type Caminho, type Objeto, type Prancha, type Texto,
+  type Arte, type Caminho, type Grupo, type Objeto, type Prancha, type Referencia, type Texto,
 } from './design';
 import { areaPintada, booleana, caixaDosContornos, type Caixa, type Contorno, type No } from './vetor';
 
@@ -20,7 +20,8 @@ import { areaPintada, booleana, caixaDosContornos, type Caixa, type Contorno, ty
  * editor avisou que agiu (`usos`).
  */
 
-export type TipoDeDesenho = 'emblema_d1' | 'desenho_a_mao_livre' | 'animal_em_detalhe' | 'cartaz_do_evento' | 'emblema_do_clube';
+export type TipoDeDesenho = 'emblema_d1' | 'desenho_a_mao_livre' | 'animal_em_detalhe' | 'cartaz_do_evento' | 'rosto_vetorizado'
+  | 'emblema_do_clube';
 
 export interface ContextoDoDesenho {
   arte: Arte;
@@ -33,6 +34,8 @@ export interface ContextoDoDesenho {
    * id e perde as letras: sem isto, o nome que virou desenho não se leria mais.
    */
   escritos?: Readonly<Record<string, string>>;
+  /** No rosto: a pessoa disse de quem é a foto, e que pode usá-la. */
+  permissao?: boolean;
 }
 
 export interface MetaDoDesenho {
@@ -53,6 +56,12 @@ export interface Desenho {
   /** O recado de quando a lição abre. */
   aviso: string;
   metas: MetaDoDesenho[];
+  /**
+   * O rosto: abre o rastreador de bitmap, não guarda rascunho no navegador e
+   * não manda o SVG na entrega. A foto e o desenho de um rosto são dado
+   * pessoal, e o computador do clube é de todo mundo.
+   */
+  rosto?: true;
 }
 
 /* ── O que se mede em qualquer desenho ───────────────────────────────────── */
@@ -671,6 +680,134 @@ const metasDoCartaz: MetaDoDesenho[] = [
   },
 ];
 
+/* ── O rosto vetorizado ──────────────────────────────────────────────────── */
+
+/*
+ * Os dois caminhos da lição, um depois do outro: o rastreador de bitmap faz a
+ * mancha geral das cores, e a caneta, por cima da foto meio apagada, acerta o
+ * que ficou estranho. A foto nunca chega ao arquivo: ela é uma referência, e
+ * referência não sai no SVG.
+ */
+export const ID_DA_FOTO = 'foto-do-rosto';
+export const ID_DO_RASTREIO = 'rastreio';
+export const OPACIDADE_DO_DECALQUE = 0.6;
+export const CORES_DO_ROSTO = { minimo: 2, maximo: 6 } as const;
+/** A menor mancha que fica, em fração da área da foto: o que é menor que isso é sujeira. */
+export const MENOR_MANCHA = 0.001;
+
+const ROSTO_INICIAL: Arte = {
+  paleta: SEM_PALETA,
+  pranchas: [{ id: 'rosto', nome: 'Rosto vetorizado', largura: 480, altura: 600, fundo: '#FFFFFF', objetos: [] }],
+};
+
+export const fotoDoRosto = (p: Prancha) =>
+  p.objetos.find((o): o is Referencia => o.tipo === 'referencia' && o.id === ID_DA_FOTO && !!o.imagem);
+export const rastreioDoRosto = (p: Prancha) =>
+  p.objetos.find((o): o is Grupo => o.tipo === 'grupo' && o.id === ID_DO_RASTREIO);
+const caminhosDoRastreio = (p: Prancha) =>
+  achatarObjetos(rastreioDoRosto(p)?.filhos ?? []).filter((o): o is Caminho => o.tipo === 'caminho');
+
+export function coresDoRastreio(p: Prancha): number {
+  return new Set(caminhosDoRastreio(p).map(c => c.preenchimento?.toUpperCase()).filter(Boolean)).size;
+}
+
+/** A menor mancha do rastreio, em fração da área da foto. */
+export function menorManchaDoRastreio(p: Prancha): number {
+  const foto = fotoDoRosto(p);
+  const areas = caminhosDoRastreio(p).flatMap(c => c.contornos.map(k => areaPintada([k])));
+  if (!foto || areas.length === 0) return 0;
+  return Math.min(...areas) / (foto.largura * foto.altura);
+}
+
+const noRosto = <T>(c: ContextoDoDesenho, f: (p: Prancha) => T, vazio: T): T => {
+  const p = pranchaDo(c, 'rosto');
+  return p ? f(p) : vazio;
+};
+
+const metasDoRosto: MetaDoDesenho[] = [
+  {
+    id: 'permissao',
+    titulo: 'Dizer de quem é o rosto',
+    detalhe: 'A foto é sua, ou de alguém que deixou — e, se for de outra criança ou adolescente, com a permissão de quem cuida dela.',
+    passos: [
+      'Abra Objeto › Vetorizar bitmap….',
+      'Marque a caixa que diz de quem é a foto. Sem ela, o programa não abre foto nenhuma.',
+    ],
+    feita: c => c.permissao === true,
+  },
+  {
+    id: 'foto',
+    titulo: 'Trazer a foto para baixo do desenho',
+    detalhe: 'A foto entra travada, por baixo de tudo, e fica só no seu navegador: ela não vai para o servidor.',
+    passos: [
+      'Em Vetorizar bitmap, aperte Escolher foto e escolha a foto do rosto.',
+      'Ela aparece na prancha, e na lista de camadas como "Foto do rosto (bloqueada)".',
+    ],
+    feita: c => noRosto(c, p => !!fotoDoRosto(p), false),
+  },
+  {
+    id: 'transparencia',
+    titulo: 'Pôr o filtro de transparência na foto',
+    detalhe: `A foto meio apagada, com opacidade de ${OPACIDADE_DO_DECALQUE * 100}% ou menos: dá para ver o desenho por cima dela.`,
+    passos: [
+      'Em Vetorizar bitmap, baixe a Opacidade da foto.',
+      'A foto clareia na prancha, e o que se desenha por cima passa a se ver.',
+    ],
+    feita: c => noRosto(c, p => { const f = fotoDoRosto(p); return !!f && f.opacidade <= OPACIDADE_DO_DECALQUE; }, false),
+  },
+  {
+    id: 'rastrear',
+    titulo: 'Vetorizar a foto com o rastreador',
+    detalhe: 'O rastreador lê a foto e desenha sozinho as manchas de cor parecida.',
+    passos: [
+      'Em Vetorizar bitmap, aperte Rastrear.',
+      'Aparece o grupo "Rosto vetorizado" por cima da foto: são caminhos, e dá para editar cada um.',
+      'Rastrear de novo troca o grupo anterior pelo novo.',
+    ],
+    feita: c => c.usos.includes('Vetorizar bitmap') && noRosto(c, p => caminhosDoRastreio(p).length >= 2, false),
+  },
+  {
+    id: 'cores',
+    titulo: `Poucas cores: de ${CORES_DO_ROSTO.minimo} a ${CORES_DO_ROSTO.maximo}`,
+    detalhe: 'Poucas cores dão formas grandes e simples, com cara de cartaz; muitas dão formas pequenas e um arquivo pesado.',
+    passos: [
+      `Baixe o controle Cores para ${CORES_DO_ROSTO.maximo} ou menos.`,
+      'Rastreie de novo e compare.',
+    ],
+    feita: c => noRosto(c, p => { const n = coresDoRastreio(p); return n >= CORES_DO_ROSTO.minimo && n <= CORES_DO_ROSTO.maximo; }, false),
+    andamento: c => noRosto(c, p => { const n = coresDoRastreio(p); return n > CORES_DO_ROSTO.maximo ? `${n} cores` : undefined; }, undefined),
+  },
+  {
+    id: 'manchas',
+    titulo: 'Descartar as manchas pequenas',
+    detalhe: 'As regiões tão pequenas que só seriam sujeira saem do desenho.',
+    passos: [
+      'Suba o controle Manchas e rastreie de novo.',
+      'Os pontinhos soltos no rosto somem, e as formas grandes ficam.',
+    ],
+    feita: c => noRosto(c, p => caminhosDoRastreio(p).length > 0 && menorManchaDoRastreio(p) >= MENOR_MANCHA, false),
+  },
+  {
+    id: 'caneta',
+    titulo: 'Acertar um contorno à mão, por cima da foto',
+    detalhe: 'O rastreador erra no que é pequeno — o olho, a boca. Por cima da foto meio apagada, contorne um deles com a caneta.',
+    passos: [
+      'Escolha a Caneta (P) e contorne o olho ou a boca, nó por nó, olhando a foto embaixo.',
+      'Feche o contorno clicando no primeiro nó, e pinte.',
+      'Ou ajuste os nós de uma mancha do rastreio com a ferramenta de nós (A).',
+    ],
+    feita: c => noRosto(c, p => {
+      const foto = fotoDoRosto(p);
+      if (!foto || !['Caneta', 'Curvatura', 'Lápis', 'Editar nós'].some(u => c.usos.includes(u))) return false;
+      if (c.usos.includes('Editar nós') && caminhosDoRastreio(p).length > 0) return true;
+      const doRastreio = new Set(caminhosDoRastreio(p).map(k => k.id));
+      return achatarObjetos(p.objetos).some(o => o.tipo === 'caminho' && !doRastreio.has(o.id)
+        && o.contornos.some(k => k.nos.length >= 3)
+        && dentro(centro(caixaDosContornos(o.contornos)), { x: foto.x, y: foto.y, largura: foto.largura, altura: foto.altura }));
+    }, false),
+  },
+];
+
 /* ── O emblema do clube ou da unidade ────────────────────────────────────── */
 
 /*
@@ -846,6 +983,11 @@ export const DESENHOS: Record<TipoDeDesenho, Desenho> = {
     tipo: 'cartaz_do_evento', prancha: 'cartaz', nomeDoArquivo: 'cartaz-do-evento.svg', inicial: CARTAZ_INICIAL,
     aviso: 'O rascunho do cartaz da feijoada chegou como todo primeiro cartaz chega. Arrume este, ou escreva por cima o evento do seu clube ou da sua igreja.',
     metas: metasDoCartaz,
+  },
+  rosto_vetorizado: {
+    tipo: 'rosto_vetorizado', prancha: 'rosto', nomeDoArquivo: 'rosto-vetorizado.svg', inicial: ROSTO_INICIAL, rosto: true,
+    aviso: 'A foto é lida no seu navegador e não vai para o servidor. Nem a foto nem o desenho ficam guardados aqui: recarregar a página começa de novo.',
+    metas: metasDoRosto,
   },
   emblema_do_clube: {
     tipo: 'emblema_do_clube', prancha: 'emblema', nomeDoArquivo: 'emblema-do-clube.svg', inicial: EMBLEMA_DO_CLUBE_INICIAL,

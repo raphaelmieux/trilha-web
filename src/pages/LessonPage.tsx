@@ -199,6 +199,7 @@ function Conteudo() {
         {lesson.labType === 'desenho_a_mao_livre' && <DesenhoVetorialLab desenho="desenho_a_mao_livre" {...labProps} />}
         {lesson.labType === 'animal_em_detalhe' && <DesenhoVetorialLab desenho="animal_em_detalhe" {...labProps} />}
         {lesson.labType === 'cartaz_do_evento' && <DesenhoVetorialLab desenho="cartaz_do_evento" {...labProps} />}
+        {lesson.labType === 'rosto_vetorizado' && <DesenhoVetorialLab desenho="rosto_vetorizado" {...labProps} />}
         {lesson.labType === 'emblema_do_clube' && <DesenhoVetorialLab desenho="emblema_do_clube" {...labProps} />}
         {lesson.labType === 'pagina_no_bloco_de_notas' && <PaginaNoBlocoDeNotasLab {...labProps} />}
         {lesson.labType === 'apresentacao_de_ferramentas' && <ApresentacaoDeFerramentasLab {...labProps} />}

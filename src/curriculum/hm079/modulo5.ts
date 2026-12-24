@@ -428,6 +428,14 @@ export const modulo5: Module = {
       labType: 'cartaz_do_evento',
     },
     {
+      code: 'HM079.5-L8',
+      title: 'Vetorizando a foto de um rosto',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM079-9.5'],
+      labType: 'rosto_vetorizado',
+    },
+    {
       code: 'HM079.5-L9',
       title: 'Desenhando o emblema do clube',
       type: 'lab',

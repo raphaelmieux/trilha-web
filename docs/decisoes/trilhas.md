@@ -765,3 +765,25 @@ letras, então o laboratório guarda o último texto de cada bloco
 (`escritos`), e é por ele que o nome em curvas continua sendo o nome. O
 tamanho do crachá se confere pelo que o editor avisa que a pessoa olhou, e as
 cores se contam com os traços e a letra.
+
+**O rosto não sai do navegador, nem a foto nem o desenho.** O rosto é dado
+pessoal, e quase sempre de criança. A foto é lida por um canvas, em memória, e
+some ao recarregar: a lição não guarda rascunho nenhum, e a entrega leva só as
+medidas do desenho (quantas cores, quantos caminhos), e não o SVG, que é o rosto
+redesenhado. Escolher a foto só se libera depois da caixa da permissão, porque a
+pergunta tem de vir antes da foto, e não depois de ela estar na tela.
+
+O rastreador é nosso (`rastreadorDeBitmap.ts`), e é a conta do Vetorizar bitmap
+do Inkscape: as cores reduzidas por k-means, uma máscara por cor empilhada da
+mais clara para a mais escura, as regiões menores que o limite de manchas
+descartadas, o contorno seguido pelas bordas dos pixels e alisado pela mesma
+curva do lápis. Uma biblioteca de rastreio pronta resolveria, e as compatíveis
+com a AGPL rastreiam por cor sem empilhar, o que deixa fresta branca entre duas
+manchas. O alisamento só mantém a área até a suavização 2; acima disso a curva
+passa por fora dos pixels, e é por isso que o padrão é 2. A foto lida tem 160
+pontos no lado maior: o desenho não fica melhor com mais, e a conta fica lenta.
+
+As tarefas leem o que a teoria ensina a ajustar: a foto por baixo com o filtro
+de transparência, de duas a seis cores, nenhuma mancha menor que um milésimo da
+foto, e um contorno acertado à mão por cima — o rastreio sozinho não mostra a
+caneta, que é o que o requisito pede.

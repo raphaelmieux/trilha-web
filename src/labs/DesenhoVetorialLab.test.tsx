@@ -24,6 +24,7 @@ vi.mock('./textoEmCurvas', async original => {
 
 import DesenhoVetorialLab from './DesenhoVetorialLab';
 import type { TipoDeDesenho } from './desenhosDaHm079';
+import type { FotoLida } from './fotoDoRastreio';
 
 /*
   Os laboratórios de desenho da HM079, pelos gestos.
@@ -45,13 +46,14 @@ const LICAO: Record<TipoDeDesenho, { code: string; title: string; req: string }>
   desenho_a_mao_livre: { code: 'HM079.5-L5', title: 'Desenhando à mão livre', req: 'HM079-9.2' },
   animal_em_detalhe: { code: 'HM079.5-L6', title: 'Desenhando um animal em detalhe', req: 'HM079-9.3' },
   cartaz_do_evento: { code: 'HM079.5-L7', title: 'Criando o cartaz de um evento do clube', req: 'HM079-9.4' },
+  rosto_vetorizado: { code: 'HM079.5-L8', title: 'Vetorizando a foto de um rosto', req: 'HM079-9.5' },
   emblema_do_clube: { code: 'HM079.5-L9', title: 'Desenhando o emblema do clube', req: 'HM079-9.6' },
 };
 
 let container: HTMLDivElement;
 let root: Root;
 
-const montar = (tipo: TipoDeDesenho) => {
+const montar = (tipo: TipoDeDesenho, lerFoto?: (arquivo: File) => Promise<FotoLida>) => {
   const l = LICAO[tipo];
   container = document.createElement('div');
   document.body.appendChild(container);
@@ -60,7 +62,7 @@ const montar = (tipo: TipoDeDesenho) => {
     root.render(
       <MemoryRouter>
         <DesenhoVetorialLab desenho={tipo} specialtyCode="HM079" lessonCode={l.code} lessonTitle={l.title}
-          requirementCodes={[l.req]} userId={USUARIO} />
+          requirementCodes={[l.req]} userId={USUARIO} lerFoto={lerFoto} />
       </MemoryRouter>,
     );
   });
@@ -232,5 +234,101 @@ describe('o emblema do clube', () => {
 
     menu('Exibir', 'Ver em 64, 32 e 16 px');
     expect(feita('pequeno')).toBe(true);
+  });
+});
+
+/**
+ * Um rosto de mentira, 80 por 100: fundo em degradê, cabeça, olhos e pontos
+ * soltos de um pixel, que são a sujeira que o controle das manchas descarta.
+ */
+function rostoSintetico(): FotoLida {
+  const [largura, altura] = [80, 100];
+  const dados = new Uint8ClampedArray(largura * altura * 4);
+  for (let y = 0; y < altura; y++) {
+    for (let x = 0; x < largura; x++) {
+      let v = 120 + Math.round((y / altura) * 120);
+      if ((x - 40) ** 2 / 26 ** 2 + (y - 50) ** 2 / 34 ** 2 <= 1) v = 90 - Math.round((x / largura) * 40);
+      if ((x - 30) ** 2 + (y - 42) ** 2 <= 9 || (x - 50) ** 2 + (y - 42) ** 2 <= 9) v = 10;
+      if ((x === 8 && y === 8) || (x === 70 && y === 90)) v = 10;
+      const i = (y * largura + x) * 4;
+      dados.set([v, v, v, 255], i);
+    }
+  }
+  return { endereco: 'data:image/png;base64,AAAA', imagem: { largura, altura, dados } };
+}
+
+describe('o rosto vetorizado', () => {
+  const caixa = () => [...container.querySelectorAll('[role="dialog"]')].find(d => d.getAttribute('aria-label') === 'Vetorizar bitmap');
+  const botao = (texto: string) => [...container.querySelectorAll('button')].find(b => b.textContent === texto);
+
+  it('a foto só se escolhe depois da permissão, e o rastreio, as cores, as manchas e a caneta fecham tudo', async () => {
+    const lerFoto = vi.fn(async () => rostoSintetico());
+    montar('rosto_vetorizado', lerFoto);
+    expect(container.textContent).toContain('não vai para o servidor');
+    expect(container.querySelectorAll('[data-feita="sim"]').length).toBe(0);
+
+    menu('Objeto', 'Vetorizar bitmap');
+    expect(caixa()).toBeTruthy();
+    const arquivo = porRotulo('Escolher foto') as HTMLInputElement;
+    expect(arquivo.disabled).toBe(true);
+    clicar(container.querySelector('[role="dialog"] input[type="checkbox"]')!, 'a caixa da permissão');
+    expect(feita('permissao')).toBe(true);
+    expect(arquivo.disabled).toBe(false);
+
+    Object.defineProperty(arquivo, 'files', { value: [new File(['x'], 'rosto.png', { type: 'image/png' })], configurable: true });
+    await act(async () => { arquivo.dispatchEvent(new Event('change', { bubbles: true })); await Promise.resolve(); });
+    expect(lerFoto).toHaveBeenCalledTimes(1);
+    expect(feita('foto')).toBe(true);
+    expect(feita('transparencia')).toBe(false);
+    valor(porRotulo('Opacidade da foto'), '40');
+    expect(feita('transparencia')).toBe(true);
+
+    /* Com as oito cores de fábrica, o rastreio sai certo e com cores demais. */
+    clicar(botao('Rastrear'), 'Rastrear');
+    expect(feita('rastrear')).toBe(true);
+    expect(feita('cores')).toBe(false);
+    expect(feita('manchas')).toBe(false);
+    valor(porRotulo('Cores'), '4');
+    valor(porRotulo('Manchas'), '20');
+    clicar(botao('Rastrear'), 'Rastrear');
+    expect(feita('cores')).toBe(true);
+    expect(feita('manchas')).toBe(true);
+    expect(feita('caneta')).toBe(false);
+
+    clicar(botao('Fechar'), 'Fechar');
+    expect(caixa()).toBeFalsy();
+    tecla('p');
+    const area = porRotulo('Área da caneta');
+    for (const [x, y] of [[200, 250], [260, 250], [260, 300], [200, 250]] as [number, number][]) {
+      ponteiro(area, 'pointerdown', x, y); ponteiro(mesa(), 'pointerup', x, y);
+    }
+    expect(feita('caneta')).toBe(true);
+    expect(container.textContent).toContain('Entregar o desenho');
+  });
+
+  it('não guarda rascunho: a foto não fica no navegador depois de sair', async () => {
+    montar('rosto_vetorizado', async () => rostoSintetico());
+    menu('Objeto', 'Vetorizar bitmap');
+    clicar(container.querySelector('[role="dialog"] input[type="checkbox"]')!, 'a caixa da permissão');
+    const arquivo = porRotulo('Escolher foto') as HTMLInputElement;
+    Object.defineProperty(arquivo, 'files', { value: [new File(['x'], 'rosto.png', { type: 'image/png' })], configurable: true });
+    await act(async () => { arquivo.dispatchEvent(new Event('change', { bubbles: true })); await Promise.resolve(); });
+    act(() => { vi.advanceTimersByTime(2000); });
+    expect(JSON.stringify({ ...localStorage })).not.toContain('data:image');
+    desmontar();
+    montar('rosto_vetorizado', async () => rostoSintetico());
+    expect(feita('foto')).toBe(false);
+    expect(container.textContent).not.toContain('voltou de onde parou');
+  });
+
+  it('a foto que não abre diz o que fazer, e a lição continua', async () => {
+    montar('rosto_vetorizado', async () => { throw new Error('não é imagem'); });
+    menu('Objeto', 'Vetorizar bitmap');
+    clicar(container.querySelector('[role="dialog"] input[type="checkbox"]')!, 'a caixa da permissão');
+    const arquivo = porRotulo('Escolher foto') as HTMLInputElement;
+    Object.defineProperty(arquivo, 'files', { value: [new File(['x'], 'nota.txt', { type: 'text/plain' })], configurable: true });
+    await act(async () => { arquivo.dispatchEvent(new Event('change', { bubbles: true })); await Promise.resolve(); });
+    expect(container.querySelector('[role="alert"]')?.textContent).toContain('JPG ou PNG');
+    expect(feita('foto')).toBe(false);
   });
 });
