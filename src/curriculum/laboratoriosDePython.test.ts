@@ -7,6 +7,7 @@ import { classificacaoInicial, type Classificacao } from '../labs/falhasDePython
 import { preambuloDoProjeto, PASTA_DO_PROJETO } from '../labs/projetoDePython';
 import { programaQueCriaOArquivo, programaQueLeOArquivo, type EstadoDoBanco } from '../labs/sqlite';
 import type { LicaoDeVereda } from './veredas';
+import { LABORATORIOS_DE_PYTHON_DAS_TRILHAS } from '../labs/programaParaOClube';
 import {
   BANCO_DO_CRUD, BANCO_DO_ESQUELETO, ENTRADA_VALIDADA, PRINCIPAL_DO_CRUD, PRINCIPAL_DO_ESQUELETO,
   PRINCIPAL_FINAL, PRINCIPAL_VALIDADO,
@@ -133,10 +134,17 @@ function conferir(
   estar tudo certo. É a mesma correção que `index.test.ts` já fez quando a AP043
   abriu fora do `describe.each`.
 */
-const laboratorios = () => VEREDAS
-  .flatMap(v => (v.modulos ?? []).flatMap(m => m.licoes).map(l => [v.code, l] as const))
-  .filter((par): par is [string, Extract<LicaoDeVereda, { tipo: 'laboratorio' }>] =>
-    par[1].tipo === 'laboratorio' && par[1].linguagem === 'python');
+const laboratorios = () => [
+  ...VEREDAS
+    .flatMap(v => (v.modulos ?? []).flatMap(m => m.licoes).map(l => [v.code, l] as const))
+    .filter((par): par is [string, Extract<LicaoDeVereda, { tipo: 'laboratorio' }>] =>
+      par[1].tipo === 'laboratorio' && par[1].linguagem === 'python'),
+  /* E os das trilhas, que usam a mesma tela: a AP052 é a primeira. Escritos
+     num registro, e não tirados do currículo da trilha, porque a lição de
+     trilha diz só o tipo — o que o laboratório cobra mora no laboratório. */
+  ...Object.values(LABORATORIOS_DE_PYTHON_DAS_TRILHAS)
+    .map(l => [l.id.split('.')[0], l] as const),
+];
 
 /*
   As soluções de referência: um programa por laboratório, escrito como quem
@@ -144,6 +152,38 @@ const laboratorios = () => VEREDAS
   gabarito no currículo é gabarito a um import de distância da tela.
 */
 const SOLUCOES: Record<string, string> = {
+  /* O placar da gincana da AP052: soma as provas, aguenta o "doze" e diz quem
+     ganhou, com a campeã saindo de uma função que só devolve. */
+  'AP052/AP052.6-L2': `placar = {}
+
+def campea(placar):
+    melhor = ""
+    maior = -1
+    for unidade in placar:
+        if placar[unidade] > maior:
+            melhor = unidade
+            maior = placar[unidade]
+    return melhor
+
+while True:
+    unidade = input("Unidade: ")
+    if unidade == "":
+        break
+    try:
+        pontos = int(input("Pontos: "))
+    except ValueError:
+        print("Pontos inválidos: digite um número.")
+        continue
+    placar[unidade] = placar.get(unidade, 0) + pontos
+
+print("Placar da gincana")
+for unidade in placar:
+    print(unidade, placar[unidade])
+
+vencedora = campea(placar)
+print("Campeã:", vencedora, "com", placar[vencedora], "pontos")
+`,
+
   'CC002/m2-lab': `nome = "Ana"
 idade = 12
 altura = 1.58
@@ -457,7 +497,7 @@ const CLASSIFICACAO_CERTA: Record<string, Classificacao> = {
   'CC002/m7-lab': { f1: 'sintaxe', f2: 'execucao', f3: 'logica' },
 };
 
-describe('os laboratórios de Python das veredas', () => {
+describe('os laboratórios de Python das veredas e das trilhas', () => {
   it('há laboratórios para conferir', () => {
     expect(laboratorios().length).toBeGreaterThan(4);
   });
@@ -626,5 +666,51 @@ describe('o almoxarifado da CC006, pelo caminho errado', () => {
       '            remover(conexao, id_material)');
     expect(verdes('m5-lab', semRowcount, { 'banco.py': BANCO_DO_CRUD, 'entrada.py': ENTRADA_VALIDADA }))
       .not.toContain('avisaOsErros');
+  });
+});
+
+/*
+  O placar da gincana da AP052, pelos caminhos que quem nunca programou toma
+  primeiro. Cada um conserta uma parte e deixa vermelha a tarefa da outra — e
+  o erro de lógica, que é o que não estoura, tem de aparecer na saída.
+*/
+describe('o placar da AP052, pelo caminho errado', () => {
+  const licao = () => laboratorios().find(([code, l]) => code === 'AP052' && l.id === 'AP052.6-L2')![1];
+  const SOLUCAO = SOLUCOES['AP052/AP052.6-L2'];
+  const verdes = (codigo: string) => conferir(licao(), codigo, {}).filter(r => r.passed).map(r => r.id);
+
+  it('guardar a última prova em vez de somar dá um placar plausível e errado', () => {
+    const semSomar = SOLUCAO.replace('placar[unidade] = placar.get(unidade, 0) + pontos', 'placar[unidade] = pontos');
+    expect(semSomar).not.toBe(SOLUCAO);
+    const v = verdes(semSomar);
+    expect(v).not.toContain('saidaEsperada');
+    expect(v).toContain('avisaOsErros');
+  });
+
+  it('o except sem nome não é tratar o erro certo', () => {
+    const pelado = SOLUCAO.replace('except ValueError:', 'except:');
+    const v = verdes(pelado);
+    expect(v).not.toContain('tratouOErroCerto');
+    expect(v).toContain('saidaEsperada');
+  });
+
+  /* Sem o continue o programa não cai: o pontos da prova anterior continua
+     na variável, e o Falcão ganha os 30 da Águia. É o erro que não estoura, e
+     é a saída que o acusa — o aviso apareceu e o programa foi até o fim. */
+  it('o aviso sem o continue dá ao Falcão os pontos da prova anterior', () => {
+    const semVoltar = SOLUCAO.replace('        continue\n', '');
+    expect(semVoltar).not.toBe(SOLUCAO);
+    const v = verdes(semVoltar);
+    expect(v).toContain('avisaOsErros');
+    expect(v).not.toContain('saidaEsperada');
+  });
+
+  it('a campeã escrita sem função não cumpre a função', () => {
+    const semFuncao = SOLUCAO.replace('vencedora = campea(placar)', 'vencedora = max(placar, key=placar.get)')
+      .replace(/def campea\(placar\):[\s\S]*?return melhor\n\n/, '');
+    expect(semFuncao).not.toContain('def campea');
+    const v = verdes(semFuncao);
+    expect(v).not.toContain('funcaoComParametroERetorno');
+    expect(v).toContain('saidaEsperada');
   });
 });

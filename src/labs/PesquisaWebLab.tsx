@@ -12,10 +12,11 @@ import { BUSCADOR, NOVA_GUIA, enderecoDaBusca, oQueADigitacaoAbre, type Origem }
 import { useAbasDoNavegador, useAtalhosDoNavegador } from './abasDoNavegador';
 import { parseAddress } from '../lib/webSkills';
 import {
-  CADERNO_VAZIO, METAS_DA_PESQUISA, PAGINAS, PERGUNTAS,
-  acharParagrafo, fichasParaEntregar, problemaDaAnotacao, resultadosDa, telaDo, tituloDaTela, umaPergunta,
-  type Avaliacao, type Caderno, type Ficha, type PerguntaId, type TelaDaPesquisa,
-} from './pesquisaDoBug';
+  CADERNO_VAZIO, acharParagrafo, fichasParaEntregar, metasDaPesquisa, problemaDaAnotacao, resultadosDa,
+  telaDo, tituloDaTela, umaPerguntaDe,
+  type Avaliacao, type Caderno, type Ficha, type Pesquisa, type TelaDaPesquisa,
+} from './pesquisaEmSites';
+import { pesquisaDaLicao } from './pesquisasDasLicoes';
 import {
   upsertRequirementProgress, getRequirementId, getSpecialtyId,
   ensureEnrollment, updateEnrollmentActivity, logActivity, registrarConclusaoDeLicao,
@@ -25,7 +26,8 @@ import { descartarRascunho, lerRascunho } from '../lib/rascunho';
 import type { PropsDeLaboratorio as Props } from './tipos';
 
 /*
- * AP045 requisito 6, primeira metade — a pesquisa em sites especializados.
+ * A pesquisa em sites especializados — AP045 requisito 6 e AP052 requisito 1,
+ * a primeira metade de cada um.
  *
  * Um navegador com um buscador e, ao lado, o caderno de pesquisa: o painel
  * lateral onde se marca o recorte, se avalia cada página aberta e se guardam
@@ -46,29 +48,33 @@ import type { PropsDeLaboratorio as Props } from './tipos';
  * O Buscador é o da AP034 e da AP044 (`paginasDoNavegador.tsx`): a mesma
  * página inicial, a mesma página de resultados, os mesmos operadores. Eram
  * duas caras para o mesmo programa na mesma plataforma, e quem aprendeu a
- * usar as aspas numa trilha não as reconhecia na outra. O que é desta rede —
- * as oito páginas, a ordem dos resultados — mora em `pesquisaDoBug.ts`, com o
- * modelo e as metas.
+ * usar as aspas numa trilha não as reconhecia na outra. O que é de cada rede —
+ * as perguntas, as oito páginas, o mito — mora no arquivo da pesquisa
+ * (`pesquisaDoBug.ts` na AP045, `pesquisaDasLinguagens.ts` na AP052), e quem
+ * diz qual abre é a lição, em `pesquisasDasLicoes.ts`. O modelo, a ordem dos
+ * resultados e as metas são de `pesquisaEmSites.ts`, um só para as duas.
  */
 
 const INICIO = `https://${BUSCADOR}/`;
 
-const conexaoDe = (url: string): Conexao => {
+const conexaoDe = (pesquisa: Pesquisa, url: string): Conexao => {
   if (url === NOVA_GUIA) return 'interna';
-  if (telaDo(url).tipo === 'sem-site') return 'erro';
+  if (telaDo(pesquisa, url).tipo === 'sem-site') return 'erro';
   return parseAddress(url).secure ? 'segura' : 'nao-segura';
 };
 
 type Vista = 'navegador' | 'caderno';
 
 export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle, requirementCodes, userId }: Props) {
+  const pesquisa = pesquisaDaLicao(lessonCode);
+  const metas = useMemo(() => metasDaPesquisa(pesquisa), [pesquisa]);
   const [c, setC] = useState<Caderno>(CADERNO_VAZIO);
   const [recuperado, setRecuperado] = useState(false);
   const abas = useAbasDoNavegador(INICIO);
   const { url } = abas;
   const campoRef = useRef<HTMLInputElement>(null);
   const [vista, setVista] = useState<Vista>('caderno');
-  const [rascunho, setRascunho] = useState<{ paragrafoId: string; pergunta: PerguntaId | ''; anotacao: string; desmente: boolean } | null>(null);
+  const [rascunho, setRascunho] = useState<{ paragrafoId: string; pergunta: string; anotacao: string; desmente: boolean } | null>(null);
   const [aviso, setAviso] = useState('');
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState('');
@@ -84,14 +90,14 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
   }, [userId, lessonCode]);
   useRascunhoLocal(userId, lessonCode, c, !pronto);
 
-  const tarefas = METAS_DA_PESQUISA.map(m => ({
+  const tarefas = metas.map(m => ({
     id: m.id, titulo: m.titulo, detalhe: m.detalhe, onde: m.onde, passos: m.passos, feita: m.feita(c),
     andamento: m.andamento?.(c),
     dicas: m.dicas?.(c),
   }));
   const tudoFeito = tarefas.every(t => t.feita);
 
-  const tela = useMemo(() => telaDo(url), [url]);
+  const tela = useMemo(() => telaDo(pesquisa, url), [pesquisa, url]);
   const pagina = tela.tipo === 'pagina' ? tela.pagina : undefined;
 
   /* ── Navegação ─────────────────────────────────────────────────────── */
@@ -105,7 +111,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
     abas.empilhar(destino);
     setVista('navegador');
     setAviso('');
-    const t = telaDo(destino);
+    const t = telaDo(pesquisa, destino);
     if (t.tipo === 'resultados') setC(x => ({ ...x, buscas: [...x.buscas, t.consulta] }));
     if (t.tipo === 'pagina') {
       setC(x => (x.abertas.includes(t.pagina.id) ? x : { ...x, abertas: [...x.abertas, t.pagina.id] }));
@@ -127,7 +133,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
 
   /* ── Caderno ───────────────────────────────────────────────────────── */
 
-  const alternarPergunta = (id: PerguntaId) =>
+  const alternarPergunta = (id: string) =>
     setC(x => ({ ...x, recorte: x.recorte.includes(id) ? x.recorte.filter(p => p !== id) : [...x.recorte, id] }));
 
   const avaliar = (id: string, a: Avaliacao) => {
@@ -155,7 +161,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
     escolhaRef.current?.focus({ preventScroll: true });
   }, [trechoDoRascunho]);
 
-  const problemaDoRascunho = rascunho ? problemaDaAnotacao(rascunho) : null;
+  const problemaDoRascunho = rascunho ? problemaDaAnotacao(pesquisa, rascunho) : null;
 
   const guardarFicha = () => {
     if (!rascunho) return;
@@ -196,7 +202,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
       if (!reqId) continue;
       await upsertRequirementProgress(userId, reqId, {
         status: 'completed', mastery_score: 100, checkpoint_passed: true,
-        attempts: 1, correct_count: METAS_DA_PESQUISA.length, total_questions: METAS_DA_PESQUISA.length,
+        attempts: 1, correct_count: metas.length, total_questions: metas.length,
       }, specialtyCode);
       gravados++;
     }
@@ -208,7 +214,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
     /* As fichas viajam no evento: é dele que o relatório, na lição seguinte,
        as lê — "lição vencida é um evento", e não tabela nova. */
     await logActivity(userId, 'pesquisa_concluida', {
-      specialtyCode, lessonCode, fichas: fichasParaEntregar(c), buscas: c.buscas.length,
+      specialtyCode, lessonCode, fichas: fichasParaEntregar(pesquisa, c), buscas: c.buscas.length,
     });
     descartarRascunho(userId, lessonCode);
     setPronto(true);
@@ -227,7 +233,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
         </div>
         <h3 className="font-bold mt-5 mb-2">Por que cada página era ou não confiável</h3>
         <ul className="space-y-2 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-          {PAGINAS.map(p => (
+          {pesquisa.paginas.map(p => (
             <li key={p.id}><strong style={{ color: 'var(--color-text)' }}>{p.site}:</strong> {p.pista}</li>
           ))}
         </ul>
@@ -265,8 +271,8 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
     entrega o recorte: o grupo é a escolha dela, e não a certa. Ficha de
     pergunta fora do recorte se guarda e não conta para a tarefa das fichas.
   */
-  const perguntasMarcadas = PERGUNTAS.filter(p => c.recorte.includes(p.id));
-  const perguntasDesmarcadas = PERGUNTAS.filter(p => !c.recorte.includes(p.id));
+  const perguntasMarcadas = pesquisa.perguntas.filter(p => c.recorte.includes(p.id));
+  const perguntasDesmarcadas = pesquisa.perguntas.filter(p => !c.recorte.includes(p.id));
 
   return (
     <LaboratorioEmTelaCheia
@@ -285,7 +291,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
             só: a pesquisa acontece numa, e o caderno ao lado é o que guarda. */}
         <AbasDoNavegador abas={[{ id: abas.aba.id, titulo: tituloDaTela(tela) }]} ativa={abas.aba.id} />
         <BarraDoNavegador
-          endereco={url} conexao={conexaoDe(url)} site={parseAddress(url).hostname || url} campoRef={campoRef}
+          endereco={url} conexao={conexaoDe(pesquisa, url)} site={parseAddress(url).hostname || url} campoRef={campoRef}
           podeVoltar={abas.podeVoltar} podeAvancar={abas.podeAvancar}
           aoVoltar={() => abas.andar(-1)} aoAvancar={() => abas.andar(1)} aoRecarregar={() => setAviso('Página recarregada.')}
           aoInicio={() => ir(INICIO, 'inicio')}
@@ -300,7 +306,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
 
         <div className="pw-corpo" data-vista={vista}>
           <main className="rd-pagina pw-navegador" aria-label="Página">
-            <TelaDoNavegador tela={tela} ir={ir} pesquisar={pesquisar} comecarFicha={comecarFicha} />
+            <TelaDoNavegador pesquisa={pesquisa} tela={tela} ir={ir} pesquisar={pesquisar} comecarFicha={comecarFicha} />
           </main>
 
           <aside className="pw-caderno" aria-label="Caderno de pesquisa">
@@ -317,7 +323,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
             <section>
               <h3 className="pw-h3">Perguntas</h3>
               <p className="pw-dica">Antes de buscar: o que a sua pesquisa vai responder?</p>
-              {PERGUNTAS.map(p => (
+              {pesquisa.perguntas.map(p => (
                 <label key={p.id} className="pw-check">
                   <input type="checkbox" checked={c.recorte.includes(p.id)} onChange={() => alternarPergunta(p.id)} />
                   <span>{p.texto}</span>
@@ -339,7 +345,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
             )}
 
             {rascunho && (() => {
-              const achado = acharParagrafo(rascunho.paragrafoId);
+              const achado = acharParagrafo(pesquisa, rascunho.paragrafoId);
               return (
                 <section ref={fichaNovaRef} className="pw-ficha-nova" aria-label="Nova ficha">
                   <h3 className="pw-h3">Nova ficha</h3>
@@ -347,7 +353,7 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
                   <p className="pw-dica">Fonte: {achado?.pagina.site}</p>
                   <label className="pw-campo">
                     Qual pergunta este trecho responde?
-                    <select ref={escolhaRef} value={rascunho.pergunta} onChange={e => setRascunho({ ...rascunho, pergunta: e.target.value as PerguntaId | '' })}>
+                    <select ref={escolhaRef} value={rascunho.pergunta} onChange={e => setRascunho({ ...rascunho, pergunta: e.target.value })}>
                       <option value="">Escolha…</option>
                       {perguntasMarcadas.length > 0 && (
                         <optgroup label="Perguntas que você marcou">
@@ -384,10 +390,10 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
               {c.fichas.length === 0 && <p className="pw-dica">Nenhuma ficha ainda. Abra uma página e use "Fazer ficha" ao lado de um trecho.</p>}
               <ul className="pw-fichas">
                 {c.fichas.map(f => {
-                  const achado = acharParagrafo(f.paragrafoId);
+                  const achado = acharParagrafo(pesquisa, f.paragrafoId);
                   return (
                     <li key={f.id} className="pw-ficha">
-                      <p className="pw-ficha-pergunta">{umaPergunta(f.pergunta).texto}{f.desmente ? ' · desmente' : ''}</p>
+                      <p className="pw-ficha-pergunta">{umaPerguntaDe(pesquisa, f.pergunta)?.texto}{f.desmente ? ' · desmente' : ''}</p>
                       <p>{f.anotacao}</p>
                       <p className="pw-dica">Fonte: {achado?.pagina.site ?? '—'}</p>
                       <button type="button" className="pw-icone" aria-label={`Apagar a ficha "${f.anotacao.slice(0, 30)}"`} onClick={() => apagarFicha(f.id)}>
@@ -400,9 +406,9 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
             </section>
 
             <section>
-              <h3 className="pw-h3">Páginas avaliadas ({Object.keys(c.avaliacoes).length} de {PAGINAS.length})</h3>
+              <h3 className="pw-h3">Páginas avaliadas ({Object.keys(c.avaliacoes).length} de {pesquisa.paginas.length})</h3>
               <ul className="pw-avaliadas">
-                {PAGINAS.filter(p => c.avaliacoes[p.id]).map(p => (
+                {pesquisa.paginas.filter(p => c.avaliacoes[p.id]).map(p => (
                   <li key={p.id}>{p.site}: {c.avaliacoes[p.id] === 'confiavel' ? 'confiável' : 'não confiável'}</li>
                 ))}
               </ul>
@@ -416,15 +422,15 @@ export default function PesquisaWebLab({ specialtyCode, lessonCode, lessonTitle,
 
 /* ── O que a aba mostra ──────────────────────────────────────────────── */
 
-function TelaDoNavegador({ tela, ir, pesquisar, comecarFicha }: {
-  tela: TelaDaPesquisa; ir: (url: string, origem: Origem) => void; pesquisar: (q: string) => void;
+function TelaDoNavegador({ pesquisa, tela, ir, pesquisar, comecarFicha }: {
+  pesquisa: Pesquisa; tela: TelaDaPesquisa; ir: (url: string, origem: Origem) => void; pesquisar: (q: string) => void;
   comecarFicha: (paragrafoId: string) => void;
 }) {
   switch (tela.tipo) {
     case 'buscador':
-      return <InicioDoBuscador pesquisar={pesquisar} dica="Pesquise o assunto do seu trabalho: o bug do milênio, o problema do ano 2000…" />;
+      return <InicioDoBuscador pesquisar={pesquisar} dica={pesquisa.dicaDaBusca} />;
     case 'resultados':
-      return <ResultadosDoBuscador consulta={tela.consulta} resultados={resultadosDa(tela.consulta)} ir={ir} pesquisar={pesquisar} />;
+      return <ResultadosDoBuscador consulta={tela.consulta} resultados={resultadosDa(pesquisa, tela.consulta)} ir={ir} pesquisar={pesquisar} />;
     case 'inexistente':
       return <PaginaInexistente host={tela.host} ir={ir} />;
     case 'sem-site':

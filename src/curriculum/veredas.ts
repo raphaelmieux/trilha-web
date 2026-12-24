@@ -344,6 +344,15 @@ export type LicaoDeVereda =
     /** Só para o laboratório com banco: como as tabelas têm de ficar no fim. */
     bancoEsperado?: BancoEsperado[];
     /**
+     * Só para `'python'`: o passo a passo desta lição, por verificação.
+     *
+     * O geral de `passosDePython.ts` serve a quem fez a CC002 e fala de menus e
+     * de banco de dados; a AP052 chega com gente que nunca escreveu um `try`.
+     * O que a lição traz aqui vale no lugar do geral, e só para aquela
+     * verificação.
+     */
+    passos?: Partial<Record<string, string[]>>;
+    /**
      * Só para `'javascript'`: o arquivo JSON que o programa deixa gravado.
      *
      * O requisito 6 da CC-FE003 pede ler **e gravar**, e gravar só se confere

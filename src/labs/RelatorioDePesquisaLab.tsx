@@ -4,12 +4,12 @@ import { Loader2, NotebookPen } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import RedacaoGuiadaLab from './RedacaoGuiadaLab';
 import { PESQUISA_DO_RELATORIO, lerFichas } from './relatorioDePesquisa';
-import type { FichaEntregue } from './pesquisaDoBug';
+import type { FichaEntregue } from './pesquisaEmSites';
 import type { PropsDeLaboratorio as Props } from './tipos';
 
 /*
- * O relatório escrito a partir da pesquisa — AP045 requisito 6, segunda
- * metade.
+ * O relatório escrito a partir da pesquisa — AP045 requisito 6 e AP052
+ * requisito 1, a segunda metade de cada um.
  *
  * Não é um laboratório novo de escrita: é a redação guiada, com o projeto
  * próprio e as fichas da pesquisa. Duas telas de redação divergiriam no

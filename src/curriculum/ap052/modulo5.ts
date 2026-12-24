@@ -11,7 +11,8 @@ import type { Module } from '../../types';
  * o que é compilar e o que é nível.
  *
  * A pesquisa em sites especializados e o relatório escrito a partir das fichas
- * são os dois laboratórios deste módulo, e entram junto com as telas deles.
+ * são os dois laboratórios deste módulo: as telas da AP045 com outro assunto,
+ * que mora em `labs/pesquisaDasLinguagens.ts`.
  */
 
 const conteudo_L1 = `
@@ -204,6 +205,22 @@ export const modulo5: Module = {
           explanation: 'Página sem autor e sem fonte não basta. O Python foi lançado em 1991.',
         },
       ],
+    },
+    {
+      code: 'AP052.5-L2',
+      title: 'Pesquisando a história das linguagens',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP052-1.1'],
+      labType: 'pesquisa_das_linguagens',
+    },
+    {
+      code: 'AP052.5-L3',
+      title: 'Escrevendo o relatório da pesquisa',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP052-1.1'],
+      labType: 'relatorio_das_linguagens',
     },
   ],
 };

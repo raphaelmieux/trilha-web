@@ -31,6 +31,11 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   construtor_de_site: 'site_lab',
   site_dinamico: 'site_lab',
   projeto_do_site: 'site_lab',
+  /* A pesquisa e o relatório da AP052 são as telas da AP045 com outro
+     assunto, e gravam os mesmos eventos. O programa da AP052 é tela própria:
+     o Python das veredas, que nenhuma trilha usava. */
+  pesquisa_das_linguagens: 'pesquisa_web',
+  relatorio_das_linguagens: 'relatorio_de_pesquisa',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

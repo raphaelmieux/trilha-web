@@ -435,6 +435,65 @@ export const ROTEIROS: Record<string, RoteiroRedacao> = {
       },
     ],
   },
+  /*
+    O relatório da AP052, escrito das fichas da pesquisa da lição anterior
+    (`pesquisaDasLinguagens.ts`). É o arranjo do bug do milênio: as quatro
+    primeiras etapas são as quatro perguntas do recorte, com os mesmos ids, e a
+    última é a opinião, que não cita ficha.
+
+    O documento oficial também não pede tamanho aqui; as 200 palavras e os
+    mínimos das etapas, que somam 210, são os mesmos da AP045.
+  */
+  'AP052-historia-das-linguagens': {
+    titulo: 'A história das linguagens de programação',
+    introducao:
+      'Você vai escrever o relatório a partir das fichas que fez na pesquisa. Em cada etapa, marque as fichas '
+      + 'em que a resposta se apoia e escreva com as suas palavras. No fim, as referências entram sozinhas.',
+    minPalavrasTotal: 200,
+    etapas: [
+      {
+        id: 'primeiro',
+        titulo: 'O primeiro programa',
+        pergunta: 'Quem escreveu o primeiro programa, e para que máquina?',
+        paraPesquisar: 'Use as suas fichas da pergunta "Quem escreveu o primeiro programa?". Diga quem escreveu, quando, e o que aconteceu com a máquina.',
+        exemplo: 'O primeiro programa foi escrito por ... , em ... , para ... . A máquina ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'alto-nivel',
+        titulo: 'Dos zeros e uns às palavras',
+        pergunta: 'Como os programadores deixaram de escrever em zeros e uns?',
+        paraPesquisar: 'Use as fichas da pergunta "Como deixaram de escrever em zeros e uns?". Fale do código de máquina, do compilador e da primeira linguagem de alto nível.',
+        exemplo: 'Os primeiros computadores eram programados em ... . Depois, ... criou ... , e em ... surgiu ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'populares',
+        titulo: 'Os computadores de casa e a internet',
+        pergunta: 'Que linguagens chegaram com os computadores pessoais e a internet? Diga também se Java e JavaScript são a mesma linguagem.',
+        paraPesquisar: 'Use as fichas da pergunta "Que linguagens chegaram com os computadores pessoais e a internet?", e a ficha que desmente a história do Java e do JavaScript.',
+        exemplo: 'Nos computadores de casa, muita gente aprendeu ... . Com a internet, vieram ... . Uma página dizia que ... , mas ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'hoje',
+        titulo: 'As linguagens de hoje',
+        pergunta: 'Que linguagens se usam hoje, e para quê?',
+        paraPesquisar: 'Use as fichas da pergunta "Que linguagens se usam hoje?". Diga pelo menos duas linguagens e para que cada uma serve.',
+        exemplo: 'Hoje, ... é usada para ... , e ... serve para ... . Quem está começando ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'por-que-tantas',
+        titulo: 'Por que existem tantas',
+        pergunta: 'Por que você acha que existem tantas linguagens de programação, e não uma só? Escreva o que você pensa.',
+        paraPesquisar: 'Aqui não há ficha: é a sua opinião. Pense em para que cada linguagem da sua pesquisa foi criada.',
+        exemplo: 'Para mim, existem tantas linguagens porque ... , e por isso ... .',
+        minPalavras: 30,
+        opiniao: true,
+      },
+    ],
+  },
 };
 
 /* ── Estado de cada resposta ──────────────────────────────────────────────── */

@@ -1,6 +1,6 @@
 /**
- * O relatório escrito a partir de uma pesquisa — AP045 requisito 6, segunda
- * metade.
+ * O relatório escrito a partir de uma pesquisa — AP045 requisito 6 e AP052
+ * requisito 1, a segunda metade de cada um.
  *
  * É a redação guiada de sempre (`redacaoGuiada.ts`), com três coisas a mais,
  * todas saídas da mesma ideia: o relatório vem das **fichas**, e não das
@@ -21,13 +21,13 @@
  * respondidas de verdade por alguém de dez a quinze anos.
  */
 
-import type { FichaEntregue } from './pesquisaDoBug';
-import { copiaDaFonte } from './pesquisaDoBug';
+import { copiaDaFonte, type FichaEntregue } from './pesquisaEmSites';
 import type { EtapaRedacao, RespostaEtapa } from './redacaoGuiada';
 
 /** Qual pesquisa alimenta qual relatório, pelo código da lição do relatório. */
 export const PESQUISA_DO_RELATORIO: Record<string, { projeto: string; licaoDaPesquisa: string; moduloDaPesquisa: string }> = {
   'AP045.5-L4': { projeto: 'AP045-bug-do-milenio', licaoDaPesquisa: 'AP045.5-L3', moduloDaPesquisa: 'AP045.5' },
+  'AP052.5-L3': { projeto: 'AP052-historia-das-linguagens', licaoDaPesquisa: 'AP052.5-L2', moduloDaPesquisa: 'AP052.5' },
 };
 
 /** O cabeçalho da seção de referências — também é por ele que o texto é partido. */
