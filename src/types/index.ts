@@ -167,6 +167,9 @@ export type LabType =
   /* A HM079 tem oito: o programa na mão, os seis desenhos — três à escolha —
      e a banca de profissionais. */
   | 'ferramentas_do_programa'
+  | 'emblema_d1'
+  | 'desenho_a_mao_livre'
+  | 'animal_em_detalhe'
   | 'final_exam';
 
 export interface Requirement {

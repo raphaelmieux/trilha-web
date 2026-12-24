@@ -67,7 +67,13 @@ export function normalizarDocker(t: string, dir?: string): string {
   r = r.replace(/\[\d\d\/[A-Z][a-z]{2}\/\d{4} \d\d:\d\d:\d\d\]/g, '[<DATA>]');
   r = r.replace(/\('(172\.\d+\.0\.1)', \d+\)/g, "('$1', <PORTA>)");
   /* O runner lento escreve o "transferring" antes de saber o tamanho, sem nada depois dos dois pontos: é a mesma linha vista cedo. */
-  r = r.split('\n').filter(l => !/^#\d+ extracting sha256/.test(l) && !/\[notice\]|Could not fetch URL/.test(l) && !/^#\d+ transferring (?:dockerfile|context):$/.test(l)).join('\n');
+  /*
+    E o aviso do BuildKit sai às vezes dentro do bloco que leu o Dockerfile e
+    às vezes só no resumo do fim, conforme o progresso chega antes ou depois do
+    bloco fechar. O resumo sai sempre e diz o mesmo aviso: a linha do meio sai.
+  */
+  r = r.split('\n').filter(l => !/^#\d+ extracting sha256/.test(l) && !/\[notice\]|Could not fetch URL/.test(l)
+    && !/^#\d+ transferring (?:dockerfile|context):$/.test(l) && !/^#\d+ WARN: /.test(l)).join('\n');
   /*
     Num runner lento o BuildKit escreve o que tem a cada intervalo: um pedaço
     vazio do log do RUN ("#8 0.512 " sem nada depois) e a linha do resolve

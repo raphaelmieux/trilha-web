@@ -1616,7 +1616,7 @@ export function EditorDeDesign({
           <label className="dz-como" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none' }}>
             Suavização
             <input type="range" min={1} max={10} step={1} value={suavizacao} aria-label="Suavização do traço"
-              onChange={e => setSuavizacao(Number(e.target.value))} />
+              onChange={e => { setSuavizacao(Number(e.target.value)); usou('Suavização'); }} />
             <span aria-hidden="true">{suavizacao}</span>
           </label>
         )}
