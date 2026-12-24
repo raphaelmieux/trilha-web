@@ -757,7 +757,7 @@ CLAUDE.md" pode estar apontando para um desses arquivos, que nasceram dele.
 - [`conquistas.md`](docs/decisoes/conquistas.md) — **As conquistas.** Insígnias de laboratório de vereda, ofensiva, XP, as sete classes, as escadas, as curiosidades, a Faixa e os Mestrados.
 - [`veredas.md`](docs/decisoes/veredas.md) — **As veredas.** O que é uma vereda, como ela se registra, emite Token.Web(), exige outra e entra no relatório; a arte de trilha e de vereda.
 - [`exemplos-da-teoria.md`](docs/decisoes/exemplos-da-teoria.md) — **Os exemplos da teoria.** As telas fotografadas do próprio laboratório, vereda por vereda, e o exemplo que não pode ser o gabarito.
-- [`trilhas.md`](docs/decisoes/trilhas.md) — **Os laboratórios das trilhas.** O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, e a AP063 e a AP064.
+- [`trilhas.md`](docs/decisoes/trilhas.md) — **Os laboratórios das trilhas.** O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, e a AP052.
 - [`programacao.md`](docs/decisoes/programacao.md) — **Programação: CC001 a CC006.** Scratch, Python, o pip no terminal, o SQLite e o projeto de programa.
 - [`explorador.md`](docs/decisoes/explorador.md) — **O Explorador: CC-ES001.** A janela do Explorador, a seleção, o laço, o teclado e o desfazer.
 - [`interface.md`](docs/decisoes/interface.md) — **A interface da plataforma.** O fundo, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem e o esqueleto de carregamento.

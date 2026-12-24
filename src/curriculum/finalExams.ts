@@ -4047,6 +4047,418 @@ const rawAp064Final: Question[] = [
   },
 ];
 
+/*
+  A prova da AP052.
+
+  Os requisitos 2 e 3 são dezenove definições, e a prova cobra cada uma pela
+  consequência, e não pela frase decorada: o que acontece ao rodar um programa
+  com erro na linha 30, o que se entrega a quem vai usar, por que "12" + "3"
+  não dá 15. O 1 e o 4 são de fazer — a pesquisa e o programa —, e quem mede o
+  gesto é o laboratório; a prova mede a decisão por trás dele: de onde se tira
+  uma data para o relatório, e qual problema do clube vale um programa.
+
+  Vinte e oito questões. Os dois tradutores e as linguagens que saem deles
+  cabem numa questão de ligar, e os três níveis noutra, então o piso de
+  cobertura fica bem abaixo do número de requisitos. Sorteiam-se vinte e duas.
+*/
+const rawAp052Final: Question[] = [
+  {
+    id: 'AP052-F-Q1', type: 'multiple_choice',
+    requisitos: ['AP052-2.1'],
+    prompt: 'Por que vale pensar a lógica do programa antes de escrever o código?',
+    data: { options: [
+      { id: 'a', text: 'Porque a lógica decide os passos, e o código só os escreve.', correct: true },
+      { id: 'b', text: 'Porque sem a lógica o computador não liga.',
+        porque: 'O computador liga sem lógica nenhuma. O que falta sem ela é saber que passos o programa deve seguir.' },
+      { id: 'c', text: 'Porque a lógica escolhe sozinha a linguagem em que o programa vai ser escrito.',
+        porque: 'A lógica não depende de linguagem: os mesmos passos podem ser escritos em qualquer uma.' },
+      { id: 'd', text: 'Porque é obrigatório escrever a lógica em inglês.',
+        porque: 'Pode ser rascunhada em português, em pseudocódigo ou num fluxograma.' },
+    ]},
+    explanation: 'Primeiro os passos, na ordem e sem ambiguidade; depois a linguagem em que eles se escrevem.',
+  },
+  {
+    id: 'AP052-F-Q2', type: 'scenario',
+    requisitos: ['AP052-2.1'],
+    prompt: 'O algoritmo do Caio para a receita do bolo tem o passo "ponha açúcar até ficar bom". O que há de errado?',
+    data: { scenarios: [
+      { id: 'a', text: 'O passo deixa a decisão para quem executa: não diz quanto.', correct: true },
+      { id: 'b', text: 'Nada: quem segue a receita sabe quando está bom.',
+        porque: 'Uma máquina não sabe. Algoritmo não deixa passo para ser decidido na hora.' },
+      { id: 'c', text: 'Faltou escrever o passo em inglês.',
+        porque: 'A língua não é o problema. O problema é o passo vago.' },
+      { id: 'd', text: 'Algoritmo não pode falar de comida.',
+        porque: 'Receita é o exemplo clássico de algoritmo. O defeito é a ambiguidade.' },
+    ]},
+    explanation: '"Duas xícaras" é um passo; "até ficar bom" é uma decisão sem regra.',
+  },
+  {
+    id: 'AP052-F-Q3', type: 'multiple_choice',
+    requisitos: ['AP052-3.1'],
+    prompt: 'O programa do clube tem um erro. Onde a correção é feita?',
+    data: { options: [
+      { id: 'a', text: 'No código fonte, o texto que a pessoa escreveu.', correct: true },
+      { id: 'b', text: 'No código de máquina, trocando os zeros e uns à mão.',
+        porque: 'Quase ninguém mexe no código de máquina. Corrige-se o código fonte e traduz-se de novo.' },
+      { id: 'c', text: 'No processador.',
+        porque: 'O processador só executa. O erro está no texto que mandou ele fazer a coisa errada.' },
+      { id: 'd', text: 'Na tela do computador.',
+        porque: 'A tela só mostra o resultado. O que se corrige é o código fonte.' },
+    ]},
+    explanation: 'O código fonte é a forma legível do programa: é ele que se corrige, melhora e mostra.',
+  },
+  {
+    id: 'AP052-F-Q4', type: 'scenario',
+    requisitos: ['AP052-3.18'],
+    prompt: 'A Lara escreveu "if idade > 10" sem os dois-pontos que o Python exige no fim. O que é isso?',
+    data: { scenarios: [
+      { id: 'a', text: 'Um erro de sintaxe: uma regra de escrita da linguagem foi quebrada.', correct: true },
+      { id: 'b', text: 'Um erro de lógica: o programa vai contar errado.',
+        porque: 'O programa nem chega a rodar. Regra de escrita quebrada é sintaxe.' },
+      { id: 'c', text: 'Nada, porque os dois-pontos são opcionais no Python e servem só de enfeite.',
+        porque: 'No Python eles são obrigatórios depois do if. Sem eles, o texto não é aceito.' },
+      { id: 'd', text: 'Um defeito do processador.',
+        porque: 'O processador nem chegou a ver o programa. Quem recusou foi o tradutor.' },
+    ]},
+    explanation: 'Sintaxe são as regras de escrita: onde vão os parênteses, as aspas e os dois-pontos.',
+  },
+  {
+    id: 'AP052-F-Q5', type: 'true_false',
+    requisitos: ['AP052-3.2'],
+    prompt: 'O processador executa o código Python diretamente, sem tradução.',
+    data: { options: [
+      { id: 'a', text: 'Verdadeiro', porque: 'É falso: o processador só executa código de máquina, e o Python passa por um tradutor antes.' },
+      { id: 'b', text: 'Falso', correct: true },
+    ]},
+    explanation: 'Entre o código fonte e o processador existe sempre um tradutor.',
+  },
+  {
+    id: 'AP052-F-Q6', type: 'matching',
+    requisitos: ['AP052-3.3', 'AP052-3.4', 'AP052-3.14', 'AP052-3.16'],
+    prompt: 'Ligue cada termo à descrição dele.',
+    data: { pairs: [
+      { left: 'Compilador', right: 'Traduz tudo antes e gera um executável' },
+      { left: 'Interpretador', right: 'Traduz e executa aos poucos, a cada execução' },
+      { left: 'Linguagem compilada', right: 'Entrega-se o executável a quem vai usar' },
+      { left: 'Linguagem interpretada', right: 'Entrega-se o código fonte, e quem usa precisa do interpretador' },
+    ]},
+    explanation: 'O tradutor decide o que se entrega: o executável pronto, ou o código fonte e o interpretador.',
+  },
+  {
+    id: 'AP052-F-Q7', type: 'scenario',
+    requisitos: ['AP052-3.3'],
+    prompt: 'O programa do Pedro tem um erro de sintaxe na última linha. Ele usa um compilador. O que acontece?',
+    data: { scenarios: [
+      { id: 'a', text: 'O compilador avisa antes e nenhum executável sai.', correct: true },
+      { id: 'b', text: 'As outras linhas rodam e o erro aparece no fim.',
+        porque: 'Isso é o que faz um interpretador. O compilador confere tudo antes de gerar o executável.' },
+      { id: 'c', text: 'O executável sai normalmente, porque a última linha não importa.',
+        porque: 'Com erro de sintaxe em qualquer linha, o compilador não gera o executável.' },
+      { id: 'd', text: 'O compilador corrige a linha sozinho.',
+        porque: 'O compilador acha o erro, mas quem corrige é a pessoa.' },
+    ]},
+    explanation: 'O compilador lê o programa inteiro antes: erro de sintaxe em qualquer lugar impede o executável.',
+  },
+  {
+    id: 'AP052-F-Q8', type: 'multiple_choice',
+    requisitos: ['AP052-3.4'],
+    prompt: 'Por que um interpretador mostra o resultado assim que se manda rodar?',
+    data: { options: [
+      { id: 'a', text: 'Porque executa enquanto traduz, sem gerar arquivo antes.', correct: true },
+      { id: 'b', text: 'Porque não precisa traduzir nada.',
+        porque: 'Ele traduz, sim, mas aos poucos, enquanto executa.' },
+      { id: 'c', text: 'Porque o programa já foi compilado de manhã, quando o computador foi ligado.',
+        porque: 'Interpretador não depende de compilação anterior: traduz e executa a cada vez.' },
+      { id: 'd', text: 'Porque roda na internet.',
+        porque: 'O interpretador roda no próprio computador. A rapidez vem de não esperar a tradução inteira.' },
+    ]},
+    explanation: 'Escreveu, mandou rodar, viu: o interpretador traduz e executa ao mesmo tempo.',
+  },
+  {
+    id: 'AP052-F-Q9', type: 'multiple_choice',
+    requisitos: ['AP052-3.14'],
+    prompt: 'O programa em C do clube foi compilado para Windows. O que é preciso para ele rodar num celular?',
+    data: { options: [
+      { id: 'a', text: 'Compilar o código fonte de novo, para o celular.', correct: true },
+      { id: 'b', text: 'Nada: o mesmo executável roda em qualquer aparelho.',
+        porque: 'O executável é código de máquina de um tipo de computador. Para outro, compila-se de novo.' },
+      { id: 'c', text: 'Instalar o interpretador do C no celular.',
+        porque: 'Linguagem compilada entrega executável. O caminho é compilar para o celular.' },
+      { id: 'd', text: 'Mandar o arquivo .exe por mensagem e abrir no celular.',
+        porque: 'O celular não executa o código de máquina feito para o Windows.' },
+    ]},
+    explanation: 'Linguagem compilada precisa ser compilada para cada tipo de computador.',
+  },
+  {
+    id: 'AP052-F-Q10', type: 'scenario',
+    requisitos: ['AP052-3.16'],
+    prompt: 'O Davi mandou o arquivo programa.py para a secretária, que tentou abrir e nada aconteceu. O que falta no computador dela?',
+    data: { scenarios: [
+      { id: 'a', text: 'O interpretador do Python.', correct: true },
+      { id: 'b', text: 'Um compilador de C.',
+        porque: 'O arquivo é Python, e Python roda pelo interpretador dele.' },
+      { id: 'c', text: 'Uma tela maior.',
+        porque: 'O tamanho da tela não impede o programa de rodar.' },
+      { id: 'd', text: 'Nada: arquivo de Python roda em qualquer computador sem instalar coisa alguma.',
+        porque: 'Linguagem interpretada precisa do interpretador instalado em quem roda.' },
+    ]},
+    explanation: 'Na linguagem interpretada vai o código fonte, e quem roda precisa do interpretador.',
+  },
+  {
+    id: 'AP052-F-Q11', type: 'multiple_choice',
+    requisitos: ['AP052-3.15'],
+    prompt: 'Qual destes é um uso típico de uma linguagem de script?',
+    data: { options: [
+      { id: 'a', text: 'Copiar as fichas do clube para o backup toda noite.', correct: true },
+      { id: 'b', text: 'Escrever o código de máquina de um processador novo.',
+        porque: 'Isso é baixo nível. Script automatiza tarefas e comanda outros programas.' },
+      { id: 'c', text: 'Projetar o desenho de um processador, transistor por transistor, numa folha.',
+        porque: 'Projetar processador não é escrever roteiro de tarefas.' },
+      { id: 'd', text: 'Trocar a tela quebrada do celular.',
+        porque: 'Conserto de aparelho não é programação. Script é roteiro de tarefas para o computador.' },
+    ]},
+    explanation: 'Script é o roteiro de uma tarefa repetida, que o computador faz sempre que for preciso.',
+  },
+  {
+    id: 'AP052-F-Q12', type: 'matching',
+    requisitos: ['AP052-3.10', 'AP052-3.11', 'AP052-3.12'],
+    prompt: 'Ligue cada nível de programação à descrição dele.',
+    data: { pairs: [
+      { left: 'Baixo nível', right: 'Cada movimento do processador escrito à mão' },
+      { left: 'Médio nível', right: 'Estruturas legíveis e acesso direto à memória' },
+      { left: 'Alto nível', right: 'Palavras parecidas com as de uma língua, detalhes com o tradutor' },
+    ]},
+    explanation: 'O nível é a distância da máquina: Assembly embaixo, C no meio, Python em cima.',
+  },
+  {
+    id: 'AP052-F-Q13', type: 'multiple_choice',
+    requisitos: ['AP052-3.12'],
+    prompt: 'Se é tão difícil, por que a programação de baixo nível ainda é usada?',
+    data: { options: [
+      { id: 'a', text: 'Para pedaços que precisam controlar o hardware diretamente.', correct: true },
+      { id: 'b', text: 'Porque é a mais fácil de aprender para quem está começando.',
+        porque: 'É a mais difícil. Usa-se onde o controle da máquina é indispensável.' },
+      { id: 'c', text: 'Porque os programas nela rodam em qualquer processador.',
+        porque: 'É o contrário: o baixo nível fica preso a um tipo de processador.' },
+      { id: 'd', text: 'Porque as linguagens de alto nível foram proibidas.',
+        porque: 'Nada foi proibido. O baixo nível fica onde o alto não alcança.' },
+    ]},
+    explanation: 'A parte do sistema que fala com o hardware e o chip do controle remoto ainda pedem baixo nível.',
+  },
+  {
+    id: 'AP052-F-Q14', type: 'scenario',
+    requisitos: ['AP052-3.10'],
+    prompt: 'O programa de presenças do clube, escrito em Python, precisa rodar no computador da secretaria e no notebook do diretor, que são diferentes. O que garante isso?',
+    data: { scenarios: [
+      { id: 'a', text: 'Ser de alto nível: o tradutor de cada máquina cuida da diferença.', correct: true },
+      { id: 'b', text: 'Escrever o programa duas vezes, uma em código de máquina para cada computador.',
+        porque: 'Esse é justamente o trabalho que o alto nível poupa.' },
+      { id: 'c', text: 'Nada garante: programa só roda no computador em que foi escrito.',
+        porque: 'Programas de alto nível rodam em computadores diferentes, com o tradutor de cada um.' },
+      { id: 'd', text: 'Trocar o Python por Assembly.',
+        porque: 'Assembly prende o programa a um tipo de processador. É o contrário do que se quer.' },
+    ]},
+    explanation: 'Quem escreve em alto nível não fala com um processador específico.',
+  },
+  {
+    id: 'AP052-F-Q15', type: 'ordering',
+    requisitos: ['AP052-3.13'],
+    prompt: 'Ordene as gerações das linguagens, da primeira à quinta.',
+    data: { items: [
+      { id: 'a', text: 'Zeros e uns do processador', order: 1 },
+      { id: 'b', text: 'Palavrinhas que o montador traduz', order: 2 },
+      { id: 'c', text: 'Linhas que valem muitas instruções, em qualquer máquina', order: 3 },
+      { id: 'd', text: 'Pedir o resultado sem dizer como', order: 4 },
+      { id: 'e', text: 'Fatos e regras, com a resposta procurada pelo computador', order: 5 },
+    ]},
+    explanation: 'Linguagem de máquina, Assembly, alto nível, quarta e quinta geração.',
+  },
+  {
+    id: 'AP052-F-Q16', type: 'multiple_choice',
+    requisitos: ['AP052-3.13'],
+    prompt: 'Em que geração costuma ser colocado o SQL, que consulta bancos de dados?',
+    data: { options: [
+      { id: 'a', text: 'Quarta.', correct: true },
+      { id: 'b', text: 'Primeira.',
+        porque: 'A primeira é o código de máquina. No SQL se pede o resultado em palavras.' },
+      { id: 'c', text: 'Segunda.',
+        porque: 'A segunda é o Assembly, uma instrução por movimento do processador.' },
+      { id: 'd', text: 'Quinta.',
+        porque: 'A quinta é a das regras e restrições, como o Prolog.' },
+    ]},
+    explanation: 'No SQL se diz o que se quer, e o banco descobre como entregar: é a quarta geração.',
+  },
+  {
+    id: 'AP052-F-Q17', type: 'matching',
+    requisitos: ['AP052-3.9'],
+    prompt: 'Ligue cada dado do cadastro do clube ao tipo em que ele deve ser guardado.',
+    data: { pairs: [
+      { left: 'Quantidade de barracas', right: 'Inteiro' },
+      { left: 'Valor da mensalidade', right: 'Real' },
+      { left: 'Telefone do responsável', right: 'Texto' },
+      { left: 'Entregou a autorização', right: 'Lógico' },
+    ]},
+    explanation: 'O telefone é texto porque ninguém soma telefones e o zero da frente não pode sumir.',
+  },
+  {
+    id: 'AP052-F-Q18', type: 'scenario',
+    requisitos: ['AP052-3.9'],
+    prompt: 'O programa leu a idade como texto e somou mais um ano. Saiu "121" no lugar de 13. O que aconteceu?',
+    data: { scenarios: [
+      { id: 'a', text: 'Com o tipo texto, o + emendou em vez de somar.', correct: true },
+      { id: 'b', text: 'O computador errou a conta.',
+        porque: 'O computador fez o que o tipo manda: com texto, o + emenda.' },
+      { id: 'c', text: 'A idade era grande demais para caber na variável.',
+        porque: 'Não é tamanho: é tipo. "12" + "1" emendado dá "121".' },
+      { id: 'd', text: 'Faltou um ponto e vírgula no fim da linha.',
+        porque: 'Isso seria sintaxe, e o programa nem rodaria. Aqui ele rodou, com o tipo errado.' },
+    ]},
+    explanation: 'O tipo decide a conta: idade que vai entrar em soma precisa ser número.',
+  },
+  {
+    id: 'AP052-F-Q19', type: 'multiple_choice',
+    requisitos: ['AP052-3.17'],
+    prompt: 'O mesmo programa de presenças pode ser escrito como uma fila de passos ou como objetos que guardam os próprios dados. O que muda entre os dois?',
+    data: { options: [
+      { id: 'a', text: 'O paradigma: o jeito de organizar o programa.', correct: true },
+      { id: 'b', text: 'O resultado: um dos dois sempre conta as presenças errado.',
+        porque: 'Os dois podem contar certo. O que muda é como o programa é organizado.' },
+      { id: 'c', text: 'O processador do computador que vai rodar o programa.',
+        porque: 'O processador é o mesmo. A diferença está na organização do código.' },
+      { id: 'd', text: 'O nome do arquivo.',
+        porque: 'O nome não muda nada. Paradigma é o modelo que se segue.' },
+    ]},
+    explanation: 'Paradigma é o modelo de organização, e o mesmo problema cabe em vários.',
+  },
+  {
+    id: 'AP052-F-Q20', type: 'multiple_choice',
+    requisitos: ['AP052-3.5'],
+    prompt: 'O que fazia o GOTO na programação linear?',
+    data: { options: [
+      { id: 'a', text: 'Mandava o programa pular para outra linha.', correct: true },
+      { id: 'b', text: 'Dividia o programa em módulos com nome.',
+        porque: 'Isso é programação modular. O GOTO saltava de uma linha para outra.' },
+      { id: 'c', text: 'Criava um objeto novo a partir de uma classe.',
+        porque: 'Isso é orientação a objetos. O GOTO era um salto.' },
+      { id: 'd', text: 'Encerrava o programa e desligava o computador.',
+        porque: 'Ele não desligava nada: mudava o próximo passo a executar.' },
+    ]},
+    explanation: '"Vá para a linha 100": saltos assim, cruzados, viravam código espaguete.',
+  },
+  {
+    id: 'AP052-F-Q21', type: 'multiple_choice',
+    requisitos: ['AP052-3.7'],
+    prompt: 'O que a programação estruturada proíbe?',
+    data: { options: [
+      { id: 'a', text: 'Saltar para o meio de outro bloco.', correct: true },
+      { id: 'b', text: 'Usar decisões com "se".',
+        porque: 'A decisão é uma das três peças da estruturada.' },
+      { id: 'c', text: 'Repetir um passo mais de uma vez.',
+        porque: 'A repetição também é peça da estruturada.' },
+      { id: 'd', text: 'Escrever programas com mais de cem linhas, que precisam ser divididos em vários arquivos.',
+        porque: 'Não há limite de linhas. A regra é cada bloco ter uma entrada e uma saída.' },
+    ]},
+    explanation: 'Sequência, decisão e repetição, em blocos de uma entrada e uma saída: nada de GOTO.',
+  },
+  {
+    id: 'AP052-F-Q22', type: 'scenario',
+    requisitos: ['AP052-3.6'],
+    prompt: 'Três pessoas vão escrever juntas o programa do clube. Como a programação modular ajuda?',
+    data: { scenarios: [
+      { id: 'a', text: 'Cada uma cuida de um módulo ao mesmo tempo.', correct: true },
+      { id: 'b', text: 'As três escrevem no mesmo bloco, ao mesmo tempo.',
+        porque: 'É o que a divisão em módulos evita: três pessoas mexendo no mesmo lugar.' },
+      { id: 'c', text: 'Uma escreve, e as outras duas esperam ela terminar tudo.',
+        porque: 'Com módulos separados, ninguém precisa esperar.' },
+      { id: 'd', text: 'Não ajuda: modular é só para quem programa sozinho.',
+        porque: 'Trabalho em equipe é justamente um dos ganhos de dividir.' },
+    ]},
+    explanation: 'Inscrições com uma, presenças com outra, mensalidades com a terceira.',
+  },
+  {
+    id: 'AP052-F-Q23', type: 'matching',
+    requisitos: ['AP052-3.8'],
+    prompt: 'No programa do almoxarifado, ligue cada palavra da orientação a objetos ao exemplo dela.',
+    data: { pairs: [
+      { left: 'Classe', right: 'Material, o molde de todo item' },
+      { left: 'Objeto', right: 'A lona azul, guardada na prateleira 3' },
+      { left: 'Atributo', right: 'A quantidade em estoque' },
+      { left: 'Método', right: 'Emprestar para uma unidade' },
+    ]},
+    explanation: 'Molde, cada coisa feita dele, um dado e uma ação.',
+  },
+  {
+    id: 'AP052-F-Q24', type: 'true_false',
+    requisitos: ['AP052-3.8'],
+    prompt: 'Na herança, uma classe nova recebe o que a outra tem e pode acrescentar o que é só dela.',
+    data: { options: [
+      { id: 'a', text: 'Verdadeiro', correct: true },
+      { id: 'b', text: 'Falso', porque: 'É verdadeiro: Desbravador e Conselheiro herdam de Membro e acrescentam o que é só de cada um.' },
+    ]},
+    explanation: 'A herança evita escrever duas vezes o que todo membro tem.',
+  },
+  {
+    id: 'AP052-F-Q25', type: 'multiple_choice',
+    requisitos: ['AP052-1.1'],
+    prompt: 'Que linguagem a equipe de John Backus, na IBM, lançou como uma das primeiras de alto nível usadas em larga escala?',
+    data: { options: [
+      { id: 'a', text: 'Fortran', correct: true },
+      { id: 'b', text: 'JavaScript',
+        porque: 'O JavaScript veio décadas depois, para as páginas da web.' },
+      { id: 'c', text: 'Scratch',
+        porque: 'O Scratch é do MIT e é muito mais recente.' },
+      { id: 'd', text: 'Python',
+        porque: 'O Python é de Guido van Rossum, lançado em 1991.' },
+    ]},
+    explanation: 'O Fortran nasceu para cálculos de ciência e engenharia.',
+  },
+  {
+    id: 'AP052-F-Q26', type: 'scenario',
+    requisitos: ['AP052-1.1'],
+    prompt: 'Para o relatório da história das linguagens, a Bia achou duas datas diferentes para o lançamento de uma linguagem. O que ela faz?',
+    data: { scenarios: [
+      { id: 'a', text: 'Usa a da página que diz quem escreveu e de onde tirou a data.', correct: true },
+      { id: 'b', text: 'Faz a média das duas datas.',
+        porque: 'Média de datas não é fato nenhum. Fica a que tem fonte confiável.' },
+      { id: 'c', text: 'Usa a do primeiro resultado da busca, porque ele é sempre o mais confiável.',
+        porque: 'O primeiro resultado costuma ser o que foi escrito para ser clicado, e não o mais confiável.' },
+      { id: 'd', text: 'Inventa uma data intermediária.',
+        porque: 'Relatório não inventa. Fica a data da fonte que se pode conferir.' },
+    ]},
+    explanation: 'Data e nome se conferem em fonte com autor, data e referência.',
+  },
+  {
+    id: 'AP052-F-Q27', type: 'multiple_choice',
+    requisitos: ['AP052-4.1'],
+    prompt: 'No programa que controla as mensalidades, o que é a saída?',
+    data: { options: [
+      { id: 'a', text: 'A lista de quem ainda não pagou e quanto falta receber.', correct: true },
+      { id: 'b', text: 'Os valores pagos por cada membro, digitados pela tesoureira.',
+        porque: 'Isso é a entrada: o que o programa recebe.' },
+      { id: 'c', text: 'Somar o que entrou e comparar com o que devia entrar.',
+        porque: 'Isso é o processamento: o que o programa faz com os dados.' },
+      { id: 'd', text: 'O botão de sair do programa.',
+        porque: 'Saída aqui é o que o programa entrega, e não o botão de fechar.' },
+    ]},
+    explanation: 'Entrada é o que se dá ao programa, processamento o que ele faz, saída o que ele entrega.',
+  },
+  {
+    id: 'AP052-F-Q28', type: 'scenario',
+    requisitos: ['AP052-4.1'],
+    prompt: 'Qual destes problemas é o melhor para um primeiro programa útil do clube?',
+    data: { scenarios: [
+      { id: 'a', text: 'Sortear as tarefas do acampamento sem repetir ninguém.', correct: true },
+      { id: 'b', text: 'Um aplicativo que faça tudo o que a secretaria, a tesouraria e a diretoria fazem.',
+        porque: 'Grande demais para um primeiro programa. O bom é pequeno, com começo e fim claros.' },
+      { id: 'c', text: 'Um programa que ninguém do clube vai usar, só para treinar.',
+        porque: 'O requisito pede algo útil, e útil é para alguém.' },
+      { id: 'd', text: 'Um programa sem entrada nem saída definidas.',
+        porque: 'Sem saber o que recebe e o que entrega, não há como saber se ele resolve alguma coisa.' },
+    ]},
+    explanation: 'Pequeno, com dono e com entrada, processamento e saída claros.',
+  },
+];
+
 const PROVAS: Record<string, Question[]> = {
   AP034: rawAp034Final,
   AP035: rawAp035Final,
@@ -4057,6 +4469,7 @@ const PROVAS: Record<string, Question[]> = {
   AP045: rawAp045Final,
   AP063: rawAp063Final,
   AP064: rawAp064Final,
+  AP052: rawAp052Final,
 };
 
 /*
@@ -4076,6 +4489,7 @@ const PERGUNTAS_POR_PROVA: Record<string, number | undefined> = {
   AP045: 19,   /* de 22 */
   AP063: 18,   /* de 22 */
   AP064: 22,   /* de 26 */
+  AP052: 22,   /* de 28 */
 };
 
 /*
