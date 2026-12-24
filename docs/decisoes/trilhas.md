@@ -723,3 +723,28 @@ recarregar não recomeça.
 Fato de programa envelhece, e a tabela foi conferida: o Affinity, que a
 teoria chamava de pago, é da Canva e virou um programa só, gratuito, no fim de
 2025.
+
+**Os desenhos do requisito 9 são um componente e uma lista de contas.**
+`DesenhoVetorialLab` é o editor de design com a moldura, e
+`desenhosDaHm079.ts` diz, para cada desenho, de que prancha ele parte e o
+que as tarefas conferem. Seis componentes seriam seis jeitos de guardar o
+rascunho e de entregar. As tarefas medem o que a folha pede que o desenho
+mostre — as guias e a régua, o lápis, os detalhes —, e nunca o gosto: se
+ficou bonito, quem diz é o profissional do requisito 10. Tudo se lê da
+prancha, porque é ela que vai para o instrutor: guia puxada e apagada não
+mostra guia nenhuma no arquivo. O que só o gesto diz — Simplificar, a
+suavização — vem do que o editor avisou que agiu. Na entrega, o SVG vai junto
+do evento, e é ele que a banca abre, em qualquer aparelho.
+
+O D1 é a construção, e não a arte. As duas páginas que descrevem o emblema
+dos Desbravadores falam do triângulo de ponta para baixo, do escudo, da
+espada e das quatro cores, e não dizem onde fica cada peça. O laboratório
+confere o eixo, as alturas, o triângulo apoiado nas guias, o topo medido na
+régua e as peças simétricas, e manda ter o emblema do uniforme na frente. A
+única medida que ele dá é o tamanho do topo nesta prancha, que não é uma
+proporção do emblema.
+
+No animal, o corpo é a maior forma pintada que não cobre a prancha inteira, e
+não o id da silhueta que chega: quem prefere outro bicho apaga o tucunaré e
+desenha. E o detalhe que fica por baixo do corpo não conta, porque na tela ele
+some atrás.

@@ -43,6 +43,9 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
      laboratório de desenhar imagens da AP035, que já conta na ofensiva e no
      XP. */
   ferramentas_do_programa: 'image_create',
+  emblema_d1: 'image_create',
+  desenho_a_mao_livre: 'image_create',
+  animal_em_detalhe: 'image_create',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {
