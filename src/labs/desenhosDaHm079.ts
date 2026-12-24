@@ -1,8 +1,9 @@
-import { achatarObjetos, comCaixaRefeita, hslDe, type Arte, type Caminho, type Objeto, type Prancha } from './design';
 import {
-  areaPintada, booleana, caixaDosContornos, contornoDaElipse, contornoDoRetangulo,
-  type Caixa, type Contorno, type No,
-} from './vetor';
+  achatarObjetos, comCaixaRefeita, contrasteFunciona, hierarquiaFunciona, hslDe, margemMinima, margemPedida,
+  pesoVisual, silhueta, textos, textosQueNaoSeLeem,
+  type Arte, type Caminho, type Grupo, type Objeto, type Prancha, type Referencia, type Texto,
+} from './design';
+import { areaPintada, booleana, caixaDosContornos, type Caixa, type Contorno, type No } from './vetor';
 
 /*
  * HM079 requisito 9 — os desenhos, e o que cada um precisa mostrar.
@@ -19,12 +20,22 @@ import {
  * editor avisou que agiu (`usos`).
  */
 
-export type TipoDeDesenho = 'emblema_d1' | 'desenho_a_mao_livre' | 'animal_em_detalhe';
+export type TipoDeDesenho = 'emblema_d1' | 'desenho_a_mao_livre' | 'animal_em_detalhe' | 'cartaz_do_evento' | 'rosto_vetorizado'
+  | 'emblema_do_clube';
 
 export interface ContextoDoDesenho {
   arte: Arte;
   /** As ferramentas que o editor avisou que agiram, pelo nome da coluna. */
   usos: readonly string[];
+  /** O que o editor avisou que a pessoa olhou: `tamanhos:<prancha>`, `zoom:2:<prancha>`. */
+  vistos?: readonly string[];
+  /**
+   * O último texto que cada bloco teve, pelo id. Converter em curvas guarda o
+   * id e perde as letras: sem isto, o nome que virou desenho não se leria mais.
+   */
+  escritos?: Readonly<Record<string, string>>;
+  /** No rosto: a pessoa disse de quem é a foto, e que pode usá-la. */
+  permissao?: boolean;
 }
 
 export interface MetaDoDesenho {
@@ -45,6 +56,12 @@ export interface Desenho {
   /** O recado de quando a lição abre. */
   aviso: string;
   metas: MetaDoDesenho[];
+  /**
+   * O rosto: abre o rastreador de bitmap, não guarda rascunho no navegador e
+   * não manda o SVG na entrega. A foto e o desenho de um rosto são dado
+   * pessoal, e o computador do clube é de todo mundo.
+   */
+  rosto?: true;
 }
 
 /* ── O que se mede em qualquer desenho ───────────────────────────────────── */
@@ -55,13 +72,12 @@ const canto = (x: number, y: number): No => ({ x, y, entrada: null, saida: null,
 export const pranchaDo = (c: ContextoDoDesenho, id: string): Prancha | undefined =>
   c.arte.pranchas.find(p => p.id === id);
 
-/** O contorno de uma forma pintada, em coordenadas da prancha; vazio no que não tem tinta. */
-export function contornosPintados(o: Objeto): Contorno[] {
-  if (o.tipo === 'retangulo') return [contornoDoRetangulo(o.x, o.y, o.largura, o.altura)];
-  if (o.tipo === 'elipse') return [contornoDaElipse(o.x, o.y, o.largura, o.altura)];
-  if (o.tipo === 'caminho' && o.preenchimento !== null) return o.contornos.filter(c => c.fechado && c.nos.length >= 3);
-  return [];
-}
+/**
+ * O contorno de uma forma pintada, em coordenadas da prancha; vazio no que não
+ * tem tinta. O grupo fica de fora porque os filhos já vêm um a um.
+ */
+export const contornosPintados = (o: Objeto): Contorno[] =>
+  (o.tipo === 'grupo' ? [] : silhueta(o).filter(c => c.nos.length >= 3));
 
 const corDe = (o: Objeto): string | null =>
   o.tipo === 'retangulo' || o.tipo === 'elipse' ? o.preenchimento : o.tipo === 'caminho' ? o.preenchimento : null;
@@ -543,6 +559,407 @@ const metasDoAnimal: MetaDoDesenho[] = [
   },
 ];
 
+/* ── O cartaz de um evento ───────────────────────────────────────────────── */
+
+/*
+ * O rascunho chega com tudo o que um cartaz de primeira vez tem: o nome do
+ * evento no mesmo tamanho do resto, letra amarela no branco, um bloco
+ * encostado na borda e um parágrafo que ninguém lê passando. Falta dizer
+ * quando e onde. O evento é a feijoada do clube, que nenhuma vereda usa; quem
+ * quiser divulgar outro escreve por cima, e as contas valem do mesmo jeito.
+ */
+const texto = (id: string, conteudo: string, x: number, y: number, largura: number, corpo: number, cor: string,
+  extra: Partial<Texto> = {}): Texto => ({
+  id, nome: id, tipo: 'texto', texto: conteudo, x, y, largura, familia: 'Arial', peso: 400, corpo,
+  entrelinha: 1.2, cor, alinhamento: 'esquerda', ...extra,
+});
+
+const CARTAZ_INICIAL: Arte = {
+  paleta: SEM_PALETA,
+  pranchas: [{
+    id: 'cartaz', nome: 'Cartaz do evento', largura: 420, altura: 594, fundo: '#FFFFFF',
+    objetos: [
+      texto('titulo', 'Feijoada beneficente', 0, 60, 380, 22, '#F2C94C', { peso: 700 }),
+      texto('chamada', 'Traga a família e os amigos: o almoço é servido no salão a partir do meio-dia, com feijoada, '
+        + 'arroz, couve, farofa e laranja, e toda a renda vai para a viagem do clube ao campori do ano que vem.',
+      40, 140, 340, 22, '#F2C94C'),
+    ],
+  }],
+};
+
+/** Uma data escrita como se escreve num cartaz: "18 de outubro", "18/10", "sábado, 18". */
+export const TEM_DATA = /\b\d{1,2}\s*(?:de\s+(?:janeiro|fevereiro|março|marco|abril|maio|junho|julho|agosto|setembro|outubro|novembro|dezembro)\b|\/\s*\d{1,2})/i;
+export const PALAVRAS_DO_CARTAZ = 30;
+
+const palavras = (p: Prancha) => textos(p).reduce((n, t) => n + (t.texto.trim().match(/\S+/g)?.length ?? 0), 0);
+
+/** O título do cartaz: o bloco de maior peso. */
+export function tituloDoCartaz(p: Prancha): Texto | null {
+  const ts = textos(p);
+  return ts.length === 0 ? null : ts.reduce((m, t) => (pesoVisual(t) > pesoVisual(m) ? t : m));
+}
+
+const noCartaz = <T>(c: ContextoDoDesenho, f: (p: Prancha) => T, vazio: T): T => {
+  const p = pranchaDo(c, 'cartaz');
+  return p ? f(p) : vazio;
+};
+
+const metasDoCartaz: MetaDoDesenho[] = [
+  {
+    id: 'titulo',
+    titulo: 'O nome do evento é a letra maior, sozinha',
+    detalhe: 'O nome bem maior que todo o resto, e nada no mesmo tamanho dele: é a primeira coisa que o olho de quem passa pega.',
+    passos: [
+      'Escolha o nome do evento e aumente o Corpo no painel de Propriedades.',
+      'Ele precisa ficar quase o dobro do texto que mais se repete no cartaz.',
+      'Nenhum outro bloco no mesmo tamanho: dois títulos e o olho não sabe por onde começar.',
+    ],
+    feita: c => noCartaz(c, p => { const t = tituloDoCartaz(p); return !!t && hierarquiaFunciona(p, t.id); }, false),
+  },
+  {
+    id: 'quando-onde',
+    titulo: 'Dizer quando e onde',
+    detalhe: 'Um bloco com a data — "18 de outubro" ou "18/10" — e outro com o local, cada um separado do nome do evento.',
+    passos: [
+      'Escolha o Texto (T) e clique no cartaz.',
+      'Escreva a data e a hora num bloco: "Domingo, 18 de outubro, ao meio-dia".',
+      'Escreva o local em outro: "Salão da igreja".',
+      'Os dois em letra média: menores que o nome, maiores que o resto.',
+    ],
+    feita: c => noCartaz(c, p => {
+      const t = tituloDoCartaz(p);
+      const outros = textos(p).filter(x => x.id !== t?.id);
+      return outros.some(x => TEM_DATA.test(x.texto)) && outros.filter(x => x.texto.trim().length > 0).length >= 2;
+    }, false),
+  },
+  {
+    id: 'contraste',
+    titulo: 'Toda letra se lê de longe',
+    detalhe: 'Letra clara em fundo escuro, ou o contrário. Amarelo no branco não se lê do outro lado da rua.',
+    passos: [
+      'Abra o Medidor de contraste, no painel da direita, e clique em cada texto.',
+      'Troque a cor da letra, ou ponha um retângulo escuro atrás dela, até o medidor dizer que passa.',
+    ],
+    feita: c => noCartaz(c, p => textos(p).length > 0 && contrasteFunciona(p), false),
+    andamento: c => noCartaz(c, p => {
+      const n = textosQueNaoSeLeem(p).length;
+      return n > 0 && n < textos(p).length ? `${n} bloco${n > 1 ? 's' : ''} ainda não se lê${n > 1 ? 'em' : ''}` : undefined;
+    }, undefined),
+  },
+  {
+    id: 'margem',
+    titulo: 'Nada encostado na borda',
+    detalhe: 'Uma margem em volta de tudo: o corte da gráfica não é perfeito, e a faixa dobra na costura.',
+    passos: [
+      'Arraste o que está colado na borda para dentro.',
+      'Um fundo que cobre o cartaz inteiro pode ir até a borda: é ele que a gráfica corta.',
+    ],
+    feita: c => noCartaz(c, p => textos(p).length > 0 && margemMinima(p) >= margemPedida(p), false),
+  },
+  {
+    id: 'pouco',
+    titulo: `Caber numa olhada: até ${PALAVRAS_DO_CARTAZ} palavras`,
+    detalhe: 'O que não se lê em poucos segundos vai no folheto, e não no cartaz.',
+    passos: [
+      'Corte o parágrafo comprido: deixe só o que quem passa precisa saber para ir.',
+      'Os detalhes — o cardápio, para onde vai a renda — vão no folheto ou na mensagem do grupo.',
+    ],
+    feita: c => noCartaz(c, p => { const n = palavras(p); return n >= 3 && n <= PALAVRAS_DO_CARTAZ; }, false),
+    andamento: c => noCartaz(c, p => { const n = palavras(p); return n > PALAVRAS_DO_CARTAZ ? `${n} palavras` : undefined; }, undefined),
+  },
+  {
+    id: 'desenho',
+    titulo: 'Um desenho vetorial no cartaz: três formas, pelo menos',
+    detalhe: 'O cartaz também é desenho: a panela, o sol, a moldura — formas pintadas feitas no programa.',
+    passos: [
+      'Desenhe com a Elipse (E), o Retângulo (R), a Caneta (P) ou o Lápis (N).',
+      'Pinte cada forma, e ponha atrás do texto as que forem fundo.',
+    ],
+    feita: c => noCartaz(c, p => formasPintadas(p).length >= 3, false),
+    andamento: c => noCartaz(c, p => { const n = formasPintadas(p).length; return n > 0 && n < 3 ? `${n} de 3 formas` : undefined; }, undefined),
+  },
+];
+
+/* ── O rosto vetorizado ──────────────────────────────────────────────────── */
+
+/*
+ * Os dois caminhos da lição, um depois do outro: o rastreador de bitmap faz a
+ * mancha geral das cores, e a caneta, por cima da foto meio apagada, acerta o
+ * que ficou estranho. A foto nunca chega ao arquivo: ela é uma referência, e
+ * referência não sai no SVG.
+ */
+export const ID_DA_FOTO = 'foto-do-rosto';
+export const ID_DO_RASTREIO = 'rastreio';
+export const OPACIDADE_DO_DECALQUE = 0.6;
+export const CORES_DO_ROSTO = { minimo: 2, maximo: 6 } as const;
+/** A menor mancha que fica, em fração da área da foto: o que é menor que isso é sujeira. */
+export const MENOR_MANCHA = 0.001;
+
+const ROSTO_INICIAL: Arte = {
+  paleta: SEM_PALETA,
+  pranchas: [{ id: 'rosto', nome: 'Rosto vetorizado', largura: 480, altura: 600, fundo: '#FFFFFF', objetos: [] }],
+};
+
+export const fotoDoRosto = (p: Prancha) =>
+  p.objetos.find((o): o is Referencia => o.tipo === 'referencia' && o.id === ID_DA_FOTO && !!o.imagem);
+export const rastreioDoRosto = (p: Prancha) =>
+  p.objetos.find((o): o is Grupo => o.tipo === 'grupo' && o.id === ID_DO_RASTREIO);
+const caminhosDoRastreio = (p: Prancha) =>
+  achatarObjetos(rastreioDoRosto(p)?.filhos ?? []).filter((o): o is Caminho => o.tipo === 'caminho');
+
+export function coresDoRastreio(p: Prancha): number {
+  return new Set(caminhosDoRastreio(p).map(c => c.preenchimento?.toUpperCase()).filter(Boolean)).size;
+}
+
+/** A menor mancha do rastreio, em fração da área da foto. */
+export function menorManchaDoRastreio(p: Prancha): number {
+  const foto = fotoDoRosto(p);
+  const areas = caminhosDoRastreio(p).flatMap(c => c.contornos.map(k => areaPintada([k])));
+  if (!foto || areas.length === 0) return 0;
+  return Math.min(...areas) / (foto.largura * foto.altura);
+}
+
+const noRosto = <T>(c: ContextoDoDesenho, f: (p: Prancha) => T, vazio: T): T => {
+  const p = pranchaDo(c, 'rosto');
+  return p ? f(p) : vazio;
+};
+
+const metasDoRosto: MetaDoDesenho[] = [
+  {
+    id: 'permissao',
+    titulo: 'Dizer de quem é o rosto',
+    detalhe: 'A foto é sua, ou de alguém que deixou — e, se for de outra criança ou adolescente, com a permissão de quem cuida dela.',
+    passos: [
+      'Abra Objeto › Vetorizar bitmap….',
+      'Marque a caixa que diz de quem é a foto. Sem ela, o programa não abre foto nenhuma.',
+    ],
+    feita: c => c.permissao === true,
+  },
+  {
+    id: 'foto',
+    titulo: 'Trazer a foto para baixo do desenho',
+    detalhe: 'A foto entra travada, por baixo de tudo, e fica só no seu navegador: ela não vai para o servidor.',
+    passos: [
+      'Em Vetorizar bitmap, aperte Escolher foto e escolha a foto do rosto.',
+      'Ela aparece na prancha, e na lista de camadas como "Foto do rosto (bloqueada)".',
+    ],
+    feita: c => noRosto(c, p => !!fotoDoRosto(p), false),
+  },
+  {
+    id: 'transparencia',
+    titulo: 'Pôr o filtro de transparência na foto',
+    detalhe: `A foto meio apagada, com opacidade de ${OPACIDADE_DO_DECALQUE * 100}% ou menos: dá para ver o desenho por cima dela.`,
+    passos: [
+      'Em Vetorizar bitmap, baixe a Opacidade da foto.',
+      'A foto clareia na prancha, e o que se desenha por cima passa a se ver.',
+    ],
+    feita: c => noRosto(c, p => { const f = fotoDoRosto(p); return !!f && f.opacidade <= OPACIDADE_DO_DECALQUE; }, false),
+  },
+  {
+    id: 'rastrear',
+    titulo: 'Vetorizar a foto com o rastreador',
+    detalhe: 'O rastreador lê a foto e desenha sozinho as manchas de cor parecida.',
+    passos: [
+      'Em Vetorizar bitmap, aperte Rastrear.',
+      'Aparece o grupo "Rosto vetorizado" por cima da foto: são caminhos, e dá para editar cada um.',
+      'Rastrear de novo troca o grupo anterior pelo novo.',
+    ],
+    feita: c => c.usos.includes('Vetorizar bitmap') && noRosto(c, p => caminhosDoRastreio(p).length >= 2, false),
+  },
+  {
+    id: 'cores',
+    titulo: `Poucas cores: de ${CORES_DO_ROSTO.minimo} a ${CORES_DO_ROSTO.maximo}`,
+    detalhe: 'Poucas cores dão formas grandes e simples, com cara de cartaz; muitas dão formas pequenas e um arquivo pesado.',
+    passos: [
+      `Baixe o controle Cores para ${CORES_DO_ROSTO.maximo} ou menos.`,
+      'Rastreie de novo e compare.',
+    ],
+    feita: c => noRosto(c, p => { const n = coresDoRastreio(p); return n >= CORES_DO_ROSTO.minimo && n <= CORES_DO_ROSTO.maximo; }, false),
+    andamento: c => noRosto(c, p => { const n = coresDoRastreio(p); return n > CORES_DO_ROSTO.maximo ? `${n} cores` : undefined; }, undefined),
+  },
+  {
+    id: 'manchas',
+    titulo: 'Descartar as manchas pequenas',
+    detalhe: 'As regiões tão pequenas que só seriam sujeira saem do desenho.',
+    passos: [
+      'Suba o controle Manchas e rastreie de novo.',
+      'Os pontinhos soltos no rosto somem, e as formas grandes ficam.',
+    ],
+    feita: c => noRosto(c, p => caminhosDoRastreio(p).length > 0 && menorManchaDoRastreio(p) >= MENOR_MANCHA, false),
+  },
+  {
+    id: 'caneta',
+    titulo: 'Acertar um contorno à mão, por cima da foto',
+    detalhe: 'O rastreador erra no que é pequeno — o olho, a boca. Por cima da foto meio apagada, contorne um deles com a caneta.',
+    passos: [
+      'Escolha a Caneta (P) e contorne o olho ou a boca, nó por nó, olhando a foto embaixo.',
+      'Feche o contorno clicando no primeiro nó, e pinte.',
+      'Ou ajuste os nós de uma mancha do rastreio com a ferramenta de nós (A).',
+    ],
+    feita: c => noRosto(c, p => {
+      const foto = fotoDoRosto(p);
+      if (!foto || !['Caneta', 'Curvatura', 'Lápis', 'Editar nós'].some(u => c.usos.includes(u))) return false;
+      if (c.usos.includes('Editar nós') && caminhosDoRastreio(p).length > 0) return true;
+      const doRastreio = new Set(caminhosDoRastreio(p).map(k => k.id));
+      return achatarObjetos(p.objetos).some(o => o.tipo === 'caminho' && !doRastreio.has(o.id)
+        && o.contornos.some(k => k.nos.length >= 3)
+        && dentro(centro(caixaDosContornos(o.contornos)), { x: foto.x, y: foto.y, largura: foto.largura, altura: foto.altura }));
+    }, false),
+  },
+];
+
+/* ── O emblema do clube ou da unidade ────────────────────────────────────── */
+
+/*
+ * O emblema vai ao crachá, pequeno, e à bandeira, grande, e a teoria pede
+ * três coisas por isso: poucas cores, formas fortes e o texto em curvas antes
+ * da gráfica. O nome chega escrito em Space Mono, que é a fonte cujo arquivo
+ * o programa tem — converter qualquer outra é o "o arquivo da fonte não está
+ * neste computador" que a lição ensina a esperar.
+ */
+const MOLDE_DO_NOME = 'Nome do clube';
+
+const EMBLEMA_DO_CLUBE_INICIAL: Arte = {
+  paleta: SEM_PALETA,
+  pranchas: [{
+    id: 'emblema', nome: 'Emblema do clube', largura: 400, altura: 400, fundo: '#FFFFFF',
+    objetos: [texto('nome', MOLDE_DO_NOME, 80, 300, 240, 28, '#1F2A24', { familia: 'Space Mono', peso: 700, alinhamento: 'centro' })],
+  }],
+};
+
+const noEmblemaDoClube = <T>(c: ContextoDoDesenho, f: (p: Prancha) => T, vazio: T): T => {
+  const p = pranchaDo(c, 'emblema');
+  return p ? f(p) : vazio;
+};
+
+/** A forma do emblema: a maior forma pintada, se ela ocupa boa parte da prancha. */
+export function formaDoEmblema(p: Prancha) {
+  const fs = formasPintadas(p);
+  if (fs.length === 0) return null;
+  const maior = fs.reduce((m, f) => (f.area > m.area ? f : m));
+  return maior.area >= 0.3 * p.largura * p.altura ? maior : null;
+}
+
+/** Os blocos de texto e o que virou curva de um deles: o id é o mesmo, e o último texto dele está em `escritos`. */
+function nomesDoEmblema(c: ContextoDoDesenho, p: Prancha): { id: string; texto: string; emCurvas: boolean }[] {
+  return achatarObjetos(p.objetos).flatMap((o): { id: string; texto: string; emCurvas: boolean }[] => {
+    if (o.tipo === 'texto') return [{ id: o.id, texto: o.texto, emCurvas: false }];
+    const escrito = c.escritos?.[o.id];
+    return o.tipo === 'caminho' && escrito !== undefined ? [{ id: o.id, texto: escrito, emCurvas: true }] : [];
+  });
+}
+
+const nomeDeVerdade = (t: string) => t.trim() !== MOLDE_DO_NOME && (t.match(/\p{L}/gu)?.length ?? 0) >= 3;
+
+/** As tintas do emblema: preenchimentos e traços, sem repetir. */
+export function tintasDoEmblema(p: Prancha): string[] {
+  const tintas = new Set<string>();
+  for (const o of achatarObjetos(p.objetos)) {
+    const c = corDe(o);
+    if (c && contornosPintados(o).length > 0) tintas.add(c.toUpperCase());
+    if (o.tipo === 'texto') tintas.add(o.cor.toUpperCase());
+    if ((o.tipo === 'caminho' || o.tipo === 'retangulo' || o.tipo === 'elipse') && o.traco) tintas.add(o.traco.cor.toUpperCase());
+  }
+  return [...tintas];
+}
+
+const metasDoEmblemaDoClube: MetaDoDesenho[] = [
+  {
+    id: 'forma',
+    titulo: 'A forma do emblema',
+    detalhe: 'Uma forma grande e pintada, que ocupa boa parte da prancha: o escudo, o círculo, o losango da unidade.',
+    passos: [
+      'Desenhe a forma com a Elipse (E), o Polígono ou a Caneta (P).',
+      'Ela precisa cobrir pelo menos um terço da prancha: é a base de tudo.',
+      'Pinte com a cor principal do clube ou da unidade.',
+    ],
+    feita: c => noEmblemaDoClube(c, p => formaDoEmblema(p) !== null, false),
+  },
+  {
+    id: 'simbolo',
+    titulo: 'Um símbolo por cima da forma: duas peças, pelo menos',
+    detalhe: 'O que representa o clube ou a unidade — o bicho, a árvore, a estrela —, em peças pintadas por cima da forma.',
+    passos: [
+      'Desenhe o símbolo com a Caneta, as formas ou o Lápis.',
+      'As peças ficam por cima da forma na lista de camadas, com o meio delas dentro dela.',
+      'Formas fortes: o emblema vai ser visto pequeno, e detalhe fino some.',
+    ],
+    feita: c => noEmblemaDoClube(c, p => {
+      const base = formaDoEmblema(p);
+      if (!base) return false;
+      const caixa = caixaDosContornos(base.contornos);
+      const nomes = new Set(nomesDoEmblema(c, p).map(n => n.id));
+      return formasPintadas(p).filter(f => f.ordem > base.ordem && !nomes.has(f.o.id)
+        && dentro(centro(caixaDosContornos(f.contornos)), caixa)).length >= 2;
+    }, false),
+  },
+  {
+    id: 'nome',
+    titulo: 'O nome do clube ou da unidade',
+    detalhe: 'Troque "Nome do clube" pelo nome de verdade.',
+    passos: [
+      'Escolha o texto com a Seleção (V).',
+      'No painel de Propriedades, troque o Conteúdo do texto pelo nome do clube ou da unidade.',
+      'Deixe na fonte Space Mono: é a que se converte em curvas neste programa.',
+    ],
+    feita: c => noEmblemaDoClube(c, p => nomesDoEmblema(c, p).some(n => nomeDeVerdade(n.texto)), false),
+  },
+  {
+    id: 'cores',
+    titulo: 'Poucas cores: de duas a quatro',
+    detalhe: 'Cada cor a mais é uma linha a mais no bordado e um custo a mais na gráfica.',
+    passos: [
+      'Conte as cores do emblema: preenchimentos, traços e a letra.',
+      'Se passar de quatro, troque as parecidas por uma só com o Conta-gotas (I).',
+    ],
+    feita: c => noEmblemaDoClube(c, p => { const n = tintasDoEmblema(p).length; return formaDoEmblema(p) !== null && n >= 2 && n <= 4; }, false),
+    andamento: c => noEmblemaDoClube(c, p => { const n = tintasDoEmblema(p).length; return n > 4 ? `${n} cores` : undefined; }, undefined),
+  },
+  {
+    id: 'curvas',
+    titulo: 'Converter o nome em curvas',
+    detalhe: 'Antes da gráfica, o texto vira desenho: assim a letra sai igual num computador que não tem a fonte.',
+    passos: [
+      'Com o nome escrito, escolha o texto.',
+      'Objeto › Converter em curvas.',
+      'Na lista de camadas, ele continua com o nome, mas agora é um caminho: as letras não se editam mais.',
+    ],
+    feita: c => noEmblemaDoClube(c, p => {
+      const ns = nomesDoEmblema(c, p);
+      return c.usos.includes('Converter em curvas') && ns.length > 0
+        && ns.every(n => n.emCurvas) && ns.some(n => nomeDeVerdade(n.texto));
+    }, false),
+  },
+  {
+    id: 'pequeno',
+    titulo: 'Conferir no tamanho do crachá',
+    detalhe: 'Olhar o emblema pequeno, como ele vai ficar no crachá.',
+    passos: [
+      'Exibir › Ver em 64, 32 e 16 px: o painel da direita mostra o emblema nos três tamanhos.',
+      'O que some em 32 pixels é detalhe demais: engrosse, ou tire.',
+    ],
+    feita: c => !!c.vistos?.includes('tamanhos:emblema'),
+  },
+  {
+    id: 'agrupar',
+    titulo: 'Agrupar o emblema',
+    detalhe: 'A forma, o símbolo e o nome num grupo só, para ele mudar de tamanho inteiro.',
+    passos: [
+      'Escolha tudo com Ctrl+A.',
+      'Ctrl+G agrupa.',
+    ],
+    feita: c => noEmblemaDoClube(c, p => {
+      const base = formaDoEmblema(p);
+      if (!base) return false;
+      return achatarObjetos(p.objetos).some(g => {
+        if (g.tipo !== 'grupo') return false;
+        const ids = new Set(achatarObjetos(g.filhos).map(o => o.id));
+        return ids.has(base.o.id) && ids.size >= 4;
+      });
+    }, false),
+  },
+];
+
 /* ── O catálogo ──────────────────────────────────────────────────────────── */
 
 export const DESENHOS: Record<TipoDeDesenho, Desenho> = {
@@ -561,5 +978,20 @@ export const DESENHOS: Record<TipoDeDesenho, Desenho> = {
     tipo: 'animal_em_detalhe', prancha: 'animal', nomeDoArquivo: 'animal-em-detalhe.svg', inicial: ANIMAL_INICIAL,
     aviso: 'O tucunaré chegou só com a silhueta. Complete com os detalhes — ou apague e desenhe outro bicho do mesmo jeito.',
     metas: metasDoAnimal,
+  },
+  cartaz_do_evento: {
+    tipo: 'cartaz_do_evento', prancha: 'cartaz', nomeDoArquivo: 'cartaz-do-evento.svg', inicial: CARTAZ_INICIAL,
+    aviso: 'O rascunho do cartaz da feijoada chegou como todo primeiro cartaz chega. Arrume este, ou escreva por cima o evento do seu clube ou da sua igreja.',
+    metas: metasDoCartaz,
+  },
+  rosto_vetorizado: {
+    tipo: 'rosto_vetorizado', prancha: 'rosto', nomeDoArquivo: 'rosto-vetorizado.svg', inicial: ROSTO_INICIAL, rosto: true,
+    aviso: 'A foto é lida no seu navegador e não vai para o servidor. Nem a foto nem o desenho ficam guardados aqui: recarregar a página começa de novo.',
+    metas: metasDoRosto,
+  },
+  emblema_do_clube: {
+    tipo: 'emblema_do_clube', prancha: 'emblema', nomeDoArquivo: 'emblema-do-clube.svg', inicial: EMBLEMA_DO_CLUBE_INICIAL,
+    aviso: 'O emblema do seu clube ou da sua unidade: se já existe um, tenha ele na frente; se não, este é o primeiro.',
+    metas: metasDoEmblemaDoClube,
   },
 };

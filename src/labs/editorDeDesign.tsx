@@ -29,6 +29,7 @@ import {
   type FormaDeVertices,
 } from './ferramentasVetoriais';
 import { pranchaDoSvg, svgDaPrancha } from './svg';
+import { CAMADA_DO_MENU } from './camadas';
 import { contrastRatio, hexToRgb } from '../lib/imageTools';
 import { CSS_DO_SELETOR_DE_FONTE, SeletorDeFonte } from './seletorDeFonte';
 import {
@@ -76,6 +77,15 @@ import {
   antes de medir qualquer coisa no navegador.
 */
 export const CSS_DO_EDITOR_DE_DESIGN = `
+.dz-dialogo {
+  position: fixed; z-index: ${CAMADA_DO_MENU}; top: 96px; right: 16px; width: 300px; max-height: calc(100vh - 140px);
+  overflow: auto; display: flex; flex-direction: column; gap: 10px; padding: 12px;
+  background: #2B2D31; color: #E6E6E6; border: 1px solid #3A3C42; border-radius: 8px;
+  box-shadow: 0 12px 32px rgba(0,0,0,.45); font-size: 12.5px;
+}
+@media (max-width: 640px) {
+  .dz-dialogo { top: auto; bottom: 12px; left: 12px; right: 12px; width: auto; max-height: 60vh; }
+}
 .dz-janela {
   flex: 1; min-height: 0; display: flex; flex-direction: column;
   background: #1E1F22; color: #E6E6E6;
@@ -359,6 +369,17 @@ function DesenhoDoObjeto({ o, escala: k, cor, selecionado, aoApertar, alvo }: {
     'aria-label': aoApertar ? `Camada: ${o.nome}` : undefined,
     onPointerDown: aoApertar ? (e: React.PointerEvent) => { e.stopPropagation(); aoApertar(quem, e); } : undefined,
   };
+  if (o.tipo === 'referencia' && o.imagem) {
+    /* A foto do decalque: não recebe clique, como toda referência, e a
+       opacidade é o filtro de transparência que deixa ver o desenho por cima. */
+    return (
+      <svg {...comum} style={{ ...caixa, pointerEvents: 'none' }} viewBox={`${o.x} ${o.y} ${o.largura} ${o.altura}`}
+        preserveAspectRatio="none">
+        <image href={o.imagem} x={o.x} y={o.y} width={o.largura} height={o.altura} opacity={o.opacidade}
+          preserveAspectRatio="none" />
+      </svg>
+    );
+  }
   if (o.tipo === 'caminho' || o.tipo === 'referencia') {
     /* O caminho se desenha num SVG do tamanho da caixa, com folga para o
        traço, e com as coordenadas da prancha no viewBox: os números do d são
@@ -507,6 +528,8 @@ export interface PropsDoEditor {
   aoUsar?: (ferramenta: string) => void;
   /** Um atalho de teclado ou de mouse que acabou de agir, pelo nome com que se escreve: `Ctrl+Z`, `Shift+clique`. */
   aoAtalho?: (atalho: string) => void;
+  /** Quem abre o rastreador de bitmap. Sem ele, Vetorizar bitmap avisa que não faz parte do exercício. */
+  aoVetorizarBitmap?: () => void;
 }
 
 type Ferramenta = 'selecionar' | 'nos' | 'prancheta' | 'caneta' | 'curvatura' | 'lapis' | 'texto'
@@ -535,7 +558,7 @@ const noDeCanto = (x: number, y: number): No => ({ x, y, entrada: null, saida: n
 
 export function EditorDeDesign({
   arte, mudar, pranchaInicial, nomeDoArquivo = 'Arquivo do clube', aoVer, aoMedir,
-  aoExportar, svgsParaReabrir, aoAvisar, carregarFonte: lerFonte = carregarFonte, aoUsar, aoAtalho,
+  aoExportar, svgsParaReabrir, aoAvisar, carregarFonte: lerFonte = carregarFonte, aoUsar, aoAtalho, aoVetorizarBitmap,
 }: PropsDoEditor) {
   const [ativa, setAtiva] = useState(pranchaInicial);
   const [selecao, setSelecao] = useState<string[]>([]);
@@ -1527,6 +1550,7 @@ export function EditorDeDesign({
       { rotulo: 'Intersectar', acao: () => comandos.combinar('intersecao') },
       { rotulo: 'Converter em curvas', acao: () => { void converterEmCurvas(); } },
       { rotulo: 'Simplificar caminho', acao: comandos.simplificar },
+      ...(aoVetorizarBitmap ? [{ rotulo: 'Vetorizar bitmap…', acao: aoVetorizarBitmap }] : []),
     ],
     texto: [{ rotulo: 'Criar contornos', acao: () => { void converterEmCurvas(); } }],
     selecionar: [

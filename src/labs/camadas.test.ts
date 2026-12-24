@@ -7,6 +7,7 @@ import { CSS_DO_CORREIO } from './correio';
 import { CAMADA_DA_PLATAFORMA } from './camadas';
 import { CSS_DA_JANELA_DO_NAVEGADOR } from './navegador';
 import { CSS_DAS_PAGINAS } from './paginasDoNavegador';
+import { CSS_DO_EDITOR_DE_DESIGN } from './editorDeDesign';
 
 /*
   O menu de contexto fica acima da plataforma.
@@ -33,6 +34,7 @@ const CASOS: [string, string, string][] = [
   ['navegador', CSS_DA_JANELA_DO_NAVEGADOR, '.nav-info'],
   ['navegador', CSS_DAS_PAGINAS, '.rd-painel'],
   ['navegador', CSS_DAS_PAGINAS, '.rd-veu'],
+  ['editor de design', CSS_DO_EDITOR_DE_DESIGN, '.dz-dialogo'],
 ];
 
 function camadaDe(css: string, seletor: string): number | null {
