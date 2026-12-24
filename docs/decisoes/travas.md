@@ -348,6 +348,8 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/navegadorDoServidor.test.ts` | formulário GET mandando os campos no corpo, POST repetido depois de um 303, endereço de outro site aberto como se fosse o do laboratório, ou folha do site que fica como `<link>` |
 | `src/labs/nodeSimulado.test.ts` | `node:crypto` simulado dando outros bytes que o OpenSSL do Node no SHA-256 ou no scrypt, ou cabeçalho de erro com colchetes onde o Node não os escreve |
 | `src/labs/pesquisaDoBug.test.ts` | pesquisa da AP045 em que as aspas, o `site:` ou o menos não mudam o resultado, página fora do seu endereço, ou resultado marcado como anúncio |
+| `src/labs/pesquisasDasLicoes.test.ts` | pesquisa de qualquer trilha cujo recorte vem todo em cima, sem uma das três espécies de página, com o primeiro resultado da busca óbvia confiável, ou sem trecho confiável que desminta o mito; relatório sem etapa para uma pergunta do recorte, na tela ou no servidor |
+| `src/labs/pesquisaDasLinguagens.test.ts` | pesquisa da AP052 que a solução de referência não fecha, ficha do blog valendo por desmentido, ou vídeo com nome e data tratado como fonte |
 | `src/labs/projetoDocumental.test.ts` | número cuja fonte sumiu dado por desatualizado, que manda consertar o que alguém apagou |
 | `src/labs/projetoDocumental.test.ts` | `incorporado` acompanhando a planilha de controle, que é a leitura da CC-ES011 fora de lugar |
 | `src/labs/projetoDocumental.test.ts` | peça sem identidade nenhuma dada por coerente, que abre o 3.6 verde |
@@ -477,6 +479,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/metasDaCc006.test.ts` | o mesmo problema três vezes no diário, ou a solução que repete o problema |
 | `src/labs/metasDaCc006.test.ts` | roteiro sem a decisão técnica, demonstração fora do centro, ou justificativa sem alternativa |
 | `src/curriculum/laboratoriosDePython.test.ts` | almoxarifado com except sem nome valendo por validado, ou erro apanhado em silêncio valendo por avisado |
+| `src/curriculum/laboratoriosDePython.test.ts` | placar da AP052 que guarda a última prova, que aceita except sem nome, ou que sem o continue dá ao Falcão os pontos da prova anterior |
 | `src/components/LaboratorioDoProjetoDePrograma.test.tsx` | lição da CC006 impossível de vencer clicando, ou terminal que abre no computador errado |
 | `src/labs/nodeSimulado.test.ts` | Node simulado escrevendo saída, erro ou pasta diferentes do Node de verdade |
 | `src/labs/inspecionar.test.ts` | console.log imitado quebrando linha ou arrumando colunas diferente do `util.format` |

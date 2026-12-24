@@ -147,6 +147,9 @@ const LABORATORIOS: [LabType, string, string][] = [
   ['construtor_de_site', 'Página sem código', 'Montou a mesma página num construtor visual, exportou e a abriu no navegador.'],
   ['site_dinamico', 'Site que guarda', 'Fez o site do clube com servidor, cadastro com a senha protegida e formulário de contato.'],
   ['projeto_do_site', 'Projeto no papel', 'Escreveu o projeto do site do clube, da capa à conclusão, com o mapa, o domínio e o cronograma.'],
+  ['pesquisa_das_linguagens', 'Linguagens pesquisadas', 'Pesquisou a história das linguagens de programação e fez fichas com a fonte presa.'],
+  ['relatorio_das_linguagens', 'História das linguagens', 'Escreveu o relatório da história das linguagens a partir das próprias fichas.'],
+  ['programa_para_o_clube', 'Programa do clube', 'Programou o placar da gincana: soma as provas, aguenta o dado errado e diz quem ganhou.'],
 ];
 
 /*

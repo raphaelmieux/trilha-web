@@ -9,8 +9,8 @@ import type { Module } from '../../types';
  * escrever entrada, processamento e saída antes de qualquer linha de código,
  * porque é assim que se chega a um programa que alguém usaria de verdade.
  *
- * O laboratório é em Python, no mesmo interpretador da CC002, e entra junto
- * com a tela dele. A trilha não exige a vereda: recomenda. O laboratório parte
+ * O laboratório é em Python, no mesmo interpretador da CC002, e o que ele
+ * cobra mora em `labs/programaParaOClube.ts`. A trilha não exige a vereda: recomenda. O laboratório parte
  * de um programa que já roda e ensina o resto pelo passo a passo, para quem
  * nunca programou.
  */
@@ -190,6 +190,14 @@ export const modulo6: Module = {
           explanation: 'Pequeno, com começo e fim claros, e com alguém que vai usar.',
         },
       ],
+    },
+    {
+      code: 'AP052.6-L2',
+      title: 'Programando um software para o clube',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP052-4.1'],
+      labType: 'programa_para_o_clube',
     },
   ],
 };

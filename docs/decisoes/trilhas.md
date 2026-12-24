@@ -552,3 +552,43 @@ próprio requisito 2, ensinado no módulo 1, e o programa do requisito 4 é em
 Python. O dono da plataforma escolheu **recomendar** a CC002 em vez de exigi-la,
 e por isso o laboratório do programa parte de um que já roda e ensina o resto
 pelo passo a passo.
+
+**A pesquisa da AP045 virou um motor, e a AP052 é a segunda pesquisa.** O
+modelo, a busca, as fichas e as metas saíram de `pesquisaDoBug.ts` para
+`pesquisaEmSites.ts`; o que muda de uma trilha para outra é o dado — as
+perguntas, as oito páginas, as dicas e o mito —, e `pesquisasDasLicoes.ts` diz
+qual pesquisa cada lição abre. A tela continua uma só, e o relatório também: a
+lição do relatório acha a pesquisa por `PESQUISA_DO_RELATORIO`. Duas telas de
+pesquisa divergiriam no primeiro ajuste, e as aspas de uma trilha deixariam de
+valer na outra.
+
+O que faz a pesquisa ensinar alguma coisa mora no dado, e uma pesquisa nova
+que esquecesse uma peça funcionaria sem erro nenhum. Por isso
+`pesquisasDasLicoes.test.ts` confere toda pesquisa da lista: o recorte que não
+vem todo em cima, as três espécies de página, nenhuma página respondendo ao
+recorte sozinha, cada pergunta em mais de uma confiável, o primeiro resultado
+da busca óbvia sendo o não confiável, e o mito com quem o desminta — numa
+página confiável.
+
+O mito da AP052 é que o JavaScript é o Java para sites. A teoria do módulo 5
+não toca nisso de propósito: é a pesquisa que o encontra, numa página sem
+autor, e é numa confiável que se acha quem criou cada uma. E o vídeo tem nome
+de canal e data, e mesmo assim não é fonte: quem aprendeu a conferir só se há
+nome e data erra ali.
+
+**O programa da AP052 é o Python das veredas numa lição de trilha.** A tela é
+`LaboratorioDePython`, a da CC002; o que é da trilha é quem grava a vitória
+(`ProgramaParaOClubeLab`, com requisito e matrícula) e o que o laboratório
+cobra (`programaParaOClube.ts`). O evento é `code_lab_completed` com a lição:
+ele já conta na ofensiva e no XP, e um evento novo pediria a lista escrita de
+novo no Postgres do ranking.
+
+O programa de partida é o placar da gincana, e roda. O que falta é o que o
+torna útil, e cada parte é um passo da teoria do módulo 6: somar as provas da
+mesma unidade (o modelo guarda só a última, que é o erro que não estoura), não
+cair quando alguém digita "doze" nos pontos, e dizer a campeã por uma função
+que só devolve. A lição traz o próprio passo a passo (`passos`, no lugar do
+geral de `passosDePython.ts`), escrito para quem nunca viu um `try` — o geral
+fala de banco de dados e de menus. Sem o `continue` depois do aviso o programa
+não cai: ele segue com os pontos da prova anterior, e o Falcão ganha os 30 da
+Águia. É a saída que acusa, e há trava para isso.

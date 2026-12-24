@@ -153,6 +153,12 @@ export type LabType =
   | 'site_dinamico'
   /* O quarto é o projeto escrito do site, num caderno da plataforma. */
   | 'projeto_do_site'
+  /* A AP052 tem três: a pesquisa e o relatório da história das linguagens,
+     nos motores da pesquisa da AP045, e o programa para o clube, no Python
+     das veredas. Tipo próprio em cada um, porque o tipo é de uma trilha só. */
+  | 'pesquisa_das_linguagens'
+  | 'relatorio_das_linguagens'
+  | 'programa_para_o_clube'
   | 'final_exam';
 
 export interface Requirement {

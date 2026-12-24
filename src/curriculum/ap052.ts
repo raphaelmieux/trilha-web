@@ -43,7 +43,6 @@ export const ap052: Specialty = {
   level: 'intermediario',
   familia: 'Programação',
   description: 'Fazer o computador executar o que se escreveu: a lógica, o caminho do código fonte ao código de máquina, os jeitos de organizar um programa, a história das linguagens e um programa de verdade para o clube.',
-  emConstrucao: true,
 
   requirements: [
     // 1 — A história das linguagens

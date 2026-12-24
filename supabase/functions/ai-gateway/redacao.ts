@@ -338,6 +338,70 @@ export const ROTEIROS: Record<string, RoteiroServidor> = {
     },
   },
   /*
+    O relatório da AP052: a história das linguagens de programação, escrito a
+    partir das fichas da pesquisa, como o do bug do milênio.
+
+    Os fatos são os que as cinco páginas confiáveis da pesquisa trazem, pela
+    regra de lá: conferir contra o que a pesquisa não podia ter achado
+    reprovaria quem pesquisou direito.
+  */
+  'AP052-historia-das-linguagens': {
+    assunto: 'a história das linguagens de programação',
+    etapas: {
+      'primeiro': {
+        titulo: 'O primeiro programa',
+        pergunta: 'Quem escreveu o primeiro programa, e para que máquina?',
+        fatos: [
+          'Em 1843, a matemática inglesa Ada Lovelace escreveu, nas notas sobre a Máquina Analítica de Charles Babbage, os passos para a máquina calcular uma sequência de números.',
+          'O texto de Ada Lovelace é considerado o primeiro algoritmo escrito para uma máquina, ou o primeiro programa.',
+          'A Máquina Analítica foi projetada por Charles Babbage, mas nunca chegou a ser construída.',
+          'Uma linguagem de programação padronizada em 1983 recebeu o nome de Ada, em homenagem a ela.',
+        ],
+      },
+      'alto-nivel': {
+        titulo: 'Dos zeros e uns às palavras',
+        pergunta: 'Como os programadores deixaram de escrever em zeros e uns?',
+        fatos: [
+          'Os primeiros computadores eletrônicos, nos anos 1940, eram programados em código de máquina, número por número, e depois em Assembly, com palavras curtas no lugar dos números.',
+          'Grace Hopper defendia programar com palavras e criou um dos primeiros compiladores, em 1952.',
+          'Compilador é o programa que traduz o código fonte inteiro para código de máquina antes de ele rodar.',
+          'O Fortran, lançado pela IBM em 1957 por uma equipe liderada por John Backus, foi a primeira linguagem de alto nível usada em larga escala, feita para cálculos de ciência e engenharia.',
+          'O COBOL, de 1959, foi criado para programas de empresas.',
+        ],
+      },
+      'populares': {
+        titulo: 'Os computadores de casa e a internet',
+        pergunta: 'Que linguagens chegaram com os computadores pessoais e a internet? Diga também se Java e JavaScript são a mesma linguagem.',
+        fatos: [
+          'O BASIC foi criado em 1964 numa universidade americana para estudantes de qualquer curso, e nos anos 1980 vinha junto com os computadores de casa.',
+          'O C foi criado em 1972 por Dennis Ritchie, nos laboratórios Bell, para escrever o sistema Unix.',
+          'O Python foi lançado em 1991 pelo holandês Guido van Rossum.',
+          'O Lua foi criado em 1993 na PUC do Rio de Janeiro.',
+          'O Java foi lançado em 1995 pela Sun Microsystems, por uma equipe liderada por James Gosling.',
+          'O JavaScript foi criado em 1995 por Brendan Eich, na Netscape, para dar movimento às páginas da web.',
+          'Java e JavaScript são linguagens diferentes, criadas por pessoas diferentes em empresas diferentes; o nome parecido foi uma escolha de propaganda da época.',
+        ],
+      },
+      'hoje': {
+        titulo: 'As linguagens de hoje',
+        pergunta: 'Que linguagens se usam hoje, e para quê?',
+        fatos: [
+          'O Python é muito usado em escolas, em ciência de dados e para automatizar tarefas.',
+          'O JavaScript roda em praticamente todo site.',
+          'O Scratch, de blocos encaixáveis, foi lançado pelo MIT em 2007 e é usado no mundo inteiro por quem está começando.',
+          'O Lua, criado no Brasil, é usado dentro de muitos jogos.',
+          'Nas escolas, é comum começar pelo Scratch e depois passar ao Python.',
+        ],
+      },
+      'por-que-tantas': {
+        titulo: 'Por que existem tantas',
+        pergunta: 'Por que você acha que existem tantas linguagens de programação, e não uma só? Escreva o que você pensa.',
+        fatos: [],
+        opiniao: true,
+      },
+    },
+  },
+  /*
     A CC001 é a primeira vereda a usar a redação guiada, e a primeira em que o
     relatório tem três alvos ao mesmo tempo: a origem da programação em blocos,
     o que é um algoritmo, e dois exemplos do cotidiano sem computador. Os três

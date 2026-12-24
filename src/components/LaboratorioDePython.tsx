@@ -38,12 +38,20 @@ import { pedeOZen } from '../labs/segredosDoCodigo';
  * linhas são decididas antes, no campo ao lado — que é como se testa um
  * programa de verdade, e como todo juiz de código online funciona.
  */
-export default function LaboratorioDePython({ vereda, licao, userId, aoVencer, aoSair }: {
-  vereda: Vereda;
+export default function LaboratorioDePython({ vereda, licao, userId, aoVencer, aoSair, volta }: {
+  /** Só o código: é a chave do rascunho e o nome na moldura, de vereda ou de trilha. */
+  vereda: Pick<Vereda, 'code'>;
   licao: Extract<LicaoDeVereda, { tipo: 'laboratorio' }>;
   userId: string;
+  /** Quem grava a vitória. Lançar um erro é dizer que não gravou: a mensagem dele vai para a tela. */
   aoVencer: () => Promise<void> | void;
   aoSair: () => void;
+  /*
+    Para onde a moldura e o botão do fim levam. Ausente, a vereda — que é de
+    onde este laboratório veio. A trilha que usa a mesma tela diz o dela, senão
+    o "voltar" de uma lição da AP052 levaria a uma vereda que não existe.
+  */
+  volta?: { para: string; rotulo: string };
 }) {
   const chave = `${vereda.code}-${licao.id}`;
 
@@ -196,7 +204,15 @@ export default function LaboratorioDePython({ vereda, licao, userId, aoVencer, a
 
   const entregar = async () => {
     setSalvando(true);
-    await aoVencer();
+    /* Sem a guarda, uma falha ao gravar deixava o botão em "salvando" para
+       sempre, com o programa certo na tela e nada dizendo o que houve. */
+    try {
+      await aoVencer();
+    } catch (e) {
+      setSalvando(false);
+      setAviso(e instanceof Error && e.message ? e.message : 'Seu programa passou, mas o progresso não pôde ser guardado agora. Tente de novo.');
+      return;
+    }
     descartarRascunho(userId, chave);
     descartarRascunho(userId, chaveDasFalhas);
     descartarRascunho(userId, chaveDosExtras);
@@ -278,7 +294,7 @@ export default function LaboratorioDePython({ vereda, licao, userId, aoVencer, a
         )}
 
         <div className="text-center mt-4">
-          <button onClick={aoSair} className="btn-primary">Voltar para a vereda</button>
+          <button onClick={aoSair} className="btn-primary">{volta?.rotulo ?? 'Voltar para a vereda'}</button>
         </div>
       </div>
     );
@@ -288,7 +304,7 @@ export default function LaboratorioDePython({ vereda, licao, userId, aoVencer, a
     id: r.id,
     titulo: r.label,
     detalhe: r.passed ? undefined : (r.detail || r.hint),
-    passos: PASSOS_DE_PYTHON[r.id],
+    passos: licao.passos?.[r.id] ?? PASSOS_DE_PYTHON[r.id],
     /* Contar linhas e classificar falhas respondem pelo texto de agora, e não
        pela última execução: apagá-las junto com as outras diria que a pessoa
        desfez um trabalho que ela não desfez. */
@@ -343,7 +359,7 @@ export default function LaboratorioDePython({ vereda, licao, userId, aoVencer, a
   return (
     <LaboratorioEmTelaCheia
       trilha={vereda.code}
-      voltarPara={`/vereda/${vereda.code}`}
+      voltarPara={volta?.para ?? `/vereda/${vereda.code}`}
       titulo={licao.titulo}
       programa="editor-de-codigo"
       tarefas={tarefas}
