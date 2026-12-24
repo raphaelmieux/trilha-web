@@ -153,6 +153,14 @@ const LABORATORIOS: [LabType, string, string][] = [
   ['uml_do_clube', 'Sistema modelado', 'Desenhou em UML o empréstimo do almoxarifado: quem usa o sistema e o que ele guarda.'],
   ['sprint_do_clube', 'Sprint conduzida', 'Conduziu uma sprint em Scrum, da planning à retrospectiva, com o pronto que é pronto.'],
   ['estudo_de_caso_agil', 'Estudo de caso', 'Escreveu o estudo de caso da sprint: o contexto, a técnica, como foi, o resultado e o que se aprendeu.'],
+  ['ferramentas_do_programa', 'Programa na mão', 'Mostrou vinte ferramentas e cinco atalhos do editor vetorial, e disse por que escolheu o programa.'],
+  ['emblema_d1', 'Emblema D1 construído', 'Construiu o emblema D1 sobre guias e régua: o eixo, as alturas e as peças simétricas.'],
+  ['desenho_a_mao_livre', 'Traço livre', 'Desenhou à mão livre com o lápis, alisou o traço e o mudou como vetor.'],
+  ['animal_em_detalhe', 'Animal em detalhe', 'Deu ao animal olho com brilho, volume com sombra e luz, e partes que se repetem.'],
+  ['cartaz_do_evento', 'Cartaz do evento', 'Fez o cartaz de um evento do clube que se lê de longe: o título, quando e onde, contraste e margem.'],
+  ['rosto_vetorizado', 'Rosto vetorizado', 'Vetorizou a foto de um rosto com poucas cores e acertou um contorno à mão.'],
+  ['emblema_do_clube', 'Emblema do clube', 'Desenhou o emblema do clube com o nome em curvas, pronto para o crachá e para a bandeira.'],
+  ['banca_de_profissionais', 'Banca de profissionais', 'Levou três desenhos à banca, consertou os problemas e decidiu as sugestões, sabendo por quê.'],
 ];
 
 /*

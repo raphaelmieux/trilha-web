@@ -787,3 +787,43 @@ As tarefas leem o que a teoria ensina a ajustar: a foto por baixo com o filtro
 de transparência, de duas a seis cores, nenhuma mancha menor que um milésimo da
 foto, e um contorno acertado à mão por cima — o rastreio sozinho não mostra a
 caneta, que é o que o requisito pede.
+
+**A banca do requisito 10 comenta pelo que o desenho tem.** O dono da
+plataforma decidiu por uma banca simulada: a ilustradora, o designer e a
+gráfica dizem, cada um, uma coisa sobre cada um dos três desenhos levados, e
+cada frase sai de uma conta (`bancaDaHm079.ts`): o texto que não chega ao
+contraste da letra dele, a peça que passa da borda, o traço de menos de 1 px,
+o texto ainda vivo, o caminho de nós demais, a margem apertada, as cores
+demais, os traços todos da mesma espessura. O que não acha defeito diz um
+gosto, que é o que um profissional diz quando o desenho funciona. E o desenho
+inteiro certo ainda recebe uma mudança proposta — uma cor a menos, ou um
+detalhe a mais —, porque o requisito pede as alterações, e uma banca que só
+elogiasse não daria o que mostrar ao instrutor.
+
+O comentário é do desenho **de quando foi levado**, e fica guardado assim.
+Recalculado sobre o desenho de agora, ele sumiria no instante do conserto, e o
+antes e o depois deixariam de existir. A entrega de cada desenho é o SVG do
+evento de conclusão da lição; a banca o lê de volta (`pranchaDoSvg`) e o abre
+no editor, uma prancha por desenho. O rosto não tem arquivo, pela decisão de
+privacidade: a banca o comenta pelas medidas, nunca o chama de problema, e a
+mudança dele se faz refazendo a lição, com a banca lendo a última entrega.
+
+As tarefas cobram o que a teoria do módulo 6 separa:
+- classificar cada comentário em problema, sugestão ou gosto, com a conta e a
+  dica de toda escolha exata. A dica pergunta pelo que decide, e nunca diz o
+  tipo;
+- o problema só se responde consertando: recusar com motivo não o tira do
+  desenho;
+- a sugestão se segue, com a mudança no desenho, ou se recusa com motivo;
+- o gosto se decide para qualquer lado, sempre com o porquê;
+- cada desenho com arquivo tem ao menos uma mudança feita;
+- e o que se vai dizer ao instrutor, desenho a desenho.
+
+Recusar tudo com motivo é possível, e a tarefa de mudar fica vermelha: decidir
+não seguir também se apresenta, mas uma banca que não mudou nada não é a que o
+requisito pede. A lição recomenda levar os desenhos também a profissionais de
+verdade, e diz onde achá-los.
+
+A trilha abriu com os oito laboratórios. As seis insígnias de desenho existem
+todas, embora o requisito peça três: quem fizer os seis ganha os seis, que é a
+consequência de oferecer os seis.
