@@ -159,6 +159,9 @@ export type LabType =
   | 'pesquisa_das_linguagens'
   | 'relatorio_das_linguagens'
   | 'programa_para_o_clube'
+  /* A AP049 tem três: os diagramas de UML do almoxarifado, a sprint em Scrum
+     e o estudo de caso dela. */
+  | 'uml_do_clube'
   | 'final_exam';
 
 export interface Requirement {

@@ -14,6 +14,7 @@ import * as ap044 from './metasDaAp044';
 import * as pesquisa from './pesquisaDoBug';
 import * as ferramentas from './apresentacaoDeFerramentas';
 import * as diagrama from './diagramaDoComputador';
+import * as uml from './umlDoClube';
 import * as navegacao from './navegacaoDaAp034';
 import * as sitesEducativos from './navegacaoDaAp044';
 import { CLASSIFICACAO } from './baseDoAcampamento';
@@ -68,6 +69,7 @@ const ESCOLHAS: Record<string, [Record<string, unknown>, string[]]> = {
   'AP044 banco de dados': [ap044, ['campos']],
   'AP045 pesquisa': [pesquisa, ['recorte', 'fontes']],
   'AP045 diagrama': [diagrama, ['setas']],
+  'AP049 UML': [uml, ['atores', 'casos', 'quem-faz', 'classes', 'membros', 'associacoes', 'multiplicidade']],
   'AP034 navegação': [navegacao, ['enquete', 'cinco-arquivos']],
   'AP044 sites educativos': [sitesEducativos, ['cinco-fichas']],
   'AP063 ferramentas': [ferramentas, ['telas']],

@@ -592,3 +592,33 @@ geral de `passosDePython.ts`), escrito para quem nunca viu um `try` — o geral
 fala de banco de dados e de menus. Sem o `continue` depois do aviso o programa
 não cai: ele segue com os pontos da prova anterior, e o Falcão ganha os 30 da
 Águia. É a saída que acusa, e há trava para isso.
+
+**Os diagramas da AP049 são de outro sistema do clube, e os nomes saem do
+pedido.** A teoria do módulo 4 percorre a inscrição do acampamento; o
+laboratório desenha o empréstimo do almoxarifado (`umlDoClube.ts`), porque os
+atores, os casos de uso e a multiplicidade de lá seriam o gabarito daqui. É um
+editor de UML com uma aba por diagrama — o de casos de uso é da fase de
+requisitos, o de classes é da análise e do projeto, e o requisito pede
+justamente o uso da UML em cada fase —, e o pedido da diretoria mora no painel
+de documentação, que é onde os editores de modelagem o guardam.
+
+Num editor de UML o nome se digita. Aqui ele se escolhe entre os termos do
+pedido, e a lista mistura gente, ações, coisas e propriedades, em ordem de
+dicionário: Barraca posta como ator e Empréstimo como caso de uso são o erro
+que a lição existe para mostrar, e a lista deixa cometê-lo. Sem isso a
+conferência teria de adivinhar se "Emprestar material" e "Registrar o
+empréstimo" são o mesmo caso de uso. Três decisões erram calado se invertidas:
+
+- **a conta não é `andamentoDoConjunto`**: no desenho o mesmo nome aparece duas
+  vezes — dois bonecos chamados Desbravador —, e a conta por conjunto diria
+  "confere" ao lado de uma tarefa vermelha. `contaDoDesenho` conta o repetido
+  como a mais;
+- **ligar Desbravador direto a Material é recusado**: é o primeiro desenho de
+  todo mundo, e não tem onde pôr a data de saída. Quem liga os dois é o
+  empréstimo;
+- **o muitos do lado do empréstimo é \*, e não 1..\***: o pedido diz que quem
+  acabou de entrar no clube ainda não pegou nada. A dica pergunta por isso, e
+  nunca escreve o número.
+
+O evento é o `diagrama_concluido` da AP045, com a lição: já conta na ofensiva e
+no XP, e por isso o motor do tipo é o diagrama da AP045.

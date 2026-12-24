@@ -36,6 +36,9 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
      o Python das veredas, que nenhuma trilha usava. */
   pesquisa_das_linguagens: 'pesquisa_web',
   relatorio_das_linguagens: 'relatorio_de_pesquisa',
+  /* Os diagramas de UML da AP049 são tela própria, e gravam o evento do
+     diagrama da AP045, que já conta na ofensiva e no XP. */
+  uml_do_clube: 'diagrama_binario',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

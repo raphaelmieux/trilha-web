@@ -13,7 +13,8 @@ import type { Module } from '../../types';
  * O laboratório do módulo desenha o diagrama de casos de uso e o de classes de
  * outro sistema do clube, e não deste: os atores, os casos de uso e a
  * multiplicidade que a teoria percorre aqui seriam o gabarito, se o exercício
- * fosse sobre a inscrição. Ele entra junto com a tela dele.
+ * fosse sobre a inscrição. É o empréstimo do almoxarifado, e o modelo dele
+ * mora em `src/labs/umlDoClube.ts`.
  */
 
 const conteudo_L1 = `
@@ -174,6 +175,14 @@ export const modulo4: Module = {
           explanation: 'A UML não manda em como se trabalha: serve ao RUP e serve ao ágil.',
         },
       ],
+    },
+    {
+      code: 'AP049.4-L2',
+      title: 'Desenhando os diagramas do sistema do clube',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['AP049-6.1'],
+      labType: 'uml_do_clube',
     },
   ],
 };
