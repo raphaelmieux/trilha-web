@@ -84,12 +84,21 @@ describe('o que segura a trilha', () => {
     }
   });
 
+  /*
+    Nenhuma trilha trava hoje — a AP049, que era o caso, abriu com a CC001 só
+    recomendada, pela decisão do dono da plataforma. A trava continua escrita
+    para a trilha cujo requisito oficial supuser o que ela não ensina, e por
+    isso se confere sobre uma linha posta só para este teste.
+  */
   it('a vereda concluída destrava', () => {
-    /* AP049 supõe programação e não a ensina — é o caso para o qual a trava
-       existe. */
-    expect(veredasQueFaltam('AP049', []).map(r => r.vereda)).toEqual(['cc001']);
-    expect(trilhaTravada('AP049', [])).toBe(true);
-    expect(trilhaTravada('AP049', ['cc001'])).toBe(false);
+    VEREDAS_RECOMENDADAS.TESTE = [{ vereda: 'cc001', porque: 'Só para o teste.', essencial: true }];
+    try {
+      expect(veredasQueFaltam('TESTE', []).map(r => r.vereda)).toEqual(['cc001']);
+      expect(trilhaTravada('TESTE', [])).toBe(true);
+      expect(trilhaTravada('TESTE', ['cc001'])).toBe(false);
+    } finally {
+      delete VEREDAS_RECOMENDADAS.TESTE;
+    }
   });
 
   it('trilha sem recomendação nenhuma nunca trava', () => {

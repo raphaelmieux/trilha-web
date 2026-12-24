@@ -150,6 +150,9 @@ const LABORATORIOS: [LabType, string, string][] = [
   ['pesquisa_das_linguagens', 'Linguagens pesquisadas', 'Pesquisou a história das linguagens de programação e fez fichas com a fonte presa.'],
   ['relatorio_das_linguagens', 'História das linguagens', 'Escreveu o relatório da história das linguagens a partir das próprias fichas.'],
   ['programa_para_o_clube', 'Programa do clube', 'Programou o placar da gincana: soma as provas, aguenta o dado errado e diz quem ganhou.'],
+  ['uml_do_clube', 'Sistema modelado', 'Desenhou em UML o empréstimo do almoxarifado: quem usa o sistema e o que ele guarda.'],
+  ['sprint_do_clube', 'Sprint conduzida', 'Conduziu uma sprint em Scrum, da planning à retrospectiva, com o pronto que é pronto.'],
+  ['estudo_de_caso_agil', 'Estudo de caso', 'Escreveu o estudo de caso da sprint: o contexto, a técnica, como foi, o resultado e o que se aprendeu.'],
 ];
 
 /*

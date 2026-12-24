@@ -73,15 +73,17 @@ export const VEREDAS_RECOMENDADAS: Record<string, RecomendacaoDeVereda[]> = {
     },
   ],
 
-  /* ── As que ainda não abriram, com a regra já escrita para quando abrirem ── */
-
+  /* A AP049 nasceu trancada atrás da CC001, quando só se tinha o nome dela e o
+     palpite era o de uma trilha que supõe programar. Os requisitos dizem
+     outra coisa: ela define software, linguagem, os estudos de programação, o
+     código binário e a compilação no módulo 1 e 2, e os três laboratórios —
+     os diagramas de UML, a sprint em Scrum e o estudo de caso — não pedem uma
+     linha de código. O dono da plataforma escolheu recomendar, como na AP052. */
   AP049: [
     {
       vereda: 'cc001',
-      porque: 'Desenvolvimento de Software supõe que sequência, repetição, condição e '
-        + 'variável já sejam vocabulário. A vereda é onde isso se aprende, e a trilha '
-        + 'parte daí sem reensinar.',
-      essencial: true,
+      porque: 'A trilha fala de sequência, repetição e condição; a vereda é onde se monta '
+        + 'um programa com elas, e as duas juntas se sustentam.',
     },
   ],
 

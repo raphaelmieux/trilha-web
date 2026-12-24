@@ -4459,6 +4459,359 @@ const rawAp052Final: Question[] = [
   },
 ];
 
+/*
+  A prova da AP049.
+
+  Dezesseis requisitos, e quase todos são de definir. A prova os cobra pela
+  consequência, como a da AP052: o que acontece com as linhas de cima quando a
+  última não compila, por que a variável some fora da função, que diagrama se
+  mostra a quem não programa. O 6 e o 7 têm metade de fazer — os diagramas, a
+  sprint e o estudo de caso —, que mede o laboratório; a prova mede a escolha:
+  que diagrama responde a que pergunta, e que técnica serve a que trabalho. O
+  8 tem duas metades, e as duas estão aqui: em que projeto o RUP cabe, e quais
+  são as fases.
+
+  Vinte e oito questões. Os quatro estudos de programação cabem numa questão de
+  ligar, e quatro dos termos do requisito 4 noutra, então o piso de cobertura
+  fica bem abaixo do número de requisitos. Sorteiam-se vinte e duas.
+*/
+const rawAp049Final: Question[] = [
+  {
+    id: 'AP049-F-Q1', type: 'scenario',
+    requisitos: ['AP049-1.1'],
+    prompt: 'A tesouraria do clube anota as mensalidades num caderno, e quer passar para um programa. O que o programa faz que o caderno não faz?',
+    data: { scenarios: [
+      { id: 'a', text: 'Calcula sozinho quem está devendo e lista os nomes.', correct: true },
+      { id: 'b', text: 'Guarda os valores.', porque: 'O caderno também guarda. O que muda é processar o dado guardado sem ninguém fazer a conta.' },
+      { id: 'c', text: 'Deixa as mensalidades mais baratas.', porque: 'O valor é decisão da diretoria. O programa só controla a informação.' },
+      { id: 'd', text: 'Nada: os dois são iguais.', porque: 'O caderno não soma nem cruza dados. O programa processa e mostra o resultado.' },
+    ]},
+    explanation: 'Software recebe, guarda, processa, mostra e protege a informação; o caderno só guarda.',
+  },
+  {
+    id: 'AP049-F-Q2', type: 'multiple_choice',
+    requisitos: ['AP049-1.1'],
+    prompt: 'Qual destas é software?',
+    data: { options: [
+      { id: 'a', text: 'O aplicativo de mensagens do celular.', correct: true },
+      { id: 'b', text: 'A tela do celular.', porque: 'A tela se pega com a mão: é hardware.' },
+      { id: 'c', text: 'O carregador.', porque: 'O carregador é uma peça física.' },
+      { id: 'd', text: 'A bateria.', porque: 'A bateria é hardware: guarda energia, e não diz nada a ninguém.' },
+    ]},
+    explanation: 'Software é o que diz ao hardware o que fazer, e não se pega com a mão.',
+  },
+  {
+    id: 'AP049-F-Q3', type: 'multiple_choice',
+    requisitos: ['AP049-2.1'],
+    prompt: 'O que uma linguagem de programação dá a quem programa?',
+    data: { options: [
+      { id: 'a', text: 'Palavras e regras para escrever as instruções.', correct: true },
+      { id: 'b', text: 'A resposta pronta do problema.', porque: 'A linguagem é a forma de escrever. A resposta é quem programa que decide.' },
+      { id: 'c', text: 'Um computador novo.', porque: 'Linguagem é software, e não uma máquina.' },
+      { id: 'd', text: 'Os dados do clube.', porque: 'Os dados ficam na base de dados. A linguagem escreve o programa que os usa.' },
+    ]},
+    explanation: 'Sintaxe e semântica: como se escreve e o que aquilo faz.',
+  },
+  {
+    id: 'AP049-F-Q4', type: 'scenario',
+    requisitos: ['AP049-2.1'],
+    prompt: 'O mesmo programa precisa rodar no computador da secretaria e no celular do tesoureiro, que têm processadores diferentes. Em que nível ele deve ser escrito?',
+    data: { scenarios: [
+      { id: 'a', text: 'Alto nível.', correct: true },
+      { id: 'b', text: 'Baixo nível, em Assembly.', porque: 'O Assembly fala as instruções de um processador: teria de ser escrito duas vezes.' },
+      { id: 'c', text: 'Em código de máquina.', porque: 'O código de máquina é o mais preso ao processador de todos.' },
+      { id: 'd', text: 'Tanto faz.', porque: 'Não faz: o baixo nível depende do processador, e os dois são diferentes.' },
+    ]},
+    explanation: 'O alto nível fica longe da máquina, e por isso o mesmo programa roda em máquinas diferentes.',
+  },
+  {
+    id: 'AP049-F-Q5', type: 'multiple_choice',
+    requisitos: ['AP049-3.1'],
+    prompt: 'Por que um programa estruturado se lê de cima para baixo?',
+    data: { options: [
+      { id: 'a', text: 'Cada bloco tem uma entrada e uma saída.', correct: true },
+      { id: 'b', text: 'Porque não tem decisões.', porque: 'Tem: a decisão é uma das três estruturas. Ela também entra por cima e sai por baixo.' },
+      { id: 'c', text: 'Porque não tem repetições.', porque: 'Tem: a repetição é uma das três estruturas.' },
+      { id: 'd', text: 'Porque usa goto em todo lugar.', porque: 'É o contrário: ela nasceu para abandonar o goto.' },
+    ]},
+    explanation: 'Sequência, decisão e repetição encaixadas: nada pula de um lugar qualquer para outro.',
+  },
+  {
+    id: 'AP049-F-Q6', type: 'scenario',
+    requisitos: ['AP049-3.2'],
+    prompt: 'A função calcularIdade devolve sempre a mesma idade para a mesma data, e não mexe em mais nada. O que se ganha com isso?',
+    data: { scenarios: [
+      { id: 'a', text: 'Dá para testá-la sozinha, sem o resto do programa.', correct: true },
+      { id: 'b', text: 'O programa fica com menos linhas.', porque: 'O ganho não é tamanho: é a função não depender de nada fora dela.' },
+      { id: 'c', text: 'Ela passa a guardar os dados.', porque: 'Ela só calcula e devolve. Guardar seria mexer fora dela.' },
+      { id: 'd', text: 'Nada: é só um jeito de escrever.', porque: 'Função pura é previsível, e o que é previsível se testa sozinho.' },
+    ]},
+    explanation: 'É a função pura da programação funcional: mesma entrada, mesma saída, nada mudado no caminho.',
+  },
+  {
+    id: 'AP049-F-Q7', type: 'multiple_choice',
+    requisitos: ['AP049-3.3'],
+    prompt: 'Na orientação a objetos, o que o encapsulamento esconde?',
+    data: { options: [
+      { id: 'a', text: 'Como o objeto faz as coisas por dentro.', correct: true },
+      { id: 'b', text: 'O nome da classe.', porque: 'O nome da classe é público: é por ele que se criam os objetos.' },
+      { id: 'c', text: 'Os métodos, que ninguém pode chamar.', porque: 'Os métodos são chamados por quem usa o objeto. Escondido é o como.' },
+      { id: 'd', text: 'Os dados da base, de todo mundo.', porque: 'A base não é do objeto. O encapsulamento esconde o funcionamento interno dele.' },
+    ]},
+    explanation: 'Quem usa o objeto chama o método; como o método trabalha fica lá dentro.',
+  },
+  {
+    id: 'AP049-F-Q8', type: 'scenario',
+    requisitos: ['AP049-3.4'],
+    prompt: 'O aplicativo de chamada fica aberto sem fazer nada, e só marca um nome quando alguém toca nele. Que estudo de programação é esse?',
+    data: { scenarios: [
+      { id: 'a', text: 'Orientada a eventos.', correct: true },
+      { id: 'b', text: 'Funcional.', porque: 'A funcional organiza o programa em funções puras. O que se descreve aqui é esperar um toque.' },
+      { id: 'c', text: 'Estruturada.', porque: 'A estruturada fala de sequência, decisão e repetição. Esperar o toque é evento.' },
+      { id: 'd', text: 'Nenhum: o aplicativo está travado.', porque: 'Não está travado: está esperando. É assim que o programa por eventos funciona.' },
+    ]},
+    explanation: 'Esperar o acontecimento e rodar o tratador dele: programação orientada a eventos.',
+  },
+  {
+    id: 'AP049-F-Q9', type: 'matching',
+    requisitos: ['AP049-3.1', 'AP049-3.2', 'AP049-3.3', 'AP049-3.4'],
+    prompt: 'Ligue cada estudo de programação ao jeito de organizar o programa.',
+    data: { pairs: [
+      { left: 'Estruturada', right: 'Só sequência, decisão e repetição, sem pular' },
+      { left: 'Funcional', right: 'Funções puras, que recebem e devolvem sem mudar nada' },
+      { left: 'Orientada a objetos', right: 'Objetos que juntam dados e o que sabem fazer' },
+      { left: 'Orientada a eventos', right: 'Respostas a cliques, teclas e mensagens' },
+    ]},
+    explanation: 'Os quatro não se excluem: um aplicativo de verdade usa um pouco de cada.',
+  },
+  {
+    id: 'AP049-F-Q10', type: 'multiple_choice',
+    requisitos: ['AP049-4.1'],
+    prompt: 'Quantos valores diferentes cabem num único bit?',
+    data: { options: [
+      { id: 'a', text: 'Dois: 0 ou 1.', correct: true },
+      { id: 'b', text: 'Dez, de 0 a 9.', porque: 'Isso é um algarismo da base 10. O bit é da base 2.' },
+      { id: 'c', text: 'Oito.', porque: 'Oito é o número de bits de um byte, e não os valores de um bit.' },
+      { id: 'd', text: 'Infinitos.', porque: 'O circuito só distingue dois estados: passa corrente ou não passa.' },
+    ]},
+    explanation: 'O bit é o menor pedaço do código binário: 0 ou 1.',
+  },
+  {
+    id: 'AP049-F-Q11', type: 'scenario',
+    requisitos: ['AP049-4.2'],
+    prompt: 'As funções somarPontos e somarPresencas têm, cada uma, uma variável local chamada total. Uma estraga a outra?',
+    data: { scenarios: [
+      { id: 'a', text: 'Não: cada total só existe dentro da sua função.', correct: true },
+      { id: 'b', text: 'Sim: duas variáveis não podem ter o mesmo nome.', porque: 'Podem, desde que em escopos diferentes. Cada uma vive na sua função.' },
+      { id: 'c', text: 'Sim: a segunda apaga a primeira.', porque: 'Não apaga: elas nem existem ao mesmo tempo no mesmo lugar.' },
+      { id: 'd', text: 'Só se as duas forem chamadas no mesmo dia.', porque: 'O dia não importa. O escopo separa as duas sempre.' },
+    ]},
+    explanation: 'Escopo é a parte do programa em que o nome existe, e o local de uma função não vaza para a outra.',
+  },
+  {
+    id: 'AP049-F-Q12', type: 'scenario',
+    requisitos: ['AP049-4.3'],
+    prompt: 'No fluxograma do pagamento, o passo "a taxa foi paga?" tem duas setas saindo. Que forma ele tem?',
+    data: { scenarios: [
+      { id: 'a', text: 'Losango.', correct: true },
+      { id: 'b', text: 'Retângulo.', porque: 'O retângulo faz alguma coisa e tem uma saída só. Pergunta com duas saídas é losango.' },
+      { id: 'c', text: 'Oval.', porque: 'O oval é o começo e o fim.' },
+      { id: 'd', text: 'Paralelogramo.', porque: 'O paralelogramo lê ou mostra um dado.' },
+    ]},
+    explanation: 'Pergunta de sim ou não, uma seta para cada resposta: losango.',
+  },
+  {
+    id: 'AP049-F-Q13', type: 'true_false',
+    requisitos: ['AP049-4.4'],
+    prompt: 'Programar inclui testar o que se escreveu até funcionar.',
+    data: { options: [
+      { id: 'a', text: 'Verdadeiro', correct: true },
+      { id: 'b', text: 'Falso', porque: 'É verdadeiro: programar vai do problema às instruções que funcionam, e só se sabe que funcionam testando.' },
+    ]},
+    explanation: 'Digitar é uma parte; entender o problema, decidir os passos e testar também são programar.',
+  },
+  {
+    id: 'AP049-F-Q14', type: 'scenario',
+    requisitos: ['AP049-4.5'],
+    prompt: 'O clube quer saber, em segundos, quem faz aniversário em março. O que torna isso possível?',
+    data: { scenarios: [
+      { id: 'a', text: 'Os dados estarem numa base organizada em tabelas.', correct: true },
+      { id: 'b', text: 'Ter muitas fichas de papel.', porque: 'Fichas de papel guardam dados, mas nenhum programa as consulta em segundos.' },
+      { id: 'c', text: 'Ter um computador rápido.', porque: 'Sem os dados organizados, a máquina rápida não tem o que consultar.' },
+      { id: 'd', text: 'Ter a internet ligada.', porque: 'A consulta acontece na base de dados, com internet ou sem.' },
+    ]},
+    explanation: 'Base de dados é a informação organizada para um programa encontrar e cruzar.',
+  },
+  {
+    id: 'AP049-F-Q15', type: 'scenario',
+    requisitos: ['AP049-4.6'],
+    prompt: 'O programa em C da gincana tem um erro de sintaxe na linha 40, de 40. O que acontece ao compilar?',
+    data: { scenarios: [
+      { id: 'a', text: 'O compilador recusa o arquivo, e nenhuma linha roda.', correct: true },
+      { id: 'b', text: 'As 39 primeiras rodam e o programa para.', porque: 'Isso seria interpretar. O compilador confere tudo antes de gerar o executável.' },
+      { id: 'c', text: 'O compilador pula a linha 40.', porque: 'Ele não pula nada: aponta o erro e não gera o executável.' },
+      { id: 'd', text: 'O programa roda normalmente.', porque: 'Com erro de sintaxe não há executável, e sem ele nada roda.' },
+    ]},
+    explanation: 'Compilar é traduzir o arquivo inteiro antes de rodar, e um erro em qualquer linha impede a tradução.',
+  },
+  {
+    id: 'AP049-F-Q16', type: 'matching',
+    requisitos: ['AP049-4.1', 'AP049-4.3', 'AP049-4.5', 'AP049-4.6'],
+    prompt: 'Ligue cada termo ao que ele é.',
+    data: { pairs: [
+      { left: 'Código binário', right: 'Tudo escrito com 0 e 1' },
+      { left: 'Fluxograma', right: 'O desenho dos passos com formas e setas' },
+      { left: 'Base de dados', right: 'Os dados guardados de forma organizada' },
+      { left: 'Compilação', right: 'A tradução do programa inteiro antes de rodar' },
+    ]},
+    explanation: 'Quatro termos do requisito 4, cada um com o seu papel no caminho do problema ao programa.',
+  },
+  {
+    id: 'AP049-F-Q17', type: 'ordering',
+    requisitos: ['AP049-5.1'],
+    prompt: 'Ordene os passos para criar o software de inscrição do acampamento.',
+    data: { items: [
+      { id: 'a', text: 'Perguntar à diretoria o que a inscrição precisa ter', order: 1 },
+      { id: 'b', text: 'Desenhar as telas e os dados', order: 2 },
+      { id: 'c', text: 'Escrever o código', order: 3 },
+      { id: 'd', text: 'Testar com inscrições certas e erradas', order: 4 },
+      { id: 'e', text: 'Instalar e ensinar a secretaria', order: 5 },
+      { id: 'f', text: 'Corrigir o que aparecer com o uso', order: 6 },
+    ]},
+    explanation: 'Requisitos, projeto, implementação, testes, implantação e manutenção.',
+  },
+  {
+    id: 'AP049-F-Q18', type: 'scenario',
+    requisitos: ['AP049-5.1'],
+    prompt: 'O programador começou a escrever o código no primeiro dia, sem conversar com ninguém. Qual é o risco?',
+    data: { scenarios: [
+      { id: 'a', text: 'Fazer um programa que não é o que o clube precisa.', correct: true },
+      { id: 'b', text: 'Nenhum: começar cedo é sempre melhor.', porque: 'Começar sem os requisitos é arriscar refazer tudo quando alguém disser o que queria.' },
+      { id: 'c', text: 'O compilador não aceitar o código.', porque: 'O compilador aceita código bem escrito. O problema é o programa resolver a coisa errada.' },
+      { id: 'd', text: 'O programa ficar rápido demais.', porque: 'Velocidade não é o risco. O risco é fazer o que ninguém pediu.' },
+    ]},
+    explanation: 'Sem o levantamento de requisitos, o primeiro passo é adivinhar.',
+  },
+  {
+    id: 'AP049-F-Q19', type: 'scenario',
+    requisitos: ['AP049-6.1'],
+    prompt: 'No levantamento de requisitos da inscrição, que diagrama da UML se desenha?',
+    data: { scenarios: [
+      { id: 'a', text: 'O de casos de uso.', correct: true },
+      { id: 'b', text: 'O de implantação.', porque: 'Ele mostra as máquinas, e só faz sentido quando o sistema já existe para ser instalado.' },
+      { id: 'c', text: 'O de componentes.', porque: 'Componentes são as peças do código, da implementação.' },
+      { id: 'd', text: 'Nenhum: a UML só serve depois do código.', porque: 'A UML desenha o software antes e durante a construção, e começa pelos requisitos.' },
+    ]},
+    explanation: 'Na fase de requisitos a pergunta é quem usa e para quê: casos de uso.',
+  },
+  {
+    id: 'AP049-F-Q20', type: 'multiple_choice',
+    requisitos: ['AP049-6.1'],
+    prompt: 'No diagrama de classes, o que vai dentro do retângulo de uma classe?',
+    data: { options: [
+      { id: 'a', text: 'O nome, os atributos e os métodos.', correct: true },
+      { id: 'b', text: 'Os atores e os casos de uso.', porque: 'Esses são do diagrama de casos de uso.' },
+      { id: 'c', text: 'As máquinas em que o sistema roda.', porque: 'Isso é do diagrama de implantação.' },
+      { id: 'd', text: 'As mensagens na ordem do tempo.', porque: 'Isso é do diagrama de sequência.' },
+    ]},
+    explanation: 'Três partes: o nome em cima, os atributos no meio, os métodos embaixo.',
+  },
+  {
+    id: 'AP049-F-Q21', type: 'scenario',
+    requisitos: ['AP049-6.1'],
+    prompt: 'A equipe quer mostrar em que ordem o celular, o servidor e o banco de dados trocam mensagens quando alguém se inscreve. Que diagrama ela desenha?',
+    data: { scenarios: [
+      { id: 'a', text: 'O de sequência.', correct: true },
+      { id: 'b', text: 'O de classes.', porque: 'O de classes mostra o que se guarda, e não a ordem das mensagens.' },
+      { id: 'c', text: 'O de casos de uso.', porque: 'Ele mostra quem faz o quê, sem a ordem das trocas.' },
+      { id: 'd', text: 'O de estados.', porque: 'Ele mostra as situações de uma coisa, como a inscrição paga ou cancelada.' },
+    ]},
+    explanation: 'Mensagens trocadas na ordem do tempo, de cima para baixo: diagrama de sequência.',
+  },
+  {
+    id: 'AP049-F-Q22', type: 'multiple_choice',
+    requisitos: ['AP049-7.1'],
+    prompt: 'Que ideia junta todas as técnicas do desenvolvimento ágil?',
+    data: { options: [
+      { id: 'a', text: 'Entregar pouco e cedo, e ajustar com o que se ouve.', correct: true },
+      { id: 'b', text: 'Planejar tudo antes e não mudar mais.', porque: 'É o contrário: o manifesto põe responder a mudanças na frente de seguir o plano.' },
+      { id: 'c', text: 'Não testar, para ir mais rápido.', porque: 'O XP, que é ágil, escreve o teste antes do código.' },
+      { id: 'd', text: 'Trabalhar sempre sozinho.', porque: 'O manifesto põe pessoas e conversas na frente de processos e ferramentas.' },
+    ]},
+    explanation: 'Mostrar cedo a quem vai usar é o que deixa ajustar antes que o erro cresça.',
+  },
+  {
+    id: 'AP049-F-Q23', type: 'scenario',
+    requisitos: ['AP049-7.1'],
+    prompt: 'O site do campori é novo, a equipe é fixa e a diretoria muda os pedidos toda semana. Que técnica se aplica melhor?',
+    data: { scenarios: [
+      { id: 'a', text: 'Scrum.', correct: true },
+      { id: 'b', text: 'Kanban.', porque: 'O Kanban serve ao fluxo que não para. Aqui há um produto novo, que ganha ritmo com sprints e review.' },
+      { id: 'c', text: 'RUP.', porque: 'O RUP é pesado para uma equipe pequena com pedidos mudando toda semana.' },
+      { id: 'd', text: 'Nenhuma: pedido que muda não se organiza.', porque: 'Organiza: é para isso que o backlog existe.' },
+    ]},
+    explanation: 'Produto novo, equipe fixa e pedidos que mudam: a sprint dá ritmo e a review traz a opinião.',
+  },
+  {
+    id: 'AP049-F-Q24', type: 'multiple_choice',
+    requisitos: ['AP049-7.1'],
+    prompt: 'No Scrum, o que é o Sprint Backlog?',
+    data: { options: [
+      { id: 'a', text: 'O pedaço do backlog escolhido para a sprint.', correct: true },
+      { id: 'b', text: 'A lista de tudo o que o produto vai ter.', porque: 'Essa é o Product Backlog. O Sprint Backlog é só o que cabe nesta sprint.' },
+      { id: 'c', text: 'A reunião de todo dia.', porque: 'A reunião de todo dia é a daily.' },
+      { id: 'd', text: 'O que ficou pronto no fim.', porque: 'O que ficou pronto é o incremento.' },
+    ]},
+    explanation: 'A planning escolhe, do Product Backlog, o que vai para o Sprint Backlog.',
+  },
+  {
+    id: 'AP049-F-Q25', type: 'scenario',
+    requisitos: ['AP049-7.1'],
+    prompt: 'O estudo de caso da sprint conta o que foi feito, mas não diz por que a equipe escolheu o Scrum. O que falta?',
+    data: { scenarios: [
+      { id: 'a', text: 'A justificativa da técnica.', correct: true },
+      { id: 'b', text: 'Nada: o que foi feito basta.', porque: 'Sem o porquê, o leitor não sabe se a técnica serviria ao projeto dele.' },
+      { id: 'c', text: 'O código fonte inteiro.', porque: 'O estudo de caso conta a técnica, e não precisa do código.' },
+      { id: 'd', text: 'A lista de todos os membros do clube.', porque: 'O contexto diz que equipe trabalhou, e não o clube inteiro.' },
+    ]},
+    explanation: 'Contexto, técnica e porquê, como foi aplicada, resultado e o que se aprendeu.',
+  },
+  {
+    id: 'AP049-F-Q26', type: 'ordering',
+    requisitos: ['AP049-8.1'],
+    prompt: 'Ordene as fases do RUP no projeto do sistema de um banco.',
+    data: { items: [
+      { id: 'a', text: 'Decidir se o projeto vale a pena e qual o escopo', order: 1 },
+      { id: 'b', text: 'Desenhar a arquitetura e atacar os maiores riscos', order: 2 },
+      { id: 'c', text: 'Programar e testar até o sistema estar completo', order: 3 },
+      { id: 'd', text: 'Entregar aos usuários e treiná-los', order: 4 },
+    ]},
+    explanation: 'Concepção, elaboração, construção e transição.',
+  },
+  {
+    id: 'AP049-F-Q27', type: 'scenario',
+    requisitos: ['AP049-8.1'],
+    prompt: 'Em qual destes projetos o RUP faz mais sentido?',
+    data: { scenarios: [
+      { id: 'a', text: 'O sistema de prontuários de uma rede de hospitais, com regras a cumprir.', correct: true },
+      { id: 'b', text: 'A lista de presença feita por uma pessoa num fim de semana.', porque: 'É pequeno e curto: o peso do RUP passaria do próprio programa.' },
+      { id: 'c', text: 'O site do acampamento, feito por duas pessoas em um mês.', porque: 'Projeto pequeno e rápido cabe melhor num método ágil.' },
+      { id: 'd', text: 'Uma calculadora para treinar.', porque: 'Não tem equipe, nem prazo longo, nem regra a cumprir.' },
+    ]},
+    explanation: 'Grande, longo, com regras e risco alto: é onde o peso do RUP compensa.',
+  },
+  {
+    id: 'AP049-F-Q28', type: 'true_false',
+    requisitos: ['AP049-8.1'],
+    prompt: 'No RUP, a programação só começa depois que todas as fases de planejamento terminaram.',
+    data: { options: [
+      { id: 'a', text: 'Verdadeiro', porque: 'É falso: o RUP é iterativo, e as disciplinas atravessam as fases — já se programa um pouco na elaboração.' },
+      { id: 'b', text: 'Falso', correct: true },
+    ]},
+    explanation: 'As fases dizem a ênfase; dentro delas o trabalho se repete em ciclos.',
+  },
+];
+
 const PROVAS: Record<string, Question[]> = {
   AP034: rawAp034Final,
   AP035: rawAp035Final,
@@ -4470,6 +4823,7 @@ const PROVAS: Record<string, Question[]> = {
   AP063: rawAp063Final,
   AP064: rawAp064Final,
   AP052: rawAp052Final,
+  AP049: rawAp049Final,
 };
 
 /*
@@ -4490,6 +4844,7 @@ const PERGUNTAS_POR_PROVA: Record<string, number | undefined> = {
   AP063: 18,   /* de 22 */
   AP064: 22,   /* de 26 */
   AP052: 22,   /* de 28 */
+  AP049: 22,   /* de 28 */
 };
 
 /*
