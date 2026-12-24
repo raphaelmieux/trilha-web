@@ -79,11 +79,20 @@ BEGIN
   (v_hm079, 'HM079.2', 'A curva de Bézier', 'O nó, a alça e a curva que eles desenham, e por que todo desenho vetorial é feito delas.', 2),
   (v_hm079, 'HM079.3', 'Programas, editores e formatos', 'Os programas especializados em desenho vetorial, a diferença entre editar pontos e editar formas, e os formatos em que um desenho vetorial é guardado.', 3),
   (v_hm079, 'HM079.4', 'O programa na mão', 'Escolher um programa de desenho vetorial, dizer por quê, e mostrar atalhos e vinte ferramentas dele.', 4),
-  (v_hm079, 'HM079.5', 'As técnicas dos desenhos', 'Linhas guia e régua, a mão livre, o detalhe, a composição de um cartaz e a passagem de uma foto para o vetor.', 5),
-  (v_hm079, 'HM079.6', 'Três desenhos à escolha', 'Seis desenhos, dos quais se completam três: o emblema D1, a mão livre, um animal, o cartaz de um evento, um rosto vetorizado e o emblema do clube.', 6),
-  (v_hm079, 'HM079.7', 'A avaliação dos profissionais', 'Levar os desenhos a quem trabalha com isso, ouvir o que dizem e mostrar o que se mudou por causa disso.', 7),
-  (v_hm079, 'HM079.F', 'Avaliação Final', 'A prova que fecha a trilha, com questões de todos os requisitos.', 8)
+  (v_hm079, 'HM079.5', 'Três desenhos à escolha', 'As técnicas dos desenhos e seis desenhos, dos quais se completam três: o emblema D1, a mão livre, um animal, o cartaz de um evento, um rosto vetorizado e o emblema do clube.', 5),
+  (v_hm079, 'HM079.6', 'A avaliação dos profissionais', 'Levar os desenhos a quem trabalha com isso, ouvir o que dizem e mostrar o que se mudou por causa disso.', 6),
+  (v_hm079, 'HM079.F', 'Avaliação Final', 'A prova que fecha a trilha, com questões de todos os requisitos.', 7)
   ON CONFLICT (specialty_id, code) DO UPDATE SET title = EXCLUDED.title, description = EXCLUDED.description;
+
+  /*
+    A teoria cita só os requisitos de teoria. Passar no questionário de uma
+    lição grava "concluído" em todo requisito que ela cita, e uma teoria do
+    módulo 5 que citasse os seis desenhos daria os seis por feitos sem traço
+    nenhum — e o grupo de três, por tabela, a trilha. Os requisitos 8, 9 e 10
+    são cumpridos pelos laboratórios, e só por eles; as lições de teoria que
+    preparam para eles não citam requisito nenhum, e contam pela tentativa
+    aprovada, como toda lição.
+  */
 
   -- ── Módulo 1: o vetor, o raster e a ampliação ─────────────────────────
   SELECT id INTO v_mod FROM modules WHERE specialty_id = v_hm079 AND code = 'HM079.1';
@@ -114,45 +123,40 @@ BEGIN
   SELECT id INTO v_mod FROM modules WHERE specialty_id = v_hm079 AND code = 'HM079.4';
   INSERT INTO lessons (module_id, code, title, lesson_type, content, sort_order) VALUES
   (v_mod, 'HM079.4-L1', 'Escolher o programa e aprender o caminho curto', 'theory',
-   '{"requirementCodes":["HM079-8.1","HM079-8.2"]}', 1),
+   '{"requirementCodes":[]}', 1),
   (v_mod, 'HM079.4-L2', 'Mostrando os atalhos e as ferramentas do programa', 'lab',
    '{"requirementCodes":["HM079-8.1","HM079-8.2"],"labType":"ferramentas_do_programa"}', 2)
   ON CONFLICT (module_id, code) DO UPDATE SET title = EXCLUDED.title, lesson_type = EXCLUDED.lesson_type, content = EXCLUDED.content;
 
-  -- ── Módulo 5: as técnicas dos seis desenhos ───────────────────────────
+  -- ── Módulo 5: as técnicas e os seis desenhos, dos quais se fazem três ─
   SELECT id INTO v_mod FROM modules WHERE specialty_id = v_hm079 AND code = 'HM079.5';
   INSERT INTO lessons (module_id, code, title, lesson_type, content, sort_order) VALUES
   (v_mod, 'HM079.5-L1', 'Linhas guia, régua e mão livre', 'theory',
-   '{"requirementCodes":["HM079-9.1","HM079-9.2"]}', 1),
+   '{"requirementCodes":[]}', 1),
   (v_mod, 'HM079.5-L2', 'Detalhe, cartaz e emblema', 'theory',
-   '{"requirementCodes":["HM079-9.3","HM079-9.4","HM079-9.6"]}', 2),
+   '{"requirementCodes":[]}', 2),
   (v_mod, 'HM079.5-L3', 'Da foto ao vetor', 'theory',
-   '{"requirementCodes":["HM079-9.5"]}', 3)
+   '{"requirementCodes":[]}', 3),
+  (v_mod, 'HM079.5-L4', 'Construindo o emblema D1 com guias e régua', 'lab',
+   '{"requirementCodes":["HM079-9.1"],"labType":"emblema_d1"}', 4),
+  (v_mod, 'HM079.5-L5', 'Desenhando à mão livre', 'lab',
+   '{"requirementCodes":["HM079-9.2"],"labType":"desenho_a_mao_livre"}', 5),
+  (v_mod, 'HM079.5-L6', 'Desenhando um animal em detalhe', 'lab',
+   '{"requirementCodes":["HM079-9.3"],"labType":"animal_em_detalhe"}', 6),
+  (v_mod, 'HM079.5-L7', 'Criando o cartaz de um evento do clube', 'lab',
+   '{"requirementCodes":["HM079-9.4"],"labType":"cartaz_do_evento"}', 7),
+  (v_mod, 'HM079.5-L8', 'Vetorizando a foto de um rosto', 'lab',
+   '{"requirementCodes":["HM079-9.5"],"labType":"rosto_vetorizado"}', 8),
+  (v_mod, 'HM079.5-L9', 'Desenhando o emblema do clube', 'lab',
+   '{"requirementCodes":["HM079-9.6"],"labType":"emblema_do_clube"}', 9)
   ON CONFLICT (module_id, code) DO UPDATE SET title = EXCLUDED.title, lesson_type = EXCLUDED.lesson_type, content = EXCLUDED.content;
 
-  -- ── Módulo 6: os seis desenhos, dos quais se completam três ───────────
+  -- ── Módulo 6: a avaliação dos profissionais ───────────────────────────
   SELECT id INTO v_mod FROM modules WHERE specialty_id = v_hm079 AND code = 'HM079.6';
   INSERT INTO lessons (module_id, code, title, lesson_type, content, sort_order) VALUES
-  (v_mod, 'HM079.6-L1', 'Construindo o emblema D1 com guias e régua', 'lab',
-   '{"requirementCodes":["HM079-9.1"],"labType":"emblema_d1"}', 1),
-  (v_mod, 'HM079.6-L2', 'Desenhando à mão livre', 'lab',
-   '{"requirementCodes":["HM079-9.2"],"labType":"desenho_a_mao_livre"}', 2),
-  (v_mod, 'HM079.6-L3', 'Desenhando um animal em detalhe', 'lab',
-   '{"requirementCodes":["HM079-9.3"],"labType":"animal_em_detalhe"}', 3),
-  (v_mod, 'HM079.6-L4', 'Criando o cartaz de um evento do clube', 'lab',
-   '{"requirementCodes":["HM079-9.4"],"labType":"cartaz_do_evento"}', 4),
-  (v_mod, 'HM079.6-L5', 'Vetorizando a foto de um rosto', 'lab',
-   '{"requirementCodes":["HM079-9.5"],"labType":"rosto_vetorizado"}', 5),
-  (v_mod, 'HM079.6-L6', 'Desenhando o emblema do clube', 'lab',
-   '{"requirementCodes":["HM079-9.6"],"labType":"emblema_do_clube"}', 6)
-  ON CONFLICT (module_id, code) DO UPDATE SET title = EXCLUDED.title, lesson_type = EXCLUDED.lesson_type, content = EXCLUDED.content;
-
-  -- ── Módulo 7: a avaliação dos profissionais ───────────────────────────
-  SELECT id INTO v_mod FROM modules WHERE specialty_id = v_hm079 AND code = 'HM079.7';
-  INSERT INTO lessons (module_id, code, title, lesson_type, content, sort_order) VALUES
-  (v_mod, 'HM079.7-L1', 'O que um profissional olha num desenho', 'theory',
-   '{"requirementCodes":["HM079-10.1"]}', 1),
-  (v_mod, 'HM079.7-L2', 'Submetendo os desenhos à banca de profissionais', 'lab',
+  (v_mod, 'HM079.6-L1', 'O que um profissional olha num desenho', 'theory',
+   '{"requirementCodes":[]}', 1),
+  (v_mod, 'HM079.6-L2', 'Submetendo os desenhos à banca de profissionais', 'lab',
    '{"requirementCodes":["HM079-10.1"],"labType":"banca_de_profissionais"}', 2)
   ON CONFLICT (module_id, code) DO UPDATE SET title = EXCLUDED.title, lesson_type = EXCLUDED.lesson_type, content = EXCLUDED.content;
 
