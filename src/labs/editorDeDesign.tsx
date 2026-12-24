@@ -25,7 +25,7 @@ import {
 import { FAMILIA_CONVERTIVEL, carregarFonte, podeConverter, textoEmCaminho } from './textoEmCurvas';
 import {
   SEM_GUIAS, ajusteDaCaixa, apagarComBorracha, areaDoRastro, caixaDeTodos, centroDe, contornoNaCaixa,
-  cortarContorno, encaixar, encaixarPonto, girarObjeto, refletirObjeto, riscoEmContorno, suavizar,
+  cortarContorno, encaixar, encaixarPonto, girarObjeto, refletirObjeto, riscoEmContorno, simplificarContorno, suavizar,
   type FormaDeVertices,
 } from './ferramentasVetoriais';
 import { pranchaDoSvg, svgDaPrancha } from './svg';
@@ -563,6 +563,9 @@ export function EditorDeDesign({
      todo programa de desenho: solta o Espaço, volta a que estava. */
   const [maoTemporaria, setMaoTemporaria] = useState(false);
   const [mostrarGuias, setMostrarGuias] = useState(true);
+  /* A suavização do lápis e do pincel, em pixels de tela: quanto mais alta,
+     mais o traço fica liso e menos segue cada tremidinha da mão. */
+  const [suavizacao, setSuavizacao] = useState(2);
   const [guiasTravadas, setGuiasTravadas] = useState(false);
   /* O risco que o lápis, o pincel, a linha e a borracha vão deixando, antes
      de virar caminho ao soltar. */
@@ -807,6 +810,23 @@ export function EditorDeDesign({
         conteudo: tipo === 'svg' ? svgDaPrancha(p) : '', largura: p.largura, altura: p.altura,
       });
       usou('Exportar');
+    },
+    simplificar: () => {
+      const cs = selecionados.filter((o): o is Caminho => o.tipo === 'caminho');
+      if (cs.length === 0) { avisar('Selecione um caminho para simplificar.'); return; }
+      let mudou = false;
+      const ids = cs.map(c => c.id);
+      naPrancha(q => mudarObjetos(q, ids, o => {
+        if (o.tipo !== 'caminho') return o;
+        /* A mesma suavização da barra do lápis: quem riscou tremido e quer
+           alisar depois mexe no mesmo controle. */
+        const contornos = o.contornos.map(c => simplificarContorno(c, Math.max(2, suavizacao) / k));
+        if (contornos.every((c, i) => c === o.contornos[i])) return o;
+        mudou = true;
+        return comCaixaRefeita<Caminho>({ ...o, contornos });
+      }));
+      if (mudou) usou('Simplificar');
+      else avisar('Este caminho não tem nós sobrando.');
     },
     reabrir: (arquivo: { nome: string; conteudo: string }) => {
       const lida = pranchaDoSvg(arquivo.conteudo, p);
@@ -1196,7 +1216,7 @@ export function EditorDeDesign({
       case 'lapis':
       case 'pincel': {
         const lapis = g.ferramenta === 'lapis';
-        const contorno = riscoEmContorno(g.pontos, 2 / k, lapis ? 10 / k : null);
+        const contorno = riscoEmContorno(g.pontos, suavizacao / k, lapis ? 10 / k : null);
         if (!contorno) return;
         const id = idNovo(arte, 'caminho');
         const novo = comCaixaRefeita<Caminho>({
@@ -1506,6 +1526,7 @@ export function EditorDeDesign({
       { rotulo: 'Subtrair', acao: () => comandos.combinar('subtracao') },
       { rotulo: 'Intersectar', acao: () => comandos.combinar('intersecao') },
       { rotulo: 'Converter em curvas', acao: () => { void converterEmCurvas(); } },
+      { rotulo: 'Simplificar caminho', acao: comandos.simplificar },
     ],
     texto: [{ rotulo: 'Criar contornos', acao: () => { void converterEmCurvas(); } }],
     selecionar: [
@@ -1591,6 +1612,14 @@ export function EditorDeDesign({
         <span className="dz-barra-rotulo">{selecao.length === 0 ? NOME_DA_FERRAMENTA[efetiva]
           : selecao.length === 1 ? (selecionados[0]?.nome ?? '1 objeto') : `${selecao.length} objetos`}</span>
         {COMO_USAR[efetiva] && <span className="dz-como">{COMO_USAR[efetiva]}</span>}
+        {(efetiva === 'lapis' || efetiva === 'pincel') && (
+          <label className="dz-como" style={{ display: 'inline-flex', alignItems: 'center', gap: 6, flex: 'none' }}>
+            Suavização
+            <input type="range" min={1} max={10} step={1} value={suavizacao} aria-label="Suavização do traço"
+              onChange={e => setSuavizacao(Number(e.target.value))} />
+            <span aria-hidden="true">{suavizacao}</span>
+          </label>
+        )}
         <span className="dz-separador" />
         {bt('Alinhar à esquerda', AlignStartVertical, () => comandos.alinhar('esquerda'), { desligado: selecao.length === 0 })}
         {bt('Centralizar na horizontal', AlignCenterVertical, () => comandos.alinhar('centro-h'), { desligado: selecao.length === 0 })}

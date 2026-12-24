@@ -11,7 +11,7 @@
  */
 
 import {
-  booleana, contornoDoPoligono, escalar, unirTodos, areaPintada, caixaDosPontos,
+  achatar, booleana, contornoDoPoligono, escalar, unirTodos, areaPintada, caixaDosPontos,
   type Contorno, type No, type Ponto, type Caixa,
 } from './vetor';
 import { comCaixaRefeita, emCaminho, caixaDe, type Caminho, type Objeto, type Guias } from './design';
@@ -97,6 +97,25 @@ export function riscoEmContorno(pts: Ponto[], tolerancia: number, fecharPerto: n
   if (poucos.length < 2) return null;
   if (poucos.length === 2 && Math.hypot(poucos[1].x - poucos[0].x, poucos[1].y - poucos[0].y) < 1) return null;
   return suavizar(poucos, fechar && poucos.length >= 3);
+}
+
+/**
+ * Simplificar um caminho que já existe: refazê-lo com menos nós, pela mesma
+ * conta do lápis.
+ *
+ * É o comando que a teoria do módulo 5 manda usar depois do traço à mão
+ * livre. A curva é achatada em pontos, os que quase não mudam o desenho saem,
+ * e a curva suave passa pelos que ficaram — por isso quina vira curva, como
+ * em todo programa. Devolve o contorno de antes quando não há o que tirar.
+ */
+export function simplificarContorno(c: Contorno, tolerancia: number): Contorno {
+  if (c.nos.length < 4) return c;
+  let pts = achatar(c, 8);
+  if (c.fechado && pts.length > 1) pts = [...pts, pts[0]];
+  let poucos = simplificar(pts, tolerancia);
+  if (c.fechado) poucos = poucos.slice(0, -1);
+  if (poucos.length >= c.nos.length || poucos.length < (c.fechado ? 3 : 2)) return c;
+  return suavizar(poucos, c.fechado);
 }
 
 /* ── Polígono e estrela ───────────────────────────────────────────────────── */

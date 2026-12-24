@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   ajusteDaCaixa, apagarComBorracha, areaDoRastro, centroDe, contornoNaCaixa, cortarContorno, encaixar,
-  girarObjeto, refletirObjeto, riscoEmContorno, simplificar, suavizar,
+  girarObjeto, refletirObjeto, riscoEmContorno, simplificar, simplificarContorno, suavizar,
 } from './ferramentasVetoriais';
 import { areaPintada, caixaDosContornos, contornoDoRetangulo, type Ponto } from './vetor';
 import type { Caminho, Forma, Objeto, Texto } from './design';
@@ -43,6 +43,17 @@ describe('o traço à mão livre', () => {
     expect(c.nos[1].entrada!.y).toBe(40);
     expect(c.nos[1].saida!.y).toBe(40);
     expect(c.nos[0].entrada).toBeNull();
+  });
+});
+
+describe('simplificar um caminho que já existe', () => {
+  it('tira os nós sobrando de um traço, e deixa em paz o que não tem sobra', () => {
+    const tremido = suavizar(Array.from({ length: 40 }, (_, i) => ({ x: i * 5, y: 50 + (i % 2) * 0.6 })), false);
+    const liso = simplificarContorno(tremido, 2);
+    expect(liso.nos.length).toBeLessThan(6);
+    expect([liso.nos[0].x, liso.nos[liso.nos.length - 1].x]).toEqual([0, 195]);
+    const quadrado = contornoDoRetangulo(0, 0, 10, 10);
+    expect(simplificarContorno(quadrado, 2)).toBe(quadrado);
   });
 });
 

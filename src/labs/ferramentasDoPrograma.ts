@@ -189,6 +189,7 @@ export const FERRAMENTAS_QUE_CONTAM: FerramentaQueConta[] = [
   { nome: 'Combinar formas', familia: 'combinar', usos: ['Unir', 'Subtrair', 'Intersectar'], como: 'Escolha duas formas e Unir, Subtrair ou Intersectar, em cima.' },
   { nome: 'Organizar a pilha', familia: 'combinar', usos: ['Organizar'], como: 'Escolha uma peça e Trazer para frente ou Enviar para trás.' },
   { nome: 'Converter em curvas', familia: 'combinar', usos: ['Converter em curvas'], como: 'Escolha uma forma ou um texto, e Objeto › Converter em curvas.' },
+  { nome: 'Simplificar caminho', familia: 'transformar', usos: ['Simplificar'], como: 'Escolha um traço de lápis e Objeto › Simplificar caminho.' },
 ];
 
 /** As ferramentas que já contam, pelo que o editor avisou. */

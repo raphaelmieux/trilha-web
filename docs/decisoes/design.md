@@ -534,3 +534,9 @@ Quatro decisões erram calado se invertidas:
 
 As guias também se põem pelo número, no painel da prancha: puxar da régua é
 gesto de mouse, e no celular o dedo na régua rola a mesa.
+
+A teoria do módulo 5 promete a **suavização** do lápis e o **Simplificar**
+caminho, e os dois existem: a barra de controle mostra a suavização quando o
+lápis ou o pincel está na mão, e Objeto › Simplificar caminho refaz o caminho
+escolhido pela mesma conta, com a mesma suavização. Referência que promete o
+que o programa não tem é pior do que referência nenhuma.

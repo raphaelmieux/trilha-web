@@ -84,7 +84,7 @@ export const MENUS_DE_CRIACAO: Record<ProgramaDeCriacao, MenuDeCriacao[]> = {
       s('Transformar'), s('Organizar'), i('Trazer para a frente'), i('Enviar para trás'),
       '-', i('Agrupar', 'Ctrl+G'), i('Desagrupar', 'Ctrl+Shift+G'), i('Bloquear'), i('Desbloquear tudo'), i('Ocultar'), i('Mostrar tudo'),
       '-', i('Unir'), i('Subtrair'), i('Intersectar'), i('Excluir sobreposição'), i('Dividir'),
-      '-', s('Caminho'), i('Converter em curvas'), i('Expandir aparência'), s('Máscara de corte'), s('Mesclagem'),
+      '-', s('Caminho'), i('Converter em curvas'), i('Simplificar caminho'), i('Expandir aparência'), s('Máscara de corte'), s('Mesclagem'),
       '-', s('Pranchetas'), i('Rasterizar…'),
     ] },
     { id: 'texto', nome: 'Texto', itens: [

@@ -99,6 +99,33 @@ describe('desenhar à mão', () => {
     expect(usadas).toEqual(['Lápis']);
   });
 
+  it('a suavização alta deixa menos nós, e Simplificar tira os que sobraram', () => {
+    montar();
+    const tremido = Array.from({ length: 80 }, (_, i) => [10 + i * 3, 200 + (i % 2) * 4] as [number, number]);
+    tecla('n');
+    const faixa = porRotulo('Suavização do traço') as HTMLInputElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(faixa, '1');
+      faixa.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    arrastar(gestos('Lápis'), tremido);
+    const fiel = caminhos()[0].contornos[0].nos.length;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(faixa, '10');
+      faixa.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    arrastar(gestos('Lápis'), tremido.map(([x, y]) => [x, y + 20] as [number, number]));
+    expect(caminhos()[1].contornos[0].nos.length).toBeLessThan(fiel);
+    tecla('v');
+    /* Os dois traços têm o mesmo nome na lista de camadas: escolhe-se o primeiro pela prancha. */
+    const primeiro = container.querySelector(`[data-objeto="${caminhos()[0].id}"] path:not([data-toque])`);
+    ponteiro(primeiro, 'pointerdown', 40, 200); ponteiro(mesa(), 'pointerup', 40, 200);
+    clicar([...container.querySelectorAll('.dz-menu-botao')].find(b => b.textContent === 'Objeto'), 'Objeto');
+    clicar([...container.querySelectorAll('.dz-menu-item')].find(b => b.textContent?.startsWith('Simplificar caminho')), 'simplificar');
+    expect(caminhos()[0].contornos[0].nos.length).toBeLessThan(fiel);
+    expect(usadas).toContain('Simplificar');
+  });
+
   it('o pincel deixa uma pincelada grossa, e a linha com Shift sai deitada', () => {
     montar();
     clicar(porRotulo('Pincel (B)'), 'o pincel');
