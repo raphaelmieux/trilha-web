@@ -138,6 +138,10 @@ com o COPY antes do WORKDIR —, então os blocos só de CACHED se ordenam pelo
 passo e os números dos blocos se refazem. O FROM de uma imagem que ainda não
 foi desempacotada volta repetido em volta das linhas de "extracting". E o
 Postgres escreve os pontos do "waiting for server to start" conforme o tempo.
+O aviso do BuildKit — o `JSONArgsRecommended` do CMD em forma de shell — sai
+às vezes dentro do bloco que leu o Dockerfile e às vezes só no resumo do fim,
+conforme o progresso chega antes ou depois de o bloco fechar: a linha do meio
+sai dos dois lados, e o resumo, que sai sempre, continua conferido.
 A normalização tem de ser idempotente, e uma trava cobra: os esperados guardados
 já passaram por ela.
 
