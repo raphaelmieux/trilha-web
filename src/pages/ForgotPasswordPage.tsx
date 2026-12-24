@@ -2,6 +2,7 @@ import { useState } from 'react';
 import BrandMark from '../components/ui/BrandMark';
 import { Link, useNavigate } from 'react-router-dom';
 import { SECURITY_QUESTIONS, hashSecurityAnswer } from '../lib/securityQuestions';
+import { DICA_DA_SENHA, SENHA_MINIMA, problemaDaSenha } from '../lib/regraDaSenha';
 import { ArrowLeft, ShieldCheck, CheckCircle2, AlertCircle, MessageCircleQuestion } from 'lucide-react';
 
 export default function ForgotPasswordPage() {
@@ -19,7 +20,8 @@ export default function ForgotPasswordPage() {
     e.preventDefault();
     setError('');
 
-    if (newPassword.length < 6) { setError('A nova senha deve ter pelo menos 6 caracteres.'); return; }
+    const problema = problemaDaSenha(newPassword);
+    if (problema) { setError(problema); return; }
     if (newPassword !== confirmPassword) { setError('As senhas não coincidem.'); return; }
 
     setLoading(true);
@@ -91,11 +93,12 @@ export default function ForgotPasswordPage() {
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text-soft)' }}>Nova senha</label>
-                  <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={6} className="input-field" placeholder="Mínimo 6 caracteres" />
+                  <input type="password" value={newPassword} onChange={e => setNewPassword(e.target.value)} required minLength={SENHA_MINIMA} aria-describedby="dica-da-nova-senha" autoComplete="new-password" className="input-field" />
+                  <p id="dica-da-nova-senha" className="text-xs mt-1" style={{ color: 'var(--color-text-dim)' }}>{DICA_DA_SENHA}</p>
                 </div>
                 <div>
                   <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text-soft)' }}>Confirmar nova senha</label>
-                  <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={6} className="input-field" />
+                  <input type="password" value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} required minLength={SENHA_MINIMA} autoComplete="new-password" className="input-field" />
                 </div>
                 {error && (
                   <p className="text-sm flex items-center gap-1" style={{ color: 'var(--color-error)' }}>

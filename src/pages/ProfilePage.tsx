@@ -7,7 +7,8 @@ import { supabase } from '../lib/supabase';
 import { useBadges } from '../hooks/useBadges';
 import { SECURITY_QUESTIONS, hashSecurityAnswer } from '../lib/securityQuestions';
 import { User, Lock, Eye, EyeOff, Camera, Shield, Save, CheckCircle2, AlertCircle, Medal, KeyRound } from 'lucide-react';
-import { mensagemDoErro } from '../lib/authErrors';
+import { mensagemDoErro, traduzirErroDeAuth } from '../lib/authErrors';
+import { DICA_DA_SENHA, SENHA_MINIMA, problemaDaSenha } from '../lib/regraDaSenha';
 import AdminPage from './AdminPage';
 import type { FormaDeNome } from '../types';
 import MeuDicionario from '../components/MeuDicionario';
@@ -183,7 +184,8 @@ export default function ProfilePage() {
     setError('');
     setPasswordSaved(false);
 
-    if (newPassword.length < 6) { setError('A senha deve ter pelo menos 6 caracteres.'); setSavingPassword(false); return; }
+    const problema = problemaDaSenha(newPassword);
+    if (problema) { setError(problema); setSavingPassword(false); return; }
     if (newPassword !== confirmPassword) { setError('As senhas não coincidem.'); setSavingPassword(false); return; }
 
     try {
@@ -194,7 +196,7 @@ export default function ProfilePage() {
       setPasswordSaved(true);
       agendar(() => setPasswordSaved(false), 3000);
     } catch (err) {
-      setError(mensagemDoErro(err) || 'Erro ao alterar senha.');
+      setError(traduzirErroDeAuth(mensagemDoErro(err)));
     } finally {
       setSavingPassword(false);
     }
@@ -359,18 +361,20 @@ export default function ProfilePage() {
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text-soft)' }}>Nova senha</label>
             <div className="relative">
               <Lock className="w-4 h-4 absolute left-3 top-3.5" style={{ color: 'var(--color-text-faint)' }} />
-              <input type={showPassword ? 'text' : 'password'} value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={6}
-                className="input-field pl-10 pr-10" placeholder="Mínimo 6 caracteres" />
+              <input type={showPassword ? 'text' : 'password'} value={newPassword} onChange={e => setNewPassword(e.target.value)} minLength={SENHA_MINIMA}
+                aria-describedby="dica-da-senha-do-perfil" autoComplete="new-password"
+                className="input-field pl-10 pr-10" placeholder={`Mínimo ${SENHA_MINIMA} caracteres`} />
               <button type="button" onClick={() => setShowPassword(!showPassword)} className="absolute right-3 top-3.5" style={{ color: 'var(--color-text-faint)' }}>
                 {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
               </button>
             </div>
+            <p id="dica-da-senha-do-perfil" className="text-xs mt-1" style={{ color: 'var(--color-text-dim)' }}>{DICA_DA_SENHA}</p>
           </div>
           <div>
             <label className="block text-sm font-medium mb-1" style={{ color: 'var(--color-text-soft)' }}>Confirmar senha</label>
             <div className="relative">
               <Lock className="w-4 h-4 absolute left-3 top-3.5" style={{ color: 'var(--color-text-faint)' }} />
-              <input type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={6}
+              <input type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={e => setConfirmPassword(e.target.value)} minLength={SENHA_MINIMA} autoComplete="new-password"
                 className="input-field pl-10" placeholder="Repita a nova senha" />
             </div>
           </div>

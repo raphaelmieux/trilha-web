@@ -906,6 +906,17 @@ dos deploys, de propósito: deixam a execução vermelha sem segurar o que já
 estava pronto para subir. As duas foram parar ali por terem feito o contrário
 uma vez.
 
+**A regra da senha mora no código, e o `supabase.yml` a grava no projeto.** São
+nove caracteres com letras e números, em `src/lib/regraDaSenha.ts`. Escrita só no
+painel, ela seria um número que ninguém daqui enxerga, e no dia em que a tela e o
+servidor discordassem o formulário aceitaria a senha que o servidor recusa um
+segundo depois — em inglês. É a única configuração de Auth que este repositório
+**escreve**, e não só lê: o passo manda os dois campos e nada mais, porque um
+PATCH deixa de fora o que o corpo não nomeia, e relê depois para não confiar num
+200 que ignorou um campo. As duas Edge Functions que mexem em senha têm a sua
+cópia da regra (Deno não importa de `src/`), e `regraDaSenha.test.ts` confere as
+quatro pontas.
+
 **Segredo posto não é segredo aceito.** O `supabase.yml` conferia que o
 `SUPABASE_ACCESS_TOKEN` não estava **vazio**, e essa é outra pergunta. Token
 posto e recusado morria lá embaixo, no `supabase link`, como `Unexpected error

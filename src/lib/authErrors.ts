@@ -7,6 +7,8 @@
  * dela, que não adiantava tentar de novo, nem quanto tempo esperar.
  */
 
+import { SENHA_MAXIMA_EM_BYTES } from './regraDaSenha';
+
 /**
  * A mensagem de dentro de um erro, venha ele de onde vier.
  *
@@ -48,9 +50,20 @@ export function traduzirErroDeAuth(mensagem: string | undefined | null): string 
     return 'Esta conta ainda não foi confirmada. Procure o e-mail de '
       + 'confirmação, inclusive na caixa de spam.';
   }
-  if (m.includes('password should be at least')) {
-    const n = m.match(/at least (\d+)/)?.[1];
-    return `A senha precisa ter pelo menos ${n ?? 6} caracteres.`;
+  /* O servidor junta os motivos numa frase só ("Password should be at least
+     9 characters. Password should contain at least one character of each:
+     ..."), então os dois se procuram juntos, e não o primeiro que casar —
+     senão quem errasse as duas coisas consertava uma e tropeçava na outra. */
+  const curta = m.match(/password should be at least (\d+)/)?.[1];
+  const semLetrasENumeros = m.includes('should contain at least one character');
+  if (curta || semLetrasENumeros) {
+    const partes: string[] = [];
+    if (curta) partes.push(`pelo menos ${curta} caracteres`);
+    if (semLetrasENumeros) partes.push('letras e números');
+    return `A senha precisa ter ${partes.join(', com ')}.`;
+  }
+  if (m.includes('cannot be longer than')) {
+    return `A senha ficou comprida demais. Use até ${SENHA_MAXIMA_EM_BYTES} caracteres.`;
   }
   if (m.includes('weak password') || m.includes('password is too weak')) {
     return 'Esta senha é fraca demais. Misture letras, números e símbolos.';

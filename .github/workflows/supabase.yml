@@ -317,6 +317,90 @@ jobs:
           path: /tmp/database.ts
           if-no-files-found: ignore
 
+      # The password rule is the one auth setting this repository writes, rather
+      # than only reads. It lives in src/lib/regraDaSenha.ts: the screens check
+      # it to explain in Portuguese what is missing, and Auth is what actually
+      # enforces it, for every caller. Typed into the dashboard it would be a
+      # value nobody can see from here, and the day the two disagreed the form
+      # would accept a password the server refuses a second later, in English.
+      # regraDaSenha.test.ts compares the two values below with that file.
+      #
+      # It sends only these two fields. The API leaves out of a PATCH what the
+      # body does not name — which is exactly why `supabase config push`, which
+      # sends the whole [auth] block, was ruled out further down.
+      #
+      # Leaked-password protection is not here on purpose: it is a Pro feature,
+      # and this project is on the Free plan, so the API would refuse it.
+      #
+      # Unlike the reports at the bottom, this one changes the project, so a
+      # failure reddens the run: a rule the screens promise and the server does
+      # not keep is not something to let pass quietly. The 401 is the exception,
+      # for the reason the Confirm email step gives.
+      - name: The password rule is the app's
+        if: ${{ !cancelled() }}
+        run: |
+          set -uo pipefail
+          QUER_MINIMO=9
+          QUER_CARACTERES='abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ:0123456789'
+          url="https://api.supabase.com/v1/projects/$PROJECT_REF/config/auth"
+
+          ler() {
+            resposta=$(curl -sS -m 30 -w '\n%{http_code}' \
+              -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" "$url") || return 1
+            codigo=$(printf '%s' "$resposta" | tail -n1)
+            corpo=$(printf '%s' "$resposta" | sed '$d')
+          }
+
+          if ! ler; then
+            echo "::error::Could not reach the Management API, so the password rule was NOT checked or applied on this run. Re-run this workflow."
+            exit 1
+          fi
+          if [ "$codigo" = "401" ]; then
+            echo "::warning::The password rule check got HTTP 401 — the access token was rejected, so the rule was NOT checked or applied. The step near the top of this workflow names the remedy; this one does not redden the run a second time over the same cause."
+            exit 0
+          fi
+          if [ "$codigo" != "200" ]; then
+            echo "::error::Reading the auth settings got HTTP $codigo, so the password rule was NOT checked or applied. Response: $corpo"
+            exit 1
+          fi
+
+          minimo=$(printf '%s' "$corpo" | jq -r '.password_min_length // empty')
+          caracteres=$(printf '%s' "$corpo" | jq -r '.password_required_characters // ""')
+          if [ "$minimo" = "$QUER_MINIMO" ] && [ "$caracteres" = "$QUER_CARACTERES" ]; then
+            echo "The password rule is already the app's: at least $QUER_MINIMO characters, with letters and digits."
+            exit 0
+          fi
+          echo "The project had minimum ${minimo:-absent} and required characters '${caracteres}'. Writing the app's rule."
+
+          corpo_novo=$(jq -n --argjson m "$QUER_MINIMO" --arg c "$QUER_CARACTERES" \
+            '{password_min_length: $m, password_required_characters: $c}')
+          resposta=$(curl -sS -m 30 -w '\n%{http_code}' -X PATCH \
+            -H "Authorization: Bearer $SUPABASE_ACCESS_TOKEN" \
+            -H "Content-Type: application/json" \
+            -d "$corpo_novo" "$url") || {
+              echo "::error::Could not reach the Management API to write the password rule. Re-run this workflow."
+              exit 1
+            }
+          codigo=$(printf '%s' "$resposta" | tail -n1)
+          if [ "$codigo" != "200" ]; then
+            echo "::error::Writing the password rule got HTTP $codigo. Response: $(printf '%s' "$resposta" | sed '$d')"
+            exit 1
+          fi
+
+          # Read back rather than trust the 200: a field the API silently
+          # ignored would otherwise leave this run green with the old rule.
+          if ! ler || [ "$codigo" != "200" ]; then
+            echo "::error::The password rule was written, but reading it back failed (HTTP ${codigo:-none}). Re-run this workflow to confirm it."
+            exit 1
+          fi
+          minimo=$(printf '%s' "$corpo" | jq -r '.password_min_length // empty')
+          caracteres=$(printf '%s' "$corpo" | jq -r '.password_required_characters // ""')
+          if [ "$minimo" != "$QUER_MINIMO" ] || [ "$caracteres" != "$QUER_CARACTERES" ]; then
+            echo "::error::The API answered 200 but the project still has minimum ${minimo:-absent} and required characters '${caracteres}'."
+            exit 1
+          fi
+          echo "Password rule applied: at least $QUER_MINIMO characters, with letters and digits."
+
       # Auth settings live in the dashboard, and one of them is load-bearing:
       # with "Confirm email" on, a new account cannot sign in until it confirms,
       # the shared SMTP quota runs out after a handful of registrations, and the

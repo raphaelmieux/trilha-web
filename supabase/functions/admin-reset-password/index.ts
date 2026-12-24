@@ -14,15 +14,24 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "Content-Type, Authorization, X-Client-Info, Apikey",
 };
 
+// The project requires letters and digits in every password (see
+// src/lib/regraDaSenha.ts, applied by supabase.yml), and Auth enforces it on the
+// admin update too. Twelve characters drawn from 49 letters and 8 digits come
+// out without a single digit about one time in six, so the reset would fail at
+// random. Drawing again until both are present keeps the draw uniform over the
+// passwords that comply, which a forced digit in a fixed position would not.
+// regraDaSenha.test.ts checks the length against the rule's minimum.
 function generatePassword(length: number = 12): string {
   const chars = "abcdefghijkmnopqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789";
-  let result = "";
-  const bytes = new Uint8Array(length);
-  crypto.getRandomValues(bytes);
-  for (let i = 0; i < length; i++) {
-    result += chars[bytes[i] % chars.length];
+  for (;;) {
+    let result = "";
+    const bytes = new Uint8Array(length);
+    crypto.getRandomValues(bytes);
+    for (let i = 0; i < length; i++) {
+      result += chars[bytes[i] % chars.length];
+    }
+    if (/[A-Za-z]/.test(result) && /[0-9]/.test(result)) return result;
   }
-  return result;
 }
 
 Deno.serve(async (req: Request) => {
