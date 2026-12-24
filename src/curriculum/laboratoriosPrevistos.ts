@@ -33,7 +33,7 @@ export const LABORATORIOS_PREVISTOS: Readonly<Record<string, number>> = {
   AP063: 2,
   AP064: 4,
   HM079: 8,   /* as ferramentas, os seis desenhos e a banca: faz-se três desenhos, mas os seis existem */
-  HM090: 3,
+  HM090: 7,   /* a pesquisa, o relatório, as cinco obras e os quatro projetos: fazem-se dois, mas os quatro existem */
 
   /* Veredas — um laboratório por módulo. */
   'CC-FE004': 9,
