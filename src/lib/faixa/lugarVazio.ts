@@ -5,7 +5,7 @@ import { codigoDaInsigniaDaTrilha, insigniasDosLaboratoriosDeVereda, type Resumo
 import { mestrados } from '../mestrados';
 import { CLASSES } from '../nivelDaInsignia';
 import { nadaAnunciado } from '../totaisDaPlataforma';
-import { getProgressPercent, statusDasLicoes, type ProgressMap } from '../progress';
+import { getProgressPercent, statusDasLicoes, contagemDeLicoes, type ProgressMap } from '../progress';
 import { licaoVencida, licoesVencidas, type PercursoDeVereda } from '../veredas';
 import { trilhaParaContinuar, trilhaParaComecar, veredaParaContinuar, veredaParaComecar } from '../continuar';
 import { veredasQueFaltam } from '../recomendacoes';
@@ -155,12 +155,11 @@ function oQueFaltaNaTrilha(t: Specialty, pr: ProgressoDaPessoa): Partial<LugarVa
   const todas = t.modules.flatMap(m => m.lessons.map(l => ({ l, m })));
   const status = statusDasLicoes(todas.map(x => x.l), pr.progress, pr.licoesFeitas);
   const feita = (code: string) => status[code] === 'completed';
-  const licoes = todas.filter(x => x.l.type !== 'final');
-  const vencidas = licoes.filter(x => feita(x.l.code)).length;
+  const { vencidas, total, dispensadas } = contagemDeLicoes(todas.map(x => x.l), status, pr.progress);
   const finais = todas.filter(x => x.l.type === 'final');
   const finalFeita = finais.every(x => feita(x.l.code));
 
-  const faltam = licoes.length - vencidas;
+  const faltam = total - vencidas;
   const texto = faltam === 0
     ? finalFeita ? 'Todas as lições e a avaliação final vencidas.' : 'Todas as lições vencidas: falta a avaliação final.'
     : `${plural(faltam, 'lição falta', 'lições faltam')}${finais.length > 0 && !finalFeita ? ', e depois a avaliação final' : ''}.`;
@@ -168,11 +167,10 @@ function oQueFaltaNaTrilha(t: Specialty, pr: ProgressoDaPessoa): Partial<LugarVa
   const itens: ItemDaLista[] = t.modules
     .filter(m => m.lessons.some(l => l.type !== 'final'))
     .map(m => {
-      const daqui = m.lessons.filter(l => l.type !== 'final');
-      const primeira = daqui.find(l => !feita(l.code));
-      const feitasAqui = daqui.length - daqui.filter(l => !feita(l.code)).length;
+      const daqui = contagemDeLicoes(m.lessons, status, pr.progress!);
+      const primeira = m.lessons.find(l => l.type !== 'final' && !feita(l.code) && !dispensadas.has(l.code));
       return {
-        nome: `${m.title} · ${feitasAqui} de ${daqui.length}`,
+        nome: `${m.title} · ${daqui.vencidas} de ${daqui.total}`,
         feito: !primeira,
         para: primeira ? `/licao/${t.code}/${m.code}/${primeira.code}` : undefined,
       };
@@ -186,7 +184,7 @@ function oQueFaltaNaTrilha(t: Specialty, pr: ProgressoDaPessoa): Partial<LugarVa
     rotulo: `${seguir.estado === 'para-comecar' ? 'Começar' : 'Continuar'}: ${seguir.proxima.titulo}`,
   };
   return {
-    falta: { feito: vencidas, alvo: licoes.length, texto },
+    falta: { feito: vencidas, alvo: total, texto },
     lista: { rotulo: 'Módulos', itens },
     antes: antes.length > 0 ? antes : undefined,
     caminho,

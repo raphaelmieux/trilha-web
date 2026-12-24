@@ -3,6 +3,7 @@ import { evaluateBadges } from './gamification';
 import { diaEmBrasilia, diaAnterior, eventoDeModuloVencido } from './ofensiva';
 import { laboratorioDoEvento } from './atividade';
 import { LIMIAR_DOMINIO } from './limiarDeDominio';
+import { osQueContam, grupoDoRequisito, grupoCumprido, licaoDispensavel, type GrupoDeEscolha } from './gruposDeEscolha';
 import { umDe, STATUS_DO_REQUISITO } from '../types';
 import type { Json, RequirementStatus } from '../types';
 
@@ -67,9 +68,24 @@ export function melhorResultado(
   return taxa(novo) >= taxa(anterior) ? novo : anterior;
 }
 
+/*
+  A ordem de "mais adiantado" que decide quais alternativas de um grupo de
+  escolha entram na conta (ver `gruposDeEscolha.ts`): o concluído primeiro, e
+  depois o que tem nota, pelo tamanho da nota. Com três desenhos feitos e um
+  quarto pela metade, entram os três feitos e o módulo está concluído.
+*/
+function adiantamento(progress: ProgressMap) {
+  return (code: string): number => {
+    const r = progress[code];
+    if (!r) return 0;
+    if (r.status === 'completed') return 1000;
+    return Math.min(100, r.mastery_score ?? 0) + (r.status === 'not_started' ? 0 : 1);
+  };
+}
+
 export function getModuleStatus(reqCodes: string[], progress: ProgressMap): RequirementStatus {
   if (reqCodes.length === 0) return 'not_started';
-  const statuses = reqCodes.map(c => progress[c]?.status || 'not_started');
+  const statuses = osQueContam(reqCodes, adiantamento(progress)).map(c => progress[c]?.status || 'not_started');
   if (statuses.every(s => s === 'completed')) return 'completed';
   if (statuses.some(s => s === 'needs_review')) return 'needs_review';
   if (statuses.some(s => s === 'learning' || s === 'practicing' || s === 'demonstrated')) {
@@ -125,6 +141,57 @@ export function statusDasLicoes(
     saida[l.code] = ambigua && derivado === 'completed' ? 'learning' : derivado;
   }
   return saida;
+}
+
+/**
+ * Quantas lições a trilha cobra, quantas já estão vencidas, e quais deixaram de
+ * ser cobradas.
+ *
+ * Numa trilha sem grupo de escolha é a conta de sempre: toda lição que não é a
+ * avaliação final, e as vencidas entre elas. Com grupo — os seis desenhos da
+ * HM079, dos quais se fazem três —, as lições que só cumprem alternativas do
+ * mesmo grupo valem juntas até o mínimo dele: "5 de 6" no módulo dos desenhos,
+ * e não "5 de 9" para sempre. Quando o grupo fecha, o que sobrou dele vira
+ * `dispensadas`, que a fila de continuar não oferece e a tela mostra como
+ * dispensado, e não como pendente.
+ *
+ * Mora aqui, e não em cada tela, pela razão de sempre: a página da trilha, o
+ * cartão de continuar e a Faixa contam as mesmas lições, e três contas
+ * divergem no primeiro ajuste.
+ */
+export function contagemDeLicoes(
+  licoes: LicaoParaStatus[],
+  status: Record<string, RequirementStatus>,
+  progress: ProgressMap,
+): { vencidas: number; total: number; dispensadas: Set<string> } {
+  const cumprido = (c: string) => progress[c]?.status === 'completed';
+  const dispensadas = new Set<string>();
+  const porGrupo = new Map<GrupoDeEscolha, { total: number; vencidas: number }>();
+  let vencidas = 0;
+  let total = 0;
+
+  for (const l of licoes) {
+    if (l.type === 'final') continue;
+    const feita = status[l.code] === 'completed';
+    if (!feita && licaoDispensavel(l.requirementCodes ?? [], cumprido)) dispensadas.add(l.code);
+
+    const grupos = new Set((l.requirementCodes ?? []).map(c => grupoDoRequisito(c)));
+    const [g] = grupos;
+    if (grupos.size === 1 && g) {
+      const conta = porGrupo.get(g) ?? { total: 0, vencidas: 0 };
+      conta.total += 1;
+      if (feita) conta.vencidas += 1;
+      porGrupo.set(g, conta);
+      continue;
+    }
+    total += 1;
+    if (feita) vencidas += 1;
+  }
+  for (const [g, conta] of porGrupo) {
+    total += Math.min(g.minimo, conta.total);
+    vencidas += Math.min(g.minimo, conta.vencidas);
+  }
+  return { vencidas, total, dispensadas };
 }
 
 /**
@@ -201,8 +268,30 @@ export async function fetchLicoesConcluidas(userId: string): Promise<Set<string>
 
 export function getProgressPercent(reqCodes: string[], progress: ProgressMap): number {
   if (reqCodes.length === 0) return 0;
-  const completed = reqCodes.filter(c => progress[c]?.status === 'completed').length;
-  return Math.round((completed / reqCodes.length) * 100);
+  const contam = osQueContam(reqCodes, adiantamento(progress));
+  const completed = contam.filter(c => progress[c]?.status === 'completed').length;
+  return Math.round((completed / contam.length) * 100);
+}
+
+/**
+ * Quantos requisitos a trilha cobra e quantos estão cumpridos — "13 de 13", e
+ * não "13 de 16", na trilha que pede três dos seis desenhos. É a mesma conta do
+ * percentual, escrita em números inteiros para a tela e para o relatório.
+ */
+export function contagemDeRequisitos(reqCodes: string[], progress: ProgressMap): { feitos: number; total: number } {
+  const contam = osQueContam(reqCodes, adiantamento(progress));
+  return { feitos: contam.filter(c => progress[c]?.status === 'completed').length, total: contam.length };
+}
+
+/**
+ * O requisito é uma alternativa que já não falta, porque o grupo dele fechou
+ * com outras? É o desenho que a pessoa não escolheu, depois de fazer três: o
+ * relatório não o lista como "em estudo".
+ */
+export function requisitoDispensado(code: string, progress: ProgressMap): boolean {
+  const g = grupoDoRequisito(code);
+  const cumprido = (c: string) => progress[c]?.status === 'completed';
+  return !!g && !cumprido(code) && grupoCumprido(g, cumprido);
 }
 
 /** O que a barra mostra: a parte cumprida e a parte em recuperação. */
@@ -231,8 +320,9 @@ export function getProgressDetail(reqCodes: string[], progress: ProgressMap): Pr
 
   let cumpridos = 0;
   let emRecuperacao = 0;
+  const contam = osQueContam(reqCodes, adiantamento(progress));
 
-  for (const code of reqCodes) {
+  for (const code of contam) {
     const r = progress[code];
     if (r?.status === 'completed') {
       cumpridos += 1;
@@ -241,10 +331,10 @@ export function getProgressDetail(reqCodes: string[], progress: ProgressMap): Pr
     }
   }
 
-  const concluido = (cumpridos / reqCodes.length) * 100;
+  const concluido = (cumpridos / contam.length) * 100;
   /* Os dois trechos são desenhados um ao lado do outro, então a soma não pode
      ultrapassar a largura da barra. */
-  const parcial = Math.min(100 - concluido, (emRecuperacao / reqCodes.length) * 100);
+  const parcial = Math.min(100 - concluido, (emRecuperacao / contam.length) * 100);
 
   return { concluido: Math.round(concluido), parcial: Math.round(parcial) };
 }

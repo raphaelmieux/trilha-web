@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { getProgressPercent, getProgressDetail } from '../lib/progress';
+import { getProgressPercent, getProgressDetail, contagemDeRequisitos } from '../lib/progress';
 import { getFamilias, preRequisitoCumprido } from '../curriculum';
 import { useRequirementProgress } from '../hooks/useRequirementProgress';
 import { useCertifications } from '../hooks/useCertifications';
@@ -49,7 +49,7 @@ function CardDaTrilha({ e, progress, cert, liberada }: {
   const codes = e.requirements.map(r => r.code);
   const percent = getProgressPercent(codes, progress);
   const detalhe = getProgressDetail(codes, progress);
-  const feitos = e.requirements.filter(r => progress[r.code]?.status === 'completed').length;
+  const { feitos, total: totalDeRequisitos } = contagemDeRequisitos(codes, progress);
   const cores = coresDoProgresso(percent);
 
   const identificacao = (
@@ -125,7 +125,7 @@ function CardDaTrilha({ e, progress, cert, liberada }: {
           <ProgressBar percent={percent} partial={detalhe.parcial} color={cores.gradiente} />
         </div>
         <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-          {feitos} de {e.requirements.length} requisitos concluídos
+          {feitos} de {totalDeRequisitos} requisitos concluídos
         </p>
       </Link>
       {cert && <TokenNoCartao cert={cert} />}

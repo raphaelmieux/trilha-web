@@ -1,4 +1,4 @@
-import { statusDasLicoes, getProgressPercent, getProgressDetail, type ProgressMap } from './progress';
+import { statusDasLicoes, contagemDeLicoes, getProgressPercent, getProgressDetail, type ProgressMap } from './progress';
 import { licaoVencida, type PercursoDeVereda } from './veredas';
 import { licoesDaVereda, type Vereda } from '../curriculum/veredas';
 import { nomeCompleto, type LessonType, type Specialty } from '../types';
@@ -89,14 +89,15 @@ export function trilhaParaContinuar(
 
   const todas = e.modules.flatMap(m => m.lessons.map(l => ({ l, m })));
   const status = statusDasLicoes(todas.map(x => x.l), progress, feitas);
-  const licoes = todas.filter(x => x.l.type !== 'final');
-  const vencidas = licoes.filter(x => status[x.l.code] === 'completed').length;
+  const { vencidas, total, dispensadas } = contagemDeLicoes(todas.map(x => x.l), status, progress);
   const parcial = getProgressDetail(codes, progress).parcial;
 
   const comecou = ultimaVez !== undefined || percent > 0 || parcial > 0 || vencidas > 0;
   if (!comecou) return null;
 
-  const proxima = todas.find(x => status[x.l.code] !== 'completed');
+  /* O quarto desenho de quem já fez três não é "o que falta": ver
+     `contagemDeLicoes`. */
+  const proxima = todas.find(x => status[x.l.code] !== 'completed' && !dispensadas.has(x.l.code));
   if (!proxima) return null;
 
   return {
@@ -106,7 +107,7 @@ export function trilhaParaContinuar(
     code: e.code,
     nome: nomeCompleto(e),
     feitas: vencidas,
-    total: licoes.length,
+    total,
     percent,
     parcial,
     proxima: {
@@ -203,7 +204,7 @@ export function trilhaParaComecar(
     code: e.code,
     nome: nomeCompleto(e),
     feitas: 0,
-    total: todas.filter(x => x.l.type !== 'final').length,
+    total: contagemDeLicoes(todas.map(x => x.l), {}, progress).total,
     percent: 0,
     parcial: 0,
     proxima: {
