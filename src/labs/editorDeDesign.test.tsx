@@ -267,7 +267,7 @@ describe('a janela de programa de criação', () => {
 
   it('a ferramenta que o exercício não usa avisa, e a de forma continua funcionando', () => {
     montar();
-    clicar(porRotulo('Estrela'), 'a estrela');
+    clicar(porRotulo('Gradiente (G)'), 'o gradiente');
     expect(recados[recados.length - 1]).toMatch(/não faz parte deste exercício/);
     clicar(porRotulo('Elipse (E)'), 'a elipse');
     expect(porRotulo('Elipse (E)')?.getAttribute('aria-pressed')).toBe('true');

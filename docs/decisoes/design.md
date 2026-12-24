@@ -157,10 +157,11 @@ calado se invertidas:
   fileira dentro de uma janela ainda em colunas.
 
 A régua é presa à prancha e começa no zero dela; no diagramador, a sangria
-sai com número negativo, como nos programas de verdade. Ela não recebe
-clique, senão engoliria o laço de quem começa a arrastar rente à borda, e
-Ctrl+R a liga e desliga — o programa toma o atalho antes de o navegador
-recarregar a página. O menu do editor de foto passou a se chamar
+sai com número negativo, como nos programas de verdade. Ela só recebe clique
+onde a janela entrega `aoPuxar`, que é o editor de design puxando guia — nas
+outras ela engoliria o laço de quem começa a arrastar rente à borda, sem dar
+nada em troca —, e Ctrl+R a liga e desliga: o programa toma o atalho antes de
+o navegador recarregar a página. O menu do editor de foto passou a se chamar
 **Selecionar**, que é o nome nos programas de foto em português.
 
 **A fonte se escolhe vendo a fonte.** A lista de famílias era um `<select>`,
@@ -494,3 +495,42 @@ centrada com o Concluído debaixo da cápsula de tarefas — o defeito que a
 CC-ES001 e a CC-ES004 já tinham corrigido nas janelas delas, e que a nuvem
 ainda carregava desde a CC-ES006. A regra que sobe vem depois da que centra,
 e `nuvem.test.tsx` confere a ordem.
+
+**O editor de design passou de trinta ferramentas, e cada uma avisa quando
+age.** A HM079 manda demonstrar vinte ferramentas e cinco atalhos do programa
+escolhido, e o dono da plataforma decidiu que a demonstração é neste editor.
+Com as sete de antes não havia vinte para escolher. A coluna ganhou as que os
+programas vetoriais têm em comum — prancheta, curvatura, lápis, linha,
+polígono, estrela, pincel, borracha, tesoura, girar, refletir, escala,
+conta-gotas, mão e zoom —, as guias que se puxam da régua, e as letras de cada
+uma no teclado. As contas moram em `ferramentasVetoriais.ts`, sem tela.
+
+`aoUsar` diz o nome da ferramenta quando ela **fez** alguma coisa, e `aoAtalho`
+o do atalho quando ele **agiu**: Ctrl+C sem nada escolhido não avisa, e
+escolher o lápis na coluna também não — o aviso sai quando o risco vira
+caminho. É o "clicar no botão e não fazer nada não mostra ferramenta nenhuma"
+da teoria do módulo 4, e o laboratório só conta o que chegou por ali. Os
+nomes são texto nas duas pontas, e `ferramentasDoPrograma.test.ts` lê a fonte
+do editor e reprova o nome do catálogo que ele nunca avisa: trocado num lado
+só, a ferramenta deixaria de contar sem erro em lugar nenhum.
+
+Quatro decisões erram calado se invertidas:
+
+- **o lápis simplifica antes de alisar.** O ponteiro manda um ponto por
+  movimento, e um risco de dois segundos tem duzentos; com duzentos nós o
+  caminho não se edita. Fica o ponto que está a mais de dois pixels de tela da
+  reta entre os que sobraram, e a curva de Catmull-Rom passa pelos que ficaram;
+- **girar converte retângulo e elipse em caminho**, porque o modelo guarda a
+  forma pela caixa e uma caixa não fica torta. Texto e foto não giram aqui, e
+  a janela diz isso em vez de girar só o resto calada;
+- **a borracha só apaga o que tem área**, e a passada que não tocou nada não
+  vira passo no Ctrl+Z. O rastro é a união de discos ao longo do caminho, por
+  `unirTodos`, e não par-ímpar: dois discos sobrepostos abririam um buraco
+  justamente onde a borracha passou duas vezes;
+- **as guias só encaixam à vista.** Guia escondida que continuasse puxando
+  faria a forma pular para uma linha que ninguém vê. Encaixam a borda, o meio e
+  a outra borda de quem se arrasta, o canto de quem se desenha e o nó da
+  caneta — é o que faz a construção do emblema D1 sair exata.
+
+As guias também se põem pelo número, no painel da prancha: puxar da régua é
+gesto de mouse, e no celular o dedo na régua rola a mesa.

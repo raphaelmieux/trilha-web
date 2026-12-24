@@ -699,6 +699,10 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/components/LaboratorioDaRevisao.test.tsx` | Ctrl+U que não abre o Localizar e Substituir |
 | `src/labs/leitorDePdf.test.tsx` | Ctrl+F que deixa a busca do navegador abrir em cima do leitor |
 | `src/labs/editorDeDesign.test.tsx` | Ctrl+X que não recorta, ou colar do recortado que o devolve deslocado |
+| `src/labs/ferramentasVetoriais.test.ts` | lápis que entrega um nó por movimento, estrela fora da caixa, girar que não converte a forma ou gira o texto, tesoura que corta a ponta, borracha que apaga sem tocar ou abre furo onde passou duas vezes |
+| `src/labs/editorDeDesign.ferramentas.test.tsx` | ferramenta nova que não chega ao desenho pela janela, ferramenta que avisa uso só por ter sido escolhida, atalho que avisa sem agir, guia que não encaixa ou não sai ao voltar para a régua |
+| `src/labs/ferramentasDoPrograma.test.ts` | nome de ferramenta ou de atalho do catálogo da HM079 que o editor nunca avisa, escolha de programa que chama o pago de gratuito, ou tarefa que abre verde |
+| `src/labs/FerramentasDoProgramaLab.test.tsx` | demonstração da HM079 impossível de vencer pela tela, ou contagem que some ao recarregar |
 | `src/components/LaboratorioDeFoto.test.tsx` | atalho escrito no menu do editor de foto que o teclado não faz |
 | `src/components/LaboratorioDaNuvem.test.tsx` | Ctrl+] do Word mudando a fonte no editor de navegador, onde é o recuo |
 | `src/labs/nuvem.test.tsx` | seta que não anda quando cada linha mora numa caixa própria |

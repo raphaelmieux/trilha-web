@@ -108,7 +108,8 @@ export const MENUS_DE_CRIACAO: Record<ProgramaDeCriacao, MenuDeCriacao[]> = {
       '-', i('Ver em 64, 32 e 16 px'),
       '-', { secao: 'Simular visão' }, i('Normal'), i('Deuteranopia (verde e vermelho)'), i('Tons de cinza'),
       '-', i('Prova de impressão (CMYK)'), i('Modo de contorno'), i('Visualização de pixels'),
-      '-', i('Réguas', 'Ctrl+R'), i('Mostrar grade'), s('Guias'), i('Guias inteligentes'), i('Encaixar na grade'),
+      '-', i('Réguas', 'Ctrl+R'), i('Mostrar grade'), i('Mostrar guias'), i('Bloquear guias'), i('Limpar guias'),
+      i('Guias inteligentes'), i('Encaixar na grade'),
       '-', i('Tela inteira', 'F'),
     ] },
     { id: 'janela', nome: 'Janela', itens: [
@@ -274,7 +275,7 @@ export const FERRAMENTAS_DE_CRIACAO: Record<ProgramaDeCriacao, string[][]> = {
     ['Texto (T)', 'Texto no caminho'],
     ['Linha (\\)', 'Retângulo (R)', 'Elipse (E)', 'Triângulo', 'Polígono', 'Estrela'],
     ['Pincel (B)', 'Borracha (Shift+E)', 'Tesoura (C)'],
-    ['Girar', 'Escala (S)', 'Largura (Shift+W)'],
+    ['Girar', 'Refletir (O)', 'Escala (S)', 'Largura (Shift+W)'],
     ['Gradiente (G)', 'Conta-gotas (I)'],
     ['Mão (H)', 'Zoom (Z)'],
   ],

@@ -1,8 +1,8 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, type PointerEvent as EventoDePonteiro, type ReactNode } from 'react';
 import {
   Bandage, Blend, ChevronRight, Circle, Columns2, Crop, Droplet, Eraser, FileText, Frame, Hand, Hexagon, History,
   Image as IconeDeImagem, Lasso, Maximize2, MousePointer, MousePointer2, Move, MoveHorizontal, PaintBucket, Paintbrush,
-  PenTool, Pencil, Pipette, RectangleHorizontal, RotateCw, Route, Ruler, Scaling, Scissors, Slash, Slice, Sparkles,
+  PenTool, Pencil, Pipette, RectangleHorizontal, RotateCw, FlipHorizontal2, Route, Ruler, Scaling, Scissors, Slash, Slice, Sparkles,
   Spline, Square, SquareDashed, Stamp, Star, StickyNote, Sun, Triangle, Type, Waypoints, Wand2, X, ZoomIn,
 } from 'lucide-react';
 import {
@@ -161,7 +161,7 @@ const ICONE_DA_FERRAMENTA: Record<string, typeof Type> = {
   'Texto (T)': Type, 'Texto no caminho': Route, 'Texto no caminho (Shift+T)': Route,
   'Linha (\\)': Slash, 'Retângulo (R)': Square, 'Elipse (E)': Circle, 'Triângulo': Triangle, 'Polígono': Hexagon, 'Estrela': Star,
   'Pincel (B)': Paintbrush, 'Borracha (Shift+E)': Eraser, 'Borracha (E)': Eraser, 'Tesoura (C)': Scissors,
-  'Girar': RotateCw, 'Escala (S)': Scaling, 'Largura (Shift+W)': MoveHorizontal,
+  'Girar': RotateCw, 'Refletir (O)': FlipHorizontal2, 'Escala (S)': Scaling, 'Largura (Shift+W)': MoveHorizontal,
   'Gradiente (G)': Blend, 'Degradê (G)': Blend, 'Conta-gotas (I)': Pipette, 'Mão (H)': Hand, 'Zoom (Z)': ZoomIn,
   'Mover (V)': Move, 'Letreiro retangular (M)': SquareDashed, 'Laço (L)': Lasso, 'Seleção rápida': Sparkles,
   'Varinha (W)': Wand2, 'Recortar (C)': Crop, 'Fatia': Slice, 'Régua': Ruler, 'Medida (K)': Ruler,
@@ -248,7 +248,7 @@ const ESPESSURA = 16;
  * régua é gesto que o simulador não tem, e uma régua que engolisse o clique
  * tiraria o laço de quem começa a arrastar rente à borda.
  */
-export function Regua({ orientacao, inicio, fim, escala, deslocamento = 0 }: {
+export function Regua({ orientacao, inicio, fim, escala, deslocamento = 0, aoPuxar }: {
   orientacao: 'h' | 'v';
   /** Em unidades da prancha: o primeiro e o último valor que a régua cobre. */
   inicio: number;
@@ -257,6 +257,12 @@ export function Regua({ orientacao, inicio, fim, escala, deslocamento = 0 }: {
   escala: number;
   /** Onde, em pixels a partir da borda de quem a contém, fica o começo dela. */
   deslocamento?: number;
+  /**
+   * Apertar na régua puxa uma guia, que é o gesto de todo programa vetorial.
+   * Sem ele a régua não recebe clique nenhum: o laço de quem começa a
+   * arrastar rente à borda da prancha passaria por ela sem tropeçar.
+   */
+  aoPuxar?: (e: EventoDePonteiro) => void;
 }) {
   const passo = passoDaRegua(escala);
   const miudo = passo / (passo % 5 === 0 && passo * escala >= 80 ? 10 : 5);
@@ -269,9 +275,13 @@ export function Regua({ orientacao, inicio, fim, escala, deslocamento = 0 }: {
   const h = orientacao === 'h';
   const posicao = (v: number) => (v - inicio) * escala;
   return (
-    <svg className="cr-regua" aria-hidden="true"
+    <svg className="cr-regua" aria-hidden="true" data-regua={orientacao}
       width={h ? comprimento : ESPESSURA} height={h ? ESPESSURA : comprimento}
-      style={h ? { left: deslocamento, top: -ESPESSURA - 2 } : { top: deslocamento, left: -ESPESSURA - 2 }}>
+      onPointerDown={aoPuxar}
+      style={{
+        ...(h ? { left: deslocamento, top: -ESPESSURA - 2 } : { top: deslocamento, left: -ESPESSURA - 2 }),
+        ...(aoPuxar ? { pointerEvents: 'auto' as const, cursor: h ? 'row-resize' : 'col-resize', touchAction: 'none' as const } : {}),
+      }}>
       <rect className="cr-regua-fundo" x={0} y={0} width={h ? comprimento : ESPESSURA} height={h ? ESPESSURA : comprimento} />
       {marcas.map(({ v, grande }) => {
         const t = posicao(v);

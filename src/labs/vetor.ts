@@ -227,6 +227,23 @@ export function booleana(a: Contorno[], b: Contorno[], op: Booleana): Contorno[]
 
 const arred = (n: number) => Math.round(n * 100) / 100;
 
+/**
+ * A união de muitos contornos de uma vez, cada um como uma peça.
+ *
+ * Não é `booleana` em laço: unir os círculos de um rastro de borracha um a um
+ * refaria o polígono crescente a cada passo. E não é a regra par-ímpar de
+ * `comoMultipoligono`: dois círculos que se sobrepõem abririam um buraco
+ * justamente onde a borracha passou duas vezes.
+ */
+export function unirTodos(cs: Contorno[]): Contorno[] {
+  const pecas = cs.filter(c => c.fechado && c.nos.length >= 3).map(c => [anel(achatar(c))] as Polygon);
+  if (pecas.length === 0) return [];
+  const r = polygonClipping.union(...(pecas as [Polygon, ...Polygon[]]));
+  return r.flatMap(poli => poli.map(aneis => contornoDoPoligono(
+    semPontosNaReta(aneis.slice(0, -1).map(([x, y]) => ({ x: arred(x), y: arred(y) }))),
+  )));
+}
+
 /* ── Comparar desenhos ────────────────────────────────────────────────────── */
 
 /**

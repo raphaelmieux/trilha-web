@@ -217,7 +217,16 @@ export interface Prancha {
   fundo: string;
   /** Na ordem de empilhamento: o primeiro fica embaixo de todos. */
   objetos: Objeto[];
+  /**
+   * As linhas-guia puxadas da régua. São do documento, como em todo editor
+   * vetorial — fechar e abrir de novo não as apaga —, e não saem no SVG
+   * exportado, porque guia é andaime e não desenho.
+   */
+  guias?: Guias;
 }
+
+/** Onde estão as guias: `x` são as verticais, `y` as horizontais, em unidades da prancha. */
+export interface Guias { x: number[]; y: number[] }
 
 /** Os cinco papéis da paleta, e a ordem em que o painel os mostra. */
 export type Papel = 'fundo' | 'texto' | 'destaque' | 'apoio' | 'neutro';

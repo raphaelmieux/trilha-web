@@ -164,6 +164,9 @@ export type LabType =
   | 'uml_do_clube'
   | 'sprint_do_clube'
   | 'estudo_de_caso_agil'
+  /* A HM079 tem oito: o programa na mão, os seis desenhos — três à escolha —
+     e a banca de profissionais. */
+  | 'ferramentas_do_programa'
   | 'final_exam';
 
 export interface Requirement {

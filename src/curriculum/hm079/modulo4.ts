@@ -171,5 +171,13 @@ export const modulo4: Module = {
         },
       ],
     },
+    {
+      code: 'HM079.4-L2',
+      title: 'Mostrando os atalhos e as ferramentas do programa',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM079-8.1', 'HM079-8.2'],
+      labType: 'ferramentas_do_programa',
+    },
   ],
 };
