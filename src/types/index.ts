@@ -170,6 +170,8 @@ export type LabType =
   | 'emblema_d1'
   | 'desenho_a_mao_livre'
   | 'animal_em_detalhe'
+  | 'cartaz_do_evento'
+  | 'emblema_do_clube'
   | 'final_exam';
 
 export interface Requirement {

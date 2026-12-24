@@ -748,3 +748,20 @@ No animal, o corpo é a maior forma pintada que não cobre a prancha inteira, e
 não o id da silhueta que chega: quem prefere outro bicho apaga o tucunaré e
 desenha. E o detalhe que fica por baixo do corpo não conta, porque na tela ele
 some atrás.
+
+O cartaz chega como todo primeiro cartaz chega: o nome do evento no tamanho
+do resto, amarelo no branco, um bloco colado na borda e um parágrafo que
+ninguém lê passando, sem dizer quando nem onde. As contas são as da CC-DG001 —
+hierarquia, contraste, margem —, e o evento é a feijoada do clube, que
+nenhuma vereda usa. Quem prefere divulgar outro escreve por cima. A data se
+reconhece como se escreve num cartaz, "18 de outubro" ou "18/10", e tem de
+estar fora do nome: um título que carrega a data não diz quando a quem só lê
+o resto.
+
+No emblema do clube, o nome chega em Space Mono, a fonte cujo arquivo o
+programa tem: converter outra é o "o arquivo da fonte não está neste
+computador" que a lição ensina a esperar. Converter guarda o id e perde as
+letras, então o laboratório guarda o último texto de cada bloco
+(`escritos`), e é por ele que o nome em curvas continua sendo o nome. O
+tamanho do crachá se confere pelo que o editor avisa que a pessoa olhou, e as
+cores se contam com os traços e a letra.

@@ -703,7 +703,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/editorDeDesign.ferramentas.test.tsx` | ferramenta nova que não chega ao desenho pela janela, ferramenta que avisa uso só por ter sido escolhida, atalho que avisa sem agir, guia que não encaixa ou não sai ao voltar para a régua |
 | `src/labs/ferramentasDoPrograma.test.ts` | nome de ferramenta ou de atalho do catálogo da HM079 que o editor nunca avisa, escolha de programa que chama o pago de gratuito, ou tarefa que abre verde |
 | `src/labs/FerramentasDoProgramaLab.test.tsx` | demonstração da HM079 impossível de vencer pela tela, ou contagem que some ao recarregar |
-| `src/labs/desenhosDaHm079.test.ts` | desenho da HM079 que abre com tarefa feita, triângulo fora do eixo ou com outra largura contando como apoiado e medido, peça torta ou por baixo valendo como simétrica, desenho num canto valendo como prancha ocupada, ou brilho por baixo do olho contando |
+| `src/labs/desenhosDaHm079.test.ts` | desenho da HM079 que abre com tarefa feita, triângulo fora do eixo ou com outra largura contando como apoiado e medido, peça torta ou por baixo valendo como simétrica, desenho num canto valendo como prancha ocupada, brilho por baixo do olho contando, data só no título do cartaz, nome do molde convertido em curvas valendo por nome escrito, ou cinco cores no emblema do clube |
 | `src/labs/DesenhoVetorialLab.test.tsx` | desenho da HM079 impossível de vencer pela tela — o lápis, a guia da régua, a caneta que gruda —, ou que some ao recarregar |
 | `src/components/LaboratorioDeFoto.test.tsx` | atalho escrito no menu do editor de foto que o teclado não faz |
 | `src/components/LaboratorioDaNuvem.test.tsx` | Ctrl+] do Word mudando a fonte no editor de navegador, onde é o recuo |

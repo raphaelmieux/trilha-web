@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { PenTool, RotateCcw } from 'lucide-react';
 import LaboratorioEmTelaCheia from '../components/LaboratorioEmTelaCheia';
 import { CSS_DO_EDITOR_DE_DESIGN, EditorDeDesign } from './editorDeDesign';
-import type { Arte } from './design';
+import { achatarObjetos, type Arte } from './design';
 import { svgDaPrancha } from './svg';
 import { DESENHOS, type TipoDeDesenho } from './desenhosDaHm079';
 import { downloadBlob } from '../lib/imageTools';
@@ -29,7 +29,19 @@ import type { PropsDeLaboratorio } from './tipos';
  * casa, sem os desenhos.
  */
 
-interface Guardado { arte: Arte; usos: string[] }
+interface Guardado { arte: Arte; usos: string[]; vistos?: string[]; escritos?: Record<string, string> }
+
+/** O último texto de cada bloco: converter em curvas guarda o id e perde as letras. */
+function comEscritos(escritos: Record<string, string>, arte: Arte): Record<string, string> {
+  let mudou = false;
+  const novo = { ...escritos };
+  for (const p of arte.pranchas) {
+    for (const o of achatarObjetos(p.objetos)) {
+      if (o.tipo === 'texto' && novo[o.id] !== o.texto) { novo[o.id] = o.texto; mudou = true; }
+    }
+  }
+  return mudou ? novo : escritos;
+}
 
 const somar = (lista: string[], item: string) => (lista.includes(item) ? lista : [...lista, item]);
 
@@ -40,15 +52,18 @@ export default function DesenhoVetorialLab({
   const [inicio] = useState(() => lerRascunho<Guardado>(userId, lessonCode)?.conteudo);
   const [arte, setArte] = useState<Arte>(inicio?.arte ?? desenho.inicial);
   const [usos, setUsos] = useState<string[]>(inicio?.usos ?? []);
+  const [vistos, setVistos] = useState<string[]>(inicio?.vistos ?? []);
+  const [escritos, setEscritos] = useState<Record<string, string>>(() => comEscritos(inicio?.escritos ?? {}, inicio?.arte ?? desenho.inicial));
   const [vida, setVida] = useState(0);
   const [aviso, setAviso] = useState(inicio ? 'O desenho voltou de onde parou neste navegador.' : desenho.aviso);
   const [pronto, setPronto] = useState(false);
   const [erro, setErro] = useState('');
   const [gravando, setGravando] = useState(false);
 
-  useRascunhoLocal<Guardado>(userId, lessonCode, { arte, usos }, !pronto);
+  useRascunhoLocal<Guardado>(userId, lessonCode, { arte, usos, vistos, escritos }, !pronto);
 
-  const contexto = { arte, usos };
+  const mudar = (nova: Arte) => { setArte(nova); setEscritos(e => comEscritos(e, nova)); };
+  const contexto = { arte, usos, vistos, escritos };
   const tarefas = desenho.metas.map(m => ({
     id: m.id, titulo: m.titulo, detalhe: m.detalhe, passos: m.passos,
     feita: m.feita(contexto), andamento: m.andamento?.(contexto),
@@ -56,7 +71,8 @@ export default function DesenhoVetorialLab({
   const tudoFeito = tarefas.every(t => t.feita);
 
   const recomecar = () => {
-    setArte(desenho.inicial); setUsos([]); setVida(v => v + 1); setAviso(desenho.aviso);
+    setArte(desenho.inicial); setUsos([]); setVistos([]); setEscritos(comEscritos({}, desenho.inicial));
+    setVida(v => v + 1); setAviso(desenho.aviso);
     descartarRascunho(userId, lessonCode);
   };
 
@@ -140,13 +156,14 @@ export default function DesenhoVetorialLab({
       rodape={24}
     >
       <style>{CSS_DO_EDITOR_DE_DESIGN}</style>
-      <EditorDeDesign key={`e-${vida}`} arte={arte} mudar={setArte} pranchaInicial={desenho.prancha}
+      <EditorDeDesign key={`e-${vida}`} arte={arte} mudar={mudar} pranchaInicial={desenho.prancha}
         nomeDoArquivo={desenho.nomeDoArquivo}
         aoExportar={a => {
           if (a.tipo !== 'svg') { setAviso('Daqui o desenho sai em SVG, que é o arquivo do desenho vetorial.'); return; }
           downloadBlob(new Blob([a.conteudo], { type: 'image/svg+xml' }), a.nome);
         }}
-        aoUsar={f => setUsos(u => somar(u, f))} />
+        aoUsar={f => setUsos(u => somar(u, f))}
+        aoVer={v => setVistos(l => somar(l, v))} />
     </LaboratorioEmTelaCheia>
   );
 }

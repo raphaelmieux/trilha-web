@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { comCaixaRefeita, type Arte, type Caminho, type Forma, type Grupo, type Objeto, type Prancha } from './design';
-import type { No } from './vetor';
+import { comCaixaRefeita, type Arte, type Caminho, type Forma, type Grupo, type Objeto, type Prancha, type Texto } from './design';
+import { contornoDoRetangulo, type No } from './vetor';
 import {
   DESENHOS, EMBLEMA, familiaDaCor, simetriaNoEixo, contornosPintados,
   type ContextoDoDesenho, type TipoDeDesenho,
@@ -216,5 +216,123 @@ describe('o animal em detalhe', () => {
   it('o grupo sem o corpo não é o animal agrupado', () => {
     const c = animal([corpoDe(), agrupado(PARTES)]);
     expect(meta('animal_em_detalhe', 'agrupar').feita(c)).toBe(false);
+  });
+});
+
+/* ── O cartaz do evento ──────────────────────────────────────────────────── */
+
+const bloco = (id: string, conteudo: string, y: number, corpo: number, extra: Partial<Texto> = {}): Texto => ({
+  id, nome: id, tipo: 'texto', texto: conteudo, x: 30, y, largura: 360, familia: 'Arial', peso: 400, corpo,
+  entrelinha: 1.2, cor: '#FFFFFF', alinhamento: 'esquerda', ...extra,
+});
+const FUNDO = ret('fundo', 0, 0, 420, 594, '#1B4D3E');
+const SOL = elipse('sol', 300, 40, 80, 80, '#F2C94C');
+const PANELA = elipse('panela', 150, 380, 120, 80, '#E8A317');
+const TITULO = bloco('titulo', 'Feijoada beneficente', 120, 48, { peso: 700 });
+const QUANDO = bloco('quando', 'Domingo, 18 de outubro, ao meio-dia', 240, 24);
+const ONDE = bloco('onde', 'Salão da igreja', 320, 24);
+const RENDA = bloco('renda', 'Renda para a viagem do clube', 520, 18);
+const cartaz = (objetos: Objeto[]): ContextoDoDesenho =>
+  ({ arte: comPrancha('cartaz_do_evento', p => ({ ...p, objetos })), usos: [] });
+
+describe('o cartaz do evento', () => {
+  const certo = [FUNDO, SOL, PANELA, TITULO, QUANDO, ONDE, RENDA];
+
+  it('o nome grande e sozinho, quando e onde, letra que se lê, margem, pouco texto e desenho fecham tudo', () => {
+    expect(feitas('cartaz_do_evento', cartaz(certo))).toEqual(DESENHOS.cartaz_do_evento.metas.map(m => m.id));
+  });
+
+  it('o rascunho diz quantas palavras tem, e quais blocos não se leem', () => {
+    const c = { arte: DESENHOS.cartaz_do_evento.inicial, usos: [] };
+    expect(meta('cartaz_do_evento', 'pouco').andamento?.(c)).toMatch(/^\d+ palavras$/);
+    const misto = cartaz([FUNDO, TITULO, { ...QUANDO, cor: '#2A4D3E' }, ONDE]);
+    expect(meta('cartaz_do_evento', 'contraste').andamento?.(misto)).toBe('1 bloco ainda não se lê');
+  });
+
+  it('a data no mesmo tamanho do nome é um segundo título', () => {
+    const doisTitulos = cartaz([FUNDO, SOL, PANELA, TITULO, { ...QUANDO, corpo: 48, peso: 700 }, ONDE, RENDA]);
+    expect(meta('cartaz_do_evento', 'titulo').feita(doisTitulos)).toBe(false);
+  });
+
+  it('a data escrita só dentro do nome não diz quando, e o local é outro bloco', () => {
+    const soNoNome = cartaz([FUNDO, SOL, PANELA, { ...TITULO, texto: 'Feijoada 18/10' }, ONDE, RENDA]);
+    expect(meta('cartaz_do_evento', 'quando-onde').feita(soNoNome)).toBe(false);
+    const semLocal = cartaz([FUNDO, SOL, PANELA, TITULO, QUANDO]);
+    expect(meta('cartaz_do_evento', 'quando-onde').feita(semLocal)).toBe(false);
+  });
+
+  it('o fundo pode ir até a borda, e o texto não', () => {
+    expect(meta('cartaz_do_evento', 'margem').feita(cartaz(certo))).toBe(true);
+    const colado = cartaz([FUNDO, SOL, PANELA, { ...TITULO, x: 4 }, QUANDO, ONDE, RENDA]);
+    expect(meta('cartaz_do_evento', 'margem').feita(colado)).toBe(false);
+  });
+
+  it('o texto amarelo no branco não se lê', () => {
+    const amarelo = cartaz([SOL, PANELA, { ...TITULO, cor: '#F2C94C' }, QUANDO, ONDE]);
+    expect(meta('cartaz_do_evento', 'contraste').feita(amarelo)).toBe(false);
+  });
+});
+
+/* ── O emblema do clube ──────────────────────────────────────────────────── */
+
+const BASE = elipse('base', 40, 40, 320, 320, '#1B4D3E');
+const COPA = caminho('copa', [[200, 90], [280, 230], [120, 230]], '#E8A317');
+const TRONCO = ret('tronco', 190, 230, 20, 30, '#E8A317');
+const NOME_EM_CURVAS: Caminho = comCaixaRefeita<Caminho>({
+  id: 'nome', nome: 'nome', tipo: 'caminho', x: 0, y: 0, largura: 0, altura: 0, preenchimento: '#FFFFFF', traco: null,
+  contornos: [contornoDoRetangulo(120, 290, 20, 24), contornoDoRetangulo(150, 290, 20, 24)],
+});
+const NOME_ESCRITO: Texto = {
+  id: 'nome', nome: 'nome', tipo: 'texto', texto: 'Unidade Ipê', x: 80, y: 290, largura: 240, familia: 'Space Mono',
+  peso: 700, corpo: 28, entrelinha: 1.2, cor: '#FFFFFF', alinhamento: 'centro',
+};
+const emblemaDoClube = (objetos: Objeto[], extra: Partial<ContextoDoDesenho> = {}): ContextoDoDesenho => ({
+  arte: comPrancha('emblema_do_clube', p => ({ ...p, objetos })),
+  usos: ['Converter em curvas'], vistos: ['tamanhos:emblema'], escritos: { nome: 'Unidade Ipê' }, ...extra,
+});
+const juntos = (filhos: Objeto[]): Grupo => comCaixaRefeita<Grupo>({
+  id: 'g', nome: 'Emblema', tipo: 'grupo', x: 0, y: 0, largura: 0, altura: 0, filhos,
+});
+
+describe('o emblema do clube', () => {
+  it('a forma, o símbolo, o nome em curvas, três cores, o tamanho conferido e o grupo fecham tudo', () => {
+    const c = emblemaDoClube([juntos([BASE, COPA, TRONCO, NOME_EM_CURVAS])]);
+    expect(feitas('emblema_do_clube', c)).toEqual(DESENHOS.emblema_do_clube.metas.map(m => m.id));
+  });
+
+  it('o nome em curvas se lê pelo que ele era antes de virar desenho', () => {
+    const molde = emblemaDoClube([BASE, COPA, TRONCO, NOME_EM_CURVAS], { escritos: { nome: 'Nome do clube' } });
+    expect(meta('emblema_do_clube', 'nome').feita(molde)).toBe(false);
+    expect(meta('emblema_do_clube', 'curvas').feita(molde)).toBe(false);
+  });
+
+  it('o nome que continua texto não foi convertido', () => {
+    const c = emblemaDoClube([BASE, COPA, TRONCO, NOME_ESCRITO]);
+    expect(meta('emblema_do_clube', 'nome').feita(c)).toBe(true);
+    expect(meta('emblema_do_clube', 'curvas').feita(c)).toBe(false);
+  });
+
+  it('o nome não conta como peça do símbolo', () => {
+    const c = emblemaDoClube([BASE, COPA, NOME_EM_CURVAS]);
+    expect(meta('emblema_do_clube', 'simbolo').feita(c)).toBe(false);
+  });
+
+  it('cinco cores são cores demais, e a forma pequena não é a base', () => {
+    const colorido = emblemaDoClube([BASE, COPA, { ...TRONCO, preenchimento: '#6B3A1E' },
+      { ...NOME_EM_CURVAS, preenchimento: '#C13516' }, elipse('estrela', 190, 60, 20, 20, '#FFFFFF')]);
+    expect(meta('emblema_do_clube', 'cores').andamento?.(colorido)).toBe('5 cores');
+    expect(meta('emblema_do_clube', 'cores').feita(colorido)).toBe(false);
+    const pequeno = emblemaDoClube([elipse('base', 150, 150, 100, 100, '#1B4D3E'), COPA, TRONCO]);
+    expect(meta('emblema_do_clube', 'forma').feita(pequeno)).toBe(false);
+  });
+
+  it('o grupo que deixa a forma de fora não é o emblema agrupado', () => {
+    const c = emblemaDoClube([BASE, juntos([COPA, TRONCO, NOME_EM_CURVAS, elipse('estrela', 190, 60, 20, 20, '#E8A317')])]);
+    expect(meta('emblema_do_clube', 'agrupar').feita(c)).toBe(false);
+  });
+
+  it('sem olhar o tamanho do crachá, a tarefa de conferir não fecha', () => {
+    const c = emblemaDoClube([BASE, COPA, TRONCO, NOME_EM_CURVAS], { vistos: [] });
+    expect(meta('emblema_do_clube', 'pequeno').feita(c)).toBe(false);
   });
 });

@@ -419,5 +419,21 @@ export const modulo5: Module = {
       requirementCodes: ['HM079-9.3'],
       labType: 'animal_em_detalhe',
     },
+    {
+      code: 'HM079.5-L7',
+      title: 'Criando o cartaz de um evento do clube',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM079-9.4'],
+      labType: 'cartaz_do_evento',
+    },
+    {
+      code: 'HM079.5-L9',
+      title: 'Desenhando o emblema do clube',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM079-9.6'],
+      labType: 'emblema_do_clube',
+    },
   ],
 };

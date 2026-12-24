@@ -3,6 +3,8 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { act } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { MemoryRouter } from 'react-router-dom';
+import { readFileSync } from 'node:fs';
+import { parse } from 'opentype.js';
 
 vi.mock('../lib/supabase', () => ({
   supabase: {
@@ -11,6 +13,14 @@ vi.mock('../lib/supabase', () => ({
     }),
   },
 }));
+
+/* A fonte vem do disco, a mesma que a tela baixaria: o jsdom não tem rede. */
+vi.mock('./textoEmCurvas', async original => {
+  const real = await original<typeof import('./textoEmCurvas')>();
+  const b = readFileSync(`public/${real.ARQUIVO_DA_FONTE}`);
+  const fonte = parse(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer);
+  return { ...real, carregarFonte: async () => fonte };
+});
 
 import DesenhoVetorialLab from './DesenhoVetorialLab';
 import type { TipoDeDesenho } from './desenhosDaHm079';
@@ -34,6 +44,8 @@ const LICAO: Record<TipoDeDesenho, { code: string; title: string; req: string }>
   emblema_d1: { code: 'HM079.5-L4', title: 'Construindo o emblema D1 com guias e régua', req: 'HM079-9.1' },
   desenho_a_mao_livre: { code: 'HM079.5-L5', title: 'Desenhando à mão livre', req: 'HM079-9.2' },
   animal_em_detalhe: { code: 'HM079.5-L6', title: 'Desenhando um animal em detalhe', req: 'HM079-9.3' },
+  cartaz_do_evento: { code: 'HM079.5-L7', title: 'Criando o cartaz de um evento do clube', req: 'HM079-9.4' },
+  emblema_do_clube: { code: 'HM079.5-L9', title: 'Desenhando o emblema do clube', req: 'HM079-9.6' },
 };
 
 let container: HTMLDivElement;
@@ -184,5 +196,41 @@ describe('o animal em detalhe', () => {
     tecla('g', { ctrlKey: true });
     expect(feita('agrupar')).toBe(false);
     expect(container.querySelectorAll('[data-feita="sim"]').length).toBe(0);
+  });
+});
+
+describe('o cartaz do evento', () => {
+  it('abre com o rascunho da feijoada, e o parágrafo comprido diz quantas palavras tem', () => {
+    montar('cartaz_do_evento');
+    expect(container.textContent).toContain('O rascunho do cartaz da feijoada');
+    expect(container.querySelectorAll('[data-feita="sim"]').length).toBe(0);
+    expect(container.textContent).toMatch(/\d+ palavras/);
+  });
+});
+
+describe('o emblema do clube', () => {
+  it('o nome escrito continua contando depois de virar curvas, e o tamanho do crachá se confere no Exibir', async () => {
+    montar('emblema_do_clube');
+    clicar([...container.querySelectorAll('.dz-lista-item')].find(b => b.textContent?.trim() === 'nome'), 'a camada do nome');
+    const conteudo = porRotulo('Conteúdo do texto') as HTMLTextAreaElement;
+    act(() => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(conteudo, 'Unidade Ipê');
+      conteudo.dispatchEvent(new Event('input', { bubbles: true }));
+    });
+    act(() => { conteudo.dispatchEvent(new FocusEvent('focusout', { bubbles: true })); });
+    expect(feita('nome')).toBe(true);
+    expect(feita('curvas')).toBe(false);
+
+    clicar([...container.querySelectorAll('.dz-menu-botao')].find(b => b.textContent === 'Objeto'), 'Objeto');
+    const converter = [...container.querySelectorAll('.dz-menu-item')].find(b => b.textContent?.startsWith('Converter em curvas'));
+    await act(async () => {
+      converter!.dispatchEvent(new MouseEvent('click', { bubbles: true }));
+      await new Promise(r => setTimeout(r, 0));
+    });
+    expect(feita('nome')).toBe(true);
+    expect(feita('curvas')).toBe(true);
+
+    menu('Exibir', 'Ver em 64, 32 e 16 px');
+    expect(feita('pequeno')).toBe(true);
   });
 });
