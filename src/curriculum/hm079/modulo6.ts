@@ -145,5 +145,13 @@ export const modulo6: Module = {
         },
       ],
     },
+    {
+      code: 'HM079.6-L2',
+      title: 'Submetendo os desenhos à banca de profissionais',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM079-10.1'],
+      labType: 'banca_de_profissionais',
+    },
   ],
 };

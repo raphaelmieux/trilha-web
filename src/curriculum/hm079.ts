@@ -34,7 +34,8 @@ import { modulo6 } from './hm079/modulo6';
  * laboratórios. Passar num questionário de teoria grava "concluído" em todo
  * requisito citado, e a teoria que citasse os desenhos os daria por feitos.
  *
- * A trilha continua em construção até os oito laboratórios existirem.
+ * A trilha abriu com os oito laboratórios: as ferramentas, os seis desenhos e
+ * a banca.
  */
 
 export const hm079: Specialty = {
@@ -43,7 +44,6 @@ export const hm079: Specialty = {
   level: 'intermediario',
   familia: 'Artes e Habilidades Manuais',
   description: 'Desenho que se amplia sem perder qualidade, feito em programa vetorial: o que é o vetor, a curva de Bézier, os programas e os formatos, vinte ferramentas na mão e três desenhos de verdade avaliados por profissionais.',
-  emConstrucao: true,
 
   requirements: [
     { code: 'HM079-1.1', title: 'Desenho vetorial', description: 'O que é desenho vetorial?', type: 'theory' },

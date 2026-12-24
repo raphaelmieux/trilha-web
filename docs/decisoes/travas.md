@@ -707,6 +707,8 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/desenhosDaHm079.test.ts` | rosto vetorizado sem a permissão, com a foto opaca, com oito cores, com mancha de um pixel ou sem contorno à mão contando como feito |
 | `src/labs/DesenhoVetorialLab.test.tsx` | desenho da HM079 impossível de vencer pela tela — o lápis, a guia da régua, a caneta que gruda, o rastreador —, que some ao recarregar, foto escolhida antes da permissão, ou rosto guardado no navegador |
 | `src/labs/rastreadorDeBitmap.test.ts` | disco que sai sem a área dele, anel sem o furo, mancha pequena que fica, menos cores que não dão menos camadas, alisamento que não tira nós, ou rastreio que muda de uma vez para outra |
+| `src/labs/bancaDaHm079.test.ts` | comentário da banca que não sai do desenho, desenho pronto sem mudança proposta, dica de classificar que diz o tipo, problema respondido com motivo em vez de conserto, comentário que muda com o desenho de agora, ou banca com dois desenhos |
+| `src/labs/BancaDeProfissionaisLab.test.tsx` | banca impossível de vencer pela tela — levar, classificar, consertar no programa, decidir, apresentar —, sem dizer qual lição falta quando não há três desenhos, ou que some ao recarregar |
 | `src/components/LaboratorioDeFoto.test.tsx` | atalho escrito no menu do editor de foto que o teclado não faz |
 | `src/components/LaboratorioDaNuvem.test.tsx` | Ctrl+] do Word mudando a fonte no editor de navegador, onde é o recuo |
 | `src/labs/nuvem.test.tsx` | seta que não anda quando cada linha mora numa caixa própria |

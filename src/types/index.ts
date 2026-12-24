@@ -173,6 +173,7 @@ export type LabType =
   | 'cartaz_do_evento'
   | 'rosto_vetorizado'
   | 'emblema_do_clube'
+  | 'banca_de_profissionais'
   | 'final_exam';
 
 export interface Requirement {

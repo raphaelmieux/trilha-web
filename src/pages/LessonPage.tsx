@@ -62,6 +62,7 @@ const ProgramaParaOClubeLab = lazy(() => import('../labs/ProgramaParaOClubeLab')
 const UmlDoClubeLab = lazy(() => import('../labs/UmlDoClubeLab'));
 const FerramentasDoProgramaLab = lazy(() => import('../labs/FerramentasDoProgramaLab'));
 const DesenhoVetorialLab = lazy(() => import('../labs/DesenhoVetorialLab'));
+const BancaDeProfissionaisLab = lazy(() => import('../labs/BancaDeProfissionaisLab'));
 const SprintDoClubeLab = lazy(() => import('../labs/SprintDoClubeLab'));
 const EstudoDeCasoLab = lazy(() => import('../labs/EstudoDeCasoLab'));
 const ApresentacaoDeFerramentasLab = lazy(() => import('../labs/ApresentacaoDeFerramentasLab'));
@@ -200,6 +201,7 @@ function Conteudo() {
         {lesson.labType === 'animal_em_detalhe' && <DesenhoVetorialLab desenho="animal_em_detalhe" {...labProps} />}
         {lesson.labType === 'cartaz_do_evento' && <DesenhoVetorialLab desenho="cartaz_do_evento" {...labProps} />}
         {lesson.labType === 'rosto_vetorizado' && <DesenhoVetorialLab desenho="rosto_vetorizado" {...labProps} />}
+        {lesson.labType === 'banca_de_profissionais' && <BancaDeProfissionaisLab {...labProps} />}
         {lesson.labType === 'emblema_do_clube' && <DesenhoVetorialLab desenho="emblema_do_clube" {...labProps} />}
         {lesson.labType === 'pagina_no_bloco_de_notas' && <PaginaNoBlocoDeNotasLab {...labProps} />}
         {lesson.labType === 'apresentacao_de_ferramentas' && <ApresentacaoDeFerramentasLab {...labProps} />}

@@ -48,6 +48,7 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   animal_em_detalhe: 'image_create',
   cartaz_do_evento: 'image_create',
   rosto_vetorizado: 'image_create',
+  banca_de_profissionais: 'image_create',
   emblema_do_clube: 'image_create',
 };
 
