@@ -63,7 +63,7 @@ export default function MeuDicionario() {
       {ordenadas.length === 0 ? (
         <p className="text-sm mb-4" style={{ color: 'var(--color-text-dim)' }}>
           Nenhuma palavra ainda. Quando o corretor sublinhar um nome ou um termo do clube que está certo, clique com o
-          botão direito em cima dele e escolha Adicionar ao Dicionário.
+          botão direito em cima dele (no celular, toque nele) e escolha Adicionar ao Dicionário.
         </p>
       ) : (
         <ul className="flex flex-wrap gap-2 mb-4" aria-label="Palavras do seu dicionário">

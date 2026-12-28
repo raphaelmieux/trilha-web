@@ -486,6 +486,15 @@ mostrar a barra — segue. Editável é decidido pelo `contenteditable` **mais
 próximo**: a folha tem ilhas `false` (cabeçalho, tabela), onde o toque longo
 volta a ser botão direito, e o corpo do slide é `plaintext-only`.
 
+**E o que só o botão direito abria precisa de outro caminho no texto.** O
+corretor sublinhava de vermelho e abria as sugestões só pelo botão direito; com
+o toque longo do texto entregue ao sistema, no celular nada consertava a
+palavra, nem "Adicionar ao Dicionário". Hoje o **toque curto** numa palavra
+sublinhada abre as sugestões, como no Word e no Docs do celular
+(`useToqueCurto`, em `toqueLongo.ts`). Menu novo que só exista no texto
+editável segue o mesmo caminho, senão nasce sem chegada no celular. O porquê
+mora em [`ortografia.md`](docs/decisoes/ortografia.md).
+
 **O menu que acabou de abrir fica acima da plataforma.** A bolha de tarefas
 ocupa a metade de baixo da tela do celular, na camada 600, e os menus dos
 programas imitados estavam entre 40 e 80: o menu da linha do Explorador saía

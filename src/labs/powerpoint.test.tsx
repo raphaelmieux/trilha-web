@@ -402,6 +402,25 @@ describe('o corpo do slide sublinha e sugere com o corretor da plataforma', () =
     expect(palavrasPintadas()).toEqual([]);
   });
 
+  /* No celular não há botão direito: tocar a palavra sublinhada abre as sugestões. */
+  it('no celular, tocar a palavra sublinhada abre as sugestões', () => {
+    montar(['acampamneto às 19h']);
+    const no = corpo().querySelector('li')!.firstChild as Text;
+    Object.defineProperty(document, 'caretRangeFromPoint', {
+      configurable: true,
+      value: () => { const r = document.createRange(); r.setStart(no, 3); return r; },
+    });
+    const dedo = (tipo: string, t: number) => {
+      const ev = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: 10, clientY: 10 });
+      Object.defineProperty(ev, 'pointerType', { value: 'touch' });
+      Object.defineProperty(ev, 'timeStamp', { value: t });
+      return ev;
+    };
+    act(() => { corpo().dispatchEvent(dedo('pointerdown', 1000)); corpo().dispatchEvent(dedo('pointerup', 1080)); });
+    expect(menu(), 'o toque na palavra sublinhada não abriu as sugestões').not.toBeNull();
+    expect(item('acampamento')).toBeTruthy();
+  });
+
   it('em palavra certa o menu continua sendo o do sistema', () => {
     montar(['Levar lanterna']);
     botaoDireitoEm('lanterna');

@@ -106,6 +106,7 @@ export default function CampoComOrtografia({
         onInput={ev => onChange(textoDoCampo(ev.currentTarget, linhaUnica))}
         onBlur={onBlur}
         onContextMenu={ortografia.aoMenu}
+        {...ortografia.aoToque}
         /* O texto colado chega puro onde só existe o modo rico, e sem quebra
            de linha no campo de uma linha. */
         onPaste={MODO_TEXTO === 'true' || linhaUnica ? ev => {

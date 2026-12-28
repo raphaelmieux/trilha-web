@@ -973,6 +973,7 @@ function CorpoEditavel({ topicos, aoEscrever, rotulo, centrado, estilo }: {
       suppressContentEditableWarning
       spellCheck={false}
       onContextMenu={ortografia.aoMenu}
+      {...ortografia.aoToque}
       role="textbox"
       aria-multiline="true"
       aria-label={rotulo}

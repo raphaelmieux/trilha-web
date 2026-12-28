@@ -106,6 +106,76 @@ describe('o campo de texto com a ortografia da plataforma', () => {
     expect(palavrasPintadas()).toEqual([]);
   });
 
+  /*
+    No celular não há botão direito: o Safari do iPhone nunca dispara
+    `contextmenu`, e dentro da moldura o do Android é parado para o sistema
+    selecionar. O sublinhado aparecia e nada o consertava. O caminho é o do
+    Word e do Docs do celular: tocar a palavra sublinhada.
+  */
+  describe('no celular', () => {
+    const ponteiro = (tipo: string, pointerType: string, t: number) => {
+      const ev = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: 5, clientY: 5 });
+      Object.defineProperty(ev, 'pointerType', { value: pointerType });
+      Object.defineProperty(ev, 'timeStamp', { value: t });
+      return ev;
+    };
+    const tocar = (pointerType: string, duracao: number) => act(() => {
+      campo().dispatchEvent(ponteiro('pointerdown', pointerType, 1000));
+      campo().dispatchEvent(ponteiro('pointerup', pointerType, 1000 + duracao));
+    });
+    const apontarPara = (palavra: string) => {
+      const no = campo().firstChild as Text;
+      Object.defineProperty(document, 'caretRangeFromPoint', {
+        configurable: true,
+        value: () => { const r = document.createRange(); r.setStart(no, no.data.indexOf(palavra) + 2); return r; },
+      });
+    };
+    const menu = () => document.querySelector('.ort-menu');
+
+    it('tocar a palavra sublinhada abre as sugestões, e o resto do mesmo toque não as fecha', async () => {
+      montar('Levar lanterna no acampamneto');
+      apontarPara('acampamneto');
+      tocar('touch', 80);
+      expect(menu(), 'o toque na palavra sublinhada não abriu nada').not.toBeNull();
+      /* O navegador manda o mousedown de compatibilidade depois do toque, fora do menu. */
+      act(() => { campo().dispatchEvent(new MouseEvent('mousedown', { bubbles: true })); });
+      expect(menu(), 'o mousedown do próprio toque fechou o menu').not.toBeNull();
+      const sugestao = [...document.querySelectorAll<HTMLButtonElement>('.ort-menu button')].find(b => b.textContent === 'acampamento');
+      await act(async () => { sugestao!.click(); });
+      expect(gravado).toBe('Levar lanterna no acampamento');
+    });
+
+    it('e Adicionar ao Dicionário está lá', async () => {
+      montar('Levar lanterna Sobradinho');
+      apontarPara('Sobradinho');
+      tocar('touch', 80);
+      const adicionar = [...document.querySelectorAll<HTMLButtonElement>('.ort-menu button')].find(b => b.textContent === 'Adicionar ao Dicionário');
+      await act(async () => { adicionar!.click(); });
+      expect(palavrasDoDicionario().has('Sobradinho')).toBe(true);
+    });
+
+    it('tocar uma palavra certa só põe o cursor', () => {
+      montar('Levar lanterna no acampamneto');
+      apontarPara('lanterna');
+      tocar('touch', 80);
+      expect(menu()).toBeNull();
+    });
+
+    it('o toque longo continua do sistema, que seleciona a palavra', () => {
+      montar('Levar lanterna no acampamneto');
+      apontarPara('acampamneto');
+      tocar('touch', 700);
+      expect(menu()).toBeNull();
+    });
+
+    it('o clique do mouse continua pondo o cursor: o menu dele é o botão direito', () => {
+      montar('Levar lanterna no acampamneto');
+      apontarPara('acampamneto');
+      tocar('mouse', 80);
+      expect(menu()).toBeNull();
+    });
+  });
+
   it('a palavra do dicionário pessoal não é sublinhada, e tirá-la de lá devolve o vermelho', () => {
     montar('Levar lanterna Sobradinho');
     expect(palavrasPintadas()).toEqual(['Sobradinho']);

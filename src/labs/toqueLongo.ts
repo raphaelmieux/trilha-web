@@ -37,6 +37,7 @@
  * E só conta o toque: o mouse tem botão direito de verdade, e a caneta do
  * tablet o tem no corpo dela.
  */
+import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
 
 /** Quanto tempo o dedo fica parado até virar botão direito. O do Android. */
 export const ESPERA_DO_TOQUE_LONGO = 500;
@@ -172,4 +173,64 @@ export function instalarToqueLongo(raiz: HTMLElement): () => void {
     doc.removeEventListener('contextmenu', aoMenuNativo, true);
     doc.removeEventListener('click', aoClicar, true);
   };
+}
+
+/*
+  Tocar a palavra sublinhada abre as sugestões.
+
+  O texto editável ficou fora do toque longo, e com razão, mas o menu do
+  corretor só abria pelo botão direito. No celular isso deixava as sugestões
+  e o "Adicionar ao Dicionário" sem caminho nenhum: o vermelho aparecia
+  debaixo da palavra e nada a consertava. No iPhone era em toda tela, porque o
+  Safari nunca dispara `contextmenu`; no Android, em toda tela da moldura, que
+  para o evento dele para deixar o sistema selecionar.
+
+  O Word e o Docs do celular resolvem com o toque curto: tocar uma palavra
+  sublinhada mostra as sugestões dela, e tocar qualquer outra só põe o cursor.
+  É o gesto que não disputa com o sistema — o toque longo continua dele.
+
+  Curto quer dizer que o dedo subiu antes de virar toque longo e no mesmo
+  lugar em que desceu. Arrastar para rolar não chega aqui: o navegador cancela
+  o ponteiro quando a rolagem começa.
+*/
+/** `alvo` é o elemento que recebeu os eventos, e não o que está debaixo do dedo. */
+export function useToqueCurto(aoTocar: (x: number, y: number, alvo: HTMLElement) => void) {
+  const inicio = useRef<{ x: number; y: number; t: number } | null>(null);
+  return {
+    onPointerDown: (ev: ReactPointerEvent) => {
+      inicio.current = ev.pointerType === 'touch' ? { x: ev.clientX, y: ev.clientY, t: ev.timeStamp } : null;
+    },
+    onPointerUp: (ev: ReactPointerEvent) => {
+      const i = inicio.current;
+      inicio.current = null;
+      if (!i || ev.pointerType !== 'touch') return;
+      if (ev.timeStamp - i.t >= ESPERA_DO_TOQUE_LONGO) return;
+      if (Math.hypot(ev.clientX - i.x, ev.clientY - i.y) > FOLGA_EM_PIXELS) return;
+      aoTocar(ev.clientX, ev.clientY, ev.currentTarget as HTMLElement);
+    },
+    onPointerCancel: () => { inicio.current = null; },
+  };
+}
+
+/*
+  O menu que o dedo abriu não fecha com o que o próprio toque faz em seguida.
+
+  Depois do `pointerup` o navegador ainda manda o `mousedown` de
+  compatibilidade no mesmo ponto — fora do menu, que acabou de abrir —, e, se
+  o campo ganhou o foco agora, o teclado sobe e a página rola para mostrar o
+  cursor. As duas coisas fechariam o menu antes de alguém vê-lo.
+*/
+export const JANELA_DO_TOQUE = 800;
+
+/*
+  Onde o menu aberto pelo dedo aparece: logo abaixo do dedo, para não ficar
+  debaixo dele, ou logo acima quando embaixo não cabe. O que mede o "cabe" é a
+  área visível, e não a janela: com o teclado aberto, o Chrome do Android
+  encolhe só a primeira, e o menu calculado pela janela ficaria atrás do teclado.
+*/
+export function ondeAbrirPeloDedo(x: number, y: number, altura: number): { x: number; y: number } {
+  const vv = typeof window !== 'undefined' ? window.visualViewport : null;
+  const fundo = vv ? vv.offsetTop + vv.height : window.innerHeight;
+  const abaixo = y + 28;
+  return { x, y: abaixo + altura <= fundo - 4 ? abaixo : Math.max(4, y - 28 - altura) };
 }

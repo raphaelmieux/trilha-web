@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom';
 import { ouvirDicionario } from '../lib/dicionarioPessoal';
 import { carregarCorretor, corretorPronto, palavrasDoTexto, type Corretor } from './ortografia';
 import { NOME_DO_DESTAQUE, registro } from './sublinhadoOrtografico';
+import { JANELA_DO_TOQUE, ondeAbrirPeloDedo, useToqueCurto } from './toqueLongo';
 
 /*
   A ortografia numa superfície cujo texto mora no próprio DOM.
@@ -67,6 +68,8 @@ function trocarPalavra(el: HTMLElement, e: ErroNoPonto, por: string) {
 export interface OrtografiaNoElemento {
   /** Para o `onContextMenu` do elemento: abre as sugestões em cima de palavra sublinhada. */
   aoMenu: (ev: React.MouseEvent) => void;
+  /** Para os eventos de ponteiro do elemento: no celular, tocar a palavra sublinhada abre as sugestões. */
+  aoToque: ReturnType<typeof useToqueCurto>;
   /** O menu, quando aberto; vai para o `body` por portal. */
   menu: React.ReactNode;
 }
@@ -78,6 +81,8 @@ export function useOrtografiaNoElemento(ref: RefObject<HTMLElement | null>, ativ
   /* Ignorar Tudo vale para esta superfície, como no Word vale para o documento. */
   const ignoradas = useRef(new Set<string>());
   const caixa = useRef<HTMLDivElement>(null);
+  /* Quando o menu abriu pelo dedo: o que o mesmo toque faz depois não o fecha. */
+  const abertoPeloDedo = useRef(-Infinity);
 
   useEffect(() => {
     if (!ativo || corretor || !registro()) return;
@@ -133,7 +138,8 @@ export function useOrtografiaNoElemento(ref: RefObject<HTMLElement | null>, ativ
 
   useEffect(() => {
     if (!aberto) return;
-    const fechar = () => setAberto(null);
+    const cedo = () => performance.now() - abertoPeloDedo.current < JANELA_DO_TOQUE;
+    const fechar = () => { if (!cedo()) setAberto(null); };
     const fora = (ev: MouseEvent) => { if (!caixa.current?.contains(ev.target as Node)) fechar(); };
     const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') fechar(); };
     document.addEventListener('mousedown', fora);
@@ -146,29 +152,41 @@ export function useOrtografiaNoElemento(ref: RefObject<HTMLElement | null>, ativ
     };
   }, [aberto]);
 
-  const aoMenu = (ev: React.MouseEvent) => {
+  const erroNoPonto = (x: number, y: number): ErroNoPonto | null => {
     const el = ref.current;
-    if (!ativo || !el || !corretor) return;
-    const ponto = textoNoPonto(ev.clientX, ev.clientY);
-    if (!ponto || !el.contains(ponto.no)) return;
-    const p = palavrasDoTexto(ponto.no.data).find(x => x.ini <= ponto.offset && ponto.offset <= x.fim);
-    if (!p || ignoradas.current.has(p.palavra) || corretor.confere(p.palavra)) return;
+    if (!ativo || !el || !corretor) return null;
+    const ponto = textoNoPonto(x, y);
+    if (!ponto || !el.contains(ponto.no)) return null;
+    const p = palavrasDoTexto(ponto.no.data).find(w => w.ini <= ponto.offset && ponto.offset <= w.fim);
+    if (!p || ignoradas.current.has(p.palavra) || corretor.confere(p.palavra)) return null;
+    return { palavra: p.palavra, no: ponto.no, ini: p.ini, fim: p.fim, sugestoes: corretor.sugere(p.palavra) };
+  };
+
+  const aoMenu = (ev: React.MouseEvent) => {
+    const erro = erroNoPonto(ev.clientX, ev.clientY);
+    if (!erro) return;
     /* Só em cima de palavra sublinhada o menu é nosso; no resto continua o do
        sistema, que é onde moram Recortar, Copiar e Colar desta caixa. */
     ev.preventDefault();
     ev.stopPropagation();
-    setAberto({
-      x: ev.clientX, y: ev.clientY,
-      erro: { palavra: p.palavra, no: ponto.no, ini: p.ini, fim: p.fim, sugestoes: corretor.sugere(p.palavra) },
-    });
+    setAberto({ x: ev.clientX, y: ev.clientY, erro });
   };
+
+  /* O toque não chama preventDefault: o cursor vai para onde se tocou, como em
+     todo editor do celular, e o menu abre junto. */
+  const aoToque = useToqueCurto((x, y) => {
+    const erro = erroNoPonto(x, y);
+    if (!erro) return;
+    abertoPeloDedo.current = performance.now();
+    setAberto({ ...ondeAbrirPeloDedo(x, y, alturaDoMenu(erro)), erro });
+  });
 
   let menu: React.ReactNode = null;
   if (aberto && ref.current) {
     const { erro } = aberto;
     const el = ref.current;
     const fazer = (f: () => void) => { setAberto(null); f(); };
-    const altura = 30 * (Math.max(1, erro.sugestoes.length) + 2) + 12;
+    const altura = alturaDoMenu(erro);
     menu = createPortal(
       <div ref={caixa} className="ort-menu" role="menu" aria-label={`Ortografia: ${erro.palavra}`}
         style={{
@@ -196,7 +214,11 @@ export function useOrtografiaNoElemento(ref: RefObject<HTMLElement | null>, ativ
       document.body,
     );
   }
-  return { aoMenu, menu };
+  return { aoMenu, aoToque, menu };
+}
+
+function alturaDoMenu(erro: ErroNoPonto): number {
+  return 30 * (Math.max(1, erro.sugestoes.length) + 2) + 12;
 }
 
 /*
