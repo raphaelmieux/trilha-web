@@ -8,6 +8,10 @@ import { CAMADA_DA_PLATAFORMA } from './camadas';
 import { CSS_DA_JANELA_DO_NAVEGADOR } from './navegador';
 import { CSS_DAS_PAGINAS } from './paginasDoNavegador';
 import { CSS_DO_EDITOR_DE_DESIGN } from './editorDeDesign';
+import { CSS_DO_EDITOR_DE_FOTO } from './editorDeFoto';
+import { CSS_DO_DIAGRAMADOR } from './diagramador';
+import { CSS_DO_ANIMADOR } from './editorDeAnimacao';
+import { CSS_DO_EDITOR_DE_VIDEO } from './editorDeVideo';
 
 /*
   O menu de contexto fica acima da plataforma.
@@ -35,6 +39,15 @@ const CASOS: [string, string, string][] = [
   ['navegador', CSS_DAS_PAGINAS, '.rd-painel'],
   ['navegador', CSS_DAS_PAGINAS, '.rd-veu'],
   ['editor de design', CSS_DO_EDITOR_DE_DESIGN, '.dz-dialogo'],
+  /* A barra de menus da suíte de criação: o menu desce até três quartos da
+     tela, e no celular a metade de baixo é da bolha. */
+  ['editor de design', CSS_DO_EDITOR_DE_DESIGN, '.dz-menu'],
+  ['editor de foto', CSS_DO_EDITOR_DE_FOTO, '.ft-menu'],
+  ['diagramador', CSS_DO_DIAGRAMADOR, '.dg-menu'],
+  ['animador', CSS_DO_ANIMADOR, '.an-menu'],
+  ['animador', CSS_DO_ANIMADOR, '.an-fundo-do-dialogo'],
+  ['editor de vídeo', CSS_DO_EDITOR_DE_VIDEO, '.vd-menu'],
+  ['editor de vídeo', CSS_DO_EDITOR_DE_VIDEO, '.vd-fundo-do-dialogo'],
 ];
 
 function camadaDe(css: string, seletor: string): number | null {

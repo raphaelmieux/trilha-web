@@ -690,7 +690,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/toqueLongo.test.ts` | toque longo que não vira botão direito, que abre menu no texto editável, ou cujo clique de soltar cai no menu |
 | `src/labs/toqueLongo.test.ts` | contextmenu do próprio navegador sobre texto editável chegando à folha, que impede o sistema de selecionar |
 | `src/components/LaboratorioEmTelaCheia.test.tsx` | moldura que deixa de instalar o toque longo, e com ela todo menu de contexto no celular |
-| `src/labs/camadas.test.ts` | menu de contexto de programa imitado abaixo da bolha de tarefas |
+| `src/labs/camadas.test.ts` | menu de contexto de programa imitado abaixo da bolha de tarefas, e menu ou diálogo da suíte de criação atrás dela |
 | `src/labs/selecao.test.ts` | seta da lista que não anda, ou Shift+seta medido da âncora em vez da ponta |
 | `src/components/LaboratorioDeExplorador.test.tsx` | Explorador que não anda pelas setas, não abre no Enter ou não volta no Backspace |
 | `src/labs/planilha.test.ts` | dois cliques na alça que pulam o buraco da vizinha, ou preenchem sem vizinha nenhuma |
@@ -774,6 +774,12 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/ProjetoVetorialLab.test.tsx` | projeto vetorial que abre a prancha de outro desenho, que não volta do rascunho, ou que se entrega sem o SVG e sem a lição da HM090 |
 | `src/labs/projetoDeFotoDaHm090.test.ts` | recorte ou giro valendo por tratamento de luz e cor, foto exportada com o nome da original valendo por guardada, ou a foto viajando na entrega |
 | `src/labs/ProjetoDeFotoLab.test.tsx` | projeto de fotografia impossível de vencer pela tela, ou entrega que leva a foto em vez das medidas |
+| `src/labs/animacao.test.ts` | GIF que o navegador lê pela metade — o compressor que não volta ao que era, a tabela que enche e não recomeça, a paleta, o laço ou o tempo de cada quadro fora do lugar —, traço rápido que sai em contas, e balde que vaza pela linha |
+| `src/labs/projetoDeAnimacaoDaHm090.test.ts` | animação que fecha com quadro em branco, com quadro duplicado e não mexido, com a casca de cebola contada no primeiro quadro ou num quadro excluído, ou com um GIF exportado antes da última mudança |
+| `src/labs/ProjetoDeAnimacaoLab.test.tsx` | projeto de animação impossível de vencer pela tela, desfazer que não desfaz, entrega que leva os desenhos em vez das medidas, ou animação que não volta do rascunho |
+| `src/labs/montagemDeVideo.test.ts` | linha do tempo que soma errado com o dissolver, cena que fica preta na borda exata entre duas, aparar que arrasta a outra ponta, dividir que perde um pedaço da foto, ou tempo escrito com vírgula que não se lê |
+| `src/labs/projetoDeVideoDaHm090.test.ts` | vídeo que fecha sem aparar, com o título entrando tarde, com o crédito que ficou para trás quando a cena cresceu, com quem aparece sem licença, ou com o arquivo exportado antes da última mudança; entrega que leva o nome dos arquivos |
+| `src/labs/ProjetoDeVideoLab.test.tsx` | projeto de vídeo impossível de vencer pela tela, Ctrl+K que não divide no indicador, Ctrl+Z que não junta, montagem que não volta do rascunho, mídia off-line que se exporta preta, ou o mesmo arquivo aberto de novo que entra duplicado em vez de religar |
 | `ci.yml` | `.env` rastreado pelo git |
 | `supabase.yml` | `src/types/database.ts` divergente do schema; função no repo que o workflow não publica; `Confirm email` religado no painel |
 | `supabase.yml` | token posto e recusado pela Management API, que saía como "Unauthorized" do CLI e parecia projeto apagado |

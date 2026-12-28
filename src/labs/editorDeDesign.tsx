@@ -107,7 +107,7 @@ export const CSS_DO_EDITOR_DE_DESIGN = `
 }
 .dz-menu-botao:hover, .dz-menu-botao[aria-expanded="true"] { background: #3A3C42; }
 .dz-menu {
-  position: absolute; z-index: 40; top: 100%; left: 0; margin-top: 2px; min-width: 230px;
+  position: absolute; z-index: ${CAMADA_DO_MENU}; top: 100%; left: 0; margin-top: 2px; min-width: 230px;
   background: #2B2D31; border: 1px solid #4A4D55; border-radius: 6px; padding: 4px;
   box-shadow: 0 10px 24px rgba(0,0,0,.45);
   max-height: min(72vh, 600px); overflow-y: auto;

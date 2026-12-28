@@ -915,3 +915,79 @@ página a perde. Duas decisões erram calado se invertidas:
 
 A autoria e a licença de quem aparece são as duas declarações que nenhum
 programa faz por ninguém, e ficam no caderno, ao lado do editor.
+
+**O projeto de animação da HM090 é quadro a quadro, num animador que é o
+quarto programa da suíte de criação.** Barra de menus, coluna de ferramentas e
+aba do documento são as dos outros três; o que só animador tem é a linha do
+tempo no pé, com os quadros lado a lado, e a casca de cebola, que mostra o
+quadro de antes em vermelho e o de depois em verde, clarinhos, por baixo do que
+se desenha. É a ferramenta que torna a animação à mão possível, e por isso a
+tarefa pede que ela seja usada em três quadros.
+
+O quadro guarda os gestos, e não os pontos (`animacao.ts`): doze quadros de 480
+por 360 em pontos não cabem no rascunho do navegador, e em traços cabem com
+folga. A paleta é fixa, dezesseis cores chapadas e sem borda suavizada, e isso
+paga duas coisas: o balde enche a região inteira, sem o halo cinza que a linha
+suavizada deixa, e o GIF sai sem quantizar nada, porque cada ponto já é o
+índice da tabela de cores. O GIF é escrito aqui, com o LZW da especificação, e o
+teste o lê de volta com um decodificador escrito à parte.
+
+Três decisões erram calado se invertidas:
+
+- **"muda" compara a folha pintada, e não os gestos.** Um traço apagado inteiro
+  pela borracha deixa o quadro igual ao anterior com uma lista de gestos
+  diferente, e é a imagem que aparece na tela;
+- **o GIF exportado guarda a versão de quando saiu.** Mexer depois de exportar
+  deixa o arquivo baixado com a versão velha, e a tarefa volta a pedir, com a
+  dica dizendo por quê;
+- **a animação vira rascunho, e a foto não.** Desenho é de quem faz, e não dado
+  de ninguém, e doze quadros desenhados à mão são trabalho de uma tarde. Na
+  entrega o rascunho se descarta, e vão as medidas — quadros, velocidade,
+  segundos, cores —, nunca os desenhos.
+
+**O projeto de vídeo da HM090 é montado com os arquivos da própria pessoa,
+num editor que é o quinto programa da suíte.** Mídia do projeto à esquerda,
+monitor no meio, propriedades à direita e a linha do tempo no pé, com a faixa
+dos letreiros em cima da faixa das cenas — o arranjo que todo editor de vídeo
+tem. A edição não destrói nada (`montagemDeVideo.ts`): a cena é um trecho de um
+arquivo, de tal segundo a tal segundo, e aparar, dividir e mudar de ordem só
+mexem nesses números. É o que deixa desfazer tudo, e é o que deixa a montagem
+caber no rascunho.
+
+Os vídeos se abrem por um endereço que só existe na aba, e nada sai do
+aparelho. A exportação é o gravador do próprio navegador: o canvas filmado e o
+som misturado pelo Web Audio, tocando a montagem do começo ao fim. O
+codificador em WebAssembly que gravaria mais rápido pesa dezenas de megabytes,
+que o computador do clube baixaria para um vídeo de quinze segundos; a janela
+de exportação diz antes de começar que vai tocar o vídeo inteiro. O formato é
+o MP4 com H.264 onde o navegador grava, e o WebM onde não grava.
+
+Três decisões erram calado se invertidas:
+
+- **o rascunho guarda a montagem, e não os arquivos.** Vídeo de celular pesa
+  centenas de megabytes e é o rosto de alguém no computador de todo mundo. A
+  montagem volta, a mídia volta *off-line*, e abrir o mesmo arquivo de novo —
+  mesmo nome e mesmo tamanho — a religa, que é o que os programas de edição
+  fazem quando o disco dos vídeos não está ligado. Exportar com mídia
+  off-line fica desligado, senão as cenas dela sairiam pretas;
+- **o monitor não desenha enquanto um vídeo busca.** Durante a busca o
+  navegador não entrega imagem nenhuma do vídeo, e desenhar ali punha um
+  quadro preto entre dois certos: arrastar o indicador piscava a cada passo.
+  O tocador diz quando todos os vídeos do instante estão no quadro, e o
+  `seeked` chama o desenho de novo;
+- **o crédito confere o fim do vídeo, e não onde foi escrito.** Esticar a
+  última cena depois de escrever os créditos deixa o letreiro terminando antes
+  do fim, e a dica diz até onde esticar. E o vídeo exportado guarda a versão de
+  quando saiu, como o GIF da animação.
+
+A licença de quem aparece é pergunta do caderno, com três respostas: ninguém
+aparece, aparece e deixou, aparece e ainda não pedi. A terceira não fecha a
+tarefa, e a dica diz que aparecer é escolha de quem aparece. A entrega leva as
+medidas — cenas, segundos, transições, letreiros, quantos vídeos e fotos —,
+nunca o nome dos arquivos de quem gravou.
+
+**Os menus e as janelas de diálogo da suíte ficam acima da bolha de
+tarefas.** Estavam na camada 20 e 40, e no celular a bolha ocupa a metade de
+baixo da tela na 600: o menu Arquivo descia até três quartos da altura, e
+Exportar saía atrás dela. É a regra de `camadas.ts`, e `camadas.test.ts`
+passou a ler a folha dos cinco programas.

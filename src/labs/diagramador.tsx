@@ -8,6 +8,7 @@ import {
 } from './diagramacao';
 import { FAMILIAS, provaDeImpressao } from './design';
 import { naoFazParteDaCriacao } from './menusDeCriacao';
+import { CAMADA_DO_MENU } from './camadas';
 import {
   AbaDoDocumento, BarraDeMenusDeCriacao, CSS_DA_SUITE_DE_CRIACAO, PaletaDeFerramentas, Regua,
   type EntradaDaJanela, type FerramentaDaJanela,
@@ -44,7 +45,7 @@ export const CSS_DO_DIAGRAMADOR = `
 .dg-menu-ancora { position: relative; }
 .dg-menu-botao { padding: 4px 8px; border-radius: 4px; color: #E4E4E7; background: transparent; }
 .dg-menu-botao:hover, .dg-menu-botao[aria-expanded="true"] { background: #3A3B41; }
-.dg-menu { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 240px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #33343A; border: 1px solid #4A4B52; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+.dg-menu { position: absolute; top: 100%; left: 0; z-index: ${CAMADA_DO_MENU}; min-width: 240px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #33343A; border: 1px solid #4A4B52; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
 .dg-menu-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border-radius: 4px; text-align: left; color: #E4E4E7; background: transparent; }
 .dg-menu-item:hover { background: #C2185B; color: #FFFFFF; }
 .dg-menu-item[aria-checked="true"]::before { content: '✓'; margin-right: 6px; }
