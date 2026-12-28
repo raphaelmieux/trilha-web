@@ -63,18 +63,22 @@ describe('o passo a passo', () => {
 });
 
 /*
-  A primeira lição de HTML é outra história: o esqueleto vem pronto porque é a
-  primeira vez que o desbravador vê um, e as quinze verificações são sobre o
-  que vai dentro dele. O que este teste segura é que o modelo não cresça — que
-  ninguém acrescente um <p> ou uma <table> de exemplo e entregue mais tarefas
-  feitas de graça.
+  A primeira lição de HTML abre vazia. Ela abria com o esqueleto pronto, e
+  <html>, <head> e <body> são requisitos oficiais de prática: quatro tarefas
+  verdes de graça, três delas certificadas no relatório sem ninguém ter escrito
+  nada. O comentário do modelo não pode citar marca nenhuma, porque ali dentro
+  ela contaria.
 */
 describe('o modelo da primeira lição de HTML', () => {
-  it('entrega o esqueleto, e nada além dele', () => {
+  it('abre sem nenhuma tarefa feita', () => {
     const verdes = validateHtml(STARTERS.elementos, CHECK_IDS.elementos)
       .filter(r => r.passed)
       .map(r => r.id);
-    expect(verdes).toEqual(['html', 'head', 'body', 'title']);
+    expect(verdes).toEqual([]);
+  });
+
+  it('e toda tarefa dele tem passo a passo', () => {
+    expect(CHECK_IDS.elementos.filter(id => !PASSOS[id]?.length)).toEqual([]);
   });
 });
 
