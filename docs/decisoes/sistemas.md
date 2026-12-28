@@ -221,6 +221,15 @@ o número sair da mesma ordem de grandeza. O absoluto é da máquina; o que os
 requisitos 5 e 6 pedem é a razão entre duas soluções, e o relógio guarda essa
 razão sem depender de quem está rodando o navegador ao lado.
 
+**E no g++ de verdade o relógio é o da máquina, então caso não imprime veredito
+de tempo.** Os programas de `casosDeCpp.ts` também rodam no g++ do CI, e lá o
+relógio divide o processador com os outros testes. O caso do `chrono` imprimia
+"memo ganha" quando o Fibonacci ingênuo levava dez vezes o da memoização; com
+n = 20 o ingênuo leva uns 46 µs, e um atraso na alocação do `vector` bastava
+para sair "?" e reprovar o CI. O caso agora confere o que a norma garante — o
+`steady_clock` nunca anda para trás —, e a razão entre as soluções continua
+cobrada onde o relógio é de mentira.
+
 **E a biblioteca soma ao relógio o que os passos não contam.** Dentro de um
 `std::set` há alocação, comparação e rebalanceamento, que no g++ -O0 custam
 uns duzentos nanossegundos por elemento, e aqui seriam um passo só: a
