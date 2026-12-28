@@ -191,6 +191,16 @@ Requisitos aceitam também "concluiu todas as trilhas e veredas", porque um
 buraco no histórico (laboratório antigo sem tentativa gravada) deixaria quem
 fez tudo um número abaixo do total para sempre.
 
+**A plataforma ficou toda escrita quando a HM090 abriu**, a última trilha
+anunciada, com todas as veredas já abertas. Desde esse push o "tudo" vale, e
+ninguém precisou mexer nas escadas: o degrau existia desde o primeiro dia
+esperando por isto. As travas que liam "há alguma coisa anunciada" no registro
+de verdade passariam a não conferir nada, e trocaram de forma. A das escadas
+confere a regra nos dois estados, trocando a resposta de `nadaAnunciado`. A dos
+laboratórios previstos cobra que todo número da tabela tenha sido conferido,
+aberto ou anunciado. Trilha ou vereda nova que entrar anunciada fecha o "tudo"
+de novo até abrir, e é o que deve acontecer: o topo volta a dizer "tudo".
+
 Os sete topos de antes (`requisitos_192`, `licoes_110`, `modulos_45`,
 `laboratorios_28`, `semerro_90`, `tokens_40`, `xp_12000`) saíram das escadas e
 ficaram um tempo no catálogo como **edição antiga**, só para quem os tinha. Não

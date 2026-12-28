@@ -744,10 +744,10 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/components/MeuDicionario.test.tsx` | lista do dicionário com cópia própria, que não acompanha o corretor, ou que aceita o que o banco recusaria |
 | `src/labs/InsercaoTextoLab.test.tsx` | sugestão do botão direito que não troca a palavra inteira, que o Ctrl+Z não desfaz, ou Ignorar Tudo que vale só para um parágrafo |
 | `src/labs/planilha.test.ts` | quebra de texto que deixa a faixa meio a meio, ou que grava `false` em vez de devolver a célula ao que era |
-| `src/curriculum/laboratoriosPrevistos.test.ts` | trilha ou vereda anunciada sem laboratórios previstos, ou aberta com outro número; tipo de laboratório em duas trilhas |
+| `src/curriculum/laboratoriosPrevistos.test.ts` | trilha ou vereda anunciada sem laboratórios previstos, ou aberta com outro número, ou número da tabela que ninguém conferiu; tipo de laboratório em duas trilhas |
 | `src/lib/curiosidades.test.ts` | curiosidade sem regra que a alcance, curiosidade de graça, ou semana do calendário e virada de turno fora de Brasília |
 | `src/lib/xp.test.ts` | lição refeita rendendo XP de novo, trilhas abaixo de 75% do XP total, ou a conta do `leaderboard` divergindo da do painel |
-| `src/lib/escadasAteOFim.test.ts` | degrau "tudo" alcançável com trilha ou vereda ainda anunciada, ou topo aposentado da edição antiga voltando ao código ou ao banco |
+| `src/lib/escadasAteOFim.test.ts` | degrau "tudo" alcançável com trilha ou vereda ainda anunciada, ou alcançado com um a menos que o total depois que tudo abriu — os dois estados conferidos, e não só o do dia —; topo aposentado da edição antiga voltando ao código ou ao banco |
 | `src/lib/registroDeCuriosidades.test.ts` | curiosidade gravada a cada gesto, gravada sem conta, ou evento de curiosidade no mural, na ofensiva ou no XP |
 | `src/lib/registroDeCuriosidades.test.ts` | atalho ou menu que o programa não atendeu contando como curiosidade |
 | `src/labs/segredosDoCodigo.test.ts` | segredo achado em comentário ou texto, ou HEAD destacado que aceita commit e não volta pelo ramo |
@@ -761,6 +761,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/lib/faixa/empacotarFaixa.test.ts` | pin de curiosidade encostando no vizinho do mesmo cacho |
 | `src/lib/faixa/lugarVazio.test.ts` | lugar vazio sem dizer como se conquista, segredo vazio que entrega o nome, ou Mestrado que não lista o que falta |
 | `src/lib/faixa/lugarVazio.test.ts` | lugar vazio que não leva à próxima lição, que oferece lição atrás de uma tranca, que inventa número sem progresso, ou janela de calendário errada |
+| `src/lib/faixa/lugarVazioComAnunciada.test.ts` | trilha anunciada cujo lugar vazio leva a uma página que ainda não existe, ou laboratório previsto sem o aviso de que está sendo escrito — com a HM090 de volta à construção, porque a Faixa de verdade não tem mais anunciada nenhuma |
 | `src/lib/curiosidades.test.ts` | contagem do "quanto falta" divergindo da regra que concede a curiosidade |
 | `src/lib/mestrados.test.ts` | lista ou mínimo do ME006 diferente entre o aplicativo e a Edge Function que emite o certificado |
 | `src/lib/logActivity.test.ts` | laboratório de trilha concluído que não avalia as insígnias depois de gravar o evento, ou avaliação concorrente que derruba o lote inteiro no UNIQUE |

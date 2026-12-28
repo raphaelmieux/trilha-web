@@ -161,6 +161,13 @@ const LABORATORIOS: [LabType, string, string][] = [
   ['rosto_vetorizado', 'Rosto vetorizado', 'Vetorizou a foto de um rosto com poucas cores e acertou um contorno à mão.'],
   ['emblema_do_clube', 'Emblema do clube', 'Desenhou o emblema do clube com o nome em curvas, pronto para o crachá e para a bandeira.'],
   ['banca_de_profissionais', 'Banca de profissionais', 'Levou três desenhos à banca, consertou os problemas e decidiu as sugestões, sabendo por quê.'],
+  ['pesquisa_da_arte_digital', 'Arte digital pesquisada', 'Pesquisou a história da arte digital e fez fichas com a fonte presa.'],
+  ['relatorio_da_arte_digital', 'História da arte digital', 'Escreveu o relatório da história da arte digital a partir das próprias fichas.'],
+  ['obras_de_arte_digital', 'Cinco obras apresentadas', 'Apresentou cinco obras de arte digital com o autor, o ano, o tipo e a fonte oficial de cada uma.'],
+  ['projeto_desenho_vetorial', 'Desenho de sua autoria', 'Fez um desenho vetorial todo seu, com uma curva feita à caneta, cores escolhidas e a assinatura.'],
+  ['projeto_fotografia_digital', 'Foto tratada', 'Enquadrou e tratou uma foto que tirou, exportou sem apagar a original e contou o que fez.'],
+  ['projeto_video_digital', 'Vídeo montado', 'Montou um vídeo seu com cenas aparadas, uma transição, o título e os créditos, e o exportou.'],
+  ['projeto_animacao_digital', 'Animação quadro a quadro', 'Desenhou uma animação quadro a quadro com a casca de cebola e a exportou em GIF.'],
 ];
 
 /*

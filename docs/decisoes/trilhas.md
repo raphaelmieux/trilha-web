@@ -986,6 +986,11 @@ tarefa, e a dica diz que aparecer é escolha de quem aparece. A entrega leva as
 medidas — cenas, segundos, transições, letreiros, quantos vídeos e fotos —,
 nunca o nome dos arquivos de quem gravou.
 
+**A HM090 abriu com os sete laboratórios e sete insígnias**, uma por
+laboratório, mais a da trilha (`20261228180000_insignias_hm090`): as quatro
+dos projetos existem embora o requisito peça dois, pela razão da HM079. Era a
+última trilha anunciada — ver `conquistas.md`, sobre o que isso destrava.
+
 **Os menus e as janelas de diálogo da suíte ficam acima da bolha de
 tarefas.** Estavam na camada 20 e 40, e no celular a bolha ocupa a metade de
 baixo da tela na 600: o menu Arquivo descia até três quartos da altura, e
