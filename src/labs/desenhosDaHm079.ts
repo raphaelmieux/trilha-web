@@ -23,6 +23,13 @@ import { areaPintada, booleana, caixaDosContornos, type Caixa, type Contorno, ty
 export type TipoDeDesenho = 'emblema_d1' | 'desenho_a_mao_livre' | 'animal_em_detalhe' | 'cartaz_do_evento' | 'rosto_vetorizado'
   | 'emblema_do_clube';
 
+/**
+ * Os desenhos que esta tela abre, de qualquer trilha: os seis da HM079 e o
+ * projeto de desenho vetorial da HM090. O motor é o mesmo; o tipo, não — e a
+ * banca da HM079 só conhece os seis dela (`TipoDeDesenho`).
+ */
+export type TipoDeDesenhoDoLaboratorio = TipoDeDesenho | 'projeto_desenho_vetorial';
+
 export interface ContextoDoDesenho {
   arte: Arte;
   /** As ferramentas que o editor avisou que agiram, pelo nome da coluna. */
@@ -48,7 +55,7 @@ export interface MetaDoDesenho {
 }
 
 export interface Desenho {
-  tipo: TipoDeDesenho;
+  tipo: TipoDeDesenhoDoLaboratorio;
   /** A prancha em que o desenho acontece, e que vai para o instrutor. */
   prancha: string;
   nomeDoArquivo: string;

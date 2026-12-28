@@ -54,6 +54,12 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
      assunto, como os da AP052. */
   pesquisa_da_arte_digital: 'pesquisa_web',
   relatorio_da_arte_digital: 'relatorio_de_pesquisa',
+  /* O projeto de desenho vetorial da HM090 abre a tela dos desenhos da HM079,
+     e grava o mesmo evento. */
+  projeto_desenho_vetorial: 'image_create',
+  /* O de fotografia é tela própria, o editor de foto da CC-DG003 com a foto
+     da pessoa, e grava o mesmo evento dos desenhos. */
+  projeto_fotografia_digital: 'image_create',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

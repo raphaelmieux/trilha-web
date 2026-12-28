@@ -66,6 +66,7 @@ const BancaDeProfissionaisLab = lazy(() => import('../labs/BancaDeProfissionaisL
 const SprintDoClubeLab = lazy(() => import('../labs/SprintDoClubeLab'));
 const EstudoDeCasoLab = lazy(() => import('../labs/EstudoDeCasoLab'));
 const ObrasDeArteDigitalLab = lazy(() => import('../labs/ObrasDeArteDigitalLab'));
+const ProjetoDeFotoLab = lazy(() => import('../labs/ProjetoDeFotoLab'));
 const ApresentacaoDeFerramentasLab = lazy(() => import('../labs/ApresentacaoDeFerramentasLab'));
 const PaginaNoBlocoDeNotasLab = lazy(() => import('../labs/PaginaNoBlocoDeNotasLab'));
 const PaginaComValidacaoLab = lazy(() => import('../labs/PaginaComValidacaoLab'));
@@ -197,6 +198,7 @@ function Conteudo() {
         {lesson.labType === 'sprint_do_clube' && <SprintDoClubeLab {...labProps} />}
         {lesson.labType === 'estudo_de_caso_agil' && <EstudoDeCasoLab {...labProps} />}
         {lesson.labType === 'obras_de_arte_digital' && <ObrasDeArteDigitalLab {...labProps} />}
+        {lesson.labType === 'projeto_fotografia_digital' && <ProjetoDeFotoLab {...labProps} />}
         {lesson.labType === 'ferramentas_do_programa' && <FerramentasDoProgramaLab {...labProps} />}
         {lesson.labType === 'emblema_d1' && <DesenhoVetorialLab desenho="emblema_d1" {...labProps} />}
         {lesson.labType === 'desenho_a_mao_livre' && <DesenhoVetorialLab desenho="desenho_a_mao_livre" {...labProps} />}
@@ -205,6 +207,7 @@ function Conteudo() {
         {lesson.labType === 'rosto_vetorizado' && <DesenhoVetorialLab desenho="rosto_vetorizado" {...labProps} />}
         {lesson.labType === 'banca_de_profissionais' && <BancaDeProfissionaisLab {...labProps} />}
         {lesson.labType === 'emblema_do_clube' && <DesenhoVetorialLab desenho="emblema_do_clube" {...labProps} />}
+        {lesson.labType === 'projeto_desenho_vetorial' && <DesenhoVetorialLab desenho="projeto_desenho_vetorial" {...labProps} />}
         {lesson.labType === 'pagina_no_bloco_de_notas' && <PaginaNoBlocoDeNotasLab {...labProps} />}
         {lesson.labType === 'apresentacao_de_ferramentas' && <ApresentacaoDeFerramentasLab {...labProps} />}
         {lesson.labType === 'pagina_com_validacao' && <PaginaComValidacaoLab {...labProps} />}
