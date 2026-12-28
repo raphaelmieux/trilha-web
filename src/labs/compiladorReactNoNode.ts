@@ -1,7 +1,7 @@
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { libsNecessarias, type Pasta } from './compiladorTs';
-import { ARQUIVOS_DE_DECLARACAO, LIBS_DO_REACT, compilarReact, type Declaracoes, type ResultadoDoReact } from './compiladorReact';
+import { ARQUIVOS_DE_DECLARACAO, LIBS_DO_REACT, PASTAS_DE_DECLARACAO, compilarReact, type Declaracoes, type ResultadoDoReact } from './compiladorReact';
 import { ts } from './compiladorNoNode';
 
 /**
@@ -23,7 +23,10 @@ async function carregar(): Promise<{ libs: Pasta; declaracoes: Declaracoes }> {
     const c = `${PASTA_DAS_LIBS}${nome}`;
     return existsSync(c) ? readFileSync(c, 'utf8') : null;
   });
-  declaracoes ??= Object.fromEntries(ARQUIVOS_DE_DECLARACAO.map(n => [n, readFileSync(`${RAIZ_DOS_PACOTES}${n}`, 'utf8')]));
+  const dasPastas = PASTAS_DE_DECLARACAO.flatMap(p => readdirSync(`${RAIZ_DOS_PACOTES}${p}`)
+    .filter(n => n.endsWith('.d.ts')).map(n => `${p}/${n}`));
+  declaracoes ??= Object.fromEntries([...ARQUIVOS_DE_DECLARACAO, ...dasPastas]
+    .map(n => [n, readFileSync(`${RAIZ_DOS_PACOTES}${n}`, 'utf8')]));
   return { libs, declaracoes };
 }
 

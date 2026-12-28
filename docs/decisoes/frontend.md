@@ -257,6 +257,31 @@ da construção. Levar o React junto seria pôr dois na página, e o contexto qu
 `HashRouter` cria não chegaria no `Link`. `roteadorDoNavegador.test.ts` cobra
 isso e cobra que o arquivo seja o da versão que o package-lock fixa.
 
+**A plataforma e a vereda estão na versão 7 do roteador, juntas.** Na 6 o
+`npm audit` acusava quatro avisos, um deles de gravidade alta (redirecionamento
+aberto pela barra invertida no `Link`), e o conserto só saiu na 7. Subir só a
+plataforma deixaria a lição ensinando a versão que a própria Trilha.Web() já
+não usa, e a frase "o mesmo que a própria Trilha.Web() usa" passaria a ser
+falsa. Na 7 o `HashRouter` não tem mais `future`: as duas chaves que a 6 pedia
+para calar os avisos viraram o comportamento normal. Por isso elas saíram do
+`main.tsx` das lições — continuar com elas seria um erro de tipo no painel de
+Problemas, num arquivo que a pessoa não escreveu.
+
+A 7 também confere, antes de cada navegação, se o destino é da mesma origem
+que a página. Na prévia o destino é `about:srcdoc#/rota` e a página é a base de
+mentira que o carregador dá ao `URL` (`http://localhost:5173/`), e as duas
+pareceriam de origens diferentes: toda rota parava em "External navigation is
+not allowed", com a lição certa. O carregador trata as duas como o mesmo lugar,
+só quando a base é a de mentira. As travas da CC-FE006 e da CC-FE007 que
+seguem rotas pegam isso: sem a regra, reprovam as seis.
+
+Os tipos da 7 moram em arquivos com um código no nome (`data-DNyB6ouY.d.ts`)
+que muda a cada versão. Por isso a pasta deles vai inteira
+(`PASTAS_DE_DECLARACAO`), e não arquivo por arquivo: escrita à mão, a lista
+quebraria na primeira atualização do roteador. `compiladorReact.test.ts` cobra
+que o roteador tenha tipo de verdade — `Link` sem `to` é erro, e não `any`.
+Pasta vazia deixaria todo import do roteador sem tipo e o compilador passando.
+
 Três decisões dele erram calado se invertidas:
 
 - **a página roda com erro de tipo**, porque o Vite não espera a verificação; o

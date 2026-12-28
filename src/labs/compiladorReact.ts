@@ -48,17 +48,16 @@ export const ARQUIVOS_DE_DECLARACAO = [
   '@types/prop-types/index.d.ts',
   'csstype/index.d.ts',
   'react-router-dom/dist/index.d.ts',
-  'react-router-dom/dist/dom.d.ts',
-  'react-router/dist/index.d.ts',
-  'react-router/dist/lib/components.d.ts',
-  'react-router/dist/lib/context.d.ts',
-  'react-router/dist/lib/deprecations.d.ts',
-  'react-router/dist/lib/hooks.d.ts',
-  '@remix-run/router/dist/index.d.ts',
-  '@remix-run/router/dist/history.d.ts',
-  '@remix-run/router/dist/router.d.ts',
-  '@remix-run/router/dist/utils.d.ts',
 ] as const;
+
+/**
+ * As pastas cujas declarações vão inteiras. O roteador, da versão 7 em
+ * diante, reparte os tipos em arquivos com um código no nome
+ * (`data-DNyB6ouY.d.ts`) que muda a cada versão: escrita arquivo por
+ * arquivo, a lista quebraria na primeira atualização. Só os `.d.ts` de
+ * dentro da pasta, sem descer nas de baixo.
+ */
+export const PASTAS_DE_DECLARACAO = ['react-router/dist/development'] as const;
 
 /** Os pacotes que um `import` pode citar, e onde mora a declaração de cada um. */
 const PACOTES: Record<string, string> = {
@@ -69,8 +68,8 @@ const PACOTES: Record<string, string> = {
   'prop-types': '@types/prop-types/index.d.ts',
   csstype: 'csstype/index.d.ts',
   'react-router-dom': 'react-router-dom/dist/index.d.ts',
-  'react-router': 'react-router/dist/index.d.ts',
-  '@remix-run/router': '@remix-run/router/dist/index.d.ts',
+  'react-router': 'react-router/dist/development/index.d.ts',
+  'react-router/dom': 'react-router/dist/development/dom-export.d.ts',
 };
 
 /** As bibliotecas padrão do projeto: as de um navegador moderno, com o DOM. */
@@ -142,7 +141,8 @@ function resolver(ts: ModuloTs, pedido: string, de: string, existe: (c: string) 
  * Compila a pasta do projeto.
  *
  * `libs` traz as bibliotecas padrão que `LIBS_DO_REACT` puxa, e
- * `declaracoes` os arquivos de `ARQUIVOS_DE_DECLARACAO` — o compilador é
+ * `declaracoes` os arquivos de `ARQUIVOS_DE_DECLARACAO` e de
+ * `PASTAS_DE_DECLARACAO` — o compilador é
  * síncrono e não tem como ir buscá-los no meio.
  */
 export function compilarReact(ts: ModuloTs, libs: Pasta, declaracoes: Declaracoes, pasta: Pasta): ResultadoDoReact {
