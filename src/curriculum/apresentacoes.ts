@@ -78,7 +78,7 @@ const O_SLIDE_MESTRE: TopicoDeVereda[] = [
     'A formatação aplicada à mão vence o mestre',
     'E é por isso que mexer no mestre, às vezes, não muda nada na tela.',
     [
-      'Quando alguém seleciona um título e aperta os botões da barra — negrito, tamanho, cor —, aquilo fica gravado **naquele slide**. É a *formatação direta*, e ela ganha do mestre ao desenhar.',
+      'Quando alguém seleciona um título e aperta os botões da barra — negrito, tamanho, cor —, aquilo fica gravado **naquele slide**. É a **formatação direta**, e ela ganha do mestre ao desenhar.',
       'O efeito é desconcertante: você abre o mestre, troca o tamanho do título, fecha, e o título continua igual. Não há erro nenhum. O mestre mudou, e a formatação direta de cada slide continua lá por cima dele.',
       'O conserto é **Limpar Formatação**, em Página Inicial. Ele tira a direta e deixa o mestre passar, e não encosta no texto: as palavras ficam exatamente as mesmas. Apagar o slide e redigitá-lo também "resolve", e é como se perde um slide inteiro sem perceber.',
     ],
@@ -177,7 +177,7 @@ const A_HIERARQUIA: TopicoDeVereda[] = [
     'Ela não é opcional: existe sempre. A escolha é se ela é a que você quis.',
     [
       '**Hierarquia visual** é a ordem em que as coisas de um slide são lidas. Quem a cria é o tamanho, o peso, a cor e a posição: o maior vem primeiro, o mais escuro vem antes do mais claro, o de cima antes do de baixo.',
-      'Com título e corpo quase do mesmo tamanho, não há ordem nenhuma — o olho começa onde cair, e cada pessoa da sala começa num lugar diferente. O slide não está feio; ele está *sem instrução de leitura*.',
+      'Com título e corpo quase do mesmo tamanho, não há ordem nenhuma — o olho começa onde cair, e cada pessoa da sala começa num lugar diferente. O slide não está feio; ele está **sem instrução de leitura**.',
       'O título precisa ser visivelmente maior que o corpo, e não um pouco maior. Metade a mais já se lê de longe; oito pontos de diferença somem a cinco metros do telão. É no mestre que isso se acerta: título 40, corpo 24.',
     ],
     'Aumentar o corpo "para preencher o slide" é o jeito mais rápido de destruir a hierarquia — e é o que mais se faz quando sobra espaço. Espaço vazio num slide não é defeito.',

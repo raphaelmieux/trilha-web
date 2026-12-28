@@ -534,7 +534,7 @@ $ echo $HOME
         resumo: 'Sem o x, o ./ recusa; o chmod u+x dá a permissão ao dono.',
         explicacao: [
           'Para rodar o script pelo caminho, `./fechamento.sh`, sem escrever `bash` na frente, ele precisa do `x`. Sem ele, o sistema recusa com "Permission denied".',
-          'O `chmod u+x` dá o `x` ao dono (`u`, de *user*). O `+` acrescenta e o `-` tira.',
+          'O `chmod u+x` dá o `x` ao dono (`u`, de user). O `+` acrescenta e o `-` tira.',
           'O `./` diz "aqui nesta pasta". Sem ele o shell procura o nome nas pastas do `PATH`, e não acha.',
         ],
         exemplo: `#!/bin/bash

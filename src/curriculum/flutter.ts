@@ -1022,7 +1022,7 @@ class _VisitasState extends State<Visitas> {
         resumo: 'O flutter run é para escrever; o APK é para entregar.',
         explicacao: [
           'O `flutter run` roda o aplicativo em **modo de depuração**: compila depressa, mostra a faixa DEBUG no canto, deixa recarregar o código sem fechar e escreve os erros no console. É o modo de quem está escrevendo.',
-          'Para entregar, gera-se um **instalável** em modo de lançamento (*release*), compilado inteiro para o código de máquina do aparelho: mais rápido, menor e sem a faixa. No Android, `flutter build apk` gera o **APK**, um arquivo que se instala no aparelho. Para publicar na Google Play, o formato é o *app bundle* (`flutter build appbundle`).',
+          'Para entregar, gera-se um **instalável** em modo de lançamento (release), compilado inteiro para o código de máquina do aparelho: mais rápido, menor e sem a faixa. No Android, `flutter build apk` gera o **APK**, um arquivo que se instala no aparelho. Para publicar na Google Play, o formato é o app bundle (`flutter build appbundle`).',
           'O instalável guarda o código **de quando foi gerado**. Mudou o código depois, o APK continua com a versão antiga até ser gerado de novo.',
         ],
         exemplo: `$ flutter build apk

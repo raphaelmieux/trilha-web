@@ -406,7 +406,7 @@ mesmas letras? sim`,
         titulo: 'A memória dinâmica',
         resumo: 'Um bloco pedido com malloc, do tamanho que o programa decidir enquanto roda.',
         explicacao: [
-          'A **memória dinâmica** — o *heap* — é a que o programa pede quando precisa, com `malloc`, e devolve quando termina, com `free`. O tamanho é decidido rodando: dá para ler quantos são e só então pedir.',
+          'A **memória dinâmica** — o heap — é a que o programa pede quando precisa, com `malloc`, e devolve quando termina, com `free`. O tamanho é decidido rodando: dá para ler quantos são e só então pedir.',
           '`malloc` recebe o tamanho em **bytes** e devolve o endereço do começo do bloco. Para `n` inteiros, `malloc(n * sizeof(int))`. O bloco é usado como um vetor: `vendas[i]`.',
           'O bloco não some quando a função volta: ele vive até alguém chamar `free`. Esse é o poder, e o perigo, da memória dinâmica.',
         ],

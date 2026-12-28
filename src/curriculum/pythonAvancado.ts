@@ -295,7 +295,7 @@ dict set
         resumo: 'Escrever em disco o que a variável não guarda.',
         explicacao: [
           'Toda variável morre quando o programa termina. Arquivo não: ele fica no disco, e está lá no sábado seguinte. É a diferença entre um programa que faz a chamada e um programa que **tem** a chamada do mês passado.',
-          '`open("presenca.txt", "w")` abre para escrever. O `"w"` é de *write*, e ele **apaga** o que houver no arquivo antes de começar. O `"a"`, de *append*, acrescenta no fim sem apagar nada.',
+          '`open("presenca.txt", "w")` abre para escrever. O `"w"` é de write, e ele **apaga** o que houver no arquivo antes de começar. O `"a"`, de append, acrescenta no fim sem apagar nada.',
           'O `with` fecha o arquivo sozinho ao sair do bloco, inclusive se der erro no meio. Sem ele, é preciso lembrar do `.close()` — e o arquivo que ninguém fechou pode acabar sem a última linha, que é um defeito difícil de achar.',
         ],
         exemplo: `with open("presenca.txt", "w", encoding="utf-8") as arquivo:

@@ -427,7 +427,7 @@ const COPIA: TopicoDeVereda[] = [
     'Cópia de segurança',
     'Uma segunda cópia, guardada longe da primeira.',
     [
-      'Cópia de segurança é uma segunda cópia dos arquivos, feita de propósito e guardada em outro lugar, para o dia em que a primeira sumir. Em inglês se chama *backup*, e é a palavra que você vai ver nos programas.',
+      'Cópia de segurança é uma segunda cópia dos arquivos, feita de propósito e guardada em outro lugar, para o dia em que a primeira sumir. Em inglês se chama backup, e é a palavra que você vai ver nos programas.',
       'O que a define não é copiar: é estar **em outro lugar**. Uma cópia da pasta na mesma máquina protege contra apagar por engano, e não protege contra o disco queimar — que leva as duas.',
       'E cópia que nunca foi testada não conta como cópia. Todo mundo que já perdeu arquivo tinha uma rotina de backup; boa parte descobriu no dia da perda que ela estava gravando a pasta errada há meses.',
     ],

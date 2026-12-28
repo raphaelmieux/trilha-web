@@ -215,7 +215,7 @@ const M2: ModuloDeVereda = {
         t('criar', 'Criar',
           'Uma pasta vazia, e um arquivo vazio.',
           [
-            '`mkdir` cria diretório — o nome vem de *make directory*. `mkdir provas` cria uma pasta chamada provas dentro de onde você está.',
+            '`mkdir` cria diretório — o nome vem de make directory. `mkdir provas` cria uma pasta chamada provas dentro de onde você está.',
             '`touch` cria um arquivo vazio. Ele não abre editor nenhum e não escreve nada dentro: só faz o arquivo existir.',
             'Os dois recusam por cima de coisa existente, e é bom que recusem: `mkdir` numa pasta que já existe responde que ela existe, em vez de apagá-la e criar outra.',
           ],
@@ -581,7 +581,7 @@ nada a submeter, árvore de trabalho limpa`,
         t('ramo', 'Ramo',
           'Uma linha do tempo paralela, para experimentar.',
           [
-            'Um `ramo` (em inglês, *branch*) é uma linha do tempo separada dentro do mesmo repositório. Você sai do principal, mexe à vontade, e o principal continua exatamente como estava.',
+            'Um `ramo` (em inglês, branch) é uma linha do tempo separada dentro do mesmo repositório. Você sai do principal, mexe à vontade, e o principal continua exatamente como estava.',
             'Serve para experimentar sem risco: se a ideia der certo, você junta; se não der, você abandona o ramo e nada aconteceu com o principal.',
             'O ramo principal costuma se chamar `main`. `git checkout -b experimento` cria um novo e já entra nele; `git checkout main` volta. Ao voltar, os arquivos voltam ao estado do main — o trabalho não sumiu, está no outro ramo.',
           ],
@@ -602,7 +602,7 @@ desbravador@clube:~/projeto-do-clube$ git branch
         t('mesclar', 'Mesclar',
           'Trazer o trabalho do ramo de volta para o principal.',
           [
-            '`Mesclar` (*merge*) é juntar o que foi feito num ramo com o outro. Você volta para o principal e manda trazer.',
+            '`Mesclar` (merge) é juntar o que foi feito num ramo com o outro. Você volta para o principal e manda trazer.',
             'A ordem importa e confunde: quem recebe é o ramo em que você **está**. `git merge experimento`, estando no main, traz o experimento para o main.',
             'O Git junta sozinho quando as mudanças não se atropelam. Quando duas pessoas mexeram na mesma linha, ele para e pede que alguém escolha — é o que se chama conflito, e resolvê-lo é trabalho humano.',
           ],

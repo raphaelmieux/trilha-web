@@ -64,7 +64,7 @@ const FORMATAR: TopicoDeVereda[] = [
     'Formatação direta',
     'Selecionar um pedaço e mandar ele ficar de um jeito.',
     [
-      'Formatação direta é o que acontece quando você seleciona um texto e clica em negrito, ou escolhe o tamanho 16, ou troca a cor. A ordem vale para *aquele pedaço*, e para mais nada.',
+      'Formatação direta é o que acontece quando você seleciona um texto e clica em negrito, ou escolhe o tamanho 16, ou troca a cor. A ordem vale para **aquele pedaço**, e para mais nada.',
       'É o jeito que todo mundo aprende primeiro, e ele funciona — para um documento de uma página que ninguém vai mexer de novo. O convite do acampamento, o cartaz da cantina.',
       'O problema não é o resultado; é que a decisão fica guardada em cada pedaço, um por um. O documento não sabe que aqueles oito textos de 16 pontos e negrito são todos títulos de seção: para ele são oito pedaços que por acaso estão parecidos.',
       'Dá para conferir isso em qualquer documento: clique num título e olhe a galeria de Estilos, em Início. Se ela marca **Normal**, aquele título é um parágrafo comum enfeitado à mão — e o grupo Fonte ao lado mostra o enfeite: negrito ligado, tamanho maior.',
@@ -104,7 +104,7 @@ const FORMATAR: TopicoDeVereda[] = [
     'Ela custa na hora de mudar, e custa na hora de montar o sumário.',
     [
       'O primeiro problema é a **manutenção**. Num relatório de quatro páginas há uns dez títulos; num de vinte, uns cinquenta. Quando a liderança pede que os títulos fiquem menores, quem formatou à mão passa uma tarde caçando um por um — e sempre esquece um, que fica diferente e ninguém vê até o documento estar impresso. Com estilo, o mesmo pedido é uma mudança só, na caixa Modificar.',
-      'O segundo é o **sumário**. Ele não é escrito: é gerado, e o que ele procura são os parágrafos marcados como título. Um texto que só *parece* um título, porque alguém o deixou em negrito e grande, não aparece nele. O sumário sai com metade das seções, ou sai vazio, e não há erro nenhum na tela para explicar.',
+      'O segundo é o **sumário**. Ele não é escrito: é gerado, e o que ele procura são os parágrafos marcados como título. Um texto que só **parece** um título, porque alguém o deixou em negrito e grande, não aparece nele. O sumário sai com metade das seções, ou sai vazio, e não há erro nenhum na tela para explicar.',
       'Os dois problemas são da mesma família: o documento não sabe o que cada pedaço é. Estilo é o que conta isso a ele.',
     ],
     'Há um terceiro que aparece sozinho: o documento fica pesado e lento. Cada pedaço formatado à mão é uma instrução guardada, e um texto com milhares delas demora a abrir. Mas os dois que o requisito 3 pede são a manutenção e o sumário.',
@@ -231,7 +231,7 @@ const NO_MEIO_DO_TEXTO: TopicoDeVereda[] = [
     'A imagem e o texto em volta',
     'O que decide onde ela fica é a disposição.',
     [
-      'Inserida, a imagem nasce *alinhada com o texto*: ela se comporta como se fosse uma letra gigante, sozinha numa linha enorme, com um vazio do lado. Isso quase nunca é o que se quer.',
+      'Inserida, a imagem nasce **alinhada com o texto**: ela se comporta como se fosse uma letra gigante, sozinha numa linha enorme, com um vazio do lado. Isso quase nunca é o que se quer.',
       'A disposição do texto, em Formato da Imagem › Dispor Texto, é o que decide o resto. **Quadrada** faz o texto contornar a caixa da imagem; **Próxima** contorna o desenho; **Acima e Abaixo** a deixa sozinha na largura da página. **Atrás** e **À Frente** tiram a imagem da linha, e o texto passa a ignorá-la — o que quase nunca é arrumar.',
       'Escolhida a disposição, a imagem passa a ter uma **âncora**: um parágrafo ao qual ela está presa. Apagar aquele parágrafo leva a imagem junto, e é assim que uma foto some de um documento sem ninguém ter apagado foto nenhuma.',
     ],
@@ -410,7 +410,7 @@ const ENTREGAR: TopicoDeVereda[] = [
     'PDF',
     'O documento como ele vai ser visto, e não como ele foi escrito.',
     [
-      'PDF quer dizer *formato de documento portátil*, e a palavra que importa é portátil: ele carrega dentro dele as fontes, as imagens e as medidas, de modo que abre igual em qualquer computador, em qualquer celular, em qualquer impressora.',
+      'PDF quer dizer formato de documento portátil, e a palavra que importa é portátil: ele carrega dentro dele as fontes, as imagens e as medidas, de modo que abre igual em qualquer computador, em qualquer celular, em qualquer impressora.',
       'É o oposto do arquivo editável. O `.docx` guarda as **instruções** — "isto é Título 1, e Título 1 é Calibri 16" — e monta a página na hora de abrir, com o que a máquina tiver. Se ela não tiver a fonte, usa outra; a outra é um pouco mais larga, a linha quebra noutro lugar, e o título que fechava a folha 3 abre a folha 4. Quem conferiu o relatório no computador de casa e o imprime no do clube vê um documento que não foi o que conferiu.',
       'Por isso o PDF é o formato de entrega, e não o formato de trabalho: ele está certo em toda máquina justamente porque quase não dá para editá-lo.',
     ],
