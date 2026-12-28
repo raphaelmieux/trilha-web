@@ -1,6 +1,6 @@
 # Os laboratórios das trilhas
 
-O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, a AP052 e a AP049, e a HM079.
+O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, a AP052 e a AP049, a HM079 e a HM090.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -827,3 +827,32 @@ verdade, e diz onde achá-los.
 A trilha abriu com os oito laboratórios. As seis insígnias de desenho existem
 todas, embora o requisito peça três: quem fizer os seis ganha os seis, que é a
 consequência de oferecer os seis.
+
+**A HM090 começa pela teoria, e continua em construção até os sete
+laboratórios chegarem.** É a irmã da HM079 na família que o painel chama de
+Fina Arte, e chegou primeiro pela ficha: os requisitos e as lições estão no
+banco, e o currículo tem os seis módulos de teoria e a prova. Ela saiu de
+`anunciadas.ts` para `hm090.ts`, e o arquivo das anunciadas saiu junto: era a
+última trilha lá, e a função que montava o cartão sem lição ficaria sem
+ninguém para chamá-la. Trilha nova que chegar só com o nome volta a ter onde
+morar no dia em que precisar.
+
+O requisito 13 pede dois dos quatro projetos, e é o grupo de escolha da HM079
+outra vez: `HM090-13`, mínimo dois, nas duas cópias da lista. A trilha conta
+27 requisitos, e não 29. A teoria não cita o 2, o 8 nem o 13, pela razão da
+HM079: passar num questionário daria a pesquisa, as cinco obras e os projetos
+por feitos. As três lições que preparam para eles — como se pesquisa, o que
+faz uma obra ser 100% sua — não citam requisito nenhum.
+
+As três decisões da trilha foram do dono da plataforma: os quatro projetos são
+oferecidos, e a pessoa escolhe dois — o que pede um editor de animação quadro
+a quadro e um de vídeo que trabalha com os arquivos da própria pessoa, só no
+navegador; as cinco obras moram num caderno com o link da fonte oficial de
+cada uma, e a plataforma não hospeda arte de ninguém; e a pesquisa da história
+é o buscador da AP045, com o relatório escrito das fichas.
+
+A prova pergunta 24 de 33. O requisito de prática se mede pela decisão: que
+fonte é confiável quando duas discordam, o que se diz de uma obra além de
+achá-la bonita, o que pode e o que não pode entrar num projeto 100% seu — a
+música do cantor favorito no vídeo e o clipart do programa no desenho são as
+duas que todo mundo tenta.

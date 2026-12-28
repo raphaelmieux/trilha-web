@@ -8,6 +8,8 @@
  * ficha pede — sem erro em lugar nenhum, só uma barra que para em 81% para
  * quem fez exatamente o combinado.
  *
+ * A HM090 tem o mesmo arranjo no requisito 13: dois dos quatro projetos.
+ *
  * Um grupo diz quais requisitos são alternativas entre si e quantos bastam.
  * Toda conta de progresso passa por `osQueContam`: os requisitos fora de grupo
  * contam um cada, e de cada grupo contam no máximo `minimo`, os mais adiantados
@@ -38,6 +40,11 @@ export const GRUPOS_DE_ESCOLHA: readonly GrupoDeEscolha[] = [
     id: 'HM079-9',
     codigos: ['HM079-9.1', 'HM079-9.2', 'HM079-9.3', 'HM079-9.4', 'HM079-9.5', 'HM079-9.6'],
     minimo: 3,
+  },
+  {
+    id: 'HM090-13',
+    codigos: ['HM090-13.1', 'HM090-13.2', 'HM090-13.3', 'HM090-13.4'],
+    minimo: 2,
   },
 ];
 

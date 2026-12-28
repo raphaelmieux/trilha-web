@@ -21,10 +21,9 @@ import type { Vereda } from './veredas';
   conferência sem nada a conferir, e é justamente no dia de abrir que ela
   importa.
 
-  Mora num arquivo próprio, e não em cada `anunciada(...)`, porque as duas
-  listas de anunciadas (trilhas em `anunciadas.ts`, veredas em `veredas.ts`)
-  leem daqui; um número espalhado em vinte e nove chamadas não se revisa de
-  uma vez.
+  Mora num arquivo próprio, e não em cada percurso anunciado, porque as
+  trilhas e as veredas anunciadas leem daqui; um número espalhado em vinte e
+  nove registros não se revisa de uma vez.
 */
 export const LABORATORIOS_PREVISTOS: Readonly<Record<string, number>> = {
   /* Trilhas — laboratórios distintos, sem contar a prova final. */

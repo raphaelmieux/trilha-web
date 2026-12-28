@@ -65,7 +65,8 @@ const MESTRADOS_OFICIAIS: Record<string, { trilhas: string[]; minimo: number }> 
  * Requisitos que a folha oficial pede "N dos seguintes": a HM079 pede três dos
  * seis desenhos do requisito 9, e cada desenho é uma linha em `requirements`.
  * Conferidos um a um, os seis seriam exigidos e o certificado de quem fez os
- * três combinados seria recusado.
+ * três combinados seria recusado. A HM090 pede dois dos quatro projetos do
+ * requisito 13, pelo mesmo arranjo.
  *
  * A lista é a de `GRUPOS_DE_ESCOLHA` em `src/lib/gruposDeEscolha.ts`, escrita
  * aqui outra vez pela razão dos Mestrados logo acima, e
@@ -76,6 +77,11 @@ const GRUPOS_DE_ESCOLHA: { id: string; codigos: string[]; minimo: number }[] = [
     id: "HM079-9",
     codigos: ["HM079-9.1", "HM079-9.2", "HM079-9.3", "HM079-9.4", "HM079-9.5", "HM079-9.6"],
     minimo: 3,
+  },
+  {
+    id: "HM090-13",
+    codigos: ["HM090-13.1", "HM090-13.2", "HM090-13.3", "HM090-13.4"],
+    minimo: 2,
   },
 ];
 
