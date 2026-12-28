@@ -11,7 +11,7 @@ import { ap064 } from './ap064';
 import { ap052 } from './ap052';
 import { ap049 } from './ap049';
 import { hm079 } from './hm079';
-import { hm090 } from './anunciadas';
+import { hm090 } from './hm090';
 
 const specialties: Record<string, Specialty> = {
   AP034: ap034,

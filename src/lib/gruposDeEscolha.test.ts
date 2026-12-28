@@ -55,6 +55,18 @@ describe('a conta com grupo de escolha', () => {
     expect(todosCumpridos(codes, c => tudo[c]?.status === 'completed')).toBe(true);
   });
 
+  /* A HM090 pede dois dos quatro projetos do requisito 13, pelo mesmo arranjo. */
+  it('a HM090 conta 27 requisitos, e não 29', () => {
+    const t = getAllSpecialties().find(s => s.code === 'HM090')!;
+    const codes = t.requirements.map(r => r.code);
+    expect(codes).toHaveLength(29);
+    expect(contagemDeRequisitos(codes, {}).total).toBe(27);
+    const doisProjetos = feito([...codes.filter(c => !c.startsWith('HM090-13.')), 'HM090-13.2', 'HM090-13.4']);
+    expect(contagemDeRequisitos(codes, doisProjetos)).toEqual({ feitos: 27, total: 27 });
+    const umProjeto = feito([...codes.filter(c => !c.startsWith('HM090-13.')), 'HM090-13.3']);
+    expect(todosCumpridos(codes, c => umProjeto[c]?.status === 'completed')).toBe(false);
+  });
+
   it('o grupo só fecha com o mínimo', () => {
     const g = grupoDoRequisito('HM079-9.4')!;
     expect(grupoCumprido(g, c => ['HM079-9.1', 'HM079-9.2'].includes(c))).toBe(false);
