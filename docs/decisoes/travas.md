@@ -223,6 +223,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/components/AoTopoAoNavegar.test.tsx` | ir ao topo escrito numa página em vez do `App`, que conserta uma e deixa doze |
 | `src/lib/vocabulario.test.ts` | trilha ou vereda chamada de "percurso" em texto que chega à tela |
 | `src/lib/vocabulario.test.ts` | insígnia chamada de "badge" ou ofensiva de "streak" no texto de JSX |
+| `src/lib/licenca.test.ts` | README, LICENSE, package.json ou rodapé dizendo uma licença diferente da AGPL-3.0-only |
 | `src/lib/atividade.test.ts` | evento de vereda que cai no mural com o nome cru do `event_type` |
 | `src/lib/veredas.test.ts` | lição de vereda que não soma em escada nenhuma, ou módulo vazio contando como fechado |
 | `src/lib/veredas.test.ts` | campo novo da conta das veredas que o resumo não soma, e que conta zero calado |
@@ -687,6 +688,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/gradeDoExcel.test.tsx` | lista de funções que oferece o PROCV antes do PROCX, ou função antiga sem dizer qual a substitui, na lista ou na dica de sintaxe |
 | `src/labs/powerpoint.test.tsx` | tira de miniaturas que só se clica, ou Tab no corpo do slide que não rebaixa o tópico |
 | `src/components/ui/ListaOrdenavel.test.tsx` | lista de ordenar que volta ao arrastar nativo do HTML, que o Firefox e o celular não começam, ou dedo no texto que arrasta em vez de rolar |
+| `src/components/questions/MatchingQuestion.test.tsx` | questão de ligar cujo menu repete a mesma resposta uma vez para cada par que leva a ela |
 | `src/labs/toqueLongo.test.ts` | toque longo que não vira botão direito, que abre menu no texto editável, ou cujo clique de soltar cai no menu |
 | `src/labs/toqueLongo.test.ts` | contextmenu do próprio navegador sobre texto editável chegando à folha, que impede o sistema de selecionar |
 | `src/components/LaboratorioEmTelaCheia.test.tsx` | moldura que deixa de instalar o toque longo, e com ela todo menu de contexto no celular |
