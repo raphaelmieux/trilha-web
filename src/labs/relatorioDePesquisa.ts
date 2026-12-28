@@ -28,6 +28,7 @@ import type { EtapaRedacao, RespostaEtapa } from './redacaoGuiada';
 export const PESQUISA_DO_RELATORIO: Record<string, { projeto: string; licaoDaPesquisa: string; moduloDaPesquisa: string }> = {
   'AP045.5-L4': { projeto: 'AP045-bug-do-milenio', licaoDaPesquisa: 'AP045.5-L3', moduloDaPesquisa: 'AP045.5' },
   'AP052.5-L3': { projeto: 'AP052-historia-das-linguagens', licaoDaPesquisa: 'AP052.5-L2', moduloDaPesquisa: 'AP052.5' },
+  'HM090.2-L3': { projeto: 'HM090-historia-da-arte-digital', licaoDaPesquisa: 'HM090.2-L2', moduloDaPesquisa: 'HM090.2' },
 };
 
 /** O cabeçalho da seção de referências — também é por ele que o texto é partido. */

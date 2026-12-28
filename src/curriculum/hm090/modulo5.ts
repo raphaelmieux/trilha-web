@@ -7,7 +7,7 @@ import type { Module } from '../../types';
  * contemporânea, e a fusão de arte, ciência e tecnologia. O requisito 8 —
  * apresentar cinco obras com autor e nome — é do laboratório, um caderno que
  * guarda o título, o autor, o ano, o tipo e o link da fonte oficial de cada
- * obra; o dono da plataforma decidiu que a plataforma não hospeda imagem de
+ * obra (`labs/obrasDeArteDigital.ts`); o dono da plataforma decidiu que a plataforma não hospeda imagem de
  * ninguém. A teoria não cita o 8.1, pela razão de sempre.
  *
  * As comunidades virtuais têm idade mínima, e a lição diz isso: a maior parte
@@ -157,6 +157,14 @@ export const modulo5: Module = {
           explanation: 'Fractal, interativa, imersiva, generativa: todas vieram assim.',
         },
       ],
+    },
+    {
+      code: 'HM090.5-L2',
+      title: 'Apresentando cinco obras de arte digital',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM090-8.1'],
+      labType: 'obras_de_arte_digital',
     },
   ],
 };

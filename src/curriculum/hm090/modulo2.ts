@@ -5,7 +5,8 @@ import type { Module } from '../../types';
  *
  * O requisito 2 pede uma pesquisa, e quem o cumpre são os dois laboratórios
  * que o dono da plataforma decidiu: o buscador, com páginas confiáveis e não
- * confiáveis misturadas, e o relatório escrito das fichas. A teoria conta a
+ * confiáveis misturadas (`labs/pesquisaDaArteDigital.ts`), e o relatório
+ * escrito das fichas, na redação guiada. A teoria conta a
  * história que a pesquisa vai encontrar e ensina como se pesquisa, e não cita
  * o 2.1: passar no questionário daria a pesquisa por feita sem pesquisa
  * nenhuma.
@@ -165,6 +166,22 @@ export const modulo2: Module = {
           explanation: 'É das fichas que sai o relatório.',
         },
       ],
+    },
+    {
+      code: 'HM090.2-L2',
+      title: 'Pesquisando a história da arte digital',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM090-2.1'],
+      labType: 'pesquisa_da_arte_digital',
+    },
+    {
+      code: 'HM090.2-L3',
+      title: 'Escrevendo a história da arte digital',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM090-2.1'],
+      labType: 'relatorio_da_arte_digital',
     },
   ],
 };

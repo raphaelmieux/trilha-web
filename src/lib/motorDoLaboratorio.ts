@@ -50,6 +50,10 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   rosto_vetorizado: 'image_create',
   banca_de_profissionais: 'image_create',
   emblema_do_clube: 'image_create',
+  /* A pesquisa e o relatório da HM090 são as telas da AP045 com outro
+     assunto, como os da AP052. */
+  pesquisa_da_arte_digital: 'pesquisa_web',
+  relatorio_da_arte_digital: 'relatorio_de_pesquisa',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

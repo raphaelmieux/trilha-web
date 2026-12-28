@@ -768,6 +768,8 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/lib/faixa/exportarFaixa.test.ts` | Faixa exportada com peça partida na dobra, patch separado dos satélites, arte que não foi embutida, ou SVG que o XML recusa |
 | `src/lib/mestrados.test.ts` | lista ou mínimo de um Mestrado diferente entre o aplicativo e a migration que o concedeu a quem já o tinha alcançado |
 | `src/lib/gruposDeEscolha.test.ts` | trilha que pede "três dos seguintes" (ou dois, na HM090) exigindo todos, alternativa que sobra cobrada como lição por fazer, teoria que cita alternativa de grupo e a dá por feita, ou a lista da emissão do certificado divergindo da do aplicativo |
+| `src/labs/obrasDeArteDigital.test.ts` | caderno das cinco obras que fecha com o link do buscador de imagens, a loja como fonte, a mesma obra duas vezes, a frase copiada de outra ficha, ou alguma meta verde antes de cinco obras com nome e autor |
+| `src/labs/ObrasDeArteDigitalLab.test.tsx` | caderno das obras impossível de preencher pela tela, botão de abrir a fonte sem link, ou entrega sem as obras e sem a lição |
 | `ci.yml` | `.env` rastreado pelo git |
 | `supabase.yml` | `src/types/database.ts` divergente do schema; função no repo que o workflow não publica; `Confirm email` religado no painel |
 | `supabase.yml` | token posto e recusado pela Management API, que saía como "Unauthorized" do CLI e parecia projeto apagado |

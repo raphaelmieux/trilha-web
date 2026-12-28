@@ -856,3 +856,34 @@ fonte é confiável quando duas discordam, o que se diz de uma obra além de
 achá-la bonita, o que pode e o que não pode entrar num projeto 100% seu — a
 música do cantor favorito no vídeo e o clipart do programa no desenho são as
 duas que todo mundo tenta.
+
+**A pesquisa e o relatório da HM090 são as telas da AP045 com outro assunto.**
+É o arranjo da AP052, pelo motivo escrito lá: o motor é um só
+(`pesquisaEmSites.ts`), e a trilha traz só o dado — as sete perguntas, as oito
+páginas, as dicas e o mito (`pesquisaDaArteDigital.ts`). O mito é o que quem
+cresceu com o celular na mão acha: que a arte digital nasceu com a internet. A
+página do museu o desmente com as exposições de 1965. O relatório é a redação
+guiada com o projeto `HM090-historia-da-arte-digital`, e os fatos que o
+servidor confere são os das cinco páginas confiáveis, e só eles.
+
+**As cinco obras moram num caderno, e a imagem não mora em lugar nenhum.** O
+requisito 8 pede apresentar as imagens e dizer o autor e a obra, e o dono da
+plataforma decidiu que a plataforma não hospeda arte de ninguém. O caderno
+(`obrasDeArteDigital.ts`) guarda o nome, o autor, o ano, o tipo e o link da
+fonte, com o botão de abrir a fonte ao lado: é por ele que o instrutor vê a
+imagem. A plataforma não tem como saber se a obra existe; o que ela confere é
+o que deixa a apresentação de pé, e três decisões erram calado se invertidas:
+
+- **a fonte se decide pela página, e o buscador pelo caminho.** A pesquisa de
+  imagens do Google e o Pinterest só apontam para a obra, e o primeiro
+  resultado é quase sempre um deles; mas a página de um museu no Google Arts &
+  Culture é a fonte. Recusar o domínio inteiro reprovaria o link certo;
+- **perfil que repostou, loja e buscador ficam na lista de origens**, com as
+  oficiais: escondidos, a escolha pareceria óbvia, e é a primeira em que todo
+  mundo erra;
+- **as contas esperam cinco obras com nome e autor.** Antes disso nenhuma
+  outra meta fecha: zero obra sem ano não é obra com ano.
+
+A entrega grava `pesquisa_concluida` com a lição, que já conta na ofensiva e no
+XP. O relatório da história lê só o evento da lição dele, então os dois não se
+misturam.
