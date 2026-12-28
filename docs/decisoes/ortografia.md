@@ -154,3 +154,28 @@ deixaria a palavra errada aceita para sempre, em toda simulação, sem nada
 dizendo por quê. É a lista do dicionário personalizado do Word, e ela lê e ouve
 o mesmo módulo do corretor, sem cópia própria: tirar uma palavra ali devolve o
 vermelho na hora a qualquer folha aberta.
+
+**No celular, tocar a palavra sublinhada abre as sugestões.** O menu do
+corretor só abria pelo botão direito, e o celular não tem um: o Safari do
+iPhone nunca dispara `contextmenu`, e dentro da moldura o do Android é parado
+em texto editável, para que o sistema selecione a palavra (é a decisão de
+`toqueLongo.ts`, e ela está certa). O vermelho aparecia debaixo da palavra e
+nada o consertava — nem sugestão, nem "Adicionar ao Dicionário" —, que é pior
+do que não sublinhar: aponta o erro e não oferece saída.
+
+O caminho é o do Word e do Docs do celular: o **toque curto** em palavra
+sublinhada abre as sugestões, e em qualquer outra só põe o cursor. O toque longo
+continua do sistema. Vale nas três superfícies que sublinham — `CampoComOrtografia`,
+o corpo do slide e a folha do Word —, pelo mesmo `useToqueCurto`, e duas decisões
+erram calado se invertidas:
+
+- **o toque não chama `preventDefault`**: o cursor vai para onde se tocou, como
+  em todo editor do celular, e o menu abre junto;
+- **o menu aberto pelo dedo ignora, por `JANELA_DO_TOQUE`, o `mousedown` e a
+  rolagem que o mesmo toque produz depois** — o navegador manda o `mousedown`
+  de compatibilidade fora do menu, e o teclado que sobe rola a página. Sem
+  isso, o menu fechava antes de alguém vê-lo.
+
+E ele abre logo abaixo do dedo, ou logo acima quando não cabe, medindo a área
+visível e não a janela: com o teclado aberto, o Chrome do Android encolhe só a
+primeira.

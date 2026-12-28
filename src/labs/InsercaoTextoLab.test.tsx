@@ -278,6 +278,59 @@ describe('em cima de uma palavra sublinhada, o botão direito sugere a certa', (
     expect(acrescentadas, 'ignorar não é adicionar ao dicionário').toEqual([]);
   });
 
+  /*
+    No celular o botão direito não existe — o Safari nunca dispara
+    `contextmenu`, e o do Android em texto é parado para o sistema selecionar —,
+    e as sugestões ficavam sem caminho. Como no Word do celular, tocar a palavra
+    sublinhada abre o menu por elas.
+  */
+  describe('no celular', () => {
+    const ponteiro = (tipo: string, t: number, pointerType = 'touch') => {
+      const ev = new MouseEvent(tipo, { bubbles: true, cancelable: true, clientX: 50, clientY: 50 });
+      Object.defineProperty(ev, 'pointerType', { value: pointerType });
+      Object.defineProperty(ev, 'timeStamp', { value: t });
+      return ev;
+    };
+    const tocarEm = (palavra: string, duracao = 80, pointerType = 'touch') => {
+      const folha = folhaEditavel(container);
+      const andar = document.createTreeWalker(folha, NodeFilter.SHOW_TEXT);
+      let no: Text | null = null;
+      for (let n = andar.nextNode(); n; n = andar.nextNode()) if ((n as Text).data.includes(palavra)) no = n as Text;
+      Object.defineProperty(document, 'caretPositionFromPoint', {
+        configurable: true, value: () => ({ offsetNode: no, offset: no!.data.indexOf(palavra) + 3 }),
+      });
+      try {
+        act(() => {
+          folha.dispatchEvent(ponteiro('pointerdown', 1000, pointerType));
+          folha.dispatchEvent(ponteiro('pointerup', 1000 + duracao, pointerType));
+        });
+      } finally {
+        Reflect.deleteProperty(document, 'caretPositionFromPoint');
+      }
+    };
+
+    it('tocar a palavra sublinhada abre o menu pelas sugestões, e o resto do toque não o fecha', () => {
+      porCursor(container, 'p1', 'fim');
+      digitar(container, ' acampamneto');
+      porCursor(container, 'p1', 1);
+      tocarEm('acampamneto');
+      expect(sugestoes(), 'o toque na palavra sublinhada não abriu as sugestões').toEqual(['acampamento', 'acampam neto']);
+      act(() => folhaEditavel(container).dispatchEvent(new MouseEvent('mousedown', { bubbles: true })));
+      expect(menu(), 'o mousedown do próprio toque fechou o menu').not.toBeNull();
+    });
+
+    it('tocar uma palavra certa, segurar o dedo ou clicar com o mouse não abrem menu', () => {
+      porCursor(container, 'p1', 'fim');
+      digitar(container, ' acampamneto');
+      tocarEm(textoDe('p1').split(' ')[0]);
+      expect(menu(), 'a palavra certa abriu menu').toBeNull();
+      tocarEm('acampamneto', 700);
+      expect(menu(), 'o toque longo é do sistema, que seleciona').toBeNull();
+      tocarEm('acampamneto', 80, 'mouse');
+      expect(menu(), 'o clique do mouse só põe o cursor').toBeNull();
+    });
+  });
+
   it('Adicionar ao Dicionário ensina a palavra ao corretor', () => {
     porCursor(container, 'p1', 'fim');
     digitar(container, ' acampamneto');

@@ -742,6 +742,9 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/powerpoint.test.tsx` | corpo do slide com o corretor do navegador, sugestão que não volta ao modelo, ou palavra acrescentada noutra tela que continua vermelha |
 | `src/components/ui/CampoComOrtografia.test.tsx` | campo de texto corrido com o corretor do navegador, sugestão que não volta pelo `onChange`, ou mudança de fora que não reescreve |
 | `src/components/ui/CampoComOrtografia.test.tsx` | campo de uma linha que aceita quebra pelo Enter, pelo teclado do celular ou pelo colar |
+| `src/components/ui/CampoComOrtografia.test.tsx` | palavra sublinhada que o toque do celular não corrige, menu fechado pelo `mousedown` do próprio toque, ou toque longo e clique do mouse abrindo sugestões |
+| `src/labs/InsercaoTextoLab.test.tsx` | folha do Word em que o toque na palavra sublinhada não abre as sugestões, ou em que o toque longo, a palavra certa ou o mouse abrem menu |
+| `src/labs/powerpoint.test.tsx` | corpo do slide em que o toque na palavra sublinhada não abre as sugestões |
 | `src/labs/powerpoint.test.tsx` | título do slide com o corretor do navegador, fora de um `<span>`, ou que aceita uma segunda linha |
 | `src/components/MeuDicionario.test.tsx` | lista do dicionário com cópia própria, que não acompanha o corretor, ou que aceita o que o banco recusaria |
 | `src/labs/InsercaoTextoLab.test.tsx` | sugestão do botão direito que não troca a palavra inteira, que o Ctrl+Z não desfaz, ou Ignorar Tudo que vale só para um parágrafo |

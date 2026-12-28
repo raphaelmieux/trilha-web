@@ -27,6 +27,7 @@ import { createPortal } from 'react-dom';
 
 import { Fragment, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { lerSelecao, escreverSelecao, pontoDoDom } from './cursorNaFolha';
+import { JANELA_DO_TOQUE, ondeAbrirPeloDedo, useToqueCurto } from './toqueLongo';
 import { mesmaSelecao, textoDaSelecao, recolhida, cursorEm, tamanhoDoParagrafo, selecaoDoTrecho, contagemDePalavras, type Ponto, type Selecao } from './edicao';
 import type { EdicaoDaFolha, ComandoDeTexto, FormatacaoDeParagrafo } from './useEdicaoDoWord';
 import {
@@ -1801,7 +1802,15 @@ export function FolhaDoWord({
   const editavel = !!edicao;
   const raiz = useFolhaEditavel(doc, edicao, aoLocalizar);
   const ortografia = useOrtografia(doc, edicao?.raiz, edicao?.selecao);
-  const [contexto, setContexto] = useState<{ x: number; y: number; ponto: Ponto | null } | null>(null);
+  const [contexto, setContexto] = useState<OndeAbreOMenu | null>(null);
+  /* No celular, tocar a palavra sublinhada abre o menu pelas sugestões dela,
+     como no Word do celular. O toque longo segue com o sistema, que seleciona. */
+  const toqueNaFolha = useToqueCurto((x, y, folha) => {
+    const ponto = pontoNaTela(folha, x, y);
+    const erro = ponto && ortografia ? ortografia.erroEm({ ancora: ponto, foco: ponto }) : null;
+    if (!erro) return;
+    setContexto({ ...ondeAbrirPeloDedo(x, y, alturaDoMenuDaFolha(erro.sugestoes.length)), ponto, peloDedo: performance.now() });
+  });
   /* A fonte do documento veste o **papel**, e não a janela. Ela já vestiu a
      janela inteira, e escolher uma serifada trocava a letra da faixa, das
      guias e da barra de título junto — o Word mudando de cara porque alguém
@@ -1844,6 +1853,7 @@ export function FolhaDoWord({
            que a pessoa procura Copiar e Colar, e o do navegador oferece
            "Inspecionar" no lugar. O clique já pôs o cursor onde se apontou —
            ou manteve a seleção, se foi dentro dela —, e o menu age ali. */
+        ...toqueNaFolha,
         onContextMenu: (ev: React.MouseEvent) => {
           if ((ev.target as HTMLElement).closest('input, textarea, .wd-ilha')) return;
           ev.preventDefault();
@@ -1974,8 +1984,16 @@ function pontoNaTela(raiz: HTMLElement, x: number, y: number): Ponto | null {
  * pede permissão ao navegador, e quem traz texto de fora tem o Ctrl+V, que
  * entra pelo evento de colar sem pedir nada.
  */
+/** `peloDedo` é quando o toque o abriu: o que o mesmo toque faz depois não o fecha. */
+type OndeAbreOMenu = { x: number; y: number; ponto: Ponto | null; peloDedo?: number };
+
+/* A minibarra e os três comandos ocupam 190; as sugestões, uma linha cada, mais Ignorar e Adicionar. */
+function alturaDoMenuDaFolha(sugestoes: number | null): number {
+  return 190 + (sugestoes === null ? 0 : 30 * (Math.max(1, sugestoes) + 2) + 9);
+}
+
 function MenuDeContextoDaFolha({ onde, doc, edicao, ortografia, aoFechar }: {
-  onde: { x: number; y: number; ponto: Ponto | null };
+  onde: OndeAbreOMenu;
   doc: Doc<string>;
   edicao: EdicaoDaFolha;
   ortografia: OrtografiaDaFolha | null;
@@ -1983,17 +2001,19 @@ function MenuDeContextoDaFolha({ onde, doc, edicao, ortografia, aoFechar }: {
 }) {
   const caixa = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
-    const fora = (ev: MouseEvent) => { if (!caixa.current?.contains(ev.target as Node)) aoFechar(); };
+    const cedo = () => onde.peloDedo !== undefined && performance.now() - onde.peloDedo < JANELA_DO_TOQUE;
+    const rolou = () => { if (!cedo()) aoFechar(); };
+    const fora = (ev: MouseEvent) => { if (!cedo() && !caixa.current?.contains(ev.target as Node)) aoFechar(); };
     const esc = (ev: KeyboardEvent) => { if (ev.key === 'Escape') aoFechar(); };
     document.addEventListener('mousedown', fora);
     document.addEventListener('keydown', esc);
-    window.addEventListener('scroll', aoFechar, true);
+    window.addEventListener('scroll', rolou, true);
     return () => {
       document.removeEventListener('mousedown', fora);
       document.removeEventListener('keydown', esc);
-      window.removeEventListener('scroll', aoFechar, true);
+      window.removeEventListener('scroll', rolou, true);
     };
-  }, [aoFechar]);
+  }, [aoFechar, onde.peloDedo]);
   const sel = edicao.selecao;
   const temSelecao = !!sel && !recolhida(sel);
   /* Em cima de uma palavra sublinhada, o Word abre o menu pelas sugestões: é o
@@ -2011,8 +2031,7 @@ function MenuDeContextoDaFolha({ onde, doc, edicao, ortografia, aoFechar }: {
 
   /* O menu não sai da tela: perto da borda ele abre para o outro lado. */
   const x = Math.max(4, Math.min(onde.x, window.innerWidth - 230));
-  const alturaDaOrtografia = erro ? 30 * (Math.max(1, erro.sugestoes.length) + 2) + 9 : 0;
-  const y = Math.max(4, Math.min(onde.y, window.innerHeight - 190 - alturaDaOrtografia));
+  const y = Math.max(4, Math.min(onde.y, window.innerHeight - alturaDoMenuDaFolha(erro ? erro.sugestoes.length : null)));
   return createPortal(
     <div ref={caixa} className="wd-contexto" role="menu" aria-label="Menu do documento"
       style={{ left: x, top: y }} onMouseDown={ev => ev.preventDefault()}>
