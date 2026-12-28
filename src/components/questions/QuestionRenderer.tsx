@@ -173,7 +173,11 @@ function MatchingQuestion({ question, answer, showFeedback, onAnswer }: Question
      incoerente, e a ordem resultante fica presa perto da original em boa parte
      dos sorteios. Numa questão de ligar, isso é a resposta parcialmente
      entregue. shuffleArray é Fisher-Yates, e já existia ao lado. */
-  const [shuffledRights] = useState(() => shuffleArray(pairs.map(p => p.right)));
+  /* Dois pares podem ter o mesmo lado direito — "enviar foto" e "postar vídeo"
+     são os dois Upload —, e o menu listava cada repetição: "Download, Upload,
+     Download, Upload". Quem lê isso procura a diferença entre os dois Upload,
+     que não existe. Cada resposta aparece uma vez. */
+  const [shuffledRights] = useState(() => shuffleArray([...new Set(pairs.map(p => p.right))]));
   const [matches, setMatches] = useState<Record<string, string>>(() => {
     const init: Record<string, string> = {};
     if (ehListaDePares(answer)) answer.forEach(a => { if (a.right) init[a.left] = a.right; });

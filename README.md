@@ -1,11 +1,24 @@
 # Trilha.Web()
 
-Plataforma de trilhas de especialidades dos Desbravadores. Três abertas —
-**AP034 Internet**, **AP035 Internet, Avançado** e **AP041 Computação 1** — e a
-família de Computação anunciada até a AP045. Aulas teóricas, laboratórios
-interativos (navegador, e-mail, editor de código, imagens, site, arquivos, IA),
-acompanhamento de progresso com XP, sequência e 57 insígnias, ranking opcional e
-certificado (Token.Web()) privado, conferível por código.
+Plataforma de trilhas de especialidades dos Desbravadores. São treze trilhas
+abertas, cada uma montada sobre os requisitos oficiais que estão em
+`public/curriculum files/`:
+
+- **AP034** Internet e **AP035** Internet, Avançado
+- **AP041** a **AP045** Computação 1 a 5
+- **AP049** Desenvolvimento de Software e **AP052** Informática Programável
+- **AP063** Web Designer e **AP064** Web Designer, Avançado
+- **HM079** Desenho Vetorial e **HM090** Arte Digital
+
+Ao lado delas, as cinquenta e uma veredas: cada uma ensina um assunto só, como
+planilhas, Python, terminal e Git, Docker ou Swift. Vereda não tem requisito
+oficial nem nota, e não entra em percentual nenhum.
+
+Cada trilha tem aulas teóricas, laboratórios que imitam o programa de verdade
+(navegador, correio, Explorador, Word, Excel, editor de código, terminal, editor
+de imagens e de vídeo) e prova final. Há progresso com XP, sequência de dias e
+insígnias, ranking opcional e certificado (Token.Web()) que qualquer pessoa
+confere pelo código.
 
 ## Stack
 
@@ -118,17 +131,18 @@ plano Pro para cima.
 ```
 src/
   components/
-    questions/      # renderizadores de questão compartilhados (lição + prova final)
-    ui/              # kit de UI mínimo (ProgressBar, StatusBadge, PageState, BadgeIcon)
-  context/           # AuthContext (sessão + perfil)
-  curriculum/         # conteúdo das trilhas, em TS (ap041/ tem um arquivo por módulo)
-  hooks/              # useRequirementProgress, useCertifications, useBadges
-  labs/               # 14 laboratórios interativos (WebLab, MailLab, CodeLab, ...)
-  lib/                # supabase client, progress.ts, gamification.ts, checkAnswer
+    questions/        # questões, iguais na lição e na prova final
+    ui/               # peças de tela compartilhadas (Emblema, ProgressBar, PassoAPasso...)
+  context/            # sessão e perfil
+  curriculum/         # o conteúdo das trilhas e das veredas, em TS
+  hooks/              # useRequirementProgress, useCertifications, useBadges, useVeredas
+  labs/               # os laboratórios das trilhas, um arquivo por tipo
+  lib/                # regras puras, testáveis sem servidor
   pages/              # uma página por rota
 supabase/
-  functions/          # Edge Functions (Deno) — certificação, reset de senha, IA
-  migrations/         # schema SQL, em ordem cronológica
+  functions/          # Edge Functions (Deno): certificado, senha, clubes, IA
+  migrations/         # schema SQL, em ordem de data
+docs/decisoes/        # o porquê de cada decisão, um arquivo por assunto
 ```
 
 O currículo (módulos, lições, perguntas) é definido em código (`src/curriculum/`),
@@ -196,4 +210,9 @@ email` voltar a ficar ligado.
 
 ## Licença
 
-[MIT](LICENSE)
+[AGPL-3.0-only](LICENSE). A plataforma embute o `scratch-gui`, que é AGPL, e o
+trabalho combinado sai sob a mesma licença. Quem usa a plataforma pela rede tem
+direito à fonte correspondente: é o link "Código-fonte", no rodapé de toda tela.
+
+Dependência nova precisa ser compatível com a AGPL: MIT, BSD e Apache-2.0 entram;
+licença proprietária, não.
