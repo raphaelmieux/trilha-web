@@ -307,3 +307,11 @@ O cartão de começar é menor e não tem barra: uma fileira de trilhos em 0% di
 o que a pessoa não fez, que é o contrário de convite. Quem nunca começou nada
 vê a seção também, com um começo por grupo — é quem mais precisa de por onde
 começar.
+
+**A descrição da plataforma não cita trilha.** Ela aparece fora da plataforma,
+na prévia do link mandado no grupo do clube, no buscador e na janela de
+instalar como aplicativo, e por isso nenhuma tela reprovava quando ela
+envelhecia: dizia "para as especialidades AP034 e AP035" com treze trilhas e
+cinquenta e uma veredas abertas. Mora no `index.html` e no `manifest.json`, que
+não sabem um do outro, e `descricaoDaPlataforma.test.ts` cobra que digam o
+mesmo e que não citem código nenhum.
