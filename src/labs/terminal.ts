@@ -998,6 +998,23 @@ function pip(m: Maquina, args: string[]): Resposta {
 
 /* ── O despachante ─────────────────────────────────────────────────────────── */
 
+/**
+ * A resposta é de erro?
+ *
+ * Digitar `git commit` sem nada preparado não registra nada, e a verificação
+ * não pode aceitá-lo — é a mesma razão de o validador olhar o estado, e não a
+ * linha. O shell não devolve código de saída aqui, então o critério é a
+ * mensagem: as de erro deste motor começam com o nome do comando, ou com
+ * `fatal:`, `error:` ou `Falta`. Mora aqui, junto das mensagens, para que a
+ * tela e a solução de referência dos testes julguem do mesmo jeito.
+ */
+export function saidaDeErro(saida: string): boolean {
+  return /^(fatal:|error:|Falta|nada |Nada |Já está|Everything|[a-z-]+: )/.test(saida)
+    || saida.includes('não é um comando')
+    || saida.includes('comando não encontrado')
+    || saida.includes('não faz parte deste exercício');
+}
+
 export function rodar(m: Maquina, linha: string): Resposta {
   const texto = linha.trim();
   const registrada = { ...m, historico: texto ? [...m.historico, texto] : m.historico };

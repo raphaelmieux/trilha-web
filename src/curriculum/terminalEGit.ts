@@ -717,6 +717,7 @@ Merge feito por 'recursive'.
     {
       id: 'm4-lab',
       tipo: 'terminal',
+      computador: 'clube-versionado',
       titulo: 'Desfazendo e trabalhando num ramo',
       resumo: 'Restaurar um arquivo estragado, criar um ramo, registrar nele e mesclar de volta.',
       verificacoes: ['desfez', 'criou-ramo', 'trabalhou-no-ramo', 'mesclou'],
@@ -858,6 +859,7 @@ Atualizando arquivos: 1 alterado`,
     {
       id: 'm5-lab',
       tipo: 'terminal',
+      computador: 'clube-versionado',
       titulo: 'Publicando e recebendo alterações',
       resumo: 'Apontar o remoto, enviar o que foi registrado, e trazer o que outra pessoa fez.',
       verificacoes: ['apontou', 'enviou', 'recebeu'],
@@ -1005,6 +1007,7 @@ Rode com \`python3 lista.py\` no terminal.
     {
       id: 'm6-lab',
       tipo: 'terminal',
+      computador: 'clube-versionado',
       titulo: 'Escrevendo o README do projeto',
       resumo: 'Criar o arquivo, escrever título, lista, código e link, e registrar no repositório.',
       verificacoes: ['existe', 'titulo', 'lista', 'codigo', 'link', 'registrado'],
