@@ -747,6 +747,9 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/powerpoint.test.tsx` | corpo do slide em que o toque na palavra sublinhada não abre as sugestões |
 | `src/labs/powerpoint.test.tsx` | título do slide com o corretor do navegador, fora de um `<span>`, ou que aceita uma segunda linha |
 | `src/components/MeuDicionario.test.tsx` | lista do dicionário com cópia própria, que não acompanha o corretor, ou que aceita o que o banco recusaria |
+| `src/curriculum/marcacaoDaProsa.test.ts` | texto de trilha ou de vereda com itálico de um asterisco só, que a tela imprime cru |
+| `src/labs/FileManagerLab.test.tsx` | linha do Explorador que começa o arrasto sem gravar nada no `dataTransfer`, e que no Firefox não sai do lugar |
+| `src/labs/terminalDaCc003.test.ts` | laboratório de terminal da CC003 que o passo a passo não fecha, comando da referência que dá erro, ou módulo de git que abre sem o repositório do módulo 3 |
 | `src/labs/InsercaoTextoLab.test.tsx` | sugestão do botão direito que não troca a palavra inteira, que o Ctrl+Z não desfaz, ou Ignorar Tudo que vale só para um parágrafo |
 | `src/labs/planilha.test.ts` | quebra de texto que deixa a faixa meio a meio, ou que grava `false` em vez de devolver a célula ao que era |
 | `src/curriculum/laboratoriosPrevistos.test.ts` | trilha ou vereda anunciada sem laboratórios previstos, ou aberta com outro número, ou número da tabela que ninguém conferiu; tipo de laboratório em duas trilhas |

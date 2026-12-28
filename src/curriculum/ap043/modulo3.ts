@@ -161,7 +161,7 @@ export const modulo3: Module = {
             { id: 'c', text: 'A foto em Inserir; a tabela e o número da página na guia Início.',
               porque: 'Início cuida da aparência do texto que já está escrito — fonte, alinhamento, parágrafo.' },
             { id: 'd', text: 'Cada uma numa guia contextual, que aparece quando o cursor está no lugar certo.',
-              porque: 'Guia contextual só existe *depois* que a coisa está no documento. Para pôr, é Inserir.' },
+              porque: 'Guia contextual só existe depois que a coisa está no documento. Para pôr, é Inserir.' },
           ]},
           explanation: 'Se você está procurando como pôr alguma coisa no documento, é em Inserir.',
         },

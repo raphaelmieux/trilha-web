@@ -64,7 +64,7 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
         titulo: 'O rascunho de cada tela',
         resumo: 'Caixas no papel, de cima para baixo, antes de qualquer cor.',
         explicacao: [
-          'O **rascunho** — os programadores chamam de *wireframe* — mostra o que vai em cada tela, em caixas cinzas: o cabeçalho, o menu, o título, a lista, o botão. Sem cor, sem letra bonita, sem foto. É de propósito: com cor, a conversa vira sobre a cor.',
+          'O **rascunho** — os programadores chamam de wireframe — mostra o que vai em cada tela, em caixas cinzas: o cabeçalho, o menu, o título, a lista, o botão. Sem cor, sem letra bonita, sem foto. É de propósito: com cor, a conversa vira sobre a cor.',
           'Cada seta do mapa precisa aparecer no rascunho como alguma coisa em que se toca: um item de menu, um cartão da lista, um botão. Uma seta sem o que tocar promete um caminho que a tela não tem.',
           'E a tela que busca dados de fora tem dois estados que ninguém desenha: esperando e falhando. Desenhar o aviso de "carregando" e a mensagem de erro no rascunho é o que garante que eles existam no código.',
         ],

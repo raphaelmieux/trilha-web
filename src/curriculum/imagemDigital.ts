@@ -49,7 +49,7 @@ const PIXELS: TopicoDeVereda[] = [
     'O quadradinho de cor',
     'Uma foto é uma grade de pixels, e cada pixel é uma cor só.',
     [
-      'Uma foto do celular é uma grade de quadradinhos, e cada quadradinho é pintado de uma cor só. Esse quadradinho se chama **pixel**, de *picture element*, elemento da imagem. A foto do lago das telas tem **1800 pixels de largura e 1200 de altura**: são 2.160.000 pixels, e o editor escreve o tamanho no rodapé da janela.',
+      'Uma foto do celular é uma grade de quadradinhos, e cada quadradinho é pintado de uma cor só. Esse quadradinho se chama **pixel**, de picture element, elemento da imagem. A foto do lago das telas tem **1800 pixels de largura e 1200 de altura**: são 2.160.000 pixels, e o editor escreve o tamanho no rodapé da janela.',
       'A cor de cada pixel é guardada em três números, de 0 a 255: quanto de **vermelho**, de **verde** e de **azul** a tela acende ali. 255, 255, 255 é branco; 0, 0, 0 é preto. Quem lê esses números é o **conta-gotas**: escolha a ferramenta, clique num ponto da foto, e o painel Info escreve onde se clicou e a cor que está lá.',
       'No céu do lago, o conta-gotas lê **R 118   G 136   B 155**: um pouco mais de azul que de vermelho, um azul acinzentado. Repare que é um céu de dia claro lido como cinza-azulado — é o primeiro sinal de que a foto chegou escura, e a lição de luz e cor volta a ele.',
       'A **resolução** é quantos pixels a imagem tem. Ela diz quanto detalhe a câmera conseguiu guardar, e mais nada: uma foto de 1800 pixels de largura tem 1800 colunas de cor, nem uma a mais.',
@@ -90,7 +90,7 @@ const RECORTAR: TopicoDeVereda[] = [
     'Girar a foto até a linha do chão ficar reta.',
     [
       'Quem tira foto segurando o celular com uma mão quase sempre inclina um pouco. Numa paisagem isso se vê na hora: a linha da margem do lago desce de um lado e sobe do outro, e a árvore, que cresceu reta, parece cair.',
-      'A ferramenta **Recortar** abre o painel *Recortar e endireitar*. O campo **Endireitar (graus)** gira a foto pelo número que se escreve, e a grade de terços que aparece por cima ajuda a ver quando a linha da margem ficou paralela a uma das linhas da grade. A foto do lago saiu inclinada 2,5 graus para um lado, e endireita escrevendo **2,5**: o mesmo tanto, para o outro lado.',
+      'A ferramenta **Recortar** abre o painel **Recortar e endireitar**. O campo **Endireitar (graus)** gira a foto pelo número que se escreve, e a grade de terços que aparece por cima ajuda a ver quando a linha da margem ficou paralela a uma das linhas da grade. A foto do lago saiu inclinada 2,5 graus para um lado, e endireita escrevendo **2,5**: o mesmo tanto, para o outro lado.',
       'Girar uma foto retangular abre **quatro triângulos vazios** nos cantos, onde não havia foto nenhuma. O editor os desenha como um xadrez cinza e branco, que é como todo programa mostra o vazio — e é por isso que girar e recortar andam juntos.',
     ],
     'Endireitar pelo morro ou pela placa engana. O que precisa ficar reto é o horizonte — no lago, a margem.',

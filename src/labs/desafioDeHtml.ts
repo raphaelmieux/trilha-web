@@ -33,21 +33,20 @@ export type CodeLabVariant = 'elementos' | 'tabela';
 
 export const STARTERS: Record<CodeLabVariant, string> = {
   /*
-    A primeira lição de HTML da trilha. O esqueleto vem escrito porque é a
-    primeira vez que o desbravador vê um: as quinze verificações são sobre
-    os elementos que vão dentro dele.
+    A primeira lição de HTML da trilha, e ela abre vazia.
+
+    Abria com o esqueleto escrito — <html>, <head>, <body> e <title> —, com a
+    ideia de que é a primeira vez que o desbravador vê um. Só que <html>,
+    <head> e <body> são três requisitos oficiais de prática (AP035-3.1 a 3.3),
+    e o laboratório os dava por feitos sem ninguém escrever uma letra: quatro
+    das quinze tarefas nasciam verdes, e o relatório entregue ao clube
+    certificava o que não aconteceu. Ver o esqueleto é a teoria; escrevê-lo é
+    a lição, e o passo a passo de cada marca está a um clique.
+
+    O comentário não cita marca nenhuma: escrita aqui dentro, ela contaria.
   */
-  elementos: `<!DOCTYPE html>
-<html>
-<head>
-  <title>Meu Clube de Desbravadores</title>
-</head>
-<body>
-
-  <!-- Escreva seu HTML aqui. A prévia ao lado atualiza sozinha. -->
-
-</body>
-</html>`,
+  elementos: `<!-- Sua primeira página começa do zero. A lista de tarefas diz o que ela precisa ter. -->
+`,
 
   /*
     Aqui não. Esta lição vem depois, e o que ela cobra é a página inteira —
@@ -102,7 +101,10 @@ export const PROJETO: Record<CodeLabVariant, string> = {
 export const PASSOS: Record<string, string[]> = {
   /* ── Os elementos ── */
   doctype: ['Na primeira linha do arquivo, escreva <!DOCTYPE html>.'],
-  html: ['Envolva a página inteira: <html> na segunda linha e </html> na última.'],
+  html: [
+    'Na primeira linha, escreva <!DOCTYPE html>: é o aviso de que o arquivo é uma página.',
+    'Na linha seguinte abra <html>, e feche com </html> na última. A página inteira vai entre os dois.',
+  ],
   head: ['Depois de <html>, abra <head> e feche </head>. É onde vão as informações da página.'],
   body: ['Depois do </head>, abra <body> e feche </body>. É o que aparece na tela.'],
   title: ['Dentro do <head>, escreva <title>Nome da página</title>.'],

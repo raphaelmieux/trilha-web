@@ -195,9 +195,26 @@ describe('o que a janela recusa', () => {
     resto do laboratório não depende dele — no celular valem a barra e o menu —,
     mas no computador ele precisa funcionar de verdade.
   */
+  /*
+    O jsdom não tem `DataTransfer`: entra um de mentira, que guarda o que se
+    grava. É ele que importa no Firefox, onde arrasto sem nada gravado não
+    começa — e onde a lista de ordenar ficou parada meses com os testes verdes.
+  */
+  const comDados = (tipo: string, gravado?: Map<string, string>) => {
+    const ev = new MouseEvent(tipo, { bubbles: true, cancelable: true });
+    if (gravado) Object.defineProperty(ev, 'dataTransfer', { value: { effectAllowed: 'all', setData: (t: string, v: string) => gravado.set(t, v) } });
+    return ev;
+  };
+
+  it('o arrasto grava o que leva, senão o Firefox nem começa', () => {
+    const gravado = new Map<string, string>();
+    act(() => { linha('hino.mp3')!.dispatchEvent(comDados('dragstart', gravado)); });
+    expect(gravado.size, 'nada foi gravado no dataTransfer').toBe(1);
+  });
+
   it('move ao arrastar um arquivo até uma pasta', () => {
     const arrastar = (de: Element, para: Element, comCtrl = false) => {
-      act(() => { de.dispatchEvent(new MouseEvent('dragstart', { bubbles: true })); });
+      act(() => { de.dispatchEvent(comDados('dragstart', new Map())); });
       act(() => { para.dispatchEvent(new MouseEvent('dragover', { bubbles: true, cancelable: true })); });
       act(() => { para.dispatchEvent(new MouseEvent('drop', { bubbles: true, cancelable: true, ctrlKey: comCtrl })); });
     };

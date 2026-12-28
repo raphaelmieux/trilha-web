@@ -783,7 +783,7 @@ primeiro membro: <li>`,
         titulo: 'Fontes e a parada',
         resumo: 'Uma parada numa linha mostra o valor das variáveis quando o programa passa por ela.',
         explicacao: [
-          'Na guia **Fontes**, clicar no número de uma linha põe uma **parada** — em inglês, *breakpoint*. No navegador de verdade, quando o programa chega ali, ele para: a página congela, e o painel mostra o valor de cada variável naquele instante. Dá para seguir uma linha de cada vez e ver os valores mudando.',
+          'Na guia **Fontes**, clicar no número de uma linha põe uma **parada** — em inglês, breakpoint. No navegador de verdade, quando o programa chega ali, ele para: a página congela, e o painel mostra o valor de cada variável naquele instante. Dá para seguir uma linha de cada vez e ver os valores mudando.',
           'É o que se usa quando o resultado está errado e não há erro nenhum no console — o placar que mostra "0105" em vez de 15. Parado na linha da soma, o painel mostra o valor com aspas: era texto.',
           'No laboratório, o programa não congela: a prévia não tem como segurar a página no meio. Ele anota, a cada passagem pela linha, como as variáveis estavam, e o painel mostra cada passagem — o que o navegador de verdade mostraria se tivesse parado.',
         ],

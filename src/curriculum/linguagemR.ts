@@ -79,8 +79,8 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
         resumo: 'O cifrão tira uma coluna, e o NA contamina a conta.',
         explicacao: [
           '`cantina$quantidade` tira da tabela a coluna `quantidade`, como um vetor. `dim()` diz o tamanho da tabela — linhas primeiro, colunas depois — e `head()` mostra as seis primeiras linhas.',
-          'Uma conta com um valor que falta dá `NA`: o R não sabe quanto é 30 mais *não sei*. Ele não pula o ausente por conta própria, e isso é de propósito — pular sem avisar é como um resultado errado passa por certo.',
-          'Para calcular só com o que existe, diga isso a ele: `na.rm = TRUE`, que quer dizer *remova os NA*.',
+          'Uma conta com um valor que falta dá `NA`: o R não sabe quanto é 30 mais "não sei". Ele não pula o ausente por conta própria, e isso é de propósito — pular sem avisar é como um resultado errado passa por certo.',
+          'Para calcular só com o que existe, diga isso a ele: `na.rm = TRUE`, que quer dizer "remova os NA".',
         ],
         exemplo: 'cantina <- read.csv("cantina.csv")\ndim(cantina)\nsum(cantina$quantidade)\nsum(cantina$quantidade, na.rm = TRUE)',
         exemploComo: 'r',
@@ -173,7 +173,7 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
         resumo: 'A escala de logaritmo põe os pequenos e os gigantes no mesmo desenho.',
         explicacao: [
           'Há variáveis em que quase todos os valores são pequenos e uns poucos são gigantes: a população das cidades, o dinheiro das pessoas. O histograma delas é uma barra só, enorme, no começo, e o resto vazio — os gigantes esticam a escala, e todos os outros caem na primeira faixa.',
-          'A saída é olhar para o **logaritmo**. `log10()` diz quantas vezes se multiplica 10 para chegar no número: 10 vira 1, 100 vira 2, 1 000 vira 3. Cada passo da escala passa a ser *dez vezes mais*, e os pequenos e os gigantes cabem juntos.',
+          'A saída é olhar para o **logaritmo**. `log10()` diz quantas vezes se multiplica 10 para chegar no número: 10 vira 1, 100 vira 2, 1 000 vira 3. Cada passo da escala passa a ser **dez vezes mais**, e os pequenos e os gigantes cabem juntos.',
           'No ggplot2, `+ scale_x_log10()` faz isso no eixo e continua escrevendo os números de verdade nele.',
         ],
         exemplo: 'log10(c(10, 100, 1000, 10000))\nlog10(11000000)',
@@ -237,7 +237,7 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
         titulo: 'População e amostra',
         resumo: 'Todos os casos, ou uma parte deles escolhida para estudar.',
         explicacao: [
-          'Em estatística, **população** é o conjunto inteiro de casos sobre o qual se quer saber alguma coisa — todos os dias do mês, todos os municípios do Brasil, todos os desbravadores da Divisão. Não tem nada a ver com gente: é *todos os casos*.',
+          'Em estatística, **população** é o conjunto inteiro de casos sobre o qual se quer saber alguma coisa — todos os dias do mês, todos os municípios do Brasil, todos os desbravadores da Divisão. Não tem nada a ver com gente: é **todos os casos**.',
           'Quase nunca dá para olhar todos. Uma **amostra** é a parte que se olha de verdade: uns dias, umas cidades, umas unidades. O que se descobre nela serve para a população só se ela for parecida com a população — e o jeito mais simples de não escolher a dedo é **sortear**.',
           '`sample()` sorteia. `set.seed()` fixa o ponto de partida do sorteio: com a mesma semente sai a mesma amostra, e outra pessoa consegue refazer a sua análise.',
         ],
@@ -328,7 +328,7 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
         titulo: 'A regressão linear',
         resumo: 'A reta que melhor passa pelos pontos, com a inclinação dizendo quanto um muda com o outro.',
         explicacao: [
-          'A correlação diz *se* os pontos seguem uma reta. A **regressão linear simples** acha *qual* reta: a que passa mais perto de todos os pontos ao mesmo tempo.',
+          'A correlação diz **se** os pontos seguem uma reta. A **regressão linear simples** acha **qual** reta: a que passa mais perto de todos os pontos ao mesmo tempo.',
           '`lm(suco ~ temperatura, data = mes)` ajusta a reta. O `~` se lê "explicado por": o que vem antes é o que se quer explicar, e o que vem depois é o que explica.',
           'A reta tem dois números. O **intercepto** é onde ela cruza o zero da temperatura. A **inclinação** diz quanto o suco muda, em média, a cada grau a mais: 2,1 copos.',
         ],

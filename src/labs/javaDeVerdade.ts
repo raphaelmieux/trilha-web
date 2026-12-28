@@ -25,6 +25,25 @@ const BIN = process.env.JAVA_HOME_21_X64 ? join(process.env.JAVA_HOME_21_X64, 'b
 const JAVAC = BIN ? join(BIN, 'javac') : 'javac';
 const JAVA = BIN ? join(BIN, 'java') : 'java';
 
+/*
+  Cada processo de teste dá ao sqlite-jdbc uma pasta só sua para a biblioteca
+  nativa. Ao abrir, o driver extrai a biblioteca no temporário e apaga as
+  "velhas" que acha lá; com dois Java correndo ao mesmo tempo no CI, um
+  apagava a do outro e escrevia "GRAVE: Failed to delete old native lib" no
+  meio da saída que o caso compara. A propriedade é só do driver: o resto do
+  Java continua com o temporário de sempre. A pasta nasce no primeiro Java de
+  verdade, e não ao importar: onde Java nenhum roda, nada fica no temporário.
+*/
+let pastaDoSqliteJdbc: string | null = null;
+export function propriedadeDoSqliteJdbc(): string {
+  if (pastaDoSqliteJdbc === null) {
+    const pasta = mkdtempSync(join(tmpdir(), 'sqlite-jdbc-'));
+    process.once('exit', () => rmSync(pasta, { recursive: true, force: true }));
+    pastaDoSqliteJdbc = pasta;
+  }
+  return `-Dorg.sqlite.tmpdir=${pastaDoSqliteJdbc}`;
+}
+
 export function javaDisponivel(): boolean {
   const r = spawnSync(JAVAC, ['-version'], { encoding: 'utf8', timeout: 60000 });
   const saida = `${r.stdout ?? ''}${r.stderr ?? ''}`;
@@ -73,7 +92,7 @@ export function rodarSequenciaNoJdk(arquivos: Record<string, string>, principal:
     const compilacao = semAviso(`${c.stdout ?? ''}${c.stderr ?? ''}`);
     if (c.status !== 0) return [{ compilacao, saida: '', erro: '', codigo: 1 }];
     return execucoes.map(e => {
-      const r = spawnSync(JAVA, ['-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR', '-cp', cp, principal], {
+      const r = spawnSync(JAVA, [propriedadeDoSqliteJdbc(), '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR', '-cp', cp, principal], {
         cwd: d, encoding: 'utf8', timeout: 120000, input: (e.entrada ?? []).map(l => `${l}\n`).join(''),
       });
       return { compilacao, saida: r.stdout ?? '', erro: semAviso(r.stderr ?? ''), codigo: r.status ?? 1 };
@@ -99,7 +118,7 @@ export function rodarNoJdk(programas: { arquivos: Record<string, string>; entrad
         resultados.push({ compilacao, saida: '', erro: '', codigo: 1 });
         continue;
       }
-      const r = spawnSync(JAVA, ['-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR', '-cp', 'out', p.principal ?? 'Main'], {
+      const r = spawnSync(JAVA, [propriedadeDoSqliteJdbc(), '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR', '-cp', 'out', p.principal ?? 'Main'], {
         cwd: d, encoding: 'utf8', timeout: 120000, input: (p.entrada ?? []).map(l => `${l}\n`).join(''),
       });
       resultados.push({ compilacao, saida: r.stdout ?? '', erro: semAviso(r.stderr ?? ''), codigo: r.status ?? 1 });

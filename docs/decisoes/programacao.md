@@ -142,6 +142,19 @@ principal, porque servem ao roteiro da apresentação. E o erro de sintaxe passo
 a dizer **em que arquivo**: num projeto de dois, apontar "programa.py, linha 4"
 para um erro do `caixa.py` manda ler o arquivo errado.
 
+**Os módulos 4, 5 e 6 da CC003 abrem no repositório que o módulo 3 deixou.**
+O terminal não guarda nada de uma lição para a outra, e as seis abriam no
+mesmo computador zerado. Para andar, mexer em arquivo e dar o primeiro
+`git init` está certo; para desfazer, ramificar, enviar ao remoto e registrar
+o README, não: quem seguia o passo a passo recebia `fatal: não é um
+repositório git` em cada comando, e nada dizia que faltava refazer a lição
+anterior. O computador `clube-versionado` (`repositorioDoClube.ts`) roda, pelo
+próprio motor, os comandos do módulo 3 — entrar, iniciar, cinco commits — e
+entrega a pessoa dentro da pasta, com a seta para cima vazia. Montado à mão,
+ele seria um retrato do git simulado no dia, e divergiria dele na primeira
+mudança. `terminalDaCc003.test.ts` vence os seis laboratórios com o passo a
+passo de cada um, e reprova se algum comando da referência der erro.
+
 **O `pip` mora no terminal da CC003, e não num segundo.** O requisito 7 da
 CC004 pede demonstrar a instalação pelo gerenciador de pacotes, e ele vive na
 linha de comando: um botão da plataforma ensinaria o gesto errado. Duas telas

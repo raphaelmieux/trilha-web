@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CheckCircle2, RotateCcw, TerminalSquare, FileCode2, Save, X } from 'lucide-react';
 import LaboratorioEmTelaCheia from './LaboratorioEmTelaCheia';
 import {
-  rodar, achar, resolver, escreverArquivo, palavras,
+  rodar, achar, resolver, escreverArquivo, palavras, saidaDeErro,
   type Maquina,
 } from '../labs/terminal';
 import { computadorDaLicao } from '../labs/computadores';
@@ -146,19 +146,9 @@ export default function LaboratorioDeTerminal({ vereda, licao, aoVencer, aoSair,
 
     escrever([{ tipo: 'comando', texto, prompt }]);
 
-    /*
-      O que conta como executado é o que não deu erro.
-
-      Digitar `git commit` sem nada preparado não registra nada, e a verificação
-      não pode aceitá-lo — é a mesma razão de o validador olhar o estado, e não
-      a linha. O shell não devolve código de saída aqui, então o critério é a
-      mensagem: as de erro deste motor começam com o nome do comando, ou com
-      `fatal:`, `error:` ou `Falta`.
-    */
-    const deuErro = /^(fatal:|error:|Falta|nada |Nada |Já está|Everything|[a-z-]+: )/.test(saida)
-      || saida.includes('não é um comando')
-      || saida.includes('comando não encontrado')
-      || saida.includes('não faz parte deste exercício');
+    /* O que conta como executado é o que não deu erro; o critério mora no
+       motor, junto das mensagens que ele escreve. */
+    const deuErro = saidaDeErro(saida);
     if (saida) escrever([{ tipo: deuErro ? 'erro' : 'saida', texto: saida }]);
     if (!deuErro && texto.trim()) setExecutados(e => [...e, texto.trim()]);
   };

@@ -325,6 +325,9 @@ export interface LinhaProps {
   complemento?: React.ReactNode;
 }
 
+/** O tipo do que se grava no arrasto de uma linha: só a janela o lê. */
+export const TIPO_DO_ARRASTO = 'application/x-arquivo-do-explorador';
+
 /** Uma linha da lista: ícone, nome, data, tipo e tamanho. */
 export function LinhaDeArquivo(p: LinhaProps) {
   const { n, arvore, escolhido, recebendo, arrastando, renomeando } = p;
@@ -336,7 +339,17 @@ export function LinhaDeArquivo(p: LinhaProps) {
       /* Quem ajusta a seleção ao começar o arrasto é o laboratório, dentro do
          próprio `aoArrastar`: a regra do arrasto não é a do clique — arrastar
          uma linha já selecionada leva a seleção inteira junto. */
-      onDragStart={() => p.aoArrastar(n.id)}
+      onDragStart={e => {
+        /* O Firefox só começa o arrasto de um elemento comum se alguma coisa
+           for gravada no `dataTransfer`; sem isso a linha não sai do lugar, sem
+           erro nenhum. O tipo é próprio para que soltar num campo de texto não
+           escreva nada nele. Ctrl copia, por isso as duas operações. */
+        if (e.dataTransfer) {
+          e.dataTransfer.effectAllowed = 'copyMove';
+          e.dataTransfer.setData(TIPO_DO_ARRASTO, n.id);
+        }
+        p.aoArrastar(n.id);
+      }}
       onDragEnd={() => { p.aoArrastar(null); p.aoPassarArrastando(null); }}
       onDragOver={e => { if (arrastando && podeSoltarEm(arvore, arrastando, n.id)) { e.preventDefault(); p.aoPassarArrastando(n.id); } }}
       onDragLeave={() => p.aoPassarArrastando(null)}

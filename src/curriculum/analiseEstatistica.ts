@@ -451,7 +451,7 @@ const O_ACASO: TopicoDeVereda[] = [
     [
       'O resultado do embaralho responde a uma pergunta bem específica: **com que frequência o acaso alcança uma diferença deste tamanho**. Ele não diz a chance de uma unidade ser melhor que a outra, e não diz que foi o acaso que produziu a diferença observada.',
       'Pode ter sido o acaso, e pode não ter sido. O que se perdeu foi o **direito de afirmar** — e não a diferença, que existe e foi medida. Negar o número medido é o oposto de desconfiar da conclusão tirada dele.',
-      'São três as leituras erradas, e todas são frases que gente formada diz. "Foi o acaso que produziu a diferença" confunde *consegue* com *foi*. "Há 10% de chance de o Jaguar ser mais experiente" troca o sujeito: a frequência é do sorteio, e não das unidades. "A diferença de 3,10 não existe" nega o que foi medido.',
+      'São três as leituras erradas, e todas são frases que gente formada diz. "Foi o acaso que produziu a diferença" confunde **consegue** com **foi**. "Há 10% de chance de o Jaguar ser mais experiente" troca o sujeito: a frequência é do sorteio, e não das unidades. "A diferença de 3,10 não existe" nega o que foi medido.',
     ],
     'Quem troca o sujeito da frequência sai do cálculo mais confiante do que entrou, que é a pior coisa que uma conta pode fazer com alguém. A diferença entre a leitura certa e as erradas não está no número: está em de quem o número fala — que é o mesmo cuidado do módulo 1.',
     ['frequência do sorteio', 'direito de afirmar'],

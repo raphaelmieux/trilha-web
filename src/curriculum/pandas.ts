@@ -35,7 +35,7 @@ const CAPITULOS: { id: string; topicos: TopicoDeVereda[] }[] = [
         resumo: 'Uma tabela em que cada linha é uma coisa observada e cada coluna é uma característica dela.',
         explicacao: [
           'Um **conjunto de dados** é uma coleção de observações organizada para ser estudada. Quase sempre ele é uma tabela: cada **linha** é uma coisa que foi observada — uma venda, um município, um desbravador — e cada **coluna** é uma característica dela — o dia, o nome, a idade.',
-          'O formato mais comum para guardar uma tabela é o **CSV**, de *valores separados por vírgula*: um arquivo de texto em que cada linha da tabela é uma linha do arquivo, e as colunas são separadas por vírgulas. A primeira linha diz o nome das colunas.',
+          'O formato mais comum para guardar uma tabela é o **CSV**, de valores separados por vírgula: um arquivo de texto em que cada linha da tabela é uma linha do arquivo, e as colunas são separadas por vírgulas. A primeira linha diz o nome das colunas.',
           'Na cantina, cada linha é o que se vendeu de um lanche num dia. Repare na pipoca de sábado: a quantidade está em branco. Ninguém anotou. Isso é comum em dado de verdade, e a vereda volta a isso.',
         ],
         exemplo: 'dia,lanche,quantidade,preco\nsábado,pastel,30,6.0\nsábado,suco,25,4.0\nsábado,pipoca,,3.0',
@@ -250,7 +250,7 @@ dtype: int64`,
         titulo: 'O dado ausente',
         resumo: 'O valor que devia existir e não existe, marcado como NaN.',
         explicacao: [
-          'Um **dado ausente** é um valor que devia estar na tabela e não está: a quantidade de pipoca que ninguém anotou, a resposta que alguém pulou no formulário, o município que não existia no dia do Censo. O pandas o marca como `NaN`, de *not a number*.',
+          'Um **dado ausente** é um valor que devia estar na tabela e não está: a quantidade de pipoca que ninguém anotou, a resposta que alguém pulou no formulário, o município que não existia no dia do Censo. O pandas o marca como `NaN`, de not a number.',
           'Ausente não é zero. Zero pipocas vendidas é uma informação; pipoca sem anotação é a falta dela. Trocar um pelo outro muda as contas: a média das quantidades com o zero cai, e sem ele não.',
           'As contas do pandas pulam o `NaN` sozinhas: `vendas["quantidade"].mean()` é a média de quem tem valor. Por isso o ausente passa despercebido — a conta sai, e ninguém vê que ela foi feita sobre menos linhas.',
         ],

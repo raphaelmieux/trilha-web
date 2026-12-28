@@ -14,8 +14,9 @@ import { computadorDaAgendaReadme, computadorDaAgendaVersionamento } from './rep
 import { computadorDasSaidas } from './repositorioDasSaidas';
 import { computadorDoProjetoDeServidor } from './repositorioDoServidor';
 import { computadorDoSistema } from './repositorioDoSistema';
+import { computadorDoClubeVersionado } from './repositorioDoClube';
 
-export type ComputadorDoTerminal = 'clube' | 'almoxarifado-versionamento' | 'almoxarifado-readme'
+export type ComputadorDoTerminal = 'clube' | 'clube-versionado' | 'almoxarifado-versionamento' | 'almoxarifado-readme'
   | 'agenda-versionamento' | 'agenda-readme'
   | 'saidas-flutter' | 'saidas-android' | 'saidas-ios'
   | 'servidor-node' | 'servidor-csharp' | 'servidor-java' | 'servidor-pandas' | 'servidor-r'
@@ -23,6 +24,7 @@ export type ComputadorDoTerminal = 'clube' | 'almoxarifado-versionamento' | 'alm
 
 export const COMPUTADORES: Record<ComputadorDoTerminal, () => Maquina> = {
   clube: maquinaInicial,
+  'clube-versionado': computadorDoClubeVersionado,
   'almoxarifado-versionamento': computadorDoVersionamento,
   'almoxarifado-readme': computadorDoReadme,
   'agenda-versionamento': computadorDaAgendaVersionamento,

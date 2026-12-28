@@ -829,7 +829,7 @@ const METAS_DAS_NOTAS: MetaDaApresentacao[] = [
     onde: 'No painel de notas',
     passos: [
       'Leia a sua nota e o tópico do lado.',
-      'Se os dois dizem a mesma coisa, troque a nota pelo que você diria *a mais*.',
+      'Se os dois dizem a mesma coisa, troque a nota pelo que você diria a mais.',
     ],
     feita: c => slidesComNota(c.ap) >= NOTAS_MINIMAS
       && notasQueRepetemOSlide(c.ap).length === 0,
