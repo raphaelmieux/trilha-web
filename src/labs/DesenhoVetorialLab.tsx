@@ -6,7 +6,8 @@ import { CSS_DO_EDITOR_DE_DESIGN, EditorDeDesign } from './editorDeDesign';
 import { achatarObjetos, comCaixaRefeita, type Arte, type Caminho, type Grupo, type Prancha, type Referencia } from './design';
 import { svgDaPrancha } from './svg';
 import { contornoDoRetangulo, escalar, transladar } from './vetor';
-import { DESENHOS, ID_DA_FOTO, ID_DO_RASTREIO, coresDoRastreio, type TipoDeDesenho } from './desenhosDaHm079';
+import { DESENHOS, ID_DA_FOTO, ID_DO_RASTREIO, coresDoRastreio, type TipoDeDesenhoDoLaboratorio } from './desenhosDaHm079';
+import { PROJETO_VETORIAL } from './projetoVetorialDaHm090';
 import { OPCOES_PADRAO, rastrear, type OpcoesDoRastreio } from './rastreadorDeBitmap';
 import { JanelaDoRastreador } from './JanelaDoRastreador';
 import { lerFotoNoNavegador, type FotoLida } from './fotoDoRastreio';
@@ -65,8 +66,9 @@ const somar = (lista: string[], item: string) => (lista.includes(item) ? lista :
 
 export default function DesenhoVetorialLab({
   desenho: tipo, specialtyCode, lessonCode, lessonTitle, requirementCodes, userId, lerFoto = lerFotoNoNavegador,
-}: PropsDeLaboratorio & { desenho: TipoDeDesenho; lerFoto?: (arquivo: File) => Promise<FotoLida> }) {
-  const desenho = DESENHOS[tipo];
+}: PropsDeLaboratorio & { desenho: TipoDeDesenhoDoLaboratorio; lerFoto?: (arquivo: File) => Promise<FotoLida> }) {
+  /* O projeto da HM090 mora no arquivo dele: a banca da HM079 só conhece os seis desenhos de lá. */
+  const desenho = tipo === 'projeto_desenho_vetorial' ? PROJETO_VETORIAL : DESENHOS[tipo];
   const [inicio] = useState(() => (desenho.rosto ? undefined : lerRascunho<Guardado>(userId, lessonCode)?.conteudo));
   const [arte, setArte] = useState<Arte>(inicio?.arte ?? desenho.inicial);
   const [usos, setUsos] = useState<string[]>(inicio?.usos ?? []);

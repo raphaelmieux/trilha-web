@@ -887,3 +887,31 @@ o que deixa a apresentação de pé, e três decisões erram calado se invertida
 A entrega grava `pesquisa_concluida` com a lição, que já conta na ofensiva e no
 XP. O relatório da história lê só o evento da lição dele, então os dois não se
 misturam.
+
+**O projeto de desenho vetorial da HM090 é a tela dos desenhos da HM079.** O
+motor é o mesmo — o editor de design, a moldura, o rascunho e a entrega em SVG
+de `DesenhoVetorialLab` —, e o tipo é da HM090. A definição mora em
+`projetoVetorialDaHm090.ts`, e não em `DESENHOS`: a banca da HM079 só conhece
+os seis desenhos de lá, e um sétimo ali apareceria na banca de quem nunca fez a
+HM079. A prancha abre em branco, e o que se confere é o que a prancha diz de um
+desenho de autoria própria: formas desenhadas, nada colado por cima, uma curva
+feita com a caneta, cores escolhidas e a assinatura. O cinza com que a forma
+nasce não é cor escolhida, e o "Texto" com que o bloco nasce não é assinatura.
+
+**O projeto de fotografia é o editor de foto da CC-DG003 com a foto da
+pessoa.** A foto sai do aparelho e não volta para lugar nenhum, pela decisão do
+rosto da HM079: fica na memória da tela, não vira rascunho, e a entrega leva as
+medidas — o tamanho, se foi enquadrada, quanto a cor mudou, o nome do que foi
+exportado. A tela diz isso antes de a pessoa abrir a foto, porque recarregar a
+página a perde. Duas decisões erram calado se invertidas:
+
+- **enquadrar e tratar são duas contas.** O tratamento se mede ponto a ponto
+  contra a foto de antes, pela inversa do mapa da cena que o motor guarda.
+  Comparar as médias deixaria o recorte passar por tratamento, porque cortar o
+  céu muda a média das cores sem ninguém ter mexido na luz;
+- **a original entra na pasta ao abrir**, e exportar com o nome dela escreve
+  por cima, como na CC-DG003: é o que torna verdadeira a tarefa de não apagar a
+  foto de verdade.
+
+A autoria e a licença de quem aparece são as duas declarações que nenhum
+programa faz por ninguém, e ficam no caderno, ao lado do editor.

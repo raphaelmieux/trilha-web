@@ -770,6 +770,10 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/lib/gruposDeEscolha.test.ts` | trilha que pede "três dos seguintes" (ou dois, na HM090) exigindo todos, alternativa que sobra cobrada como lição por fazer, teoria que cita alternativa de grupo e a dá por feita, ou a lista da emissão do certificado divergindo da do aplicativo |
 | `src/labs/obrasDeArteDigital.test.ts` | caderno das cinco obras que fecha com o link do buscador de imagens, a loja como fonte, a mesma obra duas vezes, a frase copiada de outra ficha, ou alguma meta verde antes de cinco obras com nome e autor |
 | `src/labs/ObrasDeArteDigitalLab.test.tsx` | caderno das obras impossível de preencher pela tela, botão de abrir a fonte sem link, ou entrega sem as obras e sem a lição |
+| `src/labs/projetoVetorialDaHm090.test.ts` | projeto de desenho vetorial que fecha com uma foto colada, sem curva feita à mão, com o cinza de fábrica valendo por cor escolhida, ou com o "Texto" da ferramenta valendo por assinatura |
+| `src/labs/ProjetoVetorialLab.test.tsx` | projeto vetorial que abre a prancha de outro desenho, que não volta do rascunho, ou que se entrega sem o SVG e sem a lição da HM090 |
+| `src/labs/projetoDeFotoDaHm090.test.ts` | recorte ou giro valendo por tratamento de luz e cor, foto exportada com o nome da original valendo por guardada, ou a foto viajando na entrega |
+| `src/labs/ProjetoDeFotoLab.test.tsx` | projeto de fotografia impossível de vencer pela tela, ou entrega que leva a foto em vez das medidas |
 | `ci.yml` | `.env` rastreado pelo git |
 | `supabase.yml` | `src/types/database.ts` divergente do schema; função no repo que o workflow não publica; `Confirm email` religado no painel |
 | `supabase.yml` | token posto e recusado pela Management API, que saía como "Unauthorized" do CLI e parecia projeto apagado |

@@ -180,6 +180,8 @@ export type LabType =
   | 'pesquisa_da_arte_digital'
   | 'relatorio_da_arte_digital'
   | 'obras_de_arte_digital'
+  | 'projeto_desenho_vetorial'
+  | 'projeto_fotografia_digital'
   | 'final_exam';
 
 export interface Requirement {

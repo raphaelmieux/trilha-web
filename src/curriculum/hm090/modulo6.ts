@@ -146,5 +146,21 @@ export const modulo6: Module = {
         },
       ],
     },
+    {
+      code: 'HM090.6-L2',
+      title: 'Criando um desenho vetorial de sua autoria',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM090-13.1'],
+      labType: 'projeto_desenho_vetorial',
+    },
+    {
+      code: 'HM090.6-L3',
+      title: 'Tratando uma fotografia de sua autoria',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM090-13.2'],
+      labType: 'projeto_fotografia_digital',
+    },
   ],
 };
