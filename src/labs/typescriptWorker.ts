@@ -57,9 +57,9 @@ const carregar = () => {
 
 /* As declarações do React e do roteador, baixadas na primeira compilação de
    um projeto da CC-FE006 — quem só abre a CC-FE005 nunca as busca. A lista
-   é a de `ARQUIVOS_DE_DECLARACAO`, escrita aqui por extenso porque o
-   empacotador só entende caminhos literais; `compiladorReact.test.ts`
-   confere as duas. */
+   é a de `ARQUIVOS_DE_DECLARACAO`, e o padrão é o de `PASTAS_DE_DECLARACAO`,
+   escritos aqui por extenso porque o empacotador só entende caminhos
+   literais; `compiladorReact.test.ts` confere os dois. */
 const DECLARACOES = import.meta.glob([
   '../../node_modules/@types/react/index.d.ts',
   '../../node_modules/@types/react/global.d.ts',
@@ -69,16 +69,7 @@ const DECLARACOES = import.meta.glob([
   '../../node_modules/@types/prop-types/index.d.ts',
   '../../node_modules/csstype/index.d.ts',
   '../../node_modules/react-router-dom/dist/index.d.ts',
-  '../../node_modules/react-router-dom/dist/dom.d.ts',
-  '../../node_modules/react-router/dist/index.d.ts',
-  '../../node_modules/react-router/dist/lib/components.d.ts',
-  '../../node_modules/react-router/dist/lib/context.d.ts',
-  '../../node_modules/react-router/dist/lib/deprecations.d.ts',
-  '../../node_modules/react-router/dist/lib/hooks.d.ts',
-  '../../node_modules/@remix-run/router/dist/index.d.ts',
-  '../../node_modules/@remix-run/router/dist/history.d.ts',
-  '../../node_modules/@remix-run/router/dist/router.d.ts',
-  '../../node_modules/@remix-run/router/dist/utils.d.ts',
+  '../../node_modules/react-router/dist/development/*.d.ts',
 ], { query: '?raw', import: 'default' });
 let declaracoes: Promise<Declaracoes> | null = null;
 const carregarDeclaracoes = () => {

@@ -23,7 +23,7 @@ import { MAIN_DO_VITE } from '../labs/metasDaCcFe006';
 
 const MAIN_COM_ROTAS = MAIN_DO_VITE
   .replace("import App from './App';", "import { HashRouter } from 'react-router-dom';\nimport App from './App';")
-  .replace('    <App />', '    <HashRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>\n      <App />\n    </HashRouter>');
+  .replace('    <App />', '    <HashRouter>\n      <App />\n    </HashRouter>');
 
 const HTML = '<!doctype html><html><head><meta charset="utf-8"></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>';
 

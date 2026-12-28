@@ -27,14 +27,27 @@
    * contra uma base `about:` é montado contra uma base de mentira com
    * caminho — o roteador lê dele só o caminho, a busca e o `#`, que são os
    * mesmos. Fora desse caso, o `URL` é o do navegador, sem mudança nenhuma.
+   *
+   * E a base de mentira e o `about:srcdoc` são o mesmo lugar. Da versão 7 em
+   * diante o roteador confere, antes de cada navegação, se o destino é da
+   * mesma origem que a página — o destino é o `about:srcdoc#/rota` que o
+   * `HashRouter` escreve, e a página é a base de mentira. Sem isto as duas
+   * pareceriam de origens diferentes, e toda rota pararia em "External
+   * navigation is not allowed". Só quando a base é a de mentira: em qualquer
+   * outra conta o `about:srcdoc` continua sendo o que é.
    */
   var URLDoNavegador = window.URL;
+  var BASE_DE_MENTIRA = 'http://localhost:5173/';
   function URLDaPrevia(endereco, base) {
     if (arguments.length < 2 || base === undefined) return new URLDoNavegador(endereco);
+    var texto = String(endereco);
+    if (texto.indexOf('about:srcdoc') === 0 && String(base) === BASE_DE_MENTIRA) {
+      return new URLDoNavegador(texto.slice('about:srcdoc'.length), BASE_DE_MENTIRA);
+    }
     try {
       return new URLDoNavegador(endereco, base);
     } catch (e) {
-      if (String(base).indexOf('about:') === 0) return new URLDoNavegador(endereco, 'http://localhost:5173/');
+      if (String(base).indexOf('about:') === 0) return new URLDoNavegador(endereco, BASE_DE_MENTIRA);
       throw e;
     }
   }

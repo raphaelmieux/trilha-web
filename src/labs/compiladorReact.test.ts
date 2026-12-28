@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
-import { ARQUIVOS_DE_DECLARACAO } from './compiladorReact';
+import { readFileSync, readdirSync } from 'node:fs';
+import { ARQUIVOS_DE_DECLARACAO, PASTAS_DE_DECLARACAO } from './compiladorReact';
 import { compilarReactNoNode } from './compiladorReactNoNode';
 import { linhaOriginal } from './mapaDeFontes';
 import { entradaDoProjeto, linhaNoArquivo, montarPaginaDeReact } from './paginaDeReact';
@@ -14,12 +14,31 @@ const MAIN = MAIN_DO_VITE;
 const HTML = '<!doctype html><html><head></head><body><div id="root"></div><script type="module" src="/main.tsx"></script></body></html>';
 
 describe('o compilador de React', () => {
-  it('a lista de declarações do worker é a mesma de ARQUIVOS_DE_DECLARACAO', () => {
+  it('a lista de declarações do worker é a mesma de ARQUIVOS_DE_DECLARACAO e PASTAS_DE_DECLARACAO', () => {
     const worker = readFileSync(new URL('./typescriptWorker.ts', import.meta.url), 'utf8');
     const doWorker = [...worker.matchAll(/'\.\.\/\.\.\/node_modules\/([^']+\.d\.ts)'/g)].map(m => m[1]).filter(n => !n.startsWith('typescript/'));
-    expect(doWorker.length).toBeGreaterThan(10);
-    expect([...doWorker].sort()).toEqual([...ARQUIVOS_DE_DECLARACAO].sort());
+    const padroes = doWorker.filter(n => n.includes('*'));
+    expect(doWorker.length).toBeGreaterThan(7);
+    expect(doWorker.filter(n => !n.includes('*')).sort()).toEqual([...ARQUIVOS_DE_DECLARACAO].sort());
+    expect(padroes.sort()).toEqual(PASTAS_DE_DECLARACAO.map(p => `${p}/*.d.ts`).sort());
   });
+
+  /* Pasta que existisse vazia deixaria o roteador sem tipo nenhum, e todo
+     import dele viraria any sem ninguém ver: o compilador ainda passaria. */
+  it('as pastas de declaração têm o que o roteador precisa', () => {
+    for (const p of PASTAS_DE_DECLARACAO) {
+      const nomes = readdirSync(new URL(`../../node_modules/${p}`, import.meta.url)).filter(n => n.endsWith('.d.ts'));
+      expect(nomes, p).toContain('index.d.ts');
+    }
+  });
+
+  it('o roteador tem tipo: Link sem to é erro, e não any', async () => {
+    const r = await compilarReactNoNode({
+      'main.tsx': MAIN,
+      'App.tsx': "import { Link, HashRouter } from 'react-router-dom';\nexport default function App() {\n  return <HashRouter><Link>início</Link></HashRouter>;\n}\n",
+    });
+    expect(r.diagnosticos.map(d => d.codigo)).toEqual([2741]);
+  }, 30000);
 
   it('verifica com os tipos do React: a propriedade de tipo errado e o class aparecem', async () => {
     const r = await compilarReactNoNode({

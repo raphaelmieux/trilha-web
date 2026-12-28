@@ -32,6 +32,9 @@ describe('o roteador que a prévia carrega', () => {
 
   it('é o roteador que o package-lock fixa', async () => {
     const { version } = createRequire(import.meta.url)('react-router-dom/package.json') as { version: string };
-    expect(await montarRoteador()).toContain(`React Router DOM v${version}`);
+    /* O cabeçalho de licença diz a versão — "React Router DOM v6..." até a 6,
+       "react-router-dom v7..." da 7 em diante. */
+    const cabecalho = new RegExp(`react[ -]router[ -]dom v${version.replace(/\./g, '\\.')}\\b`, 'i');
+    expect(await montarRoteador()).toMatch(cabecalho);
   }, 60000);
 });

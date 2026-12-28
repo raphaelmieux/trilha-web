@@ -505,7 +505,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/curriculum/exemplosDeTypescript.test.ts` | exemplo de TypeScript da teoria cujo terminal não diz o que a lição declara, ou a TS2820 voltando quebrada em português |
 | `src/components/LaboratorioDeTypescript.test.tsx` | lição da CC-FE005 impossível de vencer pelo terminal, Executar que não mostra o comando, ou .js gerado que se deixa editar |
 | `src/labs/metasDaCcFe006.test.ts` | meta da CC-FE006 que abre verde, que a solução não fecha, ou caminho errado da lição — chave na posição, efeito sem lista, `document` no componente, 404 sem `resposta.ok` — passando |
-| `src/labs/compiladorReact.test.ts` | declaração do React no worker divergindo da lista do compilador, erro de tipo segurando a página, ou linha do erro sem voltar ao `.tsx` |
+| `src/labs/compiladorReact.test.ts` | declaração do React no worker divergindo da lista do compilador (arquivo ou pasta), pasta de declaração do roteador sem o `index.d.ts`, roteador sem tipo (`Link` sem `to` passando calado), erro de tipo segurando a página, ou linha do erro sem voltar ao `.tsx` |
 | `src/labs/roteadorDoNavegador.test.ts` | arquivo de navegador do roteador que leve um React próprio, que não deixe na janela o que as lições usam, ou que não seja o da versão instalada |
 | `src/curriculum/exemplosDeReact.test.ts` | exemplo de React da teoria cuja página não mostra o que o quadro diz, ou que compila com problema ou avisa no console |
 | `src/components/LaboratorioDeReact.test.tsx` | lição da CC-FE006 impossível de vencer pela tela, ou código mudado depois de conferir valendo pela conferência velha |
