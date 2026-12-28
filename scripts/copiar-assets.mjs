@@ -12,12 +12,14 @@
  * onde versão de dependência se fixa. O `npm ci` do workflow instala, isto
  * copia, e o Pages serve do nosso próprio domínio.
  *
- * `public/pyodide/`, `public/webr/` e `public/scratch/` estão no .gitignore por isso.
+ * `public/pyodide/`, `public/webr/`, `public/scratch/` e `public/react/` estão no
+ * .gitignore por isso.
  */
 
-import { cp, mkdir, stat, rm } from 'node:fs/promises';
+import { cp, mkdir, stat, rm, writeFile } from 'node:fs/promises';
 import { garantirPacotes } from './pacotesDoPyodide.mjs';
 import { garantirPacotesDoR } from './pacotesDoR.mjs';
+import { montarRoteador } from './roteadorDoNavegador.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -117,4 +119,13 @@ await copiar(modulo('scratch-gui/dist'), publico('scratch'), [
   '30d09ba32a17082ef820b57d52d60b7b.hex',
 ]);
 
-console.log('assets: public/pyodide/, public/webr/ e public/scratch/ prontos');
+/*
+  O roteador da CC-FE006: não se copia, monta-se. O pacote deixou de publicar
+  o arquivo de navegador que a prévia carrega, e `roteadorDoNavegador.mjs`
+  diz por que ele é montado a partir do pacote instalado.
+*/
+await rm(publico('react'), { recursive: true, force: true });
+await mkdir(publico('react'), { recursive: true });
+await writeFile(join(publico('react'), 'react-router-dom.js'), await montarRoteador());
+
+console.log('assets: public/pyodide/, public/webr/, public/scratch/ e public/react/ prontos');

@@ -248,6 +248,15 @@ troca o script do `index.html` pelos arquivos de navegador dos mesmos pacotes
 carregador `paginaDeReact.runtime.js` e cada módulo, e o resto é a página viva
 de sempre — o mesmo bastidor, a mesma BrasilAPI guardada, os mesmos cenários.
 
+**O roteador da prévia é montado, e não copiado.** O React 18 publica o arquivo
+de navegador que a prévia carrega como `<script>`; o roteador publicava até a
+versão 6 e deixou de publicar na 7. `scripts/roteadorDoNavegador.mjs` monta o
+`react-router-dom` instalado num arquivo só, com o React e o ReactDOM lidos da
+janela, e o `copiar-assets.mjs` o grava em `public/react/` antes do servidor e
+da construção. Levar o React junto seria pôr dois na página, e o contexto que o
+`HashRouter` cria não chegaria no `Link`. `roteadorDoNavegador.test.ts` cobra
+isso e cobra que o arquivo seja o da versão que o package-lock fixa.
+
 Três decisões dele erram calado se invertidas:
 
 - **a página roda com erro de tipo**, porque o Vite não espera a verificação; o

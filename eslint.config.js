@@ -5,7 +5,10 @@ import reactRefresh from 'eslint-plugin-react-refresh';
 import tseslint from 'typescript-eslint';
 
 export default tseslint.config(
-  { ignores: ['dist'] },
+  /* O que o copiar-assets gera em public/ é código de outros, montado ou
+     copiado: lint ali reprovaria comentários de regra de plugins que não
+     carregamos. */
+  { ignores: ['dist', 'public/react', 'public/pyodide', 'public/webr', 'public/scratch'] },
   {
     extends: [js.configs.recommended, ...tseslint.configs.recommended],
     files: ['**/*.{ts,tsx}'],
