@@ -18,9 +18,14 @@ const TRILHAS = getAllSpecialties();
 const CODIGOS = [...TRILHAS.map(t => t.code), ...VEREDAS.map(v => v.code)];
 
 describe('laboratórios previstos', () => {
+  /*
+    Com a HM090 aberta não sobrou anunciada nenhuma, e a lista vazia aqui é o
+    fim do plano, e não um filtro quebrado. A guarda contra conferir nada mudou
+    de lugar: está no teste de baixo, que precisa ter conferido todo número
+    da tabela, aberto ou anunciado.
+  */
   it('toda trilha e vereda anunciada tem o seu número', () => {
     const anunciadas = [...TRILHAS.filter(t => t.emConstrucao), ...VEREDAS.filter(v => v.emConstrucao)];
-    expect(anunciadas.length, 'nenhuma anunciada: a trava não conferiria nada').toBeGreaterThan(0);
     for (const p of anunciadas) {
       expect(LABORATORIOS_PREVISTOS[p.code], `${p.code} anunciada sem laboratórios previstos`).toBeGreaterThan(0);
     }
@@ -34,12 +39,19 @@ describe('laboratórios previstos', () => {
 
   /* Abrir com outro número é permitido, mas não calado: muda-se a tabela junto. */
   it('o percurso que abriu tem exatamente os laboratórios que previu', () => {
+    const conferidos: string[] = [];
     for (const t of TRILHAS.filter(t => !t.emConstrucao && t.code in LABORATORIOS_PREVISTOS)) {
       expect(laboratoriosDaTrilha(t), `${t.code} abriu com outro número de laboratórios`).toBe(LABORATORIOS_PREVISTOS[t.code]);
+      conferidos.push(t.code);
     }
     for (const v of VEREDAS.filter(v => !v.emConstrucao && v.code in LABORATORIOS_PREVISTOS)) {
       expect(laboratoriosDaVereda(v), `${v.code} abriu com outro número de laboratórios`).toBe(LABORATORIOS_PREVISTOS[v.code]);
+      conferidos.push(v.code);
     }
+    /* Todo número da tabela é conferido aqui, aberto, ou acima, anunciado: nenhum fica de fora. */
+    const anunciados = CODIGOS.filter(c => c in LABORATORIOS_PREVISTOS && !conferidos.includes(c));
+    expect(conferidos.length, 'nenhum percurso aberto conferido: a trava não conferiria nada').toBeGreaterThan(0);
+    expect(conferidos.length + anunciados.length).toBe(Object.keys(LABORATORIOS_PREVISTOS).length);
   });
 });
 

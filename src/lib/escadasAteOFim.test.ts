@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, afterEach } from 'vitest';
 import { ESCADAS, alcancou } from './escadasDeInsignia';
 import { catalogoSemeado } from '../../supabase/migrations/catalogoSemeado';
 import { INSIGNIAS, insigniasConquistadas, type ResumoDoDesbravador } from './insignias';
@@ -12,7 +12,18 @@ import { nadaAnunciado, TOTAIS } from './totaisDaPlataforma';
   topo a quem fez só o que estava aberto, e o topo para de dizer "tudo"; e o
   topo de antes, que saiu da escada, ser concedido de novo poria na estante
   uma insígnia de uma escada que não existe mais.
+
+  A regra se confere nos dois estados, e não no do dia. Até a HM090 abrir
+  sempre houve alguma coisa anunciada, e a trava lia o registro de verdade;
+  com a plataforma toda escrita ela passaria a não conferir nada. Por isso o
+  "há anunciada?" é trocado aqui pelos dois valores, um de cada vez.
 */
+const estado = vi.hoisted(() => ({ anunciada: null as boolean | null }));
+vi.mock('./totaisDaPlataforma', async importOriginal => {
+  const real = await importOriginal<typeof import('./totaisDaPlataforma')>();
+  return { ...real, nadaAnunciado: () => (estado.anunciada === null ? real.nadaAnunciado() : !estado.anunciada) };
+});
+afterEach(() => { estado.anunciada = null; });
 
 const enorme = (): ResumoDoDesbravador => ({
   requisitos: 1e9, licoes: 1e9, licoesPerfeitas: 1e9, modulos: 1e9, trilhas: [],
@@ -42,11 +53,23 @@ describe('as escadas fecham no fim', () => {
   });
 
   it('com trilha ou vereda anunciada, ninguém alcança o "tudo"', () => {
-    expect(nadaAnunciado(), 'a plataforma toda escrita: esta trava passa a não conferir nada').toBe(false);
+    estado.anunciada = true;
+    expect(nadaAnunciado()).toBe(false);
     for (const chave of CHAVES_COM_TUDO) {
       const escada = ESCADAS.find(e => e.chave === chave)!;
       expect(alcancou(escada, escada.degraus[6], enorme()), chave).toBe(false);
       expect(alcancou(escada, escada.degraus[5], enorme()), chave).toBe(true);
+    }
+  });
+
+  /* O "tudo" vale com o total inteiro, e um a menos não é tudo. */
+  it('com a plataforma toda escrita, o "tudo" pede o total, e nada menos', () => {
+    estado.anunciada = false;
+    for (const chave of CHAVES_COM_TUDO) {
+      const escada = ESCADAS.find(e => e.chave === chave)!;
+      const topo = escada.degraus[6];
+      expect(alcancou({ ...escada, medir: () => topo.alvo }, topo, enorme()), chave).toBe(true);
+      expect(alcancou({ ...escada, medir: () => topo.alvo - 1 }, topo, enorme()), chave).toBe(false);
     }
   });
 

@@ -34,8 +34,8 @@ import { modulo6 } from './hm090/modulo6';
  * laboratórios. Passar num questionário de teoria grava "concluído" em todo
  * requisito citado, e a teoria que citasse os projetos os daria por feitos.
  *
- * A trilha continua em construção até os sete laboratórios chegarem: a
- * pesquisa, o relatório, as cinco obras e os quatro projetos.
+ * A trilha abriu quando os sete laboratórios chegaram: a pesquisa, o
+ * relatório, as cinco obras e os quatro projetos.
  *
  * O nível é o do meio, como o da HM079: o nome não traz "Avançado", não forma
  * par com nenhuma, e a ficha oficial não gradua.
@@ -47,7 +47,6 @@ export const hm090: Specialty = {
   level: 'intermediario',
   familia: 'Artes e Habilidades Manuais',
   description: 'A arte feita com o computador: o que ela é, de onde veio, quem a faz, os tipos e as categorias dela, cinco obras de verdade e dois projetos de sua autoria.',
-  emConstrucao: true,
 
   requirements: [
     { code: 'HM090-1.1', title: 'Arte digital e arte eletrônica', description: 'O que é arte digital e por que ela pode ser chamada de arte eletrônica?', type: 'theory' },

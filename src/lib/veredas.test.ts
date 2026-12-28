@@ -986,17 +986,15 @@ describe('zero de zero não é tudo, em nenhuma das contas', () => {
     semear insígnia e certificado por um percurso que ninguém pode percorrer
     inteiro é prometer prêmio por nada.
   */
+  /* Todas as veredas abriram, e a lista das anunciadas ficou vazia: o laço
+     não conferiria nada. A trava usa o parâmetro de registro, com uma vereda
+     de verdade de volta à construção, e confere também que aberta ela conta. */
   it('vereda em construção não conta como concluída nem com tudo feito', () => {
-    const emConstrucao = VEREDAS.filter(v => v.emConstrucao && licoesDaVereda(v).length > 0);
-    for (const v of emConstrucao) {
-      const tudo: EventoDeAtividade[] = licoesDaVereda(v).map((l, i) => ({
-        id: `e${i}`,
-        type: l.tipo === 'teoria' ? 'vereda_teoria' : 'vereda_laboratorio',
-        created_at: '2026-01-01T00:00:00Z',
-        metadata: { vereda: v.id, licao: l.id },
-      } as unknown as EventoDeAtividade));
-      expect(veredasConcluidas(tudo), v.code).not.toContain(v.id);
-    }
+    const v = VEREDAS.find(x => !x.emConstrucao && licoesDaVereda(x).length > 0)!;
+    const feito = licoesDaVereda(v).map(l => vencido(l.id, l.tipo === 'teoria' ? EVENTO_TEORIA : EVENTO_LABORATORIO, v.id));
+    expect(veredasConcluidas(feito), `${v.code} aberta e com tudo feito`).toContain(v.id);
+    const registro = VEREDAS.map(x => (x.id === v.id ? { ...x, emConstrucao: true } : x));
+    expect(veredasConcluidas(feito, registro), v.code).not.toContain(v.id);
   });
 });
 

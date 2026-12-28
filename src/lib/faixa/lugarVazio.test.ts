@@ -57,12 +57,8 @@ describe('o lugar vazio', () => {
     expect(l.caminho?.para).toBe('/especialidade/AP034');
   });
 
-  it('a anunciada não leva a lugar nenhum, e diz que está sendo escrita', () => {
-    const anunciada = faixa.pecas.find(p => p.material === 'patch' && p.emBreve)!;
-    const l = explicarLugarVazio(anunciada, nada);
-    expect(l.emBreve).toBe(true);
-    expect(l.caminho).toBeUndefined();
-  });
+  /* A anunciada e o laboratório previsto moram em `lugarVazioComAnunciada.test.ts`:
+     desde a abertura da HM090 a Faixa de verdade não tem nenhum dos dois. */
 
   it('a vereda aberta leva a ela', () => {
     const l = explicarLugarVazio(peca('vereda_html'), nada);
@@ -88,13 +84,6 @@ describe('o lugar vazio', () => {
     const l = explicarLugarVazio(lab, nada);
     expect(l.subtitulo).toContain('Laboratório');
     expect(l.caminho?.para).toBe('/especialidade/AP034');
-  });
-
-  it('o laboratório previsto diz que a lição ainda está sendo escrita', () => {
-    const previsto = faixa.pecas.find(p => p.id.startsWith('previsto:'))!;
-    const l = explicarLugarVazio(previsto, nada);
-    expect(l.emBreve).toBe(true);
-    expect(l.caminho).toBeUndefined();
   });
 
   it('o degrau diz a escada e a posição nela', () => {
