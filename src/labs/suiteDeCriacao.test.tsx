@@ -52,7 +52,7 @@ const tecla = (alvo: Element | null | undefined, key: string) => {
 const itemDoMenu = (comeco: string) => [...container.querySelectorAll('[role^="menuitem"]')]
   .find(e => e.textContent?.startsWith(comeco));
 
-const PROGRAMAS: ProgramaDeCriacao[] = ['design', 'foto', 'diagramacao', 'animacao'];
+const PROGRAMAS: ProgramaDeCriacao[] = ['design', 'foto', 'diagramacao', 'animacao', 'video'];
 
 describe('o que cada programa traz', () => {
   it.each(PROGRAMAS)('%s tem barra de menus cheia e coluna de ferramentas de verdade', programa => {

@@ -944,3 +944,50 @@ Três decisões erram calado se invertidas:
   de ninguém, e doze quadros desenhados à mão são trabalho de uma tarde. Na
   entrega o rascunho se descarta, e vão as medidas — quadros, velocidade,
   segundos, cores —, nunca os desenhos.
+
+**O projeto de vídeo da HM090 é montado com os arquivos da própria pessoa,
+num editor que é o quinto programa da suíte.** Mídia do projeto à esquerda,
+monitor no meio, propriedades à direita e a linha do tempo no pé, com a faixa
+dos letreiros em cima da faixa das cenas — o arranjo que todo editor de vídeo
+tem. A edição não destrói nada (`montagemDeVideo.ts`): a cena é um trecho de um
+arquivo, de tal segundo a tal segundo, e aparar, dividir e mudar de ordem só
+mexem nesses números. É o que deixa desfazer tudo, e é o que deixa a montagem
+caber no rascunho.
+
+Os vídeos se abrem por um endereço que só existe na aba, e nada sai do
+aparelho. A exportação é o gravador do próprio navegador: o canvas filmado e o
+som misturado pelo Web Audio, tocando a montagem do começo ao fim. O
+codificador em WebAssembly que gravaria mais rápido pesa dezenas de megabytes,
+que o computador do clube baixaria para um vídeo de quinze segundos; a janela
+de exportação diz antes de começar que vai tocar o vídeo inteiro. O formato é
+o MP4 com H.264 onde o navegador grava, e o WebM onde não grava.
+
+Três decisões erram calado se invertidas:
+
+- **o rascunho guarda a montagem, e não os arquivos.** Vídeo de celular pesa
+  centenas de megabytes e é o rosto de alguém no computador de todo mundo. A
+  montagem volta, a mídia volta *off-line*, e abrir o mesmo arquivo de novo —
+  mesmo nome e mesmo tamanho — a religa, que é o que os programas de edição
+  fazem quando o disco dos vídeos não está ligado. Exportar com mídia
+  off-line fica desligado, senão as cenas dela sairiam pretas;
+- **o monitor não desenha enquanto um vídeo busca.** Durante a busca o
+  navegador não entrega imagem nenhuma do vídeo, e desenhar ali punha um
+  quadro preto entre dois certos: arrastar o indicador piscava a cada passo.
+  O tocador diz quando todos os vídeos do instante estão no quadro, e o
+  `seeked` chama o desenho de novo;
+- **o crédito confere o fim do vídeo, e não onde foi escrito.** Esticar a
+  última cena depois de escrever os créditos deixa o letreiro terminando antes
+  do fim, e a dica diz até onde esticar. E o vídeo exportado guarda a versão de
+  quando saiu, como o GIF da animação.
+
+A licença de quem aparece é pergunta do caderno, com três respostas: ninguém
+aparece, aparece e deixou, aparece e ainda não pedi. A terceira não fecha a
+tarefa, e a dica diz que aparecer é escolha de quem aparece. A entrega leva as
+medidas — cenas, segundos, transições, letreiros, quantos vídeos e fotos —,
+nunca o nome dos arquivos de quem gravou.
+
+**Os menus e as janelas de diálogo da suíte ficam acima da bolha de
+tarefas.** Estavam na camada 20 e 40, e no celular a bolha ocupa a metade de
+baixo da tela na 600: o menu Arquivo descia até três quartos da altura, e
+Exportar saía atrás dela. É a regra de `camadas.ts`, e `camadas.test.ts`
+passou a ler a folha dos cinco programas.

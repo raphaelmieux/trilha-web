@@ -163,6 +163,14 @@ export const modulo6: Module = {
       labType: 'projeto_fotografia_digital',
     },
     {
+      code: 'HM090.6-L4',
+      title: 'Montando um vídeo de sua autoria',
+      type: 'lab',
+      content: '',
+      requirementCodes: ['HM090-13.3'],
+      labType: 'projeto_video_digital',
+    },
+    {
       code: 'HM090.6-L5',
       title: 'Animando quadro a quadro',
       type: 'lab',

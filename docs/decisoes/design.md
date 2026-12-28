@@ -131,8 +131,9 @@ decisão das faixas do Office, trazida para o design: os menus inteiros e a
 coluna de ferramentas de cada um moram em `menusDeCriacao.ts`, que é dado, e
 as peças que os desenham — barra de menus, coluna de ferramentas com as cores
 de preenchimento e traço embaixo, aba do documento e réguas — em
-`suiteDeCriacao.tsx`, uma vez para todos. O animador da HM090 é o quarto, e
-entrou pela mesma porta: os menus dele são dado, e a barra é a mesma. A janela entrega os comandos dela
+`suiteDeCriacao.tsx`, uma vez para todos. O animador da HM090 é o quarto e o
+editor de vídeo é o quinto, e os dois entraram pela mesma porta: os menus
+deles são dado, e a barra é a mesma. A janela entrega os comandos dela
 **por rótulo**: o item que casa age, no lugar em que o programa o põe; o que
 não casa avisa que existe no programa de verdade e não faz parte do exercício.
 O que a janela tem e a lista não traz (os SVG para reabrir) entra logo depois

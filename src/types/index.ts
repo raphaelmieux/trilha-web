@@ -182,6 +182,7 @@ export type LabType =
   | 'obras_de_arte_digital'
   | 'projeto_desenho_vetorial'
   | 'projeto_fotografia_digital'
+  | 'projeto_video_digital'
   | 'projeto_animacao_digital'
   | 'final_exam';
 

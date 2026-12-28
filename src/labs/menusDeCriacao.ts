@@ -20,7 +20,8 @@
  * Os nomes são os que os programas de criação em português têm em comum —
  * Illustrator, Inkscape e Affinity no de design; Photoshop, GIMP e Photopea no
  * de foto; InDesign, Scribus e Affinity Publisher no diagramador; Animate,
- * OpenToonz, Krita e Pencil2D no animador da HM090. Nenhum é copiado de um
+ * OpenToonz, Krita e Pencil2D no animador da HM090; Premiere, DaVinci Resolve,
+ * Shotcut e Kdenlive no editor de vídeo dela. Nenhum é copiado de um
  * só, pela decisão escrita no topo de `editorDeDesign.tsx`.
  *
  * ── Atalho anunciado é atalho que funciona ───────────────────────────────
@@ -31,7 +32,7 @@
  * regra que o editor de foto aprendeu com o Ctrl+D que não fazia nada.
  */
 
-export type ProgramaDeCriacao = 'design' | 'foto' | 'diagramacao' | 'animacao';
+export type ProgramaDeCriacao = 'design' | 'foto' | 'diagramacao' | 'animacao' | 'video';
 
 export interface ItemDoMenu {
   rotulo: string;
@@ -54,6 +55,7 @@ export const NOME_DO_PROGRAMA: Record<ProgramaDeCriacao, string> = {
   foto: 'editor de foto',
   diagramacao: 'diagramador',
   animacao: 'animador',
+  video: 'editor de vídeo',
 };
 
 /** A frase de quem não faz parte: a mesma do Office, pelo motivo escrito lá. */
@@ -314,6 +316,62 @@ export const MENUS_DE_CRIACAO: Record<ProgramaDeCriacao, MenuDeCriacao[]> = {
       '-', i('Informações do sistema…'), i('Sobre o animador'),
     ] },
   ],
+
+  video: [
+    { id: 'arquivo', nome: 'Arquivo', itens: [
+      i('Novo projeto…', 'Ctrl+N'), i('Abrir projeto…', 'Ctrl+O'), s('Abrir recentes'),
+      '-', i('Fechar o projeto', 'Ctrl+W'), i('Salvar', 'Ctrl+S'), i('Salvar como…', 'Shift+Ctrl+S'), i('Reverter'),
+      '-', i('Importar mídia…', 'Ctrl+I'), i('Vincular mídia…'), i('Tornar off-line'),
+      '-', i('Exportar vídeo…', 'Ctrl+M'), i('Exportar o quadro…'), i('Exportar só o áudio…'),
+      '-', i('Configurações do projeto…'), '-', i('Sair', 'Ctrl+Q'),
+    ] },
+    { id: 'editar', nome: 'Editar', itens: [
+      i('Desfazer', 'Ctrl+Z'), i('Refazer', 'Ctrl+Y'),
+      '-', i('Recortar', 'Ctrl+X'), i('Copiar', 'Ctrl+C'), i('Colar', 'Ctrl+V'), i('Colar atributos…'),
+      i('Excluir', 'Delete'), i('Excluir em cascata', 'Shift+Delete'), i('Duplicar'),
+      '-', i('Selecionar tudo', 'Ctrl+A'), i('Desmarcar tudo'),
+      '-', i('Atalhos de teclado…'), s('Preferências'),
+    ] },
+    { id: 'clipe', nome: 'Clipe', itens: [
+      i('Propriedades…'), i('Velocidade e duração…', 'Ctrl+R'),
+      '-', i('Silenciar o áudio'), i('Ganho de áudio…'),
+      '-', i('Ajustar ao quadro'), i('Preencher o quadro'),
+      '-', i('Mover a cena para a esquerda'), i('Mover a cena para a direita'),
+      '-', i('Ativar'), i('Vincular'), i('Agrupar', 'Ctrl+G'), i('Desagrupar', 'Shift+Ctrl+G'), i('Aninhar…'),
+    ] },
+    { id: 'sequencia', nome: 'Sequência', itens: [
+      i('Configurações da sequência…'), i('Renderizar a pré-visualização'),
+      '-', i('Dividir no indicador', 'Ctrl+K'), i('Aplicar a transição padrão', 'Ctrl+D'), i('Remover a transição'),
+      '-', i('Reproduzir', 'Espaço'), i('Ir para o início', 'Home'), i('Ir para o fim', 'End'),
+      i('Quadro anterior', '←'), i('Próximo quadro', '→'),
+      '-', i('Ampliar a linha do tempo', '='), i('Reduzir a linha do tempo', '-'), i('Ajustar a linha do tempo à janela'),
+      '-', i('Adicionar faixa…'), i('Excluir faixa…'),
+    ] },
+    { id: 'marcadores', nome: 'Marcadores', itens: [
+      i('Marcar entrada', 'I'), i('Marcar saída', 'O'), i('Marcar o clipe', 'X'),
+      '-', i('Ir para a entrada', 'Shift+I'), i('Ir para a saída', 'Shift+O'), i('Limpar entrada e saída'),
+      '-', i('Adicionar marcador', 'M'), i('Ir para o próximo marcador'), i('Limpar os marcadores'),
+    ] },
+    { id: 'titulos', nome: 'Gráficos e títulos', itens: [
+      i('Novo letreiro', 'Ctrl+T'), i('Novo letreiro no fim'),
+      '-', s('Modelos de letreiro'), s('Letreiro animado'), s('Alinhar'), s('Organizar'),
+      '-', i('Substituir fontes no projeto…'), i('Instalar fontes…'),
+    ] },
+    { id: 'exibir', nome: 'Exibir', itens: [
+      i('Tela cheia no monitor'), s('Qualidade da reprodução'),
+      '-', i('Áreas de segurança'), i('Encaixar na linha do tempo', 'S'),
+      '-', i('Formas de onda do áudio'), i('Miniaturas na linha do tempo'),
+    ] },
+    { id: 'janela', nome: 'Janela', itens: [
+      s('Área de trabalho'),
+      '-', i('Mídia do projeto'), i('Monitor'), i('Linha do tempo'), i('Propriedades'),
+      i('Efeitos'), i('Transições'), i('Medidores de áudio'), i('Histórico'), i('Ferramentas'),
+    ] },
+    { id: 'ajuda', nome: 'Ajuda', itens: [
+      i('Ajuda do editor de vídeo', 'F1'), i('Tutoriais'), i('Atalhos de teclado'), i('Novidades'),
+      '-', i('Informações do sistema…'), i('Sobre o editor de vídeo'),
+    ] },
+  ],
 };
 
 /**
@@ -366,6 +424,15 @@ export const FERRAMENTAS_DE_CRIACAO: Record<ProgramaDeCriacao, string[][]> = {
     ['Lápis (Shift+Y)', 'Pincel (B)', 'Largura (U)'],
     ['Ossos (M)', 'Balde de tinta (K)', 'Conta-gotas (I)', 'Borracha (E)'],
     ['Câmera (C)', 'Girar o papel (Shift+H)', 'Mão (H)', 'Zoom (Z)'],
+  ],
+  video: [
+    ['Seleção (V)', 'Seleção de faixa para a frente (A)', 'Seleção de faixa para trás (Shift+A)'],
+    ['Edição em cascata (B)', 'Edição contínua (N)', 'Alongar a velocidade (R)', 'Remixar'],
+    ['Lâmina (C)'],
+    ['Deslizar (Y)', 'Escorregar (U)'],
+    ['Caneta (P)', 'Retângulo', 'Elipse', 'Polígono'],
+    ['Mão (H)', 'Zoom (Z)'],
+    ['Texto (T)', 'Texto vertical'],
   ],
 };
 

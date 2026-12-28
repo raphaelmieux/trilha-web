@@ -1,7 +1,7 @@
 import { useEffect, useRef, type PointerEvent as EventoDePonteiro, type ReactNode } from 'react';
 import {
-  Bandage, Blend, Bone, Camera, ChevronRight, Circle, Columns2, Crop, Droplet, Eraser, FileText, Frame, Hand, Hexagon, History,
-  Image as IconeDeImagem, Lasso, Maximize2, MousePointer, MousePointer2, Move, MoveHorizontal, PaintBucket, Paintbrush,
+  ArrowLeftToLine, ArrowRightToLine, Bandage, Blend, Bone, Camera, ChevronRight, Circle, Columns2, Crop, Droplet, Eraser, FileText, Frame, Gauge, Hand, Hexagon, History,
+  Image as IconeDeImagem, Lasso, Maximize2, MousePointer, Music, MousePointer2, Move, MoveHorizontal, PaintBucket, Paintbrush,
   PenTool, Pencil, Pipette, RectangleHorizontal, RotateCcw, RotateCw, FlipHorizontal2, Route, Ruler, Scaling, Scissors, Slash, Slice, Sparkles,
   Spline, Square, SquareDashed, Stamp, Star, StickyNote, Sun, Triangle, Type, Waypoints, Wand2, X, ZoomIn,
 } from 'lucide-react';
@@ -87,7 +87,7 @@ export const CSS_DA_SUITE_DE_CRIACAO = `
 
 export function BarraDeMenusDeCriacao({ programa, prefixo, aberto, aoAbrir, comandos, aoAvisar }: {
   programa: ProgramaDeCriacao;
-  prefixo: 'dz' | 'ft' | 'dg' | 'an';
+  prefixo: 'dz' | 'ft' | 'dg' | 'an' | 'vd';
   aberto: string | null;
   aoAbrir: (id: string | null) => void;
   comandos: Record<string, EntradaDaJanela[]>;
@@ -174,6 +174,10 @@ const ICONE_DA_FERRAMENTA: Record<string, typeof Type> = {
   'Subseleção (A)': MousePointer, 'Transformação livre (Q)': Maximize2, 'Linha (N)': Slash, 'Elipse (O)': Circle,
   'Lápis (Shift+Y)': Pencil, 'Largura (U)': MoveHorizontal, 'Ossos (M)': Bone, 'Balde de tinta (K)': PaintBucket,
   'Câmera (C)': Camera, 'Girar o papel (Shift+H)': RotateCcw,
+  'Seleção (V)': MousePointer2, 'Seleção de faixa para a frente (A)': ArrowRightToLine,
+  'Seleção de faixa para trás (Shift+A)': ArrowLeftToLine, 'Edição em cascata (B)': MoveHorizontal,
+  'Edição contínua (N)': Columns2, 'Alongar a velocidade (R)': Gauge, 'Remixar': Music, 'Lâmina (C)': Scissors,
+  'Deslizar (Y)': Move, 'Escorregar (U)': MoveHorizontal, 'Retângulo': Square, 'Elipse': Circle, 'Texto vertical': Type,
 };
 
 /** Uma ferramenta que a janela faz funcionar. */

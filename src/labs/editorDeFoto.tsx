@@ -14,6 +14,7 @@ import {
   type ArquivoDeImagem, type Formato,
 } from './formatosDeImagem';
 import { naoFazParteDaCriacao } from './menusDeCriacao';
+import { CAMADA_DO_MENU } from './camadas';
 import {
   AbaDoDocumento, BarraDeMenusDeCriacao, CSS_DA_SUITE_DE_CRIACAO, PaletaDeFerramentas,
   type EntradaDaJanela, type FerramentaDaJanela,
@@ -64,7 +65,7 @@ export const CSS_DO_EDITOR_DE_FOTO = `
 .ft-menu-ancora { position: relative; }
 .ft-menu-botao { padding: 4px 8px; border-radius: 4px; color: #E4E4E7; background: transparent; }
 .ft-menu-botao:hover, .ft-menu-botao[aria-expanded="true"] { background: #3A3B41; }
-.ft-menu { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 230px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #2F3036; border: 1px solid #45464D; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+.ft-menu { position: absolute; top: 100%; left: 0; z-index: ${CAMADA_DO_MENU}; min-width: 230px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #2F3036; border: 1px solid #45464D; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
 .ft-menu-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border-radius: 4px; text-align: left; color: #E4E4E7; background: transparent; }
 .ft-menu-item:hover { background: #3D6FE0; color: #FFFFFF; }
 .ft-menu-item[aria-checked="true"]::before { content: '✓'; margin-right: 6px; }

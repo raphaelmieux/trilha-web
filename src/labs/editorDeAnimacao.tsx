@@ -13,6 +13,7 @@ import {
   type EntradaDaJanela, type FerramentaDaJanela,
 } from './suiteDeCriacao';
 import { downloadBlob } from '../lib/imageTools';
+import { CAMADA_DO_MENU } from './camadas';
 
 /**
  * A janela do animador da HM090.
@@ -85,7 +86,7 @@ export const CSS_DO_ANIMADOR = `
 .an-menu-ancora { position: relative; }
 .an-menu-botao { padding: 4px 8px; border-radius: 4px; color: #E4E4E7; background: transparent; }
 .an-menu-botao:hover, .an-menu-botao[aria-expanded="true"] { background: #3A3B41; }
-.an-menu { position: absolute; top: 100%; left: 0; z-index: 20; min-width: 240px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #2F3036; border: 1px solid #45464D; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
+.an-menu { position: absolute; top: 100%; left: 0; z-index: ${CAMADA_DO_MENU}; min-width: 240px; max-height: min(72vh, 600px); overflow-y: auto; padding: 4px; background: #2F3036; border: 1px solid #45464D; border-radius: 6px; box-shadow: 0 10px 24px rgba(0,0,0,0.45); }
 .an-menu-item { display: flex; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border-radius: 4px; text-align: left; color: #E4E4E7; background: transparent; }
 .an-menu-item:hover { background: #D9480F; color: #FFFFFF; }
 .an-menu-item[aria-checked="true"]::before { content: '✓'; margin-right: 6px; }
@@ -128,7 +129,7 @@ export const CSS_DO_ANIMADOR = `
 .an-miniatura-numero { font-size: 11px; font-variant-numeric: tabular-nums; }
 .an-acoes-do-quadro { display: flex; gap: 4px; padding: 0 8px 8px; flex-wrap: wrap; }
 .an-status { display: flex; gap: 14px; padding: 4px 10px; background: #1C1D20; border-top: 1px solid #38393E; color: #A1A1AA; font-size: 11.5px; font-variant-numeric: tabular-nums; flex-wrap: wrap; }
-.an-fundo-do-dialogo { position: absolute; inset: 0; z-index: 40; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
+.an-fundo-do-dialogo { position: absolute; inset: 0; z-index: ${CAMADA_DO_MENU}; background: rgba(0,0,0,0.55); display: flex; align-items: center; justify-content: center; padding: 12px; }
 .an-dialogo { width: min(460px, 100%); max-height: 100%; overflow: auto; background: #2B2C31; border: 1px solid #45464D; border-radius: 8px; padding: 16px; display: flex; flex-direction: column; gap: 10px; color: #E4E4E7; }
 .an-dialogo h3 { margin: 0; font-size: 14px; color: #FFFFFF; }
 .an-dialogo label { display: flex; flex-direction: column; gap: 4px; }
