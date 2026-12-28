@@ -2,7 +2,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
-import { BIN_DO_JDK_21 } from './javaDeVerdade';
+import { BIN_DO_JDK_21, propriedadeDoSqliteJdbc } from './javaDeVerdade';
 import { RAIZ_DO_PROJETO_JAVA, REPOSITORIO_LOCAL, VERSAO_DO_SQLITE_JDBC } from './mavenSimulado';
 
 /**
@@ -21,15 +21,17 @@ import { RAIZ_DO_PROJETO_JAVA, REPOSITORIO_LOCAL, VERSAO_DO_SQLITE_JDBC } from '
 
 const VERSAO = '3.9.11';
 
-export const ambiente = () => ({
+/* `mvn -v` não abre banco nenhum, e é ele que roda em toda coleta de testes:
+   pedir a pasta do sqlite-jdbc ali a criaria até onde Java nenhum roda. */
+export const ambiente = (comSqlite = true) => ({
   ...process.env,
   LANG: 'C.UTF-8',
   ...(BIN_DO_JDK_21 ? { JAVA_HOME: dirname(BIN_DO_JDK_21) } : {}),
-  MAVEN_OPTS: '-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Duser.language=pt -Duser.country=BR',
+  MAVEN_OPTS: `-Dstdout.encoding=UTF-8 -Dstderr.encoding=UTF-8 -Duser.language=pt -Duser.country=BR${comSqlite ? ` ${propriedadeDoSqliteJdbc()}` : ''}`,
 });
 
 export function mavenDisponivel(): boolean {
-  const r = spawnSync('mvn', ['-v'], { encoding: 'utf8', timeout: 120000, env: ambiente() });
+  const r = spawnSync('mvn', ['-v'], { encoding: 'utf8', timeout: 120000, env: ambiente(false) });
   const saida = `${r.stdout ?? ''}${r.stderr ?? ''}`;
   const ok = !r.error && saida.includes(`Apache Maven ${VERSAO} `) && /Java version: 21\b/.test(saida);
   if (process.env.EXIGE_MAVEN && !ok) {
@@ -115,7 +117,7 @@ export async function rodarNoMaven(passos: PassoNoTerminal[]): Promise<Resultado
       }
       const [prog, ...args] = p.comando;
       const comando = prog === 'java' && BIN_DO_JDK_21 ? join(BIN_DO_JDK_21, 'java') : prog;
-      const extra = prog === 'mvn' ? ['-B'] : ['-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR'];
+      const extra = prog === 'mvn' ? ['-B', propriedadeDoSqliteJdbc()] : [propriedadeDoSqliteJdbc(), '-Dstdout.encoding=UTF-8', '-Dstderr.encoding=UTF-8', '-Duser.language=pt', '-Duser.country=BR'];
       const r = await executar(
         ['-c', `exec "$0" "$@" 2>&1`, comando, ...extra, ...args.map(a => a.replace('~/.m2/repository', REPO_REAL))],
         d, (p.entrada ?? []).map(l => `${l}\n`).join(''),
