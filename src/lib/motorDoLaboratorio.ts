@@ -60,6 +60,8 @@ const MOTOR: Partial<Record<LabType, LabType>> = {
   /* O de fotografia é tela própria, o editor de foto da CC-DG003 com a foto
      da pessoa, e grava o mesmo evento dos desenhos. */
   projeto_fotografia_digital: 'image_create',
+  /* O de animação também: o animador é o quarto programa da suíte de criação. */
+  projeto_animacao_digital: 'image_create',
 };
 
 export function motorDoLaboratorio(tipo: LabType): LabType {

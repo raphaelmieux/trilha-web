@@ -123,7 +123,7 @@ borda dele. O grupo entra inteiro ou não entra, e a guia do examinador fica
 de fora, como no Ctrl+A. No dedo o arrasto rola a mesa, o navegador cancela o
 ponteiro e o laço some sem escolher nada.
 
-**Os três programas de criação mostram o programa inteiro.** O editor de
+**Os programas de criação mostram o programa inteiro.** O editor de
 design nasceu com cinco menus, o de foto com seis ferramentas e o diagramador
 com três, e quem saía dali e abria o programa do clube achava dez menus de
 trinta itens e uma coluna de vinte ferramentas que nunca tinha visto. É a
@@ -131,7 +131,8 @@ decisão das faixas do Office, trazida para o design: os menus inteiros e a
 coluna de ferramentas de cada um moram em `menusDeCriacao.ts`, que é dado, e
 as peças que os desenham — barra de menus, coluna de ferramentas com as cores
 de preenchimento e traço embaixo, aba do documento e réguas — em
-`suiteDeCriacao.tsx`, uma vez para os três. A janela entrega os comandos dela
+`suiteDeCriacao.tsx`, uma vez para todos. O animador da HM090 é o quarto, e
+entrou pela mesma porta: os menus dele são dado, e a barra é a mesma. A janela entrega os comandos dela
 **por rótulo**: o item que casa age, no lugar em que o programa o põe; o que
 não casa avisa que existe no programa de verdade e não faz parte do exercício.
 O que a janela tem e a lista não traz (os SVG para reabrir) entra logo depois

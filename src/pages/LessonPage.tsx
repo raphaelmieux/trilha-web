@@ -67,6 +67,7 @@ const SprintDoClubeLab = lazy(() => import('../labs/SprintDoClubeLab'));
 const EstudoDeCasoLab = lazy(() => import('../labs/EstudoDeCasoLab'));
 const ObrasDeArteDigitalLab = lazy(() => import('../labs/ObrasDeArteDigitalLab'));
 const ProjetoDeFotoLab = lazy(() => import('../labs/ProjetoDeFotoLab'));
+const ProjetoDeAnimacaoLab = lazy(() => import('../labs/ProjetoDeAnimacaoLab'));
 const ApresentacaoDeFerramentasLab = lazy(() => import('../labs/ApresentacaoDeFerramentasLab'));
 const PaginaNoBlocoDeNotasLab = lazy(() => import('../labs/PaginaNoBlocoDeNotasLab'));
 const PaginaComValidacaoLab = lazy(() => import('../labs/PaginaComValidacaoLab'));
@@ -199,6 +200,7 @@ function Conteudo() {
         {lesson.labType === 'estudo_de_caso_agil' && <EstudoDeCasoLab {...labProps} />}
         {lesson.labType === 'obras_de_arte_digital' && <ObrasDeArteDigitalLab {...labProps} />}
         {lesson.labType === 'projeto_fotografia_digital' && <ProjetoDeFotoLab {...labProps} />}
+        {lesson.labType === 'projeto_animacao_digital' && <ProjetoDeAnimacaoLab {...labProps} />}
         {lesson.labType === 'ferramentas_do_programa' && <FerramentasDoProgramaLab {...labProps} />}
         {lesson.labType === 'emblema_d1' && <DesenhoVetorialLab desenho="emblema_d1" {...labProps} />}
         {lesson.labType === 'desenho_a_mao_livre' && <DesenhoVetorialLab desenho="desenho_a_mao_livre" {...labProps} />}

@@ -774,6 +774,9 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/labs/ProjetoVetorialLab.test.tsx` | projeto vetorial que abre a prancha de outro desenho, que não volta do rascunho, ou que se entrega sem o SVG e sem a lição da HM090 |
 | `src/labs/projetoDeFotoDaHm090.test.ts` | recorte ou giro valendo por tratamento de luz e cor, foto exportada com o nome da original valendo por guardada, ou a foto viajando na entrega |
 | `src/labs/ProjetoDeFotoLab.test.tsx` | projeto de fotografia impossível de vencer pela tela, ou entrega que leva a foto em vez das medidas |
+| `src/labs/animacao.test.ts` | GIF que o navegador lê pela metade — o compressor que não volta ao que era, a tabela que enche e não recomeça, a paleta, o laço ou o tempo de cada quadro fora do lugar —, traço rápido que sai em contas, e balde que vaza pela linha |
+| `src/labs/projetoDeAnimacaoDaHm090.test.ts` | animação que fecha com quadro em branco, com quadro duplicado e não mexido, com a casca de cebola contada no primeiro quadro ou num quadro excluído, ou com um GIF exportado antes da última mudança |
+| `src/labs/ProjetoDeAnimacaoLab.test.tsx` | projeto de animação impossível de vencer pela tela, desfazer que não desfaz, entrega que leva os desenhos em vez das medidas, ou animação que não volta do rascunho |
 | `ci.yml` | `.env` rastreado pelo git |
 | `supabase.yml` | `src/types/database.ts` divergente do schema; função no repo que o workflow não publica; `Confirm email` religado no painel |
 | `supabase.yml` | token posto e recusado pela Management API, que saía como "Unauthorized" do CLI e parecia projeto apagado |

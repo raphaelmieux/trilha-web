@@ -915,3 +915,32 @@ página a perde. Duas decisões erram calado se invertidas:
 
 A autoria e a licença de quem aparece são as duas declarações que nenhum
 programa faz por ninguém, e ficam no caderno, ao lado do editor.
+
+**O projeto de animação da HM090 é quadro a quadro, num animador que é o
+quarto programa da suíte de criação.** Barra de menus, coluna de ferramentas e
+aba do documento são as dos outros três; o que só animador tem é a linha do
+tempo no pé, com os quadros lado a lado, e a casca de cebola, que mostra o
+quadro de antes em vermelho e o de depois em verde, clarinhos, por baixo do que
+se desenha. É a ferramenta que torna a animação à mão possível, e por isso a
+tarefa pede que ela seja usada em três quadros.
+
+O quadro guarda os gestos, e não os pontos (`animacao.ts`): doze quadros de 480
+por 360 em pontos não cabem no rascunho do navegador, e em traços cabem com
+folga. A paleta é fixa, dezesseis cores chapadas e sem borda suavizada, e isso
+paga duas coisas: o balde enche a região inteira, sem o halo cinza que a linha
+suavizada deixa, e o GIF sai sem quantizar nada, porque cada ponto já é o
+índice da tabela de cores. O GIF é escrito aqui, com o LZW da especificação, e o
+teste o lê de volta com um decodificador escrito à parte.
+
+Três decisões erram calado se invertidas:
+
+- **"muda" compara a folha pintada, e não os gestos.** Um traço apagado inteiro
+  pela borracha deixa o quadro igual ao anterior com uma lista de gestos
+  diferente, e é a imagem que aparece na tela;
+- **o GIF exportado guarda a versão de quando saiu.** Mexer depois de exportar
+  deixa o arquivo baixado com a versão velha, e a tarefa volta a pedir, com a
+  dica dizendo por quê;
+- **a animação vira rascunho, e a foto não.** Desenho é de quem faz, e não dado
+  de ninguém, e doze quadros desenhados à mão são trabalho de uma tarde. Na
+  entrega o rascunho se descarta, e vão as medidas — quadros, velocidade,
+  segundos, cores —, nunca os desenhos.

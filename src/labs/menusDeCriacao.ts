@@ -1,5 +1,5 @@
 /**
- * Os menus e as ferramentas dos três programas de criação, por inteiro.
+ * Os menus e as ferramentas dos programas de criação, por inteiro.
  *
  * ── Por que o programa inteiro, e não só o que o exercício usa ───────────
  * Os três simuladores de design nasceram com o que cada lição pedia: cinco
@@ -19,8 +19,9 @@
  * ── Um arranjo, e não uma marca ──────────────────────────────────────────
  * Os nomes são os que os programas de criação em português têm em comum —
  * Illustrator, Inkscape e Affinity no de design; Photoshop, GIMP e Photopea no
- * de foto; InDesign, Scribus e Affinity Publisher no diagramador. Nenhum é
- * copiado de um só, pela decisão escrita no topo de `editorDeDesign.tsx`.
+ * de foto; InDesign, Scribus e Affinity Publisher no diagramador; Animate,
+ * OpenToonz, Krita e Pencil2D no animador da HM090. Nenhum é copiado de um
+ * só, pela decisão escrita no topo de `editorDeDesign.tsx`.
  *
  * ── Atalho anunciado é atalho que funciona ───────────────────────────────
  * Os atalhos estão aqui como o programa de verdade os escreve, mas a barra só
@@ -30,7 +31,7 @@
  * regra que o editor de foto aprendeu com o Ctrl+D que não fazia nada.
  */
 
-export type ProgramaDeCriacao = 'design' | 'foto' | 'diagramacao';
+export type ProgramaDeCriacao = 'design' | 'foto' | 'diagramacao' | 'animacao';
 
 export interface ItemDoMenu {
   rotulo: string;
@@ -52,6 +53,7 @@ export const NOME_DO_PROGRAMA: Record<ProgramaDeCriacao, string> = {
   design: 'editor de design',
   foto: 'editor de foto',
   diagramacao: 'diagramador',
+  animacao: 'animador',
 };
 
 /** A frase de quem não faz parte: a mesma do Office, pelo motivo escrito lá. */
@@ -259,6 +261,59 @@ export const MENUS_DE_CRIACAO: Record<ProgramaDeCriacao, MenuDeCriacao[]> = {
       '-', i('Informações do sistema…'), i('Sobre o diagramador'),
     ] },
   ],
+
+  animacao: [
+    { id: 'arquivo', nome: 'Arquivo', itens: [
+      i('Novo…', 'Ctrl+N'), i('Abrir…', 'Ctrl+O'), s('Abrir recentes'),
+      '-', i('Fechar', 'Ctrl+W'), i('Salvar', 'Ctrl+S'), i('Salvar como…', 'Shift+Ctrl+S'), i('Reverter'),
+      '-', s('Importar'), i('Exportar GIF animado…'), i('Exportar vídeo…'), i('Exportar sequência de imagens…'),
+      '-', i('Configurações de publicação…'), i('Configurações do documento…'),
+      '-', i('Imprimir…', 'Ctrl+P'), '-', i('Sair', 'Ctrl+Q'),
+    ] },
+    { id: 'editar', nome: 'Editar', itens: [
+      i('Desfazer', 'Ctrl+Z'), i('Refazer', 'Ctrl+Y'),
+      '-', i('Recortar', 'Ctrl+X'), i('Copiar', 'Ctrl+C'), i('Colar', 'Ctrl+V'), i('Colar no lugar'), i('Limpar o quadro'),
+      '-', i('Selecionar tudo', 'Ctrl+A'), i('Desmarcar tudo'),
+      '-', s('Linha do tempo'), i('Editar símbolos'),
+      '-', i('Atalhos de teclado…'), s('Preferências'),
+    ] },
+    { id: 'exibir', nome: 'Exibir', itens: [
+      i('Ampliar'), i('Reduzir'), s('Ampliação'), i('Ajustar à janela'),
+      '-', i('Casca de cebola'), s('Opções da casca de cebola'),
+      '-', i('Réguas'), s('Grade'), s('Guias'), i('Encaixar'),
+      '-', i('Mostrar a área fora do palco'),
+    ] },
+    { id: 'inserir', nome: 'Inserir', itens: [
+      i('Novo símbolo…'), s('Linha do tempo'),
+      '-', i('Interpolação de movimento'), i('Interpolação de forma'), i('Interpolação clássica'),
+      '-', i('Camada'), i('Pasta de camadas'), i('Camada de som'), i('Câmera'),
+    ] },
+    { id: 'quadro', nome: 'Quadro', itens: [
+      i('Novo quadro em branco'), i('Duplicar quadro'), i('Excluir quadro'),
+      '-', i('Mover o quadro para a esquerda'), i('Mover o quadro para a direita'),
+      '-', i('Primeiro quadro', 'Home'), i('Quadro anterior', ','), i('Próximo quadro', '.'), i('Último quadro', 'End'),
+      '-', i('Inverter a ordem dos quadros'), i('Converter em quadro-chave'),
+    ] },
+    { id: 'modificar', nome: 'Modificar', itens: [
+      i('Converter em símbolo…'), i('Separar'), s('Bitmap'), s('Forma'),
+      '-', s('Transformar'), s('Organizar'), s('Alinhar'), i('Agrupar', 'Ctrl+G'), i('Desagrupar', 'Shift+Ctrl+G'),
+      '-', s('Linha do tempo'), i('Documento…'),
+    ] },
+    { id: 'controlar', nome: 'Controlar', itens: [
+      i('Reproduzir', 'Enter'), i('Voltar ao início'), i('Ir para o fim'),
+      '-', i('Repetir a reprodução'), i('Reproduzir todas as cenas'),
+      '-', i('Testar', 'Ctrl+Enter'), i('Testar a cena'), i('Silenciar os sons'),
+    ] },
+    { id: 'janela', nome: 'Janela', itens: [
+      i('Linha do tempo'), i('Ferramentas'), i('Propriedades'), i('Biblioteca'),
+      '-', i('Cor'), i('Amostras'), i('Camadas'), i('Câmera'), i('Editor de movimento'), i('Histórico'),
+      '-', s('Área de trabalho'), s('Organizar'),
+    ] },
+    { id: 'ajuda', nome: 'Ajuda', itens: [
+      i('Ajuda do animador', 'F1'), i('Tutoriais'), i('Atalhos de teclado'), i('Novidades'),
+      '-', i('Informações do sistema…'), i('Sobre o animador'),
+    ] },
+  ],
 };
 
 /**
@@ -304,6 +359,13 @@ export const FERRAMENTAS_DE_CRIACAO: Record<ProgramaDeCriacao, string[][]> = {
     ['Gradiente (G)', 'Nota'],
     ['Conta-gotas (I)', 'Medida (K)'],
     ['Mão (H)', 'Zoom (Z)'],
+  ],
+  animacao: [
+    ['Selecionar (V)', 'Subseleção (A)', 'Transformação livre (Q)', 'Laço (L)'],
+    ['Caneta (P)', 'Texto (T)', 'Linha (N)', 'Retângulo (R)', 'Elipse (O)'],
+    ['Lápis (Shift+Y)', 'Pincel (B)', 'Largura (U)'],
+    ['Ossos (M)', 'Balde de tinta (K)', 'Conta-gotas (I)', 'Borracha (E)'],
+    ['Câmera (C)', 'Girar o papel (Shift+H)', 'Mão (H)', 'Zoom (Z)'],
   ],
 };
 
