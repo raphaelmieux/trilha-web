@@ -145,7 +145,8 @@ export const CASOS_DOCKER: CasoDeDocker[] = [
     { linha: 'docker rm -f dorme feito' },
   ] },
   { nome: 'o log de quem escreveu nos dois canais', passos: [
-    { linha: "docker run -d --name canais python:3.12-slim python -c 'import sys; print(\"saida\"); print(\"erro\", file=sys.stderr); sys.exit(3)' > /dev/null" },
+    /* O contêiner leva um instante para sair, e o docker ps logo abaixo o pegaria ainda de pé. */
+    { linha: "docker run -d --name canais python:3.12-slim python -c 'import sys; print(\"saida\"); print(\"erro\", file=sys.stderr); sys.exit(3)' > /dev/null", espera: 1500 },
     { linha: 'docker logs canais' },
     { linha: "docker ps -a --format '{{.Names}} {{.Status}}' | sed 's/) .*/)/'" },
     { linha: 'docker start canais' },
