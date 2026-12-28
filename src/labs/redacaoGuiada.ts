@@ -552,6 +552,65 @@ export const ROTEIROS: Record<string, RoteiroRedacao> = {
       },
     ],
   },
+  /*
+    O relatório da HM090, escrito das fichas da pesquisa da lição anterior
+    (`pesquisaDaArteDigital.ts`). É o arranjo do bug do milênio e da história
+    das linguagens: as quatro primeiras etapas são as quatro perguntas do
+    recorte, com os mesmos ids, e a última é a opinião, que não cita ficha.
+
+    A folha oficial também não pede tamanho; as 200 palavras e os mínimos das
+    etapas, que somam 210, são os mesmos da AP045 e da AP052.
+  */
+  'HM090-historia-da-arte-digital': {
+    titulo: 'A história da arte digital',
+    introducao:
+      'Você vai escrever o relatório a partir das fichas que fez na pesquisa. Em cada etapa, marque as fichas '
+      + 'em que a resposta se apoia e escreva com as suas palavras. No fim, as referências entram sozinhas.',
+    minPalavrasTotal: 200,
+    etapas: [
+      {
+        id: 'pioneiros',
+        titulo: 'As primeiras obras',
+        pergunta: 'Quem fez as primeiras obras com máquinas eletrônicas?',
+        paraPesquisar: 'Use as suas fichas da pergunta "Quem fez as primeiras obras com máquinas eletrônicas?". Diga quem foi, com que máquina, e o que ele fez.',
+        exemplo: 'Uma das primeiras obras feitas com máquina foi ... , de ... , que ... . Em ... , ... criou ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'exposicoes',
+        titulo: 'As primeiras exposições',
+        pergunta: 'Quando a arte feita por computador começou a ser exposta? Diga também se ela nasceu com a internet.',
+        paraPesquisar: 'Use as fichas da pergunta "Quando a arte feita por computador começou a ser exposta?", e a ficha que desmente que ela nasceu com a internet.',
+        exemplo: 'As primeiras exposições foram em ... , em ... . Em ... , ... . Uma página dizia que ... , mas ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'brasil',
+        titulo: 'A arte digital no Brasil',
+        pergunta: 'Quem foram os pioneiros da arte digital no Brasil?',
+        paraPesquisar: 'Use as fichas da pergunta "Quem foram os pioneiros da arte digital no Brasil?". Diga quem foi, onde trabalhava e que exposição organizou.',
+        exemplo: 'No Brasil, ... começou a fazer arte com o computador ... . Em ... , ele organizou ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'popular',
+        titulo: 'A arte digital para todo mundo',
+        pergunta: 'Como o computador pessoal e a internet mudaram a arte digital?',
+        paraPesquisar: 'Use as fichas da pergunta "Como o computador pessoal e a internet mudaram a arte digital?". Fale dos computadores de casa e do que veio depois.',
+        exemplo: 'Nos anos ... , o computador chegou às casas e ... . Depois, ... , e com a internet ...',
+        minPalavras: 45,
+      },
+      {
+        id: 'o-que-faria',
+        titulo: 'A sua arte digital',
+        pergunta: 'Que tipo de arte digital você gostaria de fazer, e por quê? Escreva o que você pensa.',
+        paraPesquisar: 'Aqui não há ficha: é a sua opinião. Pense nas obras da sua pesquisa e no que você faria com um computador.',
+        exemplo: 'Eu gostaria de fazer ... , porque ... .',
+        minPalavras: 30,
+        opiniao: true,
+      },
+    ],
+  },
 };
 
 /* ── Estado de cada resposta ──────────────────────────────────────────────── */

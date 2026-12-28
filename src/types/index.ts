@@ -174,6 +174,12 @@ export type LabType =
   | 'rosto_vetorizado'
   | 'emblema_do_clube'
   | 'banca_de_profissionais'
+  /* A HM090 tem sete: a pesquisa e o relatório da história, nos motores da
+     pesquisa da AP045, o caderno das cinco obras, e os quatro projetos. Os
+     projetos chegam com os editores deles. */
+  | 'pesquisa_da_arte_digital'
+  | 'relatorio_da_arte_digital'
+  | 'obras_de_arte_digital'
   | 'final_exam';
 
 export interface Requirement {

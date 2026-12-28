@@ -15,10 +15,12 @@
 import type { Pesquisa } from './pesquisaEmSites';
 import { PESQUISA_DO_BUG } from './pesquisaDoBug';
 import { PESQUISA_DAS_LINGUAGENS } from './pesquisaDasLinguagens';
+import { PESQUISA_DA_ARTE_DIGITAL } from './pesquisaDaArteDigital';
 
 export const PESQUISA_DA_LICAO: Record<string, Pesquisa> = {
   'AP045.5-L3': PESQUISA_DO_BUG,
   'AP052.5-L2': PESQUISA_DAS_LINGUAGENS,
+  'HM090.2-L2': PESQUISA_DA_ARTE_DIGITAL,
 };
 
 /**

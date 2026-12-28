@@ -452,6 +452,66 @@ export const ROTEIROS: Record<string, RoteiroServidor> = {
     },
   },
   /*
+    O relatório da HM090: a história da arte digital, escrito a partir das
+    fichas da pesquisa, como o do bug do milênio e o das linguagens.
+
+    Os fatos são os que as cinco páginas confiáveis da pesquisa trazem, pela
+    regra de lá: conferir contra o que a pesquisa não podia ter achado
+    reprovaria quem pesquisou direito.
+  */
+  'HM090-historia-da-arte-digital': {
+    assunto: 'a história da arte digital',
+    etapas: {
+      'pioneiros': {
+        titulo: 'As primeiras obras',
+        pergunta: 'Quem fez as primeiras obras com máquinas eletrônicas?',
+        fatos: [
+          'Nos anos 1950, o americano Ben Laposky fotografou as linhas de luz que um osciloscópio desenhava na tela, e chamou as fotos de abstrações eletrônicas.',
+          'As fotos de Ben Laposky estão entre as primeiras obras feitas com uma máquina eletrônica.',
+          'Em 1963, Ivan Sutherland criou o Sketchpad, o primeiro programa em que se desenhava direto na tela, com uma caneta de luz.',
+          'O Sketchpad é considerado o avô dos programas de desenho e de design de hoje.',
+        ],
+      },
+      'exposicoes': {
+        titulo: 'As primeiras exposições',
+        pergunta: 'Quando a arte feita por computador começou a ser exposta? Diga também se ela nasceu com a internet.',
+        fatos: [
+          'As primeiras exposições de arte por computador foram em 1965, na Alemanha e nos Estados Unidos, com obras de Georg Nees, Frieder Nake e A. Michael Noll.',
+          'Essas obras eram desenhos de linhas traçados por uma máquina de plotar a partir de um programa.',
+          'Em 1968, a exposição Cybernetic Serendipity, organizada por Jasia Reichardt em Londres, mostrou obras feitas com computador, música eletrônica e robôs a dezenas de milhares de pessoas.',
+          'A arte feita por computador é bem mais antiga que a internet; ela não nasceu nos anos 2000.',
+          'Em 1971, a exposição Arteônica aconteceu em São Paulo.',
+        ],
+      },
+      'brasil': {
+        titulo: 'A arte digital no Brasil',
+        pergunta: 'Quem foram os pioneiros da arte digital no Brasil?',
+        fatos: [
+          'O artista Waldemar Cordeiro é lembrado como o pioneiro da arte por computador no Brasil.',
+          'No fim dos anos 1960, Cordeiro fez obras com o computador da Universidade de São Paulo, junto com o físico Giorgio Moscati.',
+          'Em 1971, Cordeiro organizou em São Paulo a exposição Arteônica, nome que ele criou juntando arte e eletrônica.',
+        ],
+      },
+      'popular': {
+        titulo: 'A arte digital para todo mundo',
+        pergunta: 'Como o computador pessoal e a internet mudaram a arte digital?',
+        fatos: [
+          'Nos anos 1980, o computador pessoal chegou às casas e os artistas deixaram de depender dos laboratórios.',
+          'Em 1985, o pintor Andy Warhol fez diante do público um retrato da cantora Debbie Harry num computador Amiga.',
+          'Nos anos 1990, os programas de pintura e de foto deixaram qualquer pessoa fazer arte digital.',
+          'Em 1995 saiu Toy Story, o primeiro longa-metragem todo animado em computador.',
+          'Com a internet, as obras digitais passaram a circular pelo mundo todo.',
+        ],
+      },
+      'o-que-faria': {
+        titulo: 'A sua arte digital',
+        pergunta: 'Que tipo de arte digital você gostaria de fazer, e por quê? Escreva o que você pensa.',
+        fatos: [],
+        opiniao: true,
+      },
+    },
+  },
+  /*
     A CC001 é a primeira vereda a usar a redação guiada, e a primeira em que o
     relatório tem três alvos ao mesmo tempo: a origem da programação em blocos,
     o que é um algoritmo, e dois exemplos do cotidiano sem computador. Os três
