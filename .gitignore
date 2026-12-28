@@ -34,6 +34,7 @@ supabase/.temp/
 public/pyodide/
 public/webr/
 public/scratch/
+public/react/
 
 # As rodas do pandas e do matplotlib, baixadas por scripts/pacotesDoPyodide.mjs
 .cache/

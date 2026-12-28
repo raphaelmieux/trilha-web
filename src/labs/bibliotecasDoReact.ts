@@ -1,8 +1,5 @@
 import react from '../../node_modules/react/umd/react.development.js?url';
 import reactDom from '../../node_modules/react-dom/umd/react-dom.development.js?url';
-import remixRouter from '../../node_modules/@remix-run/router/dist/router.umd.js?url';
-import reactRouter from '../../node_modules/react-router/dist/umd/react-router.development.js?url';
-import reactRouterDom from '../../node_modules/react-router-dom/dist/umd/react-router-dom.development.js?url';
 import type { Biblioteca } from './paginaDeReact';
 
 /**
@@ -18,13 +15,15 @@ import type { Biblioteca } from './paginaDeReact';
  * A ordem é a das dependências: o React antes do ReactDOM, e o roteador
  * depois dos dois. Só a tela importa este arquivo; as travas leem os mesmos
  * arquivos do disco (`bibliotecasNoNode.ts`).
+ *
+ * O roteador é o único que não sai pronto do pacote — na versão 7 ele deixa
+ * de publicar o arquivo de navegador —, e `scripts/roteadorDoNavegador.mjs` o monta em
+ * `public/react/` antes do servidor e da construção.
  */
 const inteiro = (u: string) => new URL(u, window.location.href).href;
 
 export const BIBLIOTECAS_DO_REACT: Biblioteca[] = [
   { nome: 'react.development.js', src: inteiro(react) },
   { nome: 'react-dom.development.js', src: inteiro(reactDom) },
-  { nome: 'router.umd.js', src: inteiro(remixRouter) },
-  { nome: 'react-router.development.js', src: inteiro(reactRouter) },
-  { nome: 'react-router-dom.development.js', src: inteiro(reactRouterDom) },
+  { nome: 'react-router-dom.js', src: inteiro(`${import.meta.env.BASE_URL}react/react-router-dom.js`) },
 ];

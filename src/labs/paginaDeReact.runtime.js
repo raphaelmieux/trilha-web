@@ -99,7 +99,9 @@
     'react-dom': function () { return window.ReactDOM; },
     'react-dom/client': cliente,
     'react-router-dom': function () { return window.ReactRouterDOM; },
-    'react-router': function () { return window.ReactRouter; },
+    // Um arquivo só responde pelos dois nomes: o de navegador é montado do
+    // react-router-dom, que reexporta tudo o que o react-router tem.
+    'react-router': function () { return window.ReactRouterDOM; },
   };
 
   function normalizar(caminho) {
