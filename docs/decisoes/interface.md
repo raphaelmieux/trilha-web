@@ -1,6 +1,6 @@
 # A interface da plataforma
 
-O fundo, o visual de placa, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
+O fundo, o visual de placa, a trilha em placas de marco, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -388,3 +388,22 @@ medalhas do ranking continuam ouro, prata e bronze: são medalhas. O verde de
 concluído e o vermelho de erro não mudaram. `fundoDaPlataforma.test.ts` refaz
 a conta de contraste do destaque e do âmbar contra o pior pixel do cartão.
 
+**A trilha é uma linha com placas de marco.** Os módulos eram uma pilha de
+cartões iguais, e "onde eu estou" só se lia somando percentuais. O dono da
+plataforma escolheu, entre três desenhos sobre a tela de verdade, o das placas:
+a linha à esquerda é o caminho, cada módulo é um marco com o número no poste, e
+a avaliação final é a chegada, com "Fim" e uma bandeira. A linha vem vermelha
+até o marco da próxima lição e apagada dali em diante; a lição da vez tem a
+borda vermelha e o rótulo "Continuar" (no celular não cabe ao lado dela, e o
+leitor de tela ouve o `aria-current`).
+
+A próxima lição é a mesma do cartão do painel, por `proximaDaTrilha`: duas
+contas apontariam, no primeiro ajuste, para duas lições diferentes. Com o
+Token.Web() emitido não há próxima, e a trilha inteira aparece andada.
+
+Cada placa desenha o seu trecho da linha, do meio do próprio losango ao meio do
+seguinte, então a linha acompanha cartões de qualquer altura sem que nada meça
+a tela. A chegada não mostra percentual nem contagem: a prova não tem requisito
+próprio, e "0 de 0 lições" ali não mediria nada. O percentual do módulo fica
+discreto até fechar em verde — "0%" vermelho em cada placa por fazer competia
+com a linha, que é quem diz onde a pessoa está.
