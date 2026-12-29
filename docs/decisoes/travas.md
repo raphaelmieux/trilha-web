@@ -215,6 +215,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/components/ui/ExplicacaoDaInsignia.test.tsx` | cartão de explicação desenhado dentro de quem o chamou, onde o `backdrop-filter` prende o `fixed` |
 | `src/lib/relatorioEmPdf.test.ts` | conquista sem data dizendo-se a primeira, ou sumário reservando menos folhas do que tem entradas |
 | `src/lib/continuar.test.ts` | trilha terminada na fila, próxima lição que pula a que faltou, ou a mais antiga no topo |
+| `src/lib/continuar.test.ts` | o "Continuar" e a linha das placas da tela da trilha apontando para outra lição que não a do cartão do painel, ou chegando à avaliação final antes de sobrar só ela |
 | `src/lib/continuar.test.ts` | grupo parado sem o próximo passo, próximo passo trancado, grupo de trilha e de vereda de mesmo nome contados como um, o rótulo Fina Arte mudando a família e o código do Mestrado, ou divergindo do nome do Mestrado |
 | `src/components/ContinueAprendendo.test.tsx` | cartão que não leva à próxima lição, ou grupo com algo pela metade ganhando também um de começar |
 | `src/pages/DashboardPage.test.tsx` | painel desenhado com alguma consulta ainda no ar, ou "Continue aprendendo" chegando depois das trilhas |

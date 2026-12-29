@@ -611,6 +611,64 @@
     border-bottom: 4px solid var(--color-primary);
   }
 
+  /* As placas de marco: os módulos da trilha.
+     A linha à esquerda é o caminho, e cada placa desenha o seu trecho dela,
+     do meio do próprio losango ao meio do losango seguinte (a altura dela
+     mais o vão). Assim a linha acompanha cartões de qualquer altura sem que
+     nada meça a tela, e o trecho já andado é só uma classe. */
+  .placas { position: relative; display: flex; flex-direction: column; gap: 22px; padding-left: 58px; }
+  .placa { position: relative; }
+  .placa:not(:last-child)::before {
+    content: ''; position: absolute; left: -36px; top: 42px; width: 5px; height: calc(100% + 22px);
+    border-radius: 9px; background: rgba(255, 255, 255, 0.18);
+  }
+  .placa.andado::before { background: var(--color-primary); }
+  .placa-no {
+    position: absolute; left: -42px; top: 34px; width: 17px; height: 17px; transform: rotate(45deg); z-index: 1;
+    background: rgba(16, 16, 18, 0.95); border: 3px solid rgba(255, 255, 255, 0.35);
+  }
+  .placa.feito .placa-no { background: var(--color-primary); border-color: var(--color-primary); }
+  .placa.atual .placa-no { border-color: var(--color-primary); box-shadow: 0 0 0 5px var(--color-primary-a30); }
+  .placa-braco { position: absolute; left: -25px; top: 41px; width: 25px; height: 3px; background: rgba(255, 255, 255, 0.22); }
+  .placa.feito .placa-braco, .placa.atual .placa-braco { background: var(--color-primary); }
+  .card.placa-card { display: flex; padding: 0; overflow: hidden; }
+  .placa-poste {
+    flex: none; width: 86px; display: flex; flex-direction: column; align-items: center; gap: 2px; padding-top: 18px;
+    background: rgba(0, 0, 0, 0.28); border-right: 1px solid rgba(255, 255, 255, 0.14); color: var(--color-text-dim);
+  }
+  .placa.feito .placa-poste, .placa.atual .placa-poste { background: var(--color-primary); color: #fff; }
+  .placa-poste-rot { font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.85; }
+  .placa-poste-num { font-family: var(--fonte-de-titulo); font-size: 40px; line-height: 1; font-synthesis: none; }
+  .placa-poste-num svg { width: 30px; height: 30px; margin-top: 6px; }
+  .placa-miolo { flex: 1; min-width: 0; padding: 18px 20px; }
+  .placa-cab { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 2px; }
+  .placa-cab h2 { font-size: 1.125rem; line-height: 1.2; text-wrap: balance; }
+  .placa-pct { flex: none; font-family: var(--fonte-de-titulo); font-size: 15px; font-synthesis: none; }
+  .placa-barra { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; margin: 10px 0 12px; }
+  .placa-licoes { display: grid; grid-template-columns: 1fr; gap: 8px; margin-top: 12px; }
+  .placa-barra + .placa-licoes { margin-top: 0; }
+  /* O botão da próxima lição é a mesma placa do botão principal, em miniatura.
+     É um rótulo, e não um botão: a lição inteira já é o link. */
+  .placa-continuar {
+    flex: none; display: none; padding: 5px 10px; border-radius: 4px; background: var(--color-primary); color: #fff;
+    font-size: 12px; font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase;
+    box-shadow: 2px 2px 0 rgba(0, 0, 0, 0.45);
+  }
+  @media (min-width: 640px) { .placa-continuar { display: inline-block; } }
+  /* Duas colunas só onde cada uma ainda cabe a lição com o botão ao lado. */
+  @media (min-width: 900px) { .placa-licoes { grid-template-columns: 1fr 1fr; } }
+  @media (max-width: 767px) {
+    .placas { padding-left: 40px; }
+    .placa:not(:last-child)::before { left: -28px; }
+    .placa-no { left: -34px; }
+    .placa-braco { left: -17px; width: 17px; }
+    .placa-poste { width: 54px; padding-top: 14px; }
+    .placa-poste-num { font-size: 28px; }
+    .placa-poste-num svg { width: 22px; height: 22px; }
+    .placa-poste-rot { font-size: 9.5px; }
+    .placa-miolo { padding: 14px; }
+  }
+
   /* --color-bg-input is an alpha now, so it cannot serve as the opaque fallback
      it used to be; these surfaces need a real colour when there is no blur. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

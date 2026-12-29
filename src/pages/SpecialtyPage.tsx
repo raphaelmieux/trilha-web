@@ -14,11 +14,12 @@ import { useRequirementProgress } from '../hooks/useRequirementProgress';
 import { useLicoesConcluidas } from '../hooks/useLicoesConcluidas';
 import { useCertifications } from '../hooks/useCertifications';
 import { coresDoProgresso } from '../lib/coresDoProgresso';
+import { proximaDaTrilha } from '../lib/continuar';
 import ProgressBar from '../components/ui/ProgressBar';
 import MarcaDaLicao from '../components/ui/MarcaDaLicao';
 import Emblema from '../components/ui/Emblema';
 import BotaoDeRequisitos from '../components/ui/BotaoDeRequisitos';
-import { CheckCircle2, Award, HardHat, Signpost } from 'lucide-react';
+import { Award, Flag, HardHat, Signpost } from 'lucide-react';
 import { EsqueletoDoPercurso } from '../components/ui/Esqueleto';
 import { MarcaEmTexto } from '../components/ui/BrandMark';
 
@@ -198,6 +199,14 @@ export default function SpecialtyPage() {
     todas medindo a mesma coisa. A cor agora responde só a "em que ponto isto
     está", e quem troca para o verde ao completar é a própria ProgressBar.
   */
+  /*
+    A próxima lição, pela mesma conta do cartão do painel, e o módulo dela é o
+    marco em que a pessoa está: a linha da trilha vem vermelha até ali. Com o
+    Token.Web() emitido não há próxima — a trilha inteira foi andada.
+  */
+  const todasAsLicoes = specialty.modules.flatMap(m => m.lessons.map(l => ({ l, m })));
+  const proxima = cert ? undefined : proximaDaTrilha(todasAsLicoes, statusPorLicao, contagem.dispensadas);
+  const atual = proxima ? specialty.modules.indexOf(proxima.m) : -1;
   const cores = coresDoProgresso(overallPercent);
   const accentColor = cores.destaque;
   const accentGrad = cores.gradiente;
@@ -323,118 +332,165 @@ export default function SpecialtyPage() {
         </div>
       )}
 
-      <div className="space-y-3">
+      {/*
+        Os módulos como placas de marco numa trilha.
+
+        Era uma pilha de cartões iguais, e "onde eu estou" só se lia somando
+        percentuais. A linha à esquerda é o caminho: vermelha até o módulo da
+        próxima lição, apagada dali em diante, e cada placa é um marco com o
+        número no poste. A última é a chegada, a avaliação final, e o poste
+        dela diz "Fim". A lista é ordenada de verdade — a ordem do currículo é
+        a ordem em que a trilha foi escrita para ser feita.
+      */}
+      <ol className="placas">
         {specialty.modules.map((module, idx) => {
           const moduleReqCodes = module.lessons.flatMap(l => l.requirementCodes);
           const moduleStatus = getModuleStatus(moduleReqCodes, progress);
           const modulePercent = getProgressPercent(moduleReqCodes, progress);
           const moduleDetail = getProgressDetail(moduleReqCodes, progress);
+          const contagemDoModulo = contagemDeLicoes(module.lessons, statusPorLicao, progress);
+          /* A chegada não tem requisito próprio: a prova mede os da trilha
+             inteira. Percentual e "0 de 0 lições" ali não mediriam nada. */
+          const chegada = module.lessons.every(l => l.type === 'final');
+          const estado = idx === atual ? 'atual'
+            : cert || (!chegada && moduleStatus === 'completed') ? 'feito' : 'futuro';
+          const andado = cert ? true : idx < atual;
           /* O módulo que guarda um grupo de escolha diz a regra dele: sem isso,
              seis laboratórios pendentes parecem seis obrigações. */
           const grupo = moduleReqCodes.map(c => grupoDoRequisito(c)).find(g => !!g);
           const feitosNoGrupo = grupo ? grupo.codigos.filter(c => progress[c]?.status === 'completed').length : 0;
           return (
-            <div key={module.code} className="card p-5">
-              <div className="flex items-center gap-3 mb-3">
-                <div className="w-10 h-10 rounded-full flex items-center justify-center font-bold"
-                  /* O módulo em andamento usa a cor da própria trilha: estava
-                     fixo no vermelho, e numa trilha azul o número destoava do
-                     resto da página. */
-                  style={{
-                    backgroundColor: moduleStatus === 'completed' ? 'var(--color-success-a20)' : moduleStatus === 'not_started' ? 'var(--color-bg-hover)' : cores.fundoSuave,
-                    color: moduleStatus === 'completed' ? 'var(--color-success)' : moduleStatus === 'not_started' ? 'var(--color-text-faint)' : accentColor,
-                  }}>
-                  {moduleStatus === 'completed' ? <CheckCircle2 className="w-5 h-5" /> : idx + 1}
+            <li key={module.code} className={`placa ${estado}${andado ? ' andado' : ''}`}>
+              <span className="placa-no" aria-hidden="true" />
+              <span className="placa-braco" aria-hidden="true" />
+              <div className="card placa-card">
+                <div className="placa-poste">
+                  <span className="placa-poste-rot">{chegada ? 'Fim' : 'Marco'}</span>
+                  <span className="placa-poste-num">
+                    {chegada ? <Flag aria-hidden="true" /> : idx + 1}
+                  </span>
                 </div>
-                <div className="flex-1">
-                  <h2 className="font-bold text-lg">{module.title}</h2>
+                <div className="placa-miolo">
+                  <div className="placa-cab">
+                    <h2>{module.title}</h2>
+                    {!chegada && (
+                      /* Discreto até fechar: "0%" em vermelho em cada placa
+                         por fazer competia com a linha, que é quem diz onde a
+                         pessoa está. */
+                      <span className="placa-pct"
+                        style={{ color: modulePercent === 100 ? 'var(--color-success)' : 'var(--color-text-muted)' }}>
+                        {modulePercent}%
+                      </span>
+                    )}
+                  </div>
                   <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{module.description}</p>
                   {grupo && (
                     <p className="text-sm mt-1 font-medium" style={{ color: 'var(--color-text-muted)' }}>
                       Faça {grupo.minimo} dos {grupo.codigos.length} laboratórios · {Math.min(feitosNoGrupo, grupo.minimo)} de {grupo.minimo} feitos
                     </p>
                   )}
-                </div>
-                <div className="text-right flex-shrink-0">
-                  <span className="text-sm font-semibold" style={{ color: 'var(--color-text-muted)' }}>{modulePercent}%</span>
-                  {moduleDetail.parcial > 0 && (
-                    /* O módulo não tem barra, só o número — então o trecho a
-                       recuperar precisa vir escrito, ou some da leitura. */
-                    <span className="block text-xs" style={{ color: 'var(--color-secondary)' }}>
-                      +{moduleDetail.parcial}% a recuperar
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div className="ml-13 space-y-2">
-                {module.lessons.map(lesson => {
-                  const lessonStatus = statusPorLicao[lesson.code];
-                  const dispensada = contagem.dispensadas.has(lesson.code);
-                  /* A lição de teoria que não cita requisito nenhum avança pela
-                     tentativa aprovada, e sem isto a barra dela ficaria vazia
-                     ao lado do disco de concluída. */
-                  const lessonPercent = lesson.requirementCodes.length === 0
-                    ? (lessonStatus === 'completed' ? 100 : 0)
-                    : getProgressPercent(lesson.requirementCodes, progress);
-                  const lessonDetail = getProgressDetail(lesson.requirementCodes, progress);
-                  /*
-                    O rótulo mostra a NOTA, não o quanto a lição contribui para a
-                    barra. São números diferentes quando parte dos requisitos já
-                    passou: a barra fala do avanço da lição, e quem errou uma
-                    questão quer saber que tirou 75%, não que somou 38%.
-                  */
-                  const pendentes = lesson.requirementCodes
-                    .map(c => progress[c])
-                    .filter(r => r && r.status !== 'completed' && r.mastery_score > 0);
-                  const melhorNota = pendentes.length
-                    ? Math.max(...pendentes.map(r => r!.mastery_score))
-                    : 0;
-                  return (
-                    <Link
-                      key={lesson.code}
-                      to={`/licao/${specialty.code}/${module.code}/${lesson.code}`}
-                      className="flex items-center gap-3 p-3 rounded-lg transition"
-                      style={{
-                        border: `1px solid ${lessonStatus === 'completed' ? 'var(--color-success-a20)' : 'var(--color-border)'}`,
-                        backgroundColor: lessonStatus === 'completed' ? 'var(--color-success-a10)' : 'var(--color-bg-input)',
-                        transition: 'border-color 0.2s',
-                      }}
-                      onMouseEnter={e => (e.currentTarget.style.borderColor = 'var(--color-primary-a40)')}
-                      onMouseLeave={e => (e.currentTarget.style.borderColor = lessonStatus === 'completed' ? 'var(--color-success-a20)' : 'var(--color-border)')}>
-                      {/* O ícone diz o tipo, o disco diz o estado — a mesma
-                          leitura da vereda. Eram quatro ícones soltos que só
-                          diziam feito/não feito: play não é teoria, e estrela
-                          não é laboratório. */}
-                      <MarcaDaLicao tipo={lesson.type} feita={lessonStatus === 'completed'} />
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-sm" style={{ color: 'var(--color-text)' }}>{lesson.title}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          <div className="flex-1 max-w-32">
-                            <ProgressBar percent={lessonPercent} partial={lessonDetail.parcial} color={accentGrad} height="sm" />
-                          </div>
-                          <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-                            {NOME_DO_TIPO[lesson.type]}
-                          </span>
-                          {dispensada && (
-                            <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-text-dim)' }}>
-                              · não precisa mais
-                            </span>
-                          )}
-                          {melhorNota > 0 && (
-                            <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-secondary)' }}>
-                              · a recuperar ({melhorNota}%)
-                            </span>
-                          )}
-                        </div>
+                  {!chegada && (
+                    <div className="placa-barra">
+                      <div className="flex-1">
+                        <ProgressBar percent={modulePercent} partial={moduleDetail.parcial} color={accentGrad} height="sm" />
                       </div>
-                    </Link>
-                  );
-                })}
+                      <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-text-dim)' }}>
+                        {contagemDoModulo.vencidas} de {contagemDoModulo.total} {contagemDoModulo.total === 1 ? 'lição' : 'lições'}
+                      </span>
+                      {moduleDetail.parcial > 0 && (
+                        /* O percentual de cima é só o cumprido; o trecho a
+                           recuperar precisa vir escrito, ou some da leitura. */
+                        <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-secondary)' }}>
+                          +{moduleDetail.parcial}% a recuperar
+                        </span>
+                      )}
+                    </div>
+                  )}
+                  <div className="placa-licoes">
+                    {module.lessons.map(lesson => {
+                      const lessonStatus = statusPorLicao[lesson.code];
+                      const dispensada = contagem.dispensadas.has(lesson.code);
+                      const eAProxima = proxima?.l.code === lesson.code;
+                      /* A lição de teoria que não cita requisito nenhum avança pela
+                         tentativa aprovada, e sem isto a barra dela ficaria vazia
+                         ao lado do disco de concluída. */
+                      const lessonPercent = lesson.requirementCodes.length === 0
+                        ? (lessonStatus === 'completed' ? 100 : 0)
+                        : getProgressPercent(lesson.requirementCodes, progress);
+                      const lessonDetail = getProgressDetail(lesson.requirementCodes, progress);
+                      /*
+                        O rótulo mostra a NOTA, não o quanto a lição contribui para a
+                        barra. São números diferentes quando parte dos requisitos já
+                        passou: a barra fala do avanço da lição, e quem errou uma
+                        questão quer saber que tirou 75%, não que somou 38%.
+                      */
+                      const pendentes = lesson.requirementCodes
+                        .map(c => progress[c])
+                        .filter(r => r && r.status !== 'completed' && r.mastery_score > 0);
+                      const melhorNota = pendentes.length
+                        ? Math.max(...pendentes.map(r => r!.mastery_score))
+                        : 0;
+                      const bordaParada = eAProxima ? 'var(--color-primary)'
+                        : lessonStatus === 'completed' ? 'var(--color-success-a20)' : 'var(--color-border)';
+                      return (
+                        <Link
+                          key={lesson.code}
+                          to={`/licao/${specialty.code}/${module.code}/${lesson.code}`}
+                          aria-current={eAProxima ? 'step' : undefined}
+                          className="flex items-center gap-3 p-3 rounded-md transition"
+                          style={{
+                            border: `1px solid ${bordaParada}`,
+                            backgroundColor: lessonStatus === 'completed' ? 'var(--color-success-a10)' : 'var(--color-bg-input)',
+                            transition: 'border-color 0.2s',
+                          }}
+                          onMouseEnter={e => (e.currentTarget.style.borderColor = eAProxima ? 'var(--color-primary-hover)' : 'var(--color-primary-a40)')}
+                          onMouseLeave={e => (e.currentTarget.style.borderColor = bordaParada)}>
+                          {/* O ícone diz o tipo, o disco diz o estado — a mesma
+                              leitura da vereda. Eram quatro ícones soltos que só
+                              diziam feito/não feito: play não é teoria, e estrela
+                              não é laboratório. */}
+                          <MarcaDaLicao tipo={lesson.type} feita={lessonStatus === 'completed'} />
+                          <div className="flex-1 min-w-0">
+                            <p className="font-medium text-sm" style={{ color: 'var(--color-text)' }}>{lesson.title}</p>
+                            <div className="flex items-center gap-x-2 gap-y-0.5 mt-1 flex-wrap">
+                              {lesson.type !== 'final' && (
+                                <div className="flex-1 max-w-32 min-w-16">
+                                  <ProgressBar percent={lessonPercent} partial={lessonDetail.parcial} color={accentGrad} height="sm" />
+                                </div>
+                              )}
+                              <span className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
+                                {NOME_DO_TIPO[lesson.type]}
+                              </span>
+                              {dispensada && (
+                                <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-text-dim)' }}>
+                                  · não precisa mais
+                                </span>
+                              )}
+                              {melhorNota > 0 && (
+                                <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-secondary)' }}>
+                                  · a recuperar ({melhorNota}%)
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {/* No celular o botão não cabe ao lado da lição; ali a
+                              borda vermelha diz qual é, e o leitor de tela ouve
+                              o `aria-current`. */}
+                          {eAProxima && (
+                            <span className="placa-continuar" aria-hidden="true">
+                              {licoesFeitas === 0 && overallPercent === 0 ? 'Começar' : 'Continuar'}
+                            </span>
+                          )}
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
-            </div>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </div>
   );
 }

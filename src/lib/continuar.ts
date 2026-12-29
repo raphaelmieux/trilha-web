@@ -1,7 +1,7 @@
 import { statusDasLicoes, contagemDeLicoes, getProgressPercent, getProgressDetail, type ProgressMap } from './progress';
 import { licaoVencida, type PercursoDeVereda } from './veredas';
 import { licoesDaVereda, type Vereda } from '../curriculum/veredas';
-import { nomeCompleto, type LessonType, type Specialty } from '../types';
+import { nomeCompleto, type LessonType, type RequirementStatus, type Specialty } from '../types';
 import { nomeDoGrupo } from '../curriculum';
 
 /*
@@ -63,6 +63,23 @@ export interface ParaContinuar {
 }
 
 /**
+ * A próxima lição da trilha: a primeira por fazer, na ordem do currículo.
+ *
+ * O quarto desenho de quem já fez três não é "o que falta" (ver
+ * `contagemDeLicoes`), e a avaliação final só chega quando não sobrou nada
+ * antes dela, porque `statusDasLicoes` nunca a dá por concluída. O cartão do
+ * painel e o "Continuar" da tela da trilha saem daqui: duas contas apontariam,
+ * no primeiro ajuste, para duas lições diferentes.
+ */
+export function proximaDaTrilha<T extends { l: { code: string } }>(
+  todas: T[],
+  status: Record<string, RequirementStatus>,
+  dispensadas: Set<string>,
+): T | undefined {
+  return todas.find(x => status[x.l.code] !== 'completed' && !dispensadas.has(x.l.code));
+}
+
+/**
  * A trilha está em andamento? Se estiver, por onde continuar.
  *
  * Começou é qualquer sinal de que a pessoa entrou: lição feita, requisito com
@@ -95,9 +112,7 @@ export function trilhaParaContinuar(
   const comecou = ultimaVez !== undefined || percent > 0 || parcial > 0 || vencidas > 0;
   if (!comecou) return null;
 
-  /* O quarto desenho de quem já fez três não é "o que falta": ver
-     `contagemDeLicoes`. */
-  const proxima = todas.find(x => status[x.l.code] !== 'completed' && !dispensadas.has(x.l.code));
+  const proxima = proximaDaTrilha(todas, status, dispensadas);
   if (!proxima) return null;
 
   return {

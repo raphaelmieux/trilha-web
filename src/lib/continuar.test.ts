@@ -1,10 +1,10 @@
 import { describe, it, expect } from 'vitest';
 import {
   trilhaParaContinuar, veredaParaContinuar, ordenarParaContinuar, trilhaParaComecar, veredaParaComecar,
-  continueAprendendo, type ParaContinuar,
+  continueAprendendo, proximaDaTrilha, type ParaContinuar,
 } from './continuar';
 import { percursoDosEventos, percursoVazio, EVENTO_TEORIA, EVENTO_LABORATORIO } from './veredas';
-import type { ProgressMap } from './progress';
+import { statusDasLicoes, contagemDeLicoes, type ProgressMap } from './progress';
 import type { Specialty } from '../types';
 import type { Vereda } from '../curriculum/veredas';
 import { getAllSpecialties, getFamilias, nomeDoGrupo } from '../curriculum';
@@ -104,6 +104,34 @@ const vereda = {
 } as unknown as Vereda;
 
 const vencidas = (...ids: string[]) => ({ ...percursoVazio(), licoes: new Set(ids) });
+
+/*
+  A tela da trilha pinta o "Continuar" e a linha das placas a partir da mesma
+  conta do cartão do painel. Se as duas divergissem, o painel mandaria para uma
+  lição e a trilha marcaria outra como a da vez.
+*/
+describe('a próxima lição da trilha', () => {
+  const todas = trilha.modules.flatMap(m => m.lessons.map(l => ({ l, m })));
+  const proxima = (p: ProgressMap) => {
+    const status = statusDasLicoes(todas.map(x => x.l), p, new Set());
+    return proximaDaTrilha(todas, status, contagemDeLicoes(todas.map(x => x.l), status, p).dispensadas);
+  };
+
+  it('é a mesma que o cartão do painel abre', () => {
+    const p = cumpridos(['R1']);
+    const cartao = trilhaParaContinuar(trilha, p, new Set(), '2026-12-01')!;
+    expect(cartao.proxima.rota).toContain(proxima(p)!.l.code);
+  });
+
+  it('diz o módulo em que a pessoa está', () => {
+    expect(proxima(cumpridos(['R1', 'R2']))!.m.code).toBe('TX001.2');
+  });
+
+  it('chega à avaliação final só quando não sobrou mais nada', () => {
+    expect(proxima(cumpridos(['R1', 'R2']))!.l.type).not.toBe('final');
+    expect(proxima(cumpridos(['R1', 'R2', 'R3']))!.l.type).toBe('final');
+  });
+});
 
 describe('a vereda na fila', () => {
   it('não entra sem nenhuma lição vencida', () => {
