@@ -270,6 +270,24 @@ vereda com origem numa trilha que essa trilha não cita, e a ordem da lista:
 a vereda que abre a outra vem antes dela, senão o primeiro conselho leva a uma
 tela trancada.
 
+**E aconselha todas as que ajudam, só pelos emblemas.** A tabela listava duas
+ou três por trilha, e quase sempre as de entrada, que se fazem sem
+pré-requisito: a AP064 publica um site com domínio e não apontava a vereda de
+implantação, a AP049 só citava as duas primeiras de seis veredas de
+programação. Recomendar só a primeira de cada grupo é dizer "comece por aqui"
+e calar o resto do caminho. O dono da plataforma pediu todas, e pediu sem
+texto: o cartão de nome e explicação virou um quadro de emblemas antes dos
+marcos da trilha. A vereda concluída tem o anel dourado e o selo do
+certificado; a que ainda exige outra aparece trancada, com o cadeado; as demais
+ficam sem selo, porque um círculo vazio repetido em nove emblemas é ruído. O
+nome continua no `title` e no `aria-label` de cada link, e o leitor de tela
+ouve também se está concluída ou bloqueada.
+
+O `porque` ficou só para a recomendação essencial, que é a única que aparece
+por escrito — na tela da trilha trancada, onde quem está do lado de fora
+precisa ler por que ela vem antes. `recomendacoes.test.ts` cobra que a
+essencial diga, e que nenhuma trilha recomende só veredas de entrada.
+
 **A exigência de uma vereda é uma lista, mesmo quando é uma só.** Era um campo
 único, e bastava enquanto nenhuma vereda dependia de mais de uma. As de
 escritório não são assim: Trabalho Compartilhado pede Editor de Texto **e**

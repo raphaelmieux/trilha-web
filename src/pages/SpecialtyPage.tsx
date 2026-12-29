@@ -4,6 +4,7 @@ import { useAuth } from '../context/AuthContext';
 import { getSpecialty, preRequisitoCumprido } from '../curriculum';
 import { recomendacoesDaTrilha, veredasQueFaltam } from '../lib/recomendacoes';
 import { useVeredas } from '../hooks/useVeredas';
+import { preRequisitoDaVeredaCumprido } from '../curriculum/veredas';
 import { nomeCompleto, NOME_DO_TIPO } from '../types';
 import {
   getProgressPercent, getProgressDetail, getModuleStatus, statusDasLicoes, contagemDeLicoes,
@@ -285,51 +286,44 @@ export default function SpecialtyPage() {
       </div>
 
       {/*
-        As veredas que ajudam nesta trilha, em destaque e antes dos módulos.
+        As veredas que ajudam nesta trilha, num quadro de emblemas antes dos
+        módulos.
 
         Antes dos módulos porque o proveito é começar por elas: dito depois da
-        lista, o conselho chega a quem já escolheu por onde começar. E são
-        convite, não porta — quem quiser ir direto vai, e a ficha oficial não
-        cobra nenhuma delas.
+        lista, o conselho chega a quem já escolheu por onde começar. Era um
+        cartão com o nome e uma frase de porquê para duas ou três; hoje são
+        todas as que ajudam, e o quadro mostra só a arte. A vereda concluída
+        ganha o anel dourado e o selo do certificado, a trancada o cadeado, e as
+        outras ficam sem selo — o círculo vazio repetido em cada uma era ruído.
+        O nome vai no título e no rótulo do link, para o mouse e para o leitor
+        de tela.
       */}
       {recomendadas.length > 0 && (
-        <div className="card p-5 mb-4"
-          style={{ borderLeft: '3px solid var(--color-destaque)' }}>
-          <div className="flex items-center gap-2 mb-1">
-            <Signpost className="w-4 h-4" style={{ color: 'var(--color-destaque)' }} />
-            <h2 className="font-bold">
-              {recomendadas.length === 1 ? 'Uma vereda ajuda nesta trilha' : 'Veredas que ajudam nesta trilha'}
-            </h2>
-          </div>
-          <p className="text-sm mb-3" style={{ color: 'var(--color-text-muted)' }}>
-            São curtas e de bônus: rendem insígnia e <MarcaEmTexto marca="token" />, e não
-            entram no percentual desta trilha nem são cobradas na avaliação.
-          </p>
-          <div className="space-y-3">
+        <section className="card p-4 veredas-que-ajudam" aria-labelledby="veredas-que-ajudam">
+          <h2 id="veredas-que-ajudam" className="flex items-center gap-2 mb-3">
+            <Signpost className="w-4 h-4" aria-hidden="true" style={{ color: 'var(--color-destaque)' }} />
+            {recomendadas.length === 1 ? 'Uma vereda ajuda nesta trilha' : 'Veredas que ajudam nesta trilha'}
+          </h2>
+          {/* No celular o vão encolhe para caberem cinco por linha: com nove
+              veredas, quatro por linha davam três linhas de quadro. */}
+          <ul className="flex flex-wrap gap-2 sm:gap-3">
             {recomendadas.map(r => {
               const feita = veredasFeitas.includes(r.vereda);
+              const trancada = !feita && !preRequisitoDaVeredaCumprido(r.aberta, id => veredasFeitas.includes(id));
+              const nome = nomeCompleto(r.aberta);
               return (
-                <div key={r.vereda} className="flex items-start gap-3">
-                  <span className="mt-0.5">
-                    <Emblema code={r.aberta.code} size={34}
-                      status={feita ? 'concluido' : 'em-andamento'} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <Link to={`/vereda/${r.aberta.code}`} className="font-semibold hover:underline">
-                      {nomeCompleto(r.aberta)}
-                    </Link>
-                    {feita && (
-                      <span className="ml-2 text-xs" style={{ color: 'var(--color-success)' }}>
-                        concluída
-                      </span>
-                    )}
-                    <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{r.porque}</p>
-                  </div>
-                </div>
+                <li key={r.vereda}>
+                  <Link to={`/vereda/${r.aberta.code}`} title={nome}
+                    aria-label={feita ? `${nome}, concluída` : trancada ? `${nome}, bloqueada` : nome}
+                    className="vereda-que-ajuda">
+                    <Emblema code={r.aberta.code} size={56} mostrarSelo={feita || trancada}
+                      status={feita ? 'certificado' : trancada ? 'bloqueado' : 'em-andamento'} />
+                  </Link>
+                </li>
               );
             })}
-          </div>
-        </div>
+          </ul>
+        </section>
       )}
 
       {/*

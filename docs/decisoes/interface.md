@@ -1,6 +1,6 @@
 # A interface da plataforma
 
-O fundo, o visual de placa, a trilha em placas de marco, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
+O fundo, o visual de placa, a trilha e a vereda em placas de marco, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -407,3 +407,11 @@ a tela. A chegada não mostra percentual nem contagem: a prova não tem requisit
 próprio, e "0 de 0 lições" ali não mediria nada. O percentual do módulo fica
 discreto até fechar em verde — "0%" vermelho em cada placa por fazer competia
 com a linha, que é quem diz onde a pessoa está.
+
+**A vereda é a mesma linha, e a chegada é o que ela rende.** O dono da
+plataforma pediu o mesmo tratamento nas duas: a tela da vereda era a pilha de
+cartões que a trilha tinha deixado de ser. Os módulos são marcos, a próxima
+lição tem a borda vermelha e o "Continuar", e a próxima sai de
+`proximaDaVereda` — a mesma conta do cartão do painel, pela mesma razão que a
+da trilha. A vereda não tem avaliação final, então o poste "Fim" fecha com a
+chegada: a insígnia e o Token.Web(), que é o que ela de fato entrega.

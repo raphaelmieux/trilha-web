@@ -135,6 +135,18 @@ export function trilhaParaContinuar(
 }
 
 /**
+ * A próxima lição da vereda: a primeira não vencida, na ordem do registro.
+ *
+ * É a irmã de `proximaDaTrilha`, e pela mesma razão: o cartão do painel e o
+ * "Continuar" da tela da vereda saem daqui, senão o primeiro ajuste faria os
+ * dois apontarem para lições diferentes. Vereda vencida inteira não tem
+ * próxima.
+ */
+export function proximaDaVereda(v: Vereda, feito: PercursoDeVereda | undefined) {
+  return licoesDaVereda(v).find(l => !licaoVencida(l, feito));
+}
+
+/**
  * A vereda está em andamento? Se estiver, por onde continuar.
  *
  * Aqui começar é ter vencido alguma lição — a vereda não tem matrícula, e
@@ -152,7 +164,7 @@ export function veredaParaContinuar(
   /* Zero de zero não é andamento, nem é tudo: é a vereda sem lição. */
   if (licoes.length === 0 || vencidas === 0 || vencidas === licoes.length) return null;
 
-  const proxima = licoes.find(l => !licaoVencida(l, feito));
+  const proxima = proximaDaVereda(v, feito);
   if (!proxima) return null;
 
   return {

@@ -27,9 +27,13 @@ describe('a tabela aponta para coisas que existem', () => {
     }
   });
 
-  it('toda recomendação diz por que existe', () => {
+  /* A recomendação comum é só o emblema; a essencial aparece na tela da trilha
+     trancada, e ali quem está do lado de fora precisa ler por que ela vem antes. */
+  it('toda vereda essencial diz por que tranca a trilha', () => {
     for (const [trilha, rs] of todas) {
-      for (const r of rs) expect(r.porque.length, `${trilha} → ${r.vereda}`).toBeGreaterThan(40);
+      for (const r of rs.filter(x => x.essencial)) {
+        expect(r.porque?.length ?? 0, `${trilha} → ${r.vereda}`).toBeGreaterThan(40);
+      }
     }
   });
 });
@@ -138,8 +142,21 @@ describe('toda trilha aconselha', () => {
     expect(esquecidas).toEqual([]);
   });
 
-  /* O cartão lista na ordem da tabela; a vereda que abre outra vem antes dela,
-     senão o primeiro conselho da lista leva a uma tela trancada. */
+  /*
+    A tabela listava duas ou três por trilha, e quase sempre as de entrada —
+    as que se fazem sem pré-requisito. A AP064 publica um site com domínio e
+    não apontava a vereda de implantação. Recomendar só a primeira de cada
+    grupo é dizer "comece por aqui" e calar o resto do caminho.
+  */
+  it('a trilha não recomenda só veredas de entrada', () => {
+    const soDeEntrada = abertas
+      .filter(t => recomendacoesDaTrilha(t.code).every(r => (r.aberta.preRequisitos ?? []).length === 0))
+      .map(t => t.code);
+    expect(soDeEntrada).toEqual([]);
+  });
+
+  /* O quadro lista na ordem da tabela; a vereda que abre outra vem antes dela,
+     senão o primeiro emblema do quadro leva a uma tela trancada. */
   it('a recomendada que exige outra recomendada vem depois dela', () => {
     for (const [trilha, rs] of todas) {
       const ordem = rs.map(r => r.vereda);
