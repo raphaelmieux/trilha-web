@@ -254,3 +254,53 @@ export function melhorOfensiva(dias: readonly string[]): number {
   }
   return melhor;
 }
+
+export interface DiaDaSemana {
+  dia: string;
+  /** A inicial que o quadro escreve: D, S, T, Q, Q, S, S. */
+  letra: string;
+  estudou: boolean;
+  hoje: boolean;
+  /** Ainda não chegou: não é falta, e o quadro não o pinta como falta. */
+  futuro: boolean;
+}
+
+const INICIAIS = ['D', 'S', 'T', 'Q', 'Q', 'S', 'S'];
+const NOMES = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
+
+/**
+ * A semana de hoje, de domingo a sábado, com os dias que contaram.
+ *
+ * É o quadro da ofensiva na página inicial. O número sozinho — "3 dias" — não
+ * diz se hoje já contou; a fileira diz, e diz que faltar hoje ainda não
+ * quebrou nada (o dia está aberto, tracejado). Os dias são os mesmos da
+ * conta da ofensiva, por `diasDeAtividade`: um quadro que pintasse um dia que
+ * a ofensiva não contou ensinaria a confiar no quadro errado.
+ *
+ * Domingo primeiro, como o calendário de parede e o `getDay`; o dia civil é
+ * o de Brasília, pelo mesmo motivo da ofensiva inteira.
+ */
+export function semanaDaOfensiva(
+  dias: readonly string[],
+  hoje: string = diaEmBrasilia(),
+): DiaDaSemana[] {
+  const houve = new Set(dias);
+  const semana = new Date(`${hoje}T00:00:00Z`).getUTCDay();
+  let domingo = hoje;
+  for (let i = 0; i < semana; i++) domingo = diaAnterior(domingo);
+  const saida: DiaDaSemana[] = [];
+  let dia = domingo;
+  for (let i = 0; i < 7; i++) {
+    saida.push({ dia, letra: INICIAIS[i], estudou: houve.has(dia), hoje: dia === hoje, futuro: dia > hoje });
+    dia = diaSeguinte(dia);
+  }
+  return saida;
+}
+
+/** "quarta, estudou" — o dia do quadro lido em voz alta. */
+export function rotuloDoDiaDaSemana(d: DiaDaSemana): string {
+  const nome = NOMES[new Date(`${d.dia}T00:00:00Z`).getUTCDay()];
+  if (d.futuro) return `${nome}, ainda não chegou`;
+  if (d.estudou) return `${nome}${d.hoje ? ' (hoje)' : ''}, estudou`;
+  return d.hoje ? `${nome} (hoje), ainda não estudou` : `${nome}, não estudou`;
+}

@@ -57,9 +57,31 @@ export interface ParaContinuar {
   /** O pedaço âmbar da barra da trilha — ver `getProgressDetail`. */
   parcial: number;
   /** A próxima lição a fazer: o que o botão abre. */
-  proxima: { titulo: string; tipo: LessonType; rota: string };
+  proxima: { titulo: string; tipo: LessonType; rota: string; marco: Marco };
   /** ISO da última atividade; sem ela, a trilha ou vereda vai para o fim da fila. */
   ultimaVez?: string;
+}
+
+/**
+ * Em que marco a próxima lição está: o módulo dela, contado de 1, e quantos há.
+ *
+ * É a placa da tela da trilha e da vereda — "Marco 3 de 6" —, escrita no
+ * destaque da página inicial com o mesmo número, para que quem clica chegue
+ * à placa que acabou de ler.
+ */
+export interface Marco {
+  n: number;
+  de: number;
+  titulo: string;
+}
+
+function marcoDe<M extends { title?: string; titulo?: string }>(modulos: readonly M[], modulo: M): Marco {
+  return { n: modulos.indexOf(modulo) + 1, de: modulos.length, titulo: modulo.title ?? modulo.titulo ?? '' };
+}
+
+function marcoDaVereda(v: Vereda, moduloId: string): Marco {
+  const m = v.modulos.find(x => x.id === moduloId) ?? v.modulos[0];
+  return marcoDe(v.modulos, m);
 }
 
 /**
@@ -129,6 +151,7 @@ export function trilhaParaContinuar(
       titulo: proxima.l.title,
       tipo: proxima.l.type,
       rota: `/licao/${e.code}/${proxima.m.code}/${proxima.l.code}`,
+      marco: marcoDe(e.modules, proxima.m),
     },
     ultimaVez,
   };
@@ -181,6 +204,7 @@ export function veredaParaContinuar(
       titulo: proxima.titulo,
       tipo: proxima.tipo === 'teoria' ? 'theory' : 'lab',
       rota: `/vereda/${v.code}?licao=${encodeURIComponent(proxima.id)}`,
+      marco: marcoDaVereda(v, proxima.moduloId),
     },
     ultimaVez: feito?.ultimaVez,
   };
@@ -238,6 +262,7 @@ export function trilhaParaComecar(
       titulo: primeira.l.title,
       tipo: primeira.l.type,
       rota: `/licao/${e.code}/${primeira.m.code}/${primeira.l.code}`,
+      marco: marcoDe(e.modules, primeira.m),
     },
   };
 }
@@ -266,6 +291,7 @@ export function veredaParaComecar(
       titulo: primeira.titulo,
       tipo: primeira.tipo === 'teoria' ? 'theory' : 'lab',
       rota: `/vereda/${v.code}?licao=${encodeURIComponent(primeira.id)}`,
+      marco: marcoDaVereda(v, primeira.moduloId),
     },
   };
 }

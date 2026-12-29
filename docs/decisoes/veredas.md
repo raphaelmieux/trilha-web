@@ -124,6 +124,14 @@ O bloco é um só, em `TokenNoCartao`, e serve à trilha e à vereda: as duas em
 o mesmo documento, e duas cópias divergem no primeiro ajuste — foi por serem
 duas telas diferentes que a vereda ficou anos sem ele.
 
+Os cartões saíram do painel com a página inicial nova, em dezembro de 2026, e o
+`TokenNoCartao` saiu com eles: o painel passou a ser um passo e um mapa
+([`interface.md`](interface.md)), e no mapa cada trilha é um emblema. A regra
+fica para o que vier — **prêmio anunciado leva a ele num clique**. No painel,
+quem anuncia o Token.Web() é o `PainelDeTokens`, com um link por documento; o
+nó concluído do mapa mostra só o selo de estado, o mesmo da tela da trilha, e
+leva à trilha, onde o botão do documento está no cabeçalho.
+
 **E a vereda concluída mostrava um cartão de 100% sem prêmio nenhum à vista.**
 Ela nem recebia a certificação: sem `cert`, o emblema nunca chegava a
 `'certificado'` e o bloco não existia. Quem terminava via um cartão igual ao de

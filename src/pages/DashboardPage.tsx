@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { supabase } from '../lib/supabase';
-import { getProgressPercent, getProgressDetail, contagemDeRequisitos } from '../lib/progress';
+import { getProgressPercent } from '../lib/progress';
 import { getFamilias, preRequisitoCumprido } from '../curriculum';
+import { VEREDAS, veredasPorFamilia, preRequisitoDaVeredaCumprido, type Vereda } from '../curriculum/veredas';
 import { useRequirementProgress } from '../hooks/useRequirementProgress';
 import { useCertifications } from '../hooks/useCertifications';
 import { useBadges } from '../hooks/useBadges';
@@ -12,125 +13,50 @@ import { useOfensiva } from '../hooks/useOfensiva';
 import { useXp } from '../hooks/useXp';
 import { useVeredas } from '../hooks/useVeredas';
 import { useLicoesConcluidas } from '../hooks/useLicoesConcluidas';
-import { getPublicName, nomeCompleto, ROTULO_DO_NIVEL, type Specialty, type Certification, type Tabela } from '../types';
-import { coresDoProgresso, corDoPercentual } from '../lib/coresDoProgresso';
+import { useTelaEstreita } from '../hooks/useTelaEstreita';
+import { getPublicName, type Specialty, type Tabela } from '../types';
 import { descreverAtividade } from '../lib/atividade';
-import ProgressBar from '../components/ui/ProgressBar';
-import Emblema from '../components/ui/Emblema';
+import { continueAprendendo } from '../lib/continuar';
+import { trilhaTravada } from '../lib/recomendacoes';
+import { noDaTrilha, noDaVereda } from '../lib/mapaDoInicio';
+import { semanaDaOfensiva, FUSO_DE_BRASILIA } from '../lib/ofensiva';
+import { ultimasDaFaixa } from '../lib/faixa/ultimasDaFaixa';
 import { EmptyState } from '../components/ui/PageState';
 import { EsqueletoDoPainel } from '../components/ui/Esqueleto';
-import SecaoDeVeredas from '../components/SecaoDeVeredas';
-import ContinueAprendendo from '../components/ContinueAprendendo';
-import type { ProgressMap } from '../lib/progress';
-import { Lock, Award, Flame, Star, Clock, FileText, Medal, HardHat } from 'lucide-react';
+import { Destaque, TambemEmAndamento, ParaComecar } from '../components/inicio/DestaqueDoInicio';
+import { QuadroDaOfensiva, QuadroDoXp, QuadroDaFaixa } from '../components/inicio/QuadrosDoInicio';
+import { MapaDasTrilhas, MapaDasVeredas } from '../components/inicio/MapaDoInicio';
+import { Award, Clock, FileText } from 'lucide-react';
 import { MarcaEmTexto } from '../components/ui/BrandMark';
-import TokenNoCartao from '../components/ui/TokenNoCartao';
 import PainelDeTokens from '../components/ui/PainelDeTokens';
 import { NOMES_DOS_EVENTOS_DAS_CURIOSIDADES } from '../lib/eventosDasCuriosidades';
 
-/**
- * O card de uma trilha, em qualquer um dos seus três estados.
+/*
+ * A página inicial de quem entrou.
  *
- * Anunciada, bloqueada por pré-requisito, ou aberta. Antes eram dois cards
- * escritos à mão mais uma lista para "as outras", e cada estado repetia a mesma
- * marcação com pequenas diferenças. Aqui há um lugar só, e a trilha nova entra
- * sem que esta tela precise saber o nome dela.
+ * ── Do alto para baixo, do agora para o depois ───────────────────────────
+ * Em cima, o próximo passo, grande, com os três quadros ao lado (ofensiva, XP
+ * e as últimas peças da Faixa). Logo abaixo, o resto do que está pela metade,
+ * pequeno, e um emblema por grupo parado para começar. Depois, os dois mapas:
+ * o das trilhas e o das veredas, com a linha de cada exigência.
  *
- * O código e o nível ficam numa linha própria, abaixo do nome. Estavam colados
- * ao nome com travessão — "AP034 — Internet" —, o que não é como nenhum
- * material de desbravador escreve.
+ * Era uma lista de sessenta e quatro cartões do mesmo tamanho, cada um com a
+ * sua barra, e tudo ali era verdade — mas nada dizia o que fazer agora nem o
+ * que leva a quê, e o dono da plataforma a achou monótona, com razão. A conta
+ * de cada parte continua a mesma (`continueAprendendo`, `preRequisitoCumprido`,
+ * as veredas essenciais); o que mudou é a forma. O porquê de cada decisão de
+ * desenho está em `docs/decisoes/interface.md`.
+ *
+ * Os Token.Web() e a atividade recente ficam no pé, como antes.
  */
-function CardDaTrilha({ e, progress, cert, liberada }: {
-  e: Specialty;
-  progress: ProgressMap;
-  cert: Certification | undefined;
-  liberada: boolean;
-}) {
-  const codes = e.requirements.map(r => r.code);
-  const percent = getProgressPercent(codes, progress);
-  const detalhe = getProgressDetail(codes, progress);
-  const { feitos, total: totalDeRequisitos } = contagemDeRequisitos(codes, progress);
-  const cores = coresDoProgresso(percent);
 
-  const identificacao = (
-    <div className="min-w-0">
-      <h3 className="text-xl font-bold">{nomeCompleto(e)}</h3>
-      <p className="text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
-        Nível {ROTULO_DO_NIVEL[e.level]}
-      </p>
-    </div>
-  );
-
-  /* Anunciada: o clube vê o que vem, acinzentado e sem link. */
-  if (e.emConstrucao) {
-    return (
-      <div className="card p-6 opacity-60" style={{ border: '2px dashed var(--color-border)' }}>
-        <div className="flex items-center gap-4 mb-3">
-          <Emblema code={e.code} status="bloqueado" />
-          {identificacao}
-        </div>
-        <span className="text-xs px-2 py-1 rounded inline-flex items-center gap-1 mb-2"
-          style={{ backgroundColor: 'var(--color-secondary-a08)', color: 'var(--color-secondary)' }}>
-          <HardHat className="w-3.5 h-3.5" /> Em construção
-        </span>
-        <p className="text-sm" style={{ color: 'var(--color-text-faint)' }}>{e.description}</p>
-      </div>
-    );
-  }
-
-  /* Bloqueada: o pré-requisito é cumprido pelo próprio bloqueio, e não por um
-     módulo dentro da trilha pedindo prova do que a plataforma já sabe. */
-  if (!liberada) {
-    const anterior = e.preRequisito;
-    return (
-      <div className="card p-6 opacity-70">
-        <div className="flex items-center gap-4 mb-3">
-          <Emblema code={e.code} status="bloqueado" />
-          {identificacao}
-        </div>
-        <p className="text-sm flex items-center gap-1.5" style={{ color: 'var(--color-text-faint)' }}>
-          <Lock className="w-4 h-4" /> Conclua a {anterior} para abrir esta trilha.
-        </p>
-      </div>
-    );
-  }
-
-  /*
-    A caixa é um `<div>`, e não o `<Link>` que ela já foi.
-
-    O certificado emitido virou um link próprio — e âncora dentro de âncora é
-    HTML inválido: o navegador desmancha o encaixe e decide sozinho o que o
-    clique de dentro faz. Então o cartão passou a ter dois links irmãos, um
-    para a trilha e outro para o documento, e a moldura em volta deles não
-    navega para lugar nenhum.
-  */
-  return (
-    <div className="card p-6 transition"
-      style={{ borderColor: percent === 100 ? 'var(--color-success-a20)' : 'var(--color-border)', transition: 'border-color 0.2s' }}
-      onMouseEnter={ev => (ev.currentTarget.style.borderColor = cores.bordaAoPassar)}
-      onMouseLeave={ev => (ev.currentTarget.style.borderColor = percent === 100 ? 'var(--color-success-a20)' : 'var(--color-border)')}>
-      <Link to={`/especialidade/${e.code}`} className="block">
-        <div className="flex items-center gap-4 mb-4">
-          <Emblema
-            code={e.code}
-            status={cert ? 'certificado' : percent === 100 ? 'concluido' : 'em-andamento'}
-          />
-          {identificacao}
-        </div>
-        <div className="mb-3">
-          <div className="flex justify-between text-sm mb-1">
-            <span style={{ color: 'var(--color-text-muted)' }}>Progresso</span>
-            <span className="font-semibold" style={{ color: corDoPercentual(percent) }}>{percent}%</span>
-          </div>
-          <ProgressBar percent={percent} partial={detalhe.parcial} color={cores.gradiente} />
-        </div>
-        <p className="text-xs" style={{ color: 'var(--color-text-dim)' }}>
-          {feitos} de {totalDeRequisitos} requisitos concluídos
-        </p>
-      </Link>
-      {cert && <TokenNoCartao cert={cert} />}
-    </div>
-  );
+/* "Terça, 29 de dezembro" — o dia de Brasília, o mesmo relógio da ofensiva. */
+const DIA_POR_EXTENSO = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: FUSO_DE_BRASILIA, weekday: 'long', day: 'numeric', month: 'long',
+});
+function hojePorExtenso() {
+  const t = DIA_POR_EXTENSO.format(new Date()).replace('-feira', '');
+  return t.charAt(0).toUpperCase() + t.slice(1);
 }
 
 /* O que `select('*, specialties(*)')` traz: a matrícula e a trilha dela. */
@@ -141,14 +67,15 @@ type MatriculaComTrilha = Tabela<'enrollments'> & {
 export default function DashboardPage() {
   const { profile } = useAuth();
   const { progress, loading: carregandoProgresso } = useRequirementProgress(profile?.id);
-  const { certifications, getByCurriculum, loading: carregandoCertificados } = useCertifications(profile?.id);
+  const { certifications, loading: carregandoCertificados } = useCertifications(profile?.id);
   const { badges, loading: carregandoInsignias } = useBadges(profile?.id);
   const [enrollments, setEnrollments] = useState<MatriculaComTrilha[]>([]);
   const [recentEvents, setRecentEvents] = useState<Tabela<'activity_events'>[]>([]);
   const [noRanking, setNoRanking] = useState(false);
   const [loading, setLoading] = useState(true);
   const { posicoes, loading: carregandoPosicoes } = useMinhasPosicoes(profile?.id, noRanking);
-  const { ofensiva, loading: carregandoOfensiva } = useOfensiva(profile?.id);
+  const { ofensiva, dias: diasDaOfensiva, loading: carregandoOfensiva } = useOfensiva(profile?.id);
+  const estreita = useTelaEstreita();
   /* O XP das vitórias, o mesmo do ranking — ver `useXp`. */
   const { xp, loading: carregandoXp } = useXp(profile?.id);
   /* O andamento das veredas e as lições vencidas moravam dentro das duas
@@ -211,124 +138,100 @@ export default function DashboardPage() {
     AP034 e outra para a AP035. Cada trilha nova pedia mais seis.
   */
   const familias = getFamilias();
+  const percentDa = (e: Specialty) => getProgressPercent(e.requirements.map(r => r.code), progress);
   const concluiu = (code: string) => {
-    const t = getFamilias().flatMap(f => f.trilhas).find(x => x.code === code);
-    return !!t && t.requirements.length > 0
-      && getProgressPercent(t.requirements.map(r => r.code), progress) === 100;
+    const t = familias.flatMap(f => f.trilhas).find(x => x.code === code);
+    return !!t && t.requirements.length > 0 && percentDa(t) === 100;
   };
-
+  const veredasFeitas = veredas.andamento.filter(a => a.concluida).map(a => a.id);
+  /* Liberada é a regra da tela da trilha inteira: o pré-requisito **e** as
+     veredas essenciais. É a mesma para o destaque e para o mapa — com duas, o
+     mapa desenharia aberta a trilha que o botão de começar leva a um cadeado. */
+  const trilhaLiberada = (e: Specialty) =>
+    !e.emConstrucao && preRequisitoCumprido(e, concluiu) && !trilhaTravada(e.code, veredasFeitas);
+  const veredaLiberada = (v: Vereda) => !v.emConstrucao && preRequisitoDaVeredaCumprido(v, veredas.concluida);
 
   /* A última atividade de cada trilha é o `updated_at` da matrícula: toda
      lição e todo laboratório passam por `updateEnrollmentActivity`, e o
-     gatilho do banco carimba a hora. É o que ordena o "Continue
-     aprendendo" — `last_activity_date` ao lado só sabe o dia, e duas trilhas
-     estudadas na mesma tarde empatariam. */
+     gatilho do banco carimba a hora. É o que ordena a fila do destaque —
+     `last_activity_date` ao lado só sabe o dia, e duas trilhas estudadas na
+     mesma tarde empatariam. */
   const ultimaAtividade: Record<string, string> = {};
   for (const m of enrollments) {
     if (m.specialties?.code) ultimaAtividade[m.specialties.code] = m.updated_at;
   }
 
+  const { emAndamento, paraComecar } = continueAprendendo({
+    trilhas: familias,
+    veredas: veredasPorFamilia(),
+    progress,
+    feitas: licoesFeitas,
+    ultimaAtividade,
+    percursoDe: veredas.percursoDe,
+    trilhaLiberada,
+    /* A vereda bloqueada fica de fora mesmo com lição vencida: ela pode ter
+       ganhado uma exigência depois, e o cartão levaria a uma porta trancada. */
+    veredaLiberada,
+  });
+  const destaque = emAndamento[0] ?? paraComecar[0];
+  const comecando = paraComecar.filter(c => c !== destaque);
+  const andando = new Set(emAndamento.map(c => `${c.tipo}:${c.code}`));
+
+  const mapaDasTrilhas = familias.map(({ nome, trilhas }) => ({
+    nome,
+    nos: trilhas.map(e => noDaTrilha(e, {
+      pct: percentDa(e),
+      concluida: e.requirements.length > 0 && percentDa(e) === 100,
+      liberada: trilhaLiberada(e),
+      comecou: andando.has(`trilha:${e.code}`) || percentDa(e) > 0,
+    })),
+  }));
+  const mapaDasVeredas = veredasPorFamilia().map(({ nome, veredas: lista }) => ({
+    nome,
+    nos: lista.map(v => {
+      const a = veredas.andamento.find(x => x.id === v.id);
+      const total = a?.total ?? 0;
+      return noDaVereda(v, {
+        pct: total ? Math.round(((a?.vencidas ?? 0) / total) * 100) : 0,
+        concluida: veredas.concluida(v.id),
+        liberada: veredaLiberada(v),
+        comecou: (a?.vencidas ?? 0) > 0,
+      });
+    }),
+  }));
+  /* "Você está aqui" pousa no nó do destaque — a vereda aponta pelo `id`, que
+     é por onde as exigências dela se ligam no mapa. */
+  const aquiNaVereda = destaque?.tipo === 'vereda'
+    ? VEREDAS.find(v => v.code === destaque.code)?.id : undefined;
+
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between flex-wrap gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Olá, {getPublicName(profile)}!</h1>
-          {/* A colocação no ranking morava no quadro das insígnias, que saiu
-              quando a Faixa passou a mostrar as conquistas inteiras. A Faixa
-              não diz em que lugar a pessoa está no clube, então a linha fica
-              aqui, ao lado do nome — sem ela, quem está no ranking só saberia
-              abrindo a página dele. */}
-          {posicoes.length > 0 && (
-            <div className="flex flex-wrap gap-x-4 gap-y-1 mt-1">
-              {posicoes.map(({ periodo, rotulo, posicao, total: quantos }) => (
-                <Link
-                  key={periodo}
-                  to="/ranking"
-                  className="text-xs transition hover:opacity-80"
-                  style={{ color: 'var(--color-text-dim)' }}
-                >
-                  {rotulo}:{' '}
-                  {posicao === null ? (
-                    /* Sem pontos na janela a pessoa nem entra na listagem —
-                       dizer "último lugar" seria inventar uma colocação. */
-                    <span style={{ color: 'var(--color-text-muted)' }}>sem pontos ainda</span>
-                  ) : (
-                    <span className="font-bold" style={{ color: 'var(--color-text)' }}>
-                      {posicao}º de {quantos}
-                    </span>
-                  )}
-                </Link>
-              ))}
-            </div>
-          )}
-        </div>
-        <div className="flex gap-4">
-          <div className="card px-4 py-2 flex items-center gap-2">
-            <Star className="w-5 h-5" style={{ color: 'var(--color-destaque)' }} />
-            <div><span className="font-bold">{xp}</span> <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>XP</span></div>
-          </div>
-          <div className="card px-4 py-2 flex items-center gap-2">
-            <Flame className="w-5 h-5" style={{ color: 'var(--color-primary)' }} />
-            <div><span className="font-bold">{ofensiva}</span> <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>dias</span></div>
-          </div>
-          {/* Para a Faixa, e não para o perfil: o contador prometia insígnias
-              e levava ao formulário de nome de usuário, que é onde elas
-              deixaram de morar no dia em que as conquistas viraram página. */}
-          <Link to="/faixa" className="card px-4 py-2 flex items-center gap-2 transition hover:opacity-80">
-            <Medal className="w-5 h-5" style={{ color: 'var(--color-tertiary-light)' }} />
-            <div><span className="font-bold">{badges.length}</span> <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
-              {badges.length === 1 ? 'insígnia' : 'insígnias'}
-            </span></div>
-          </Link>
+      <div className="flex items-baseline justify-between flex-wrap gap-2">
+        <h1 className="text-2xl font-bold">Olá, {getPublicName(profile)}!</h1>
+        <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{hojePorExtenso()}</p>
+      </div>
+
+      <div className="ini-topo">
+        {destaque ? <Destaque c={destaque} estreita={estreita} /> : (
+          <section className="card ini-destaque">
+            <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
+              Tudo o que está aberto já foi concluído. Veja no mapa abaixo o que vem a seguir.
+            </p>
+          </section>
+        )}
+        <div className="ini-quadros">
+          <QuadroDaOfensiva ofensiva={ofensiva} semana={semanaDaOfensiva(diasDaOfensiva)} />
+          <QuadroDoXp xp={xp} posicoes={posicoes} />
+          <QuadroDaFaixa pecas={ultimasDaFaixa(badges, 4)} total={badges.length} />
         </div>
       </div>
 
-      {/* Antes das listas: elas mostram tudo o que existe, e esta mostra o
-          que a pessoa deixou pela metade e o próximo passo de cada grupo
-          parado — ver ContinueAprendendo. */}
-      <ContinueAprendendo
-        progress={progress}
-        ultimaAtividade={ultimaAtividade}
-        liberada={e => preRequisitoCumprido(e, concluiu)}
-        andamento={veredas.andamento}
-        percursoDe={veredas.percursoDe}
-        concluida={veredas.concluida}
-        licoesFeitas={licoesFeitas}
-      />
+      <TambemEmAndamento lista={emAndamento.slice(1)} />
+      <ParaComecar lista={comecando} />
 
-      {/*
-        Uma seção por assunto, e dentro dela os níveis em ordem.
-
-        Eram dois cards escritos à mão, AP034 e AP035, mais uma lista genérica
-        para "as outras". Com sete trilhas e mais por vir, escrever cada uma é
-        insustentável — e foi assim que a AP041 sumiu da tela no dia em que
-        deixou de ser anunciada. Aqui não há trilha citada pelo nome: o que a
-        tela sabe vem do currículo.
-      */}
-      {familias.map(({ nome, trilhas }) => (
-        <section key={nome} className="space-y-3">
-          <h2 className="text-lg font-bold" style={{ color: 'var(--color-text-soft)' }}>{nome}</h2>
-          <div className="grid md:grid-cols-2 gap-6">
-            {trilhas.map(e => (
-              <CardDaTrilha
-                key={e.code}
-                e={e}
-                progress={progress}
-                cert={getByCurriculum(e.code)}
-                liberada={preRequisitoCumprido(e, concluiu)}
-              />
-            ))}
-          </div>
-        </section>
-      ))}
-
-
-      {/* Último bloco de cursos, antes das certificações: a mini-trilha é um
-          percurso como os de cima, e por isso fica junto deles — depois, porque
-          é o extra. Ficou uma vez no pé da página, atrás do mural de atividade,
-          onde ninguém procura um curso. */}
-      <SecaoDeVeredas andamento={veredas.andamento} concluida={veredas.concluida}
-        getByCurriculum={getByCurriculum} />
+      <MapaDasTrilhas familias={mapaDasTrilhas} estreita={estreita}
+        aqui={destaque?.tipo === 'trilha' ? destaque.code : undefined} />
+      <MapaDasVeredas grupos={mapaDasVeredas} estreita={estreita} aqui={aquiNaVereda} />
 
       {/* O mesmo painel da Estante, pelo mesmo componente — ver PainelDeTokens. */}
       <PainelDeTokens certifications={certifications} />
