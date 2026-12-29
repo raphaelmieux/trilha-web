@@ -41,7 +41,120 @@ export interface RecomendacaoDeVereda {
 }
 
 export const VEREDAS_RECOMENDADAS: Record<string, RecomendacaoDeVereda[]> = {
-  /* ── As que já têm conteúdo ── */
+  /*
+    ── Toda trilha aconselha ─────────────────────────────────────────────
+    Seis trilhas abriram sem recomendação nenhuma — e duas delas, a AP043 e a
+    AP044, são as trilhas de onde quatro veredas dizem ter saído. A vereda
+    registrava a origem, e a trilha de origem não dizia nada dela: quem
+    estava na AP043 nunca ficava sabendo que a CC-ES001 existia por causa
+    daquela tela.
+
+    O dono da plataforma pediu que toda trilha aconselhe, no mesmo cartão das
+    outras. `recomendacoes.test.ts` cobra as duas coisas: trilha aberta sem
+    recomendação, e vereda com origem numa trilha que essa trilha não cita.
+
+    A ordem é a de fazer: quando duas recomendadas se exigem, a que abre a
+    outra vem primeiro.
+  */
+
+  AP034: [
+    {
+      vereda: 'cc-es001',
+      porque: 'O módulo 1 fala de download, e o 4 de vírus que se disfarça de arquivo. A '
+        + 'vereda ensina a ler o nome inteiro, extensão incluída, e a achar onde o arquivo '
+        + 'baixado foi parar.',
+    },
+    {
+      vereda: 'cc-es005',
+      porque: 'A trilha ensina a reconhecer o golpe; a vereda cuida da conta que o golpe quer: '
+        + 'senha forte, verificação em duas etapas e o que fazer quando alguém entra nela.',
+    },
+  ],
+
+  AP043: [
+    {
+      vereda: 'cc-es001',
+      porque: 'Detalhes de arquivo, atalho e cópia de segurança aparecem aqui numa lição cada. '
+        + 'A vereda nasceu desta trilha, e é onde pasta, nome e cópia viram hábito.',
+    },
+    {
+      vereda: 'cc-es003',
+      porque: 'O orçamento do acampamento usa fórmula e intervalo. A vereda também nasceu '
+        + 'daqui, e vai além: função, gráfico e a planilha que não quebra quando alguém mexe.',
+    },
+  ],
+
+  AP044: [
+    {
+      vereda: 'cc-es002',
+      porque: 'O boletim do clube se formata com estilos e ganha sumário. A vereda nasceu '
+        + 'desta trilha, e é onde o documento inteiro se faz assim, com legenda e revisão.',
+    },
+    {
+      vereda: 'cc-es011',
+      porque: 'A apresentação do clube usa modelo e layout; a vereda ensina a montar e a '
+        + 'apresentar uma do começo ao fim.',
+    },
+    {
+      vereda: 'cc-es007',
+      porque: 'Para, Cc e Cco aparecem aqui num aviso só. A vereda também saiu daqui, e cuida '
+        + 'do correio e da agenda do clube inteiros, com convite, resposta e reunião.',
+    },
+  ],
+
+  AP045: [
+    {
+      vereda: 'cc001',
+      porque: 'O módulo das sete palavras separa usuário de programador. A vereda é onde se '
+        + 'passa de um para o outro, montando um programa de verdade com blocos.',
+    },
+    {
+      vereda: 'cc-es005',
+      porque: 'Catfishing é golpe de perfil falso. A vereda treina o mesmo olhar em mensagens '
+        + 'de golpe e ensina a proteger a conta que o golpista quer.',
+    },
+    {
+      vereda: 'cc-es011',
+      porque: 'Ensinar Computação 1 ou 2 para um grupo pede uma apresentação que se entende. '
+        + 'A vereda ensina a montar uma assim, slide por slide.',
+    },
+  ],
+
+  /* As duas veredas de design nasceram como o caminho preparatório da HM079
+     e da HM090 — está escrito no registro delas —, e nenhuma das duas trilhas
+     dizia isso a quem estava nelas. */
+  HM079: [
+    {
+      vereda: 'cc-dg001',
+      porque: 'Os seus desenhos vão ser avaliados por profissionais, e eles olham hierarquia, '
+        + 'contraste e alinhamento. A vereda ensina esses princípios e mede cada um.',
+    },
+    {
+      vereda: 'cc-dg002',
+      porque: 'É a preparação desta trilha: nó, alça e curva de Bézier no mesmo editor, em '
+        + 'nove laboratórios, antes dos desenhos que a banca vai ver.',
+    },
+  ],
+
+  HM090: [
+    {
+      vereda: 'cc-dg001',
+      porque: 'Uma obra também precisa ser lida. A vereda ensina cor, contraste e hierarquia, '
+        + 'que valem para o desenho, a foto e o vídeo dos seus projetos.',
+    },
+    {
+      vereda: 'cc-dg003',
+      porque: 'Tratar uma fotografia sua é um dos quatro projetos. A vereda ensina pixel, '
+        + 'resolução e formato, e o que se perde a cada ajuste.',
+    },
+    {
+      vereda: 'cc-dg002',
+      porque: 'Criar um desenho vetorial é outro dos quatro projetos. A vereda ensina a curva '
+        + 'de Bézier e o editor antes de a obra ser sua.',
+    },
+  ],
+
+  /* ── As que já tinham ── */
 
   AP035: [
     {
