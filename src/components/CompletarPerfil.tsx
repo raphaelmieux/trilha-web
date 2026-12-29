@@ -141,7 +141,7 @@ export default function CompletarPerfil({
         </div>
         {/* Ver o resultado vale mais que ler a descrição da opção. */}
         <p className="text-xs mt-2" style={{ color: 'var(--color-text-muted)' }}>
-          Vão ver você como: <span style={{ color: 'var(--color-secondary)' }}>{exemplo}</span>
+          Vão ver você como: <span style={{ color: 'var(--color-destaque)' }}>{exemplo}</span>
         </p>
       </div>
 

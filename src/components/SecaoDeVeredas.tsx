@@ -97,7 +97,7 @@ function CardDaVereda({ v, andamento, faltam, umaDestas = [], cert }: {
           {identificacao}
         </div>
         <span className="text-xs px-2 py-1 rounded inline-flex items-center gap-1 mb-2"
-          style={{ backgroundColor: 'var(--color-secondary-a08)', color: 'var(--color-secondary)' }}>
+          style={{ backgroundColor: 'var(--color-destaque-a08)', color: 'var(--color-destaque)' }}>
           <Lock className="w-3.5 h-3.5" />
           Conclua {[
             ...faltam.map(o => nomeCompleto(o)),

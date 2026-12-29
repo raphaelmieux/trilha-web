@@ -285,9 +285,9 @@ export default function SpecialtyPage() {
       */}
       {recomendadas.length > 0 && (
         <div className="card p-5 mb-4"
-          style={{ borderLeft: '3px solid var(--color-secondary)' }}>
+          style={{ borderLeft: '3px solid var(--color-destaque)' }}>
           <div className="flex items-center gap-2 mb-1">
-            <Signpost className="w-4 h-4" style={{ color: 'var(--color-secondary)' }} />
+            <Signpost className="w-4 h-4" style={{ color: 'var(--color-destaque)' }} />
             <h2 className="font-bold">
               {recomendadas.length === 1 ? 'Uma vereda ajuda nesta trilha' : 'Veredas que ajudam nesta trilha'}
             </h2>

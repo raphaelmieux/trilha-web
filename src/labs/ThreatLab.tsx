@@ -260,7 +260,7 @@ export default function ThreatLab({ specialtyCode, lessonCode, lessonTitle, requ
             className="h-2 rounded-full transition-all duration-300"
             style={{
               width: `${(passedCount / allChecks.length) * 100}%`,
-              background: allPassed ? 'var(--color-success)' : 'linear-gradient(90deg, var(--color-primary), var(--color-secondary))',
+              background: allPassed ? 'var(--color-success)' : 'linear-gradient(90deg, var(--color-primary), var(--color-primary-hover))',
             }}
           />
         </div>

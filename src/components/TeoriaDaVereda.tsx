@@ -45,7 +45,7 @@ const CSS_TEORIA = `
   .teo-marca {
     font-family: 'Cascadia Code', Consolas, monospace; font-size: 11.5px;
     padding: 1px 8px; border-radius: 10px;
-    background: var(--color-bg-hover); color: var(--color-secondary);
+    background: var(--color-bg-hover); color: var(--color-destaque);
   }
   .teo-atencao {
     display: flex; gap: 9px; padding: 10px 12px; border-radius: 8px;

@@ -30,9 +30,10 @@ export default function MarcaDaLicao({ tipo, feita, size = 32 }: {
         width: size, height: size,
         backgroundColor: feita ? 'var(--color-success)' : 'var(--color-bg-hover)',
         /* A avaliação final continua tendo a cor dela quando ainda não foi
-           feita: é o fim do percurso, e a tela deve deixar isso à vista. */
+           feita: é o fim da trilha, e a tela deve deixar isso à vista. Era
+           âmbar, e o âmbar passou a ser só de estado. */
         color: feita ? '#fff'
-          : tipo === 'final' ? 'var(--color-secondary)'
+          : tipo === 'final' ? 'var(--color-destaque)'
             : 'var(--color-text-muted)',
       }}>
       {feita

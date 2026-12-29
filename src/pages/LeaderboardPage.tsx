@@ -51,7 +51,7 @@ export default function LeaderboardPage() {
     <div className="space-y-6">
       <div>
         <h1 className="text-2xl font-bold flex items-center gap-2">
-          <Podium className="w-6 h-6" style={{ color: 'var(--color-secondary)' }} /> Ranking
+          <Podium className="w-6 h-6" style={{ color: 'var(--color-destaque)' }} /> Ranking
         </h1>
       </div>
 
@@ -141,7 +141,7 @@ export default function LeaderboardPage() {
                     </div>
                   </div>
                   <div className="text-right flex-shrink-0">
-                    <span className="font-bold" style={{ color: 'var(--color-secondary)' }}>{entry.total_xp}</span>
+                    <span className="font-bold" style={{ color: 'var(--color-destaque)' }}>{entry.total_xp}</span>
                     <span className="text-xs ml-1" style={{ color: 'var(--color-text-dim)' }}>XP</span>
                   </div>
                 </li>

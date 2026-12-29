@@ -510,7 +510,7 @@ export default function ProfilePage() {
         className="card p-6 flex items-center justify-between gap-3 transition hover:opacity-80"
       >
         <span className="font-bold flex items-center gap-2">
-          <Medal className="w-5 h-5" style={{ color: 'var(--color-secondary)' }} /> Minhas Conquistas
+          <Medal className="w-5 h-5" style={{ color: 'var(--color-destaque)' }} /> Minhas Conquistas
         </span>
         <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
           {badges.length === 0
