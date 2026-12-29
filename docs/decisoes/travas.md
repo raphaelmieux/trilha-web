@@ -225,6 +225,8 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/lib/ofensiva.test.ts` | semana da ofensiva começando fora do domingo, dia de outra semana aceso nela, dia que ainda não chegou desenhado como passado, ou o dia lido em voz alta sem dizer se houve estudo |
 | `src/pages/DashboardPage.test.tsx` | painel desenhado com alguma consulta ainda no ar, trilha aberta que some do mapa, trilha com pré-requisito por cumprir aparecendo aberta, "Você está aqui" em outra que não a do passo de cima, ou as abas das veredas sem dizer qual está aberta |
 | `src/hooks/useMinhasPosicoes.test.tsx` | posição no ranking dizendo "pronto" com a resposta da pergunta anterior |
+| `src/lib/vizinhosNoRanking.test.ts` | posição no ranking contada da lista cortada em vez da inteira, vizinho inventado acima de quem está em primeiro, empate que manda ganhar XP, ou o que falta dito em menos lições do que é preciso |
+| `src/pages/LeaderboardPage.test.tsx` | ranking que diz "fora do ranking" a quem só não pontuou na semana, que esconde de quem desligou que está fora, que lê o pódio fora da ordem, que pinta a subida além de quem lê, ou que mostra o anônimo como foto que falhou |
 | `src/pages/VeredaPage.test.tsx` | `?licao=` ignorado, que manda o "Continuar" para a lista, ou deixado no endereço depois de sair |
 | `src/pages/VeredaPage.test.tsx` | lição da vereda que abre ou fecha sem voltar ao topo, ou lista desenhada antes de o percurso chegar |
 | `src/components/AoTopoAoNavegar.test.tsx` | tela que abre na rolagem da anterior, com o título acima da dobra |
