@@ -56,6 +56,13 @@ export function normalizarDocker(t: string, dir?: string): string {
   r = r.replace(/^(#\d+ .*?)( \d+\.\d+s)? done$/gm, '$1 done');
   r = r.replace(/^(#\d+) DONE \d+\.\d+s$/gm, '$1 DONE <T>');
   r = r.replace(/transferring context: \d+(\.\d+)?k?B/g, 'transferring context: <N>B');
+  /*
+    O pip escreve o "Successfully installed" na saída e, logo depois, o aviso
+    do root no erro. O BuildKit lê os dois canos cada um por si, e às vezes o
+    aviso chega primeiro — a mesma construção, as mesmas duas linhas, trocadas.
+    Ele volta para depois, que é a ordem em que o pip escreve.
+  */
+  r = r.replace(/^(#\d+ <T> WARNING: Running pip as the 'root' user.*)\n(#\d+ <T> Successfully installed .*)$/gm, '$2\n$1');
   /* O FROM sai DONE ou CACHED conforme o que o BuildKit já tinha resolvido, sem regra que se leia de fora. */
   r = r.replace(/^(#\d+) resolve (.*)\n\1 CACHED$/gm, '$1 resolve $2\n$1 DONE <T>');
   /* E, quando outro passo falha, o FROM que ainda resolvia sai CANCELED — ou DONE, se terminou um instante antes do erro. */
