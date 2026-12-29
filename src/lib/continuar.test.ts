@@ -64,9 +64,19 @@ describe('a trilha na fila', () => {
     const c = trilhaParaContinuar(trilha, cumpridos(['R1']), new Set(['TX001.1-L1']), undefined);
     expect(c?.proxima).toEqual({
       titulo: 'Segunda', tipo: 'lab', rota: '/licao/TX001/TX001.1/TX001.1-L2',
+      marco: { n: 1, de: 2, titulo: 'Um' },
     });
     expect(c?.feitas).toBe(1);
     expect(c?.total).toBe(3);
+  });
+
+  /* O destaque da página inicial escreve "Marco 2 de 2: Dois" e desenha os
+     losangos: o marco é o módulo da próxima lição, contado de um, e o total é
+     o de módulos da trilha. */
+  it('diz o marco da próxima lição', () => {
+    const c = trilhaParaContinuar(trilha, cumpridos(['R1', 'R2']), new Set(['TX001.1-L1', 'TX001.1-L2']), undefined);
+    expect(c?.proxima.marco).toEqual({ n: 2, de: 2, titulo: 'Dois' });
+    expect(trilhaParaComecar(trilha, {}, new Set(), undefined)?.proxima.marco).toEqual({ n: 1, de: 2, titulo: 'Um' });
   });
 
   /* Quem pulou a primeira e fez as outras tem a primeira por fazer: a trilha
@@ -154,12 +164,20 @@ describe('a vereda na fila', () => {
     expect(veredaParaContinuar(anunciada, vencidas('m1-teoria'))).toBeNull();
   });
 
+  it('diz o marco da próxima lição da vereda pelo módulo dela', () => {
+    expect(veredaParaContinuar(vereda, vencidas('m1-teoria', 'm1-lab'))?.proxima.marco)
+      .toEqual({ n: 2, de: 2, titulo: 'Dois' });
+  });
+
   /* O endereço abre a lição direto, pelo `?licao=` da VeredaPage: o cartão
      que diz qual é a próxima e leva à lista para procurá-la de novo seria o
      caminho que ele existe para encurtar. */
   it('abre a primeira lição não vencida pelo endereço', () => {
     const c = veredaParaContinuar(vereda, vencidas('m1-teoria'));
-    expect(c?.proxima).toEqual({ titulo: 'Lab um', tipo: 'lab', rota: '/vereda/VT001?licao=m1-lab' });
+    expect(c?.proxima).toEqual({
+      titulo: 'Lab um', tipo: 'lab', rota: '/vereda/VT001?licao=m1-lab',
+      marco: { n: 1, de: 2, titulo: vereda.modulos[0].titulo },
+    });
     expect(c?.feitas).toBe(1);
     expect(c?.total).toBe(3);
     expect(c?.percent).toBe(33);

@@ -5,6 +5,7 @@ import {
   diaEmBrasilia, horaEmBrasilia, diaDaSemanaEmBrasilia,
   diaSeguinte, diaAnterior, diasDeAtividade,
   ofensivaCorrente, melhorOfensiva, EVENTOS_DA_OFENSIVA,
+  semanaDaOfensiva, rotuloDoDiaDaSemana,
 } from './ofensiva';
 import type { EventoDeAtividade } from './atividade';
 import { LIMIAR_DOMINIO } from './limiarDeDominio';
@@ -425,5 +426,40 @@ describe('a lista do banco e a do navegador', () => {
       'a lista do banco e a de ofensiva.ts divergiram — o painel e o ranking '
       + 'passariam a mostrar ofensivas diferentes para a mesma pessoa.',
     ).toEqual([...EVENTOS_DA_OFENSIVA].sort());
+  });
+});
+
+/* O quadro da ofensiva na página inicial: a semana de domingo a sábado, com
+   os dias estudados acesos. */
+describe('a semana da ofensiva', () => {
+  /* 2026-12-29 é uma terça. */
+  const semana = semanaDaOfensiva(['2026-12-27', '2026-12-29', '2026-12-20'], '2026-12-29');
+
+  it('vai de domingo a sábado da semana de hoje', () => {
+    expect(semana.map(d => d.dia)).toEqual([
+      '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30', '2026-12-31', '2027-01-01', '2027-01-02',
+    ]);
+    expect(semana.map(d => d.letra).join('')).toBe('DSTQQSS');
+  });
+
+  it('acende os dias estudados, e só os desta semana', () => {
+    expect(semana.filter(d => d.estudou).map(d => d.dia)).toEqual(['2026-12-27', '2026-12-29']);
+  });
+
+  it('marca hoje e os dias que ainda não chegaram', () => {
+    expect(semana.filter(d => d.hoje).map(d => d.dia)).toEqual(['2026-12-29']);
+    expect(semana.filter(d => d.futuro)).toHaveLength(4);
+  });
+
+  it('no domingo, a semana começa hoje', () => {
+    const s = semanaDaOfensiva([], '2026-12-27');
+    expect(s[0]).toMatchObject({ dia: '2026-12-27', hoje: true });
+  });
+
+  it('o leitor de tela ouve o dia e o que aconteceu nele', () => {
+    expect(rotuloDoDiaDaSemana(semana[0])).toBe('domingo, estudou');
+    expect(rotuloDoDiaDaSemana(semana[1])).toBe('segunda, não estudou');
+    expect(rotuloDoDiaDaSemana(semana[2])).toBe('terça (hoje), estudou');
+    expect(rotuloDoDiaDaSemana(semana[3])).toBe('quarta, ainda não chegou');
   });
 });

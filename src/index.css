@@ -682,6 +682,134 @@
     .vereda-que-ajuda, .vereda-que-ajuda:hover, .vereda-que-ajuda:focus-visible { transition: none; transform: none; }
   }
 
+  /* ── A página inicial ────────────────────────────────────────────────────
+     O próximo passo em cima, com três quadros ao lado, e os dois mapas
+     embaixo. O porquê de cada escolha mora em docs/decisoes/interface.md. */
+  .ini-rotulo {
+    font-family: var(--fonte-de-titulo); font-weight: 400; font-synthesis: none;
+    font-size: 0.74rem; line-height: 1.1; letter-spacing: 0.14em; text-transform: uppercase;
+    color: var(--color-destaque);
+  }
+  .ini-topo { display: grid; gap: 1rem; }
+  @media (min-width: 1024px) { .ini-topo { grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); } }
+  .ini-quadros { display: grid; gap: 1rem; grid-template-columns: 1fr 1fr; align-content: start; }
+  .ini-quadros > .ini-quadro-faixa { grid-column: 1 / -1; }
+  @media (min-width: 1024px) {
+    .ini-quadros { grid-template-columns: 1fr; }
+  }
+  .ini-quadro { display: flex; flex-direction: column; gap: 0.5rem; padding: 1rem; }
+  .ini-numero {
+    font-family: var(--fonte-de-titulo); font-synthesis: none;
+    font-size: 1.9rem; line-height: 1; color: var(--color-text);
+  }
+  .ini-quadro-faixa { transition: border-color 0.15s ease; }
+  .ini-quadro-faixa:hover { border-color: rgba(239, 122, 94, 0.55); }
+  .ini-pecas { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; min-height: 52px; }
+  .ini-pecas .fx-peca { transform: none; }
+
+  /* A semana da ofensiva: um quadrado por dia, de domingo a sábado. */
+  .ini-semana { display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; margin: 0; padding: 0; list-style: none; }
+  .ini-semana li {
+    display: grid; place-items: center; height: 26px; border-radius: 5px;
+    font-size: 0.68rem; font-weight: 700;
+    background: var(--color-bg-input); color: var(--color-text-faint);
+  }
+  .ini-semana li.sim { background: rgba(193, 53, 22, 0.28); color: var(--color-destaque); }
+  .ini-semana li.hoje { outline: 1px dashed var(--color-destaque); outline-offset: 1px; color: var(--color-text-soft); }
+  .ini-semana li.futuro { opacity: 0.55; }
+
+  /* O destaque: o emblema com o anel, e a lição em letra de título. */
+  .ini-destaque { display: flex; gap: 1.25rem; align-items: center; padding: 1.25rem; }
+  .ini-destaque-titulo { font-size: 1.35rem; line-height: 1.15; text-wrap: balance; }
+  .ini-acoes { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  @media (max-width: 639px) {
+    .ini-destaque { flex-direction: column; text-align: center; }
+    .ini-destaque .ini-marcos, .ini-destaque .ini-acoes { justify-content: center; }
+  }
+  .ini-marcos { display: flex; align-items: center; flex-wrap: wrap; row-gap: 6px; }
+  .ini-marcos i { width: 12px; height: 12px; rotate: 45deg; flex: none; border: 2px solid rgba(255, 255, 255, 0.22); }
+  .ini-marcos i.feito { background: var(--color-primary); border-color: var(--color-primary); }
+  .ini-marcos i.atual { border-color: var(--color-primary); box-shadow: 0 0 0 4px rgba(193, 53, 22, 0.28); }
+  .ini-marcos b { height: 2px; width: 22px; flex: none; background: rgba(255, 255, 255, 0.22); }
+  .ini-marcos b.feito { background: var(--color-primary); }
+
+  .ini-anel { --ini-trilho: rgba(255, 255, 255, 0.10); position: relative; display: inline-grid; place-items: center; flex: none; border-radius: 9999px; }
+  .ini-anel > svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+  .ini-livre { animation: ini-pulso 2.4s ease-in-out infinite; }
+  @keyframes ini-pulso {
+    0%, 100% { box-shadow: 0 0 0 0 rgba(239, 122, 94, 0); }
+    50% { box-shadow: 0 0 0 7px rgba(239, 122, 94, 0.16); }
+  }
+
+  .ini-cartao-baixo { display: flex; align-items: center; gap: 0.75rem; padding: 0.75rem 1rem; transition: border-color 0.15s ease; }
+  .ini-cartao-baixo:hover { border-color: rgba(239, 122, 94, 0.55); }
+  .ini-comecar { display: flex; flex-wrap: wrap; gap: 0.5rem 0.75rem; margin: 0; padding: 0; list-style: none; }
+  .ini-comecar-item { display: flex; flex-direction: column; align-items: center; gap: 2px; border-radius: 8px; padding: 2px; transition: transform 0.15s ease; }
+  .ini-comecar-item small { font-size: 0.66rem; font-weight: 700; color: var(--color-text-soft); }
+  .ini-comecar-item:hover, .ini-comecar-item:focus-visible { transform: translateY(-2px); }
+
+  /* Os mapas. Os nós são postos em pixels pela conta de mapaDoInicio.ts; a
+     linha de cada exigência é um traço do SVG que fica por baixo. */
+  .ini-mapa-cartao { padding: 1.25rem; display: grid; gap: 1rem; }
+  .ini-mapa-cabeca { display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem 1rem; }
+  .ini-fileiras { display: grid; gap: 0.25rem; }
+  .ini-fileira { display: grid; grid-template-columns: 7.5rem minmax(0, 1fr); align-items: center; gap: 0.5rem; }
+  .ini-familia { font-size: 0.78rem; font-weight: 700; line-height: 1.2; color: var(--color-text-soft); }
+  @media (max-width: 639px) {
+    .ini-fileira { grid-template-columns: minmax(0, 1fr); gap: 0; }
+    .ini-familia { margin-top: 0.5rem; }
+  }
+  /* O mapa que não cabe rola dentro de si, e nunca empurra a página para o lado. */
+  .ini-rolagem { overflow-x: auto; overflow-y: hidden; scrollbar-width: thin; }
+  .ini-mapa { --ini-linha: rgba(255, 255, 255, 0.26); position: relative; flex: none; }
+  .ini-linhas { position: absolute; inset: 0; overflow: visible; pointer-events: none; }
+  .ini-no {
+    position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px;
+    text-align: center; border-radius: 10px; padding-bottom: 2px;
+  }
+  .ini-no:focus-visible { outline: 2px solid var(--color-destaque); outline-offset: 2px; }
+  .ini-no .ini-anel { background: radial-gradient(circle, #1d1d22 62%, transparent 63%); }
+  .ini-no:hover .ini-anel { transform: scale(1.06); }
+  .ini-no .ini-anel { transition: transform 0.15s ease; }
+  /* O nome ganha um fundo: a linha de outra exigência passa por baixo dele
+     na árvore, e texto riscado não se lê. */
+  .ini-no small {
+    font-size: 0.68rem; line-height: 1.15; color: var(--color-text-dim);
+    background: rgba(29, 29, 34, 0.82); border-radius: 4px; padding: 0 3px;
+  }
+  .ini-no small b { display: block; font-weight: 700; color: var(--color-text-soft); }
+  .ini-aqui {
+    position: absolute; top: -16px; left: 50%; translate: -50% 0; white-space: nowrap; z-index: 2;
+    font-family: var(--fonte-de-titulo); font-synthesis: none; font-size: 0.58rem; line-height: 1;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    background: var(--color-primary); color: #fff; padding: 4px 7px; border-radius: 4px;
+  }
+  .ini-aqui::after {
+    content: ""; position: absolute; left: 50%; bottom: -4px; translate: -50% 0;
+    border: 4px solid transparent; border-top-color: var(--color-primary); border-bottom: 0;
+  }
+  .ini-abas { display: flex; gap: 6px; flex-wrap: wrap; }
+  .ini-abas button {
+    font-size: 0.78rem; font-weight: 600; padding: 6px 11px; border-radius: 9999px;
+    border: 1px solid rgba(255, 255, 255, 0.22); color: var(--color-text-dim); background: transparent;
+    transition: border-color 0.15s ease, color 0.15s ease;
+  }
+  .ini-abas button:hover { border-color: rgba(239, 122, 94, 0.6); color: var(--color-text); }
+  .ini-abas button[aria-pressed="true"] { background: var(--color-primary); border-color: var(--color-primary); color: #fff; }
+  .ini-abas button:focus-visible { outline: 2px solid var(--color-destaque); outline-offset: 2px; }
+  .ini-abas em { font-style: normal; opacity: 0.75; margin-left: 5px; font-weight: 500; }
+  .ini-legenda { display: flex; gap: 0.4rem 0.9rem; flex-wrap: wrap; margin: 0; padding: 0; list-style: none; font-size: 0.72rem; color: var(--color-text-dim); }
+  .ini-legenda li { display: inline-flex; align-items: center; gap: 5px; }
+  .ini-legenda i { width: 10px; height: 10px; border-radius: 9999px; display: inline-block; }
+  .ini-legenda-andando { border: 2px solid var(--color-primary); border-right-color: rgba(255, 255, 255, 0.15); }
+  .ini-legenda-livre { border: 2px solid rgba(255, 255, 255, 0.25); box-shadow: 0 0 0 3px rgba(239, 122, 94, 0.18); }
+
+  @media (prefers-reduced-motion: reduce) {
+    .ini-livre { animation: none; }
+    .ini-no .ini-anel, .ini-comecar-item, .ini-cartao-baixo, .ini-quadro-faixa { transition: none; }
+    .ini-no:hover .ini-anel, .ini-comecar-item:hover, .ini-comecar-item:focus-visible { transform: none; }
+  }
+
   /* --color-bg-input is an alpha now, so it cannot serve as the opaque fallback
      it used to be; these surfaces need a real colour when there is no blur. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

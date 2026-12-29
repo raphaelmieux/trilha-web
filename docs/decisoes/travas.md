@@ -210,15 +210,17 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/lib/viewportDoIphone.test.ts` | zoom ao focar voltando no iPhone, o limite da viewport escrito no `index.html` (que tira a pinça do Android), ou ajustado depois de a primeira tela montar |
 | `src/lib/descricaoDaPlataforma.test.ts` | descrição do `index.html` e do `manifest.json` divergindo, ou citando código de trilha ou de vereda, que envelhece na próxima que abrir |
 | `src/components/painelDoLaboratorio.test.ts` | botão que o laboratório entrega à moldura e não se lê no painel branco, ou classe de botão que não existe |
-| `src/components/ui/TokenNoCartao.test.tsx` | cartão que anuncia certificado e não leva a ele, ou que volta a ser uma âncora em volta de tudo |
 | `src/components/ui/PainelDeTokens.test.tsx` | uma das duas telas montando a própria lista de Token.Web(), ou o revogado contando como conquista |
 | `src/components/ui/ExplicacaoDaInsignia.test.tsx` | cartão de explicação desenhado dentro de quem o chamou, onde o `backdrop-filter` prende o `fixed` |
 | `src/lib/relatorioEmPdf.test.ts` | conquista sem data dizendo-se a primeira, ou sumário reservando menos folhas do que tem entradas |
 | `src/lib/continuar.test.ts` | trilha terminada na fila, próxima lição que pula a que faltou, ou a mais antiga no topo |
 | `src/lib/continuar.test.ts` | o "Continuar" e a linha das placas da tela da trilha apontando para outra lição que não a do cartão do painel, ou chegando à avaliação final antes de sobrar só ela |
 | `src/lib/continuar.test.ts` | grupo parado sem o próximo passo, próximo passo trancado, grupo de trilha e de vereda de mesmo nome contados como um, o rótulo Fina Arte mudando a família e o código do Mestrado, ou divergindo do nome do Mestrado |
-| `src/components/ContinueAprendendo.test.tsx` | cartão que não leva à próxima lição, ou grupo com algo pela metade ganhando também um de começar |
-| `src/pages/DashboardPage.test.tsx` | painel desenhado com alguma consulta ainda no ar, ou "Continue aprendendo" chegando depois das trilhas |
+| `src/components/inicio/DestaqueDoInicio.test.tsx` | botão do passo, cartão pequeno ou emblema de começar levando a outro lugar que não a próxima lição, "Continue de onde parou" para quem nunca começou, ou o emblema de começar sem dizer em voz alta o que abre |
+| `src/lib/mapaDoInicio.test.ts` | estado do mapa decidido na ordem errada (trancada atrás de em andamento), vereda posta na coluna da exigência mais rasa, linha da árvore apontando para trás, grupo de vereda que não se monta, pré-requisito de trilha fora da família da fileira, ou exigência em ciclo travando o mapa |
+| `src/lib/faixa/ultimasDaFaixa.test.ts` | quadro da Faixa mostrando a peça mais antiga no lugar da mais nova, insígnia com duas peças, insígnia sem peça ocupando lugar, ou conquista sem data passando à frente das datadas |
+| `src/lib/ofensiva.test.ts` | semana da ofensiva começando fora do domingo, dia de outra semana aceso nela, dia que ainda não chegou desenhado como passado, ou o dia lido em voz alta sem dizer se houve estudo |
+| `src/pages/DashboardPage.test.tsx` | painel desenhado com alguma consulta ainda no ar, trilha aberta que some do mapa, trilha com pré-requisito por cumprir aparecendo aberta, "Você está aqui" em outra que não a do passo de cima, ou as abas das veredas sem dizer qual está aberta |
 | `src/hooks/useMinhasPosicoes.test.tsx` | posição no ranking dizendo "pronto" com a resposta da pergunta anterior |
 | `src/pages/VeredaPage.test.tsx` | `?licao=` ignorado, que manda o "Continuar" para a lista, ou deixado no endereço depois de sair |
 | `src/pages/VeredaPage.test.tsx` | lição da vereda que abre ou fecha sem voltar ao topo, ou lista desenhada antes de o percurso chegar |

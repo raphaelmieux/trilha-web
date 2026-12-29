@@ -42,6 +42,9 @@ const TETO_DE_EVENTOS = 5000;
 export function useOfensiva(userId: string | undefined) {
   const [ofensiva, setOfensiva] = useState(0);
   const [melhor, setMelhor] = useState(0);
+  /* Os dias que contaram, para o quadro da semana na página inicial — os
+     mesmos da conta, para que o quadro e o número nunca discordem. */
+  const [dias, setDias] = useState<string[]>([]);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -68,10 +71,11 @@ export function useOfensiva(userId: string | undefined) {
       const dias = diasDeAtividade(data ?? []);
       setOfensiva(ofensivaCorrente(dias));
       setMelhor(melhorOfensiva(dias));
+      setDias(dias);
       setLoading(false);
     })();
     return () => { vivo = false; };
   }, [userId]);
 
-  return { ofensiva, melhor, loading };
+  return { ofensiva, melhor, dias, loading };
 }

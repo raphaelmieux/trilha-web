@@ -246,17 +246,17 @@ escritos lá, e a `VeredaPage` a chama com a lição aberta. Tela nova que troca
 de conteúdo por estado chama `useAoTopo` com a chave do que está aberto — o
 `App` não tem como saber dela.
 
-**"Continue aprendendo" é uma fila só, e leva à lição.** O painel lista tudo
+**O que está pela metade é uma fila só, e leva à lição.** O painel lista tudo
 o que existe — treze trilhas por família, cinquenta e uma veredas —, e quem
 está no meio de três coisas tinha de achar as três ali e, dentro de cada uma,
-a lição que faltava. A seção do topo mostra o que está pela metade, da mais
+a lição que faltava. O topo mostra o que está pela metade, da mais
 recente para a mais antiga, trilha e vereda misturadas: separadas, "o que eu
 estava fazendo?" teria duas respostas em dois lugares. A regra mora em
 `lib/continuar.ts`, e a ordem sai do que já é gravado — o `updated_at` da
 matrícula na trilha, o `created_at` do evento mais recente na vereda.
 
-O cartão inteiro é um link para a **próxima lição**, e não para a trilha: é o
-que ele promete. A próxima é a **primeira por fazer** na ordem do currículo, e
+O botão do destaque e cada cartão pequeno levam à **próxima lição**, e não à
+trilha: é o que prometem. A próxima é a **primeira por fazer** na ordem do currículo, e
 não a seguinte à última feita — quem pulou a lição 1 tem a 1 por fazer. Na
 vereda, que abre lição por estado, o endereço ganhou `?licao=<id>`, lido só na
 montagem e tirado ao sair: sem isso, recarregar reabriria a lição de que a
@@ -274,9 +274,9 @@ Hoje toda espera é um esqueleto (`components/ui/Esqueleto.tsx`): blocos
 cinzas na forma do que vem, com o rótulo para o leitor de tela e o brilho
 parado para quem pediu menos movimento. E a tela que depende de várias
 consultas espera **todas** antes de se desenhar: o painel, a trilha, a
-vereda, a Faixa, o relatório e o perfil. Por isso o "Continue aprendendo" e
-as veredas do painel deixaram de buscar os próprios dados — recebem do
-painel, que busca uma vez e põe tudo na mesma conta de `pronto`. Gancho novo
+vereda, a Faixa, o relatório e o perfil. Por isso o topo e os mapas do
+painel não buscam os próprios dados — recebem do painel, que busca uma vez e
+põe tudo na mesma conta de `pronto`. Gancho novo
 no painel entra nessa conta, senão a seção dele volta a chegar atrasada;
 `DashboardPage.test.tsx` cobra uma por uma.
 
@@ -303,10 +303,53 @@ mesmo grupo dividiriam a pessoa. E "liberada" é a regra da tela inteira — o
 pré-requisito e as veredas essenciais na trilha, as exigidas na vereda —,
 porque o cartão que diz "Começar" não pode abrir num cadeado.
 
-O cartão de começar é menor e não tem barra: uma fileira de trilhos em 0% diria
-o que a pessoa não fez, que é o contrário de convite. Quem nunca começou nada
-vê a seção também, com um começo por grupo — é quem mais precisa de por onde
-começar.
+O de começar é só o emblema, sem anel de progresso: uma fileira de anéis em 0%
+diria o que a pessoa não fez, que é o contrário de convite. Quem nunca começou
+nada vê o topo também, com "Comece por aqui" e um começo por grupo — é quem
+mais precisa de por onde começar.
+
+**A página inicial é um passo e um mapa.** Ela era a lista de tudo, em cartões
+do mesmo tamanho, e o dono da plataforma a achou sem graça — e era pior do que
+sem graça: tudo pedia a mesma atenção, e nada dizia por onde ir. Entre os
+desenhos propostos, ficou o de um passo em cima e o mapa embaixo.
+
+O passo é uma lição só, com um botão: o nome dela em letra de título, a trilha
+ou vereda e o marco ("Marco 3 de 6"), e os mesmos losangos da tela da trilha.
+Quem entra para estudar quer uma resposta — o que eu faço agora? —, e quatro
+cartões iguais eram quatro respostas. Ao lado, três quadros pequenos: a semana
+da ofensiva, com os dias estudados pintados, o XP com a colocação no ranking, e
+as últimas peças que entraram na Faixa (`ultimasDaFaixa`), desenhadas pelas
+mesmas peças da Faixa e não por imagem. Embaixo vem o resto do que está pela
+metade, até três, e uma fileira de emblemas para começar.
+
+O mapa das trilhas é uma fileira por família, e a linha entre dois emblemas é o
+pré-requisito; o das veredas é uma árvore por grupo, com abas, porque cinquenta
+e uma de uma vez é parede. A árvore se monta sozinha a partir do que cada vereda
+exige (`disporMapa`, em `lib/mapaDoInicio.ts`): a coluna é a profundidade da
+exigência mais funda, e não a da primeira — senão a vereda que pede duas cairia
+ao lado de uma delas —, e cada coluna se ordena pela média das linhas de quem
+ela exige, o que deixa as curvas quase sem cruzar. A linha é cheia e vermelha
+quando a vereda de origem foi concluída, e tracejada enquanto não.
+
+O mapa diz quatro estados, na legenda e em voz alta: concluída, em andamento,
+pode começar e trancada. E **quem decide o estado é a regra da tela inteira** —
+`preRequisitoCumprido` e `trilhaTravada` na trilha, `preRequisitoDaVeredaCumprido`
+na vereda —, e não uma conta do mapa: o mapa que mostrasse aberto o que o topo
+trata como trancado ofereceria, a um clique, a porta que o "Começar" acabou de
+não oferecer. O emblema do passo de cima recebe "Você está aqui" no mapa
+(`aria-current="step"`), e só ele.
+
+Três detalhes erram calado se mexidos. O nó se põe pelo **centro do anel**, e
+não pelo topo do bloco: é por ali que a linha passa, e o anel muda de tamanho
+no celular. O nome embaixo do nó tem **fundo próprio**, porque na árvore a
+linha de outra exigência passa por trás dele. E a fileira é **alta o bastante
+para um nome de três linhas**: a rolagem de lado corta o que passa embaixo, e
+"Desenvolvimento de Software" saía pela metade.
+
+No celular a árvore das veredas fica de pé, o nó mostra só o código, e o passo
+das trilhas foi medido para as cinco de Computação caberem em 390 px sem rolar:
+rolar de lado dentro de uma página que já rola para baixo é gesto que um
+desbravador de dez anos não descobre.
 
 **No iPhone, tocar num campo não dá zoom na página.** O Safari do iPhone amplia
 a página inteira quando alguém toca num campo com fonte abaixo de 16 px, e na

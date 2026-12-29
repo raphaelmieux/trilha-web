@@ -88,27 +88,46 @@ export function LinhasEsqueleto({ linhas = 3 }: { linhas?: number }) {
  * desenhar o que está acima dela no lugar certo.
  */
 export function EsqueletoDoPainel() {
+  /* A forma da página inicial: o passo grande à esquerda com os três quadros
+     ao lado, e o mapa embaixo. As classes de grade são as da própria página,
+     para que o esqueleto e ela troquem de forma na mesma largura. */
+  const anel = { width: 112, height: 112, borderRadius: '9999px' };
   return (
     <Esqueleto rotulo="Carregando o painel..." className="space-y-6">
       <div className="flex items-center justify-between flex-wrap gap-4">
-        <div className="space-y-2">
-          <Bloco className="h-7 w-56" />
-          <Bloco className="h-3 w-40" />
+        <Bloco className="h-7 w-56" />
+        <Bloco className="h-3 w-36" />
+      </div>
+      <div className="ini-topo">
+        <div aria-hidden="true" className="card ini-destaque">
+          <Bloco className="flex-none" style={anel} />
+          <div className="flex-1 space-y-3 w-full">
+            <Bloco className="h-3 w-40" />
+            <Bloco className="h-7 w-3/4" />
+            <Bloco className="h-3 w-1/2" />
+            <Bloco className="h-10 w-48" />
+          </div>
         </div>
-        <div className="flex gap-4">
-          {[0, 1, 2].map(i => <Bloco key={i} className="h-11 w-24" />)}
+        <div className="ini-quadros">
+          {[0, 1, 2].map(i => (
+            <div key={i} aria-hidden="true" className={`card ini-quadro${i === 2 ? ' ini-quadro-faixa' : ''} space-y-3`}>
+              <Bloco className="h-3 w-24" />
+              <Bloco className="h-8 w-16" />
+            </div>
+          ))}
         </div>
       </div>
-      <div className="space-y-3">
-        <Bloco className="h-5 w-52" />
-        <Bloco className="h-3 w-3/4" />
-        <div className="grid md:grid-cols-2 gap-4">
-          <CartaoEsqueleto alto />
-          <CartaoEsqueleto alto />
-        </div>
+      <div aria-hidden="true" className="card ini-mapa-cartao space-y-6">
+        <Bloco className="h-4 w-48" />
+        {[0, 1, 2].map(i => (
+          <div key={i} className="flex items-center gap-10">
+            <Bloco className="h-3 w-20" />
+            {[0, 1, 2].map(j => (
+              <Bloco key={j} className="flex-none" style={{ width: 56, height: 56, borderRadius: '9999px' }} />
+            ))}
+          </div>
+        ))}
       </div>
-      <SecaoEsqueleto cartoes={2} />
-      <SecaoEsqueleto cartoes={2} />
     </Esqueleto>
   );
 }
