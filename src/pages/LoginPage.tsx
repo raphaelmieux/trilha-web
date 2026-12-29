@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { lazy, Suspense, useState } from 'react';
 import BrandMark from '../components/ui/BrandMark';
 import { MarcaEmTexto } from '../components/ui/BrandMark';
 import { useNavigate, Link } from 'react-router-dom';
@@ -6,12 +6,30 @@ import { supabase } from '../lib/supabase';
 import { traduzirErroDeAuth } from '../lib/authErrors';
 import { ShieldCheck } from 'lucide-react';
 
+/* O pano da Faixa atrás do cartão chega depois do formulário, e não com ele:
+   `PanoDaEntrada` diz o que ele é, e `pacoteDeEntrada.test.ts` cobra que ele
+   fique fora da entrada. */
+const PanoDaEntrada = lazy(() => import('../components/entrada/PanoDaEntrada'));
+
+/*
+  Quem pediu para economizar dados não recebe o pano: são cento e tantas
+  miniaturas que não ensinam nada, num celular que talvez pague por megabyte.
+  A resposta é lida uma vez, ao abrir a tela, e decide também o espaço que o
+  celular reserva para o pano — reservar depois empurraria o cartão para baixo
+  no meio da digitação.
+*/
+function querPano(): boolean {
+  const conexao = (globalThis.navigator as { connection?: { saveData?: boolean } } | undefined)?.connection;
+  return !conexao?.saveData;
+}
+
 export default function LoginPage() {
   const navigate = useNavigate();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
+  const [comPano] = useState(querPano);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -27,7 +45,12 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="min-h-screen flex items-center justify-center px-4 py-8">
+    /* No celular o cartão ocupa a largura e o pano sobe para o alto da tela.
+       O espaço dele é reservado desde o primeiro quadro, porque o pano chega
+       depois do formulário: reservar só quando ele chegasse empurraria o
+       cartão para baixo no meio da digitação. */
+    <div className={`min-h-screen flex items-center justify-center px-4 py-8${comPano ? ' max-sm:items-start max-sm:pt-[176px]' : ''}`}>
+      {comPano && <Suspense fallback={null}><PanoDaEntrada /></Suspense>}
       <div className="max-w-md w-full">
         {/*
           Só a marca. O subtítulo dizia "Plataforma de aprendizado de Internet",

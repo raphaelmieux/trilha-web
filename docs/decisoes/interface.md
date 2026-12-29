@@ -351,6 +351,44 @@ das trilhas foi medido para as cinco de Computação caberem em 390 px sem rolar
 rolar de lado dentro de uma página que já rola para baixo é gesto que um
 desbravador de dez anos não descobre.
 
+**A tela de entrar mostra a Faixa inteira, atravessando atrás do cartão.** O
+dono da plataforma pediu que a entrada fosse alguma coisa, e escolheu, entre
+os desenhos, a Faixa passando de lado a lado. São as setecentas e tantas peças
+que dá para ganhar — patches das trilhas, buttons das veredas, Mestrados e os
+pins de cada laboratório e curiosidade — no mesmo desenho de `PecaSolta` que a
+Faixa de quem as conquista usa, e não figuras delas. Ela atravessa em diagonal,
+correndo vinte e poucos pixels por segundo, e começa de um ponto sorteado: quem
+entra todo dia não vê sempre o mesmo trecho. Quem pediu menos movimento recebe
+o pano parado nesse ponto, com a animação pausada e não desligada, que a
+levaria de volta ao começo.
+
+O pano é largo para caber **duas peças grandes, uma embaixo da outra** — foi o
+segundo pedido, porque uma fileira só parecia fita, e não faixa. As peças
+entram em colunas que se enchem até a altura útil de dois patches, e cada
+material se espalha pela fila inteira: intercalando por rodadas, os catorze
+patches acabavam no primeiro minuto e o resto do pano era só pin. A volta não
+duplica a fila: repete no fim só as primeiras colunas, o bastante para cobrir a
+diagonal de uma tela grande.
+
+Ele é enfeite e só: `aria-hidden`, sem clique, num portal no `<body>` entre o
+moiré e o aplicativo — atrás do rodapé também, e longe do vidro de qualquer
+cartão, que prenderia o `fixed` num retângulo menor que a tela. Chega por
+`lazy()` depois do formulário, e `pacoteDeEntrada.test.ts` reprova se ele
+entrar no pacote que a tela de verificar um Token.Web() também baixa. Quem
+pediu para economizar dados não o recebe. No celular o cartão ocupa a largura,
+e o pano sobe para o alto da tela, menor; o espaço dele é reservado desde o
+primeiro quadro, senão o cartão desceria no meio da digitação.
+
+**E pede miniatura, não o emblema.** As cento e trinta e seis artes da Faixa
+somam quase dez megabytes em PNG, feitas para o certificado; no pano a maior
+peça tem noventa pixels de altura. O build faz uma miniatura WebP de cada uma
+(`scripts/miniaturasDaFaixa.mjs`, chamado pelo `copiar-assets`), com o dobro da
+altura em que a peça aparece, para a tela de densidade dupla, e o pano inteiro
+baixa pouco mais de um megabyte. Elas não entram no repositório: são derivadas,
+e arte nova ganha a sua no build seguinte sem ninguém lembrar. Quem as faz é o
+`sharp`, Apache-2.0; o libvips que ele traz é LGPL-3.0, o que a AGPL aceita, e
+roda só no build — nada dele vai para o site.
+
 **No iPhone, tocar num campo não dá zoom na página.** O Safari do iPhone amplia
 a página inteira quando alguém toca num campo com fonte abaixo de 16 px, e na
 plataforma isso é a regra: o editor de código tem 12,5 px, e a varredura de

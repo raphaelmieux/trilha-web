@@ -219,6 +219,9 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/components/inicio/DestaqueDoInicio.test.tsx` | botão do passo, cartão pequeno ou emblema de começar levando a outro lugar que não a próxima lição, "Continue de onde parou" para quem nunca começou, ou o emblema de começar sem dizer em voz alta o que abre |
 | `src/lib/mapaDoInicio.test.ts` | estado do mapa decidido na ordem errada (trancada atrás de em andamento), vereda posta na coluna da exigência mais rasa, linha da árvore apontando para trás, grupo de vereda que não se monta, pré-requisito de trilha fora da família da fileira, ou exigência em ciclo travando o mapa |
 | `src/lib/faixa/ultimasDaFaixa.test.ts` | quadro da Faixa mostrando a peça mais antiga no lugar da mais nova, insígnia com duas peças, insígnia sem peça ocupando lugar, ou conquista sem data passando à frente das datadas |
+| `src/lib/faixa/panoDaEntrada.test.ts` | pano da tela de entrar sem alguma peça da Faixa ou com peça repetida, coluna que não caiba dois patches um embaixo do outro, material amontoado num trecho da fila, ou volta que emende sem cobrir a tela |
+| `src/lib/faixa/miniaturas.test.ts` | arte da Faixa numa pasta que o build das miniaturas não olha, miniatura menor que o dobro da peça no pano, miniatura que não se refaz quando a arte ou a altura mudam, ou miniatura que continua servida depois de a arte sair |
+| `src/pages/LoginPage.test.tsx` | pano da tela de entrar lido em voz alta, com peça que recebe foco, desenhado dentro da página e não no body, servido a quem pediu para economizar dados, ou sem o lugar dele reservado no celular desde o primeiro quadro |
 | `src/lib/ofensiva.test.ts` | semana da ofensiva começando fora do domingo, dia de outra semana aceso nela, dia que ainda não chegou desenhado como passado, ou o dia lido em voz alta sem dizer se houve estudo |
 | `src/pages/DashboardPage.test.tsx` | painel desenhado com alguma consulta ainda no ar, trilha aberta que some do mapa, trilha com pré-requisito por cumprir aparecendo aberta, "Você está aqui" em outra que não a do passo de cima, ou as abas das veredas sem dizer qual está aberta |
 | `src/hooks/useMinhasPosicoes.test.tsx` | posição no ranking dizendo "pronto" com a resposta da pergunta anterior |
@@ -239,7 +242,7 @@ está fazendo o trabalho dela: leia a mensagem antes de contorná-la.
 | `src/lib/insignias.test.ts` | ícone ou classe do catálogo divergindo do que a migration semeia |
 | `src/lib/insignias.test.ts` | classe de insígnia de vereda ou de trilha divergindo da que a estante desenha |
 | `src/lib/insignias.test.ts` | insígnia de laboratório cujo laboratório nenhuma lição aberta usa, que fica na estante sem ninguém poder ganhá-la |
-| `src/pacoteDeEntrada.test.ts` | tela de laboratório, motor de linguagem ou meta de laboratório que volte para o pacote que toda tela baixa antes de desenhar |
+| `src/pacoteDeEntrada.test.ts` | tela de laboratório, motor de linguagem, meta de laboratório ou o pano da tela de entrar que volte para o pacote que toda tela baixa antes de desenhar |
 | `src/curriculum/tarefasDosProjetos.test.ts` | lista de tarefas escrita no currículo das veredas de projeto divergindo do que as metas dão |
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | efeito que escreve estado depois de esperar sem saber se a tela ainda está lá |
 | `src/hooks/escritaDepoisDoDesmonte.test.ts` | `setTimeout` que escreve estado fora de um efeito, sem `useAgendar` para cancelá-lo quando a tela sai |

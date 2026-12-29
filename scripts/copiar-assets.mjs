@@ -12,14 +12,15 @@
  * onde versão de dependência se fixa. O `npm ci` do workflow instala, isto
  * copia, e o Pages serve do nosso próprio domínio.
  *
- * `public/pyodide/`, `public/webr/`, `public/scratch/` e `public/react/` estão no
- * .gitignore por isso.
+ * `public/pyodide/`, `public/webr/`, `public/scratch/`, `public/react/` e
+ * `public/assets/miniaturas/` estão no .gitignore por isso.
  */
 
 import { cp, mkdir, stat, rm, writeFile } from 'node:fs/promises';
 import { garantirPacotes } from './pacotesDoPyodide.mjs';
 import { garantirPacotesDoR } from './pacotesDoR.mjs';
 import { montarRoteador } from './roteadorDoNavegador.mjs';
+import { montarMiniaturas } from './miniaturasDaFaixa.mjs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -128,4 +129,8 @@ await rm(publico('react'), { recursive: true, force: true });
 await mkdir(publico('react'), { recursive: true });
 await writeFile(join(publico('react'), 'react-router-dom.js'), await montarRoteador());
 
-console.log('assets: public/pyodide/, public/webr/, public/scratch/ e public/react/ prontos');
+/* As miniaturas da Faixa, para o pano da tela de entrar: `miniaturasDaFaixa.mjs`
+   diz por que nascem aqui, e não no repositório. */
+const miniaturas = await montarMiniaturas(raiz);
+
+console.log(`assets: public/pyodide/, public/webr/, public/scratch/ e public/react/ prontos; ${miniaturas} miniatura(s) refeita(s)`);
