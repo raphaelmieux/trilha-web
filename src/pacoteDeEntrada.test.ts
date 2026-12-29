@@ -29,6 +29,10 @@ const PROIBIDOS = [
   /^src\/labs\/\w*(Simulado|Execucao|Analisador|Sintaxe|Lexico|Verificador|Compilador|Nativos|Worker|Runtime)\w*\.ts$/,
   /^src\/labs\/bibliotecas\w*\.ts$/,
   /^src\/labs\/metasDa\w*\.ts$/,
+  /* O pano da tela de entrar: setecentas peças desenhadas, que a tela de
+     entrar e a de verificar um Token.Web() não podem esperar para mostrar o
+     formulário. Ele chega por lazy() depois que o cartão já está na tela. */
+  /^src\/components\/entrada\//,
 ];
 
 async function entradaEstatica(): Promise<string[]> {

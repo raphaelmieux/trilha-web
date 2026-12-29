@@ -35,6 +35,7 @@ public/pyodide/
 public/webr/
 public/scratch/
 public/react/
+public/assets/miniaturas/
 
 # As rodas do pandas e do matplotlib, baixadas por scripts/pacotesDoPyodide.mjs
 .cache/

@@ -1,4 +1,4 @@
-import { gruposDaFaixa, type PecaDaFaixa } from './catalogoDaFaixa';
+import { gruposDaFaixa, type PecaDaFaixa, type PecaNaUnidade } from './catalogoDaFaixa';
 
 /**
  * Todas as peças da Faixa, soltas: sem unidade, sem lugar e sem giro.
@@ -9,7 +9,7 @@ import { gruposDaFaixa, type PecaDaFaixa } from './catalogoDaFaixa';
  * já sabe. O laboratório previsto fica de fora: não tem insígnia, então não
  * existe cheio.
  */
-export function pecasDaFaixa(): PecaDaFaixa[] {
+export function pecasDaFaixa(): PecaNaUnidade[] {
   return gruposDaFaixa()
     .flatMap(g => g.unidades.flatMap(u => u.pecas))
     .filter(p => !!p.insignia);
