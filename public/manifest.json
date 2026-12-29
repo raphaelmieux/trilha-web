@@ -1,7 +1,7 @@
 {
   "name": "Trilha.Web()",
   "short_name": "Trilha.Web",
-  "description": "Plataforma de aprendizagem autônoma para as especialidades AP034 e AP035",
+  "description": "Plataforma de trilhas de especialidades e veredas dos Desbravadores.",
   "start_url": ".",
   "scope": ".",
   "display": "standalone",

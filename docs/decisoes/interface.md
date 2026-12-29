@@ -1,6 +1,6 @@
 # A interface da plataforma
 
-O fundo, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem e o esqueleto de carregamento.
+O fundo, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -307,3 +307,36 @@ O cartão de começar é menor e não tem barra: uma fileira de trilhos em 0% di
 o que a pessoa não fez, que é o contrário de convite. Quem nunca começou nada
 vê a seção também, com um começo por grupo — é quem mais precisa de por onde
 começar.
+
+**No iPhone, tocar num campo não dá zoom na página.** O Safari do iPhone amplia
+a página inteira quando alguém toca num campo com fonte abaixo de 16 px, e na
+plataforma isso é a regra: o editor de código tem 12,5 px, e a varredura de
+dezembro de 2026, no tamanho do iPhone 13, achou campo assim em 398 das 1.131
+páginas. Dentro da moldura de tela cheia o zoom tira de vista a barra de
+título, as tarefas e às vezes o próprio campo, e quem tem dez anos não sabe que
+é com dois dedos que se desfaz.
+
+O conserto é a viewport, e só no iOS: `ajustarViewport`, em
+`src/lib/viewportDoIphone.ts`, acrescenta `maximum-scale=1` antes de a primeira
+tela montar. Lá, desde o iOS 10, o Safari ignora o limite para o gesto de
+pinça, e quem quiser ampliar ainda amplia; o que some é só o zoom ao focar. No
+Android o mesmo atributo tiraria a pinça de verdade, e o Chrome de lá não dá
+zoom ao focar, então ele **não** vai para o `index.html`. O iPad do iPadOS 13
+em diante se apresenta como Mac, e o que o separa de um Mac é a tela de toque.
+
+Subir a fonte de todo campo para 16 px no celular seria o outro caminho, e
+quebraria o editor de código: o realce é desenhado por baixo do campo, e os dois
+precisam da mesma letra para o cursor cair em cima do que a pessoa vê.
+
+Nenhum navegador daqui reproduz o zoom do Safari: medido no Chromium foi o
+que a viewport diz em cada aparelho. `viewportDoIphone.test.ts` cobra a
+promessa — o limite no iOS, nenhum fora dele, nenhum no `index.html`, e o ajuste
+antes do `createRoot`.
+
+**A descrição da plataforma não cita trilha.** Ela aparece fora da plataforma,
+na prévia do link mandado no grupo do clube, no buscador e na janela de
+instalar como aplicativo, e por isso nenhuma tela reprovava quando ela
+envelhecia: dizia "para as especialidades AP034 e AP035" com treze trilhas e
+cinquenta e uma veredas abertas. Mora no `index.html` e no `manifest.json`, que
+não sabem um do outro, e `descricaoDaPlataforma.test.ts` cobra que digam o
+mesmo e que não citem código nenhum.
