@@ -669,6 +669,19 @@
     .placa-miolo { padding: 14px; }
   }
 
+  /* O quadro das veredas que ajudam: só os emblemas, que são links. O foco do
+     teclado e o mouse levantam o emblema, porque o quadro não tem outro sinal
+     de que cada disco leva a uma vereda. */
+  .veredas-que-ajudam h2 { font-size: 0.95rem; }
+  .vereda-que-ajuda {
+    display: block; border-radius: 9999px; transition: transform 0.15s ease;
+  }
+  .vereda-que-ajuda:hover, .vereda-que-ajuda:focus-visible { transform: translateY(-3px) scale(1.06); }
+  .vereda-que-ajuda:focus-visible { outline: 2px solid var(--color-destaque); outline-offset: 3px; }
+  @media (prefers-reduced-motion: reduce) {
+    .vereda-que-ajuda, .vereda-que-ajuda:hover, .vereda-que-ajuda:focus-visible { transition: none; transform: none; }
+  }
+
   /* --color-bg-input is an alpha now, so it cannot serve as the opaque fallback
      it used to be; these surfaces need a real colour when there is no blur. */
   @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

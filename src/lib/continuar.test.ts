@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   trilhaParaContinuar, veredaParaContinuar, ordenarParaContinuar, trilhaParaComecar, veredaParaComecar,
-  continueAprendendo, proximaDaTrilha, type ParaContinuar,
+  continueAprendendo, proximaDaTrilha, proximaDaVereda, type ParaContinuar,
 } from './continuar';
 import { percursoDosEventos, percursoVazio, EVENTO_TEORIA, EVENTO_LABORATORIO } from './veredas';
 import { statusDasLicoes, contagemDeLicoes, type ProgressMap } from './progress';
@@ -163,6 +163,23 @@ describe('a vereda na fila', () => {
     expect(c?.feitas).toBe(1);
     expect(c?.total).toBe(3);
     expect(c?.percent).toBe(33);
+  });
+});
+
+/* A tela da vereda desenha a linha das placas até o módulo da próxima lição e
+   põe o "Continuar" nela; o cartão do painel abre a mesma pelo endereço. */
+describe('a próxima lição da vereda', () => {
+  it('é a mesma que o cartão do painel abre', () => {
+    const feito = vencidas('m1-teoria');
+    expect(veredaParaContinuar(vereda, feito)!.proxima.rota).toContain(`licao=${proximaDaVereda(vereda, feito)!.id}`);
+  });
+
+  it('é a primeira não vencida, mesmo depois de uma vencida mais adiante', () => {
+    expect(proximaDaVereda(vereda, vencidas('m2-teoria'))!.id).toBe('m1-teoria');
+  });
+
+  it('não existe na vereda vencida inteira', () => {
+    expect(proximaDaVereda(vereda, vencidas('m1-teoria', 'm1-lab', 'm2-teoria'))).toBeUndefined();
   });
 });
 

@@ -68,6 +68,14 @@ describe('a normalização do Docker de verdade', () => {
     expect(normalizarDocker('#3 [internal] load .dockerignore\n#3 transferring context:\n#3 transferring context: 2B done')).toBe('#3 [internal] load .dockerignore\n#3 transferring context: <N>B done');
   });
 
+  it('põe o aviso do root depois do "Successfully installed", em qualquer ordem em que os dois canos chegarem', () => {
+    const aviso = "#8 0.9 WARNING: Running pip as the 'root' user can result in broken permissions.";
+    const instalou = '#8 0.9 Successfully installed psycopg-3.2.3';
+    const certo = "#8 <T> Successfully installed psycopg-3.2.3\n#8 <T> WARNING: Running pip as the 'root' user can result in broken permissions.\n#8 DONE <T>";
+    expect(normalizarDocker(`${aviso}\n${instalou}\n#8 DONE 1.0s`)).toBe(certo);
+    expect(normalizarDocker(`${instalou}\n${aviso}\n#8 DONE 1.0s`)).toBe(certo);
+  });
+
   it('lê a porta ocupada no IPv6 como a do IPv4', () => {
     expect(normalizarDocker('Bind for :::8080 failed: port is already allocated')).toBe('Bind for 0.0.0.0:8080 failed: port is already allocated');
   });

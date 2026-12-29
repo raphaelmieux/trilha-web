@@ -1,6 +1,6 @@
 import { useState, lazy, Suspense, type ComponentProps } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
-import { ArrowLeft, CircleAlert, Play, Lock, HardHat } from 'lucide-react';
+import { ArrowLeft, CircleAlert, Flag, Lock, HardHat } from 'lucide-react';
 import { useFecharAoNavegar } from '../hooks/useFecharAoNavegar';
 import { useAoTopo } from '../hooks/useAoTopo';
 import { EsqueletoDoPercurso, EsqueletoDePagina } from '../components/ui/Esqueleto';
@@ -19,6 +19,8 @@ import ProgressBar from '../components/ui/ProgressBar';
 import MarcaDaLicao from '../components/ui/MarcaDaLicao';
 import Emblema from '../components/ui/Emblema';
 import BotaoDeRequisitos from '../components/ui/BotaoDeRequisitos';
+import { MarcaEmTexto } from '../components/ui/BrandMark';
+import { proximaDaVereda } from '../lib/continuar';
 
 /*
   Cada laboratório chega quando é aberto, e não com a página. Eles somavam
@@ -887,52 +889,52 @@ function Conteudo() {
     );
   }
 
-  const Licao = ({ licao, ordem }: { licao: LicaoDeVereda; ordem: number }) => {
+  /* A próxima lição, pela mesma conta do cartão do painel. Com tudo vencido
+     não há próxima, e a linha inteira aparece andada. */
+  const proxima = proximaDaVereda(vereda, feito);
+  const atual = proxima ? vereda.modulos.findIndex(m => m.licoes.some(l => l.id === proxima.id)) : -1;
+  const tudoVencido = licoes.length > 0 && vencidas === licoes.length;
+
+  const Licao = ({ licao }: { licao: LicaoDeVereda }) => {
     const pronta = licaoVencida(licao, feito);
+    const eAProxima = proxima?.id === licao.id;
     /* Sem conta, a vereda se lê mas não se grava — e um laboratório que não
        registra nada não é lição, é rascunho. Melhor dizer isso do que deixar
        a pessoa fazer tudo e descobrir depois. */
     const semConta = !profile?.id;
+    const borda = eAProxima ? 'var(--color-primary)'
+      : pronta ? 'var(--color-success-a20)' : 'var(--color-border)';
 
     return (
       <button
         onClick={() => !semConta && setAberta(licao.id)}
         disabled={semConta}
-        className="w-full text-left p-4 rounded-lg flex items-start gap-3 transition disabled:opacity-60"
+        aria-current={eAProxima ? 'step' : undefined}
+        className="w-full text-left p-3 rounded-md flex items-center gap-3 transition disabled:opacity-60"
         style={{
-          backgroundColor: 'var(--color-bg-input)',
-          border: `1px solid ${pronta ? 'var(--color-success-a40, var(--color-border))' : 'var(--color-border)'}`,
+          backgroundColor: pronta ? 'var(--color-success-a10)' : 'var(--color-bg-input)',
+          border: `1px solid ${borda}`,
         }}>
         {/* A mesma marca da trilha: o ícone diz o tipo, o disco diz o estado. */}
-        <span className="mt-0.5">
-          <MarcaDaLicao tipo={licao.tipo === 'teoria' ? 'theory' : 'lab'} feita={pronta} />
-        </span>
+        <MarcaDaLicao tipo={licao.tipo === 'teoria' ? 'theory' : 'lab'} feita={pronta} />
         <span className="min-w-0 flex-1">
-          <span className="flex items-center gap-2 flex-wrap">
-            <span className="text-xs font-mono" style={{ color: 'var(--color-text-faint)' }}>
-              {ordem}
-            </span>
-            <span className="font-semibold">{licao.titulo}</span>
-            <span className="text-xs px-2 py-0.5 rounded-full"
-              style={{
-                backgroundColor: 'var(--color-bg-hover)',
-                color: 'var(--color-text-muted)',
-              }}>
-              {NOME_DO_TIPO[licao.tipo === 'teoria' ? 'theory' : 'lab']}
-            </span>
-          </span>
-          <span className="block text-sm mt-1" style={{ color: 'var(--color-text-dim)' }}>
-            {licao.resumo}
+          <span className="block font-medium text-sm" style={{ color: 'var(--color-text)' }}>{licao.titulo}</span>
+          <span className="block text-xs mt-0.5" style={{ color: 'var(--color-text-dim)' }}>
+            {NOME_DO_TIPO[licao.tipo === 'teoria' ? 'theory' : 'lab']} · {licao.resumo}
           </span>
         </span>
         {semConta
-          ? <Lock className="w-4 h-4 flex-none mt-1" style={{ color: 'var(--color-text-faint)' }} />
-          : <Play className="w-4 h-4 flex-none mt-1" style={{ color: 'var(--color-text-faint)' }} />}
+          ? <Lock className="w-4 h-4 flex-none" style={{ color: 'var(--color-text-faint)' }} />
+          /* No celular o rótulo não cabe ao lado da lição; ali a borda
+             vermelha diz qual é, e o leitor de tela ouve o `aria-current`. */
+          : eAProxima && (
+            <span className="placa-continuar" aria-hidden="true">
+              {vencidas === 0 ? 'Começar' : 'Continuar'}
+            </span>
+          )}
       </button>
     );
   };
-
-  let ordem = 0;
 
   return (
     <div className="space-y-6">
@@ -1014,17 +1016,72 @@ function Conteudo() {
         />
       )}
 
-      {vereda.modulos.map(m => (
-        <section key={m.id} className="card p-5 space-y-3">
-          <div>
-            <h2 className="font-bold">{m.titulo}</h2>
-            <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{m.resumo}</p>
-          </div>
-          <div className="space-y-2">
-            {m.licoes.map(l => { ordem += 1; return <Licao key={l.id} licao={l} ordem={ordem} />; })}
-          </div>
-        </section>
-      ))}
+      {/*
+        Os módulos como placas de marco, como na trilha.
+
+        É a mesma tela da trilha, e de propósito: a linha à esquerda é o
+        caminho, vermelha até o módulo da próxima lição, e cada módulo é um
+        marco com o número no poste. A vereda não tem avaliação final, e a
+        chegada é o que ela rende — a insígnia e o Token.Web() —, com o poste
+        "Fim" no lugar da prova.
+      */}
+      <ol className="placas">
+        {vereda.modulos.map((m, idx) => {
+          const doModulo = m.licoes.filter(l => licaoVencida(l, feito)).length;
+          const percentualDoModulo = m.licoes.length ? Math.round((doModulo / m.licoes.length) * 100) : 0;
+          const estado = idx === atual ? 'atual' : doModulo === m.licoes.length ? 'feito' : 'futuro';
+          const andado = tudoVencido || idx < atual;
+          return (
+            <li key={m.id} className={`placa ${estado}${andado ? ' andado' : ''}`}>
+              <span className="placa-no" aria-hidden="true" />
+              <span className="placa-braco" aria-hidden="true" />
+              <section className="card placa-card">
+                <div className="placa-poste">
+                  <span className="placa-poste-rot">Marco</span>
+                  <span className="placa-poste-num">{idx + 1}</span>
+                </div>
+                <div className="placa-miolo">
+                  <div className="placa-cab">
+                    <h2>{m.titulo}</h2>
+                    <span className="placa-pct"
+                      style={{ color: percentualDoModulo === 100 ? 'var(--color-success)' : 'var(--color-text-muted)' }}>
+                      {percentualDoModulo}%
+                    </span>
+                  </div>
+                  <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>{m.resumo}</p>
+                  <div className="placa-barra">
+                    <div className="flex-1"><ProgressBar percent={percentualDoModulo} height="sm" /></div>
+                    <span className="text-xs whitespace-nowrap" style={{ color: 'var(--color-text-dim)' }}>
+                      {doModulo} de {m.licoes.length} {m.licoes.length === 1 ? 'lição' : 'lições'}
+                    </span>
+                  </div>
+                  <div className="placa-licoes">
+                    {m.licoes.map(l => <Licao key={l.id} licao={l} />)}
+                  </div>
+                </div>
+              </section>
+            </li>
+          );
+        })}
+        <li className={`placa ${tudoVencido ? 'feito' : 'futuro'}`}>
+          <span className="placa-no" aria-hidden="true" />
+          <span className="placa-braco" aria-hidden="true" />
+          <section className="card placa-card">
+            <div className="placa-poste">
+              <span className="placa-poste-rot">Fim</span>
+              <span className="placa-poste-num"><Flag aria-hidden="true" /></span>
+            </div>
+            <div className="placa-miolo">
+              <div className="placa-cab"><h2>A chegada</h2></div>
+              <p className="text-sm" style={{ color: 'var(--color-text-dim)' }}>
+                {tudoVencido
+                  ? <>Vereda concluída: a insígnia e o <MarcaEmTexto marca="token" /> são seus.</>
+                  : <>Vencidas as {licoes.length} lições, a vereda rende a insígnia dela e o <MarcaEmTexto marca="token" />.</>}
+              </p>
+            </div>
+          </section>
+        </li>
+      </ol>
     </div>
   );
 }

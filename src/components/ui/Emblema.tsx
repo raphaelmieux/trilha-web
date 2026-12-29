@@ -47,6 +47,7 @@ export default function Emblema({
   code,
   status,
   size = 88,
+  mostrarSelo = true,
 }: {
   /*
     O código do percurso — trilha ou vereda —, e não um par fechado.
@@ -62,6 +63,13 @@ export default function Emblema({
   status: EmblemStatus;
   /** O lado do quadrado em que o emblema cabe. A arte ocupa o que a forma dela pedir. */
   size?: number;
+  /*
+    O selo de status no aro. Numa fileira de emblemas o selo de "em andamento"
+    em cada um é ruído — o círculo vazio repetido dez vezes diz menos do que a
+    própria arte. Quem desliga continua mostrando o selo onde ele diz alguma
+    coisa: o certificado e o cadeado.
+  */
+  mostrarSelo?: boolean;
 }) {
   /*
     ── O emblema de trilha é oval, e oval ele fica ──────────────────────────
@@ -137,7 +145,7 @@ export default function Emblema({
           }}
         />
 
-        <span
+        {mostrarSelo && <span
           className="absolute rounded-full flex items-center justify-center"
           /*
             Sobre a borda da medalha, a 45°, e não no canto da caixa.
@@ -166,7 +174,7 @@ export default function Emblema({
             : status === 'concluido' ? <CheckCircle2 style={{ width: '58%', height: '58%', color: 'var(--color-success)' }} />
             : status === 'bloqueado' ? <Lock style={{ width: '52%', height: '52%', color: 'var(--color-text-faint)' }} />
             : <Circle style={{ width: '52%', height: '52%', color: 'var(--color-border-hover)' }} />}
-        </span>
+        </span>}
       </div>
     </div>
   );

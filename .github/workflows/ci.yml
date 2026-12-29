@@ -127,9 +127,19 @@ jobs:
       # the plugin version that this exact Maven binds, so a newer one on the
       # runner would turn the comparison red for reasons that have nothing to
       # do with the code. mavenDeVerdade.ts runs it on the JDK 21 above.
+      # From Maven Central, which every mvn step below already downloads
+      # from, and not from archive.apache.org: the archive reset the
+      # connection twice in a row on 29 Dec 2026 and failed the job before a
+      # single test ran. The file is saved before it is unpacked, so a cut
+      # transfer is retried instead of handed to tar half-read. The sha512 is
+      # Central's, pinned here rather than fetched: one request fewer to be
+      # refused, and a version bump has to change both lines together.
       - name: Maven
         run: |
-          curl -sSfL https://archive.apache.org/dist/maven/maven-3/3.9.11/binaries/apache-maven-3.9.11-bin.tar.gz | tar xz -C "$RUNNER_TEMP"
+          curl -sSfL --retry 5 --retry-all-errors -o "$RUNNER_TEMP/maven.tar.gz" \
+            https://repo.maven.apache.org/maven2/org/apache/maven/apache-maven/3.9.11/apache-maven-3.9.11-bin.tar.gz
+          echo "bcfe4fe305c962ace56ac7b5fc7a08b87d5abd8b7e89027ab251069faebee516b0ded8961445d6d91ec1985dfe30f8153268843c89aa392733d1a3ec956c9978  $RUNNER_TEMP/maven.tar.gz" | sha512sum -c -
+          tar xzf "$RUNNER_TEMP/maven.tar.gz" -C "$RUNNER_TEMP"
           echo "$RUNNER_TEMP/apache-maven-3.9.11/bin" >> "$GITHUB_PATH"
       - run: mvn -v | tee /dev/stderr | grep -q 'Apache Maven 3.9.11 '
       # The JDBC comparison runs the real sqlite-jdbc jar; fetched here, so

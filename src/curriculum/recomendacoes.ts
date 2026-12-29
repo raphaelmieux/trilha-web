@@ -29,8 +29,14 @@
 export interface RecomendacaoDeVereda {
   /** O `id` interno da vereda, e não o código da tela — o código pode mudar. */
   vereda: string;
-  /** Uma frase: o que ela resolve nesta trilha. Aparece na tela. */
-  porque: string;
+  /**
+   * Uma frase: o que ela resolve nesta trilha.
+   *
+   * Só a essencial precisa dela, porque só a tela da trilha trancada a mostra:
+   * quem está do lado de fora precisa saber por que aquela vereda vem antes. A
+   * recomendação comum aparece como emblema, sem texto — ver abaixo.
+   */
+  porque?: string;
   /**
    * A trilha não começa sem esta vereda concluída.
    *
@@ -40,218 +46,85 @@ export interface RecomendacaoDeVereda {
   essencial?: boolean;
 }
 
+/* Recomendação comum: só o id. A frase é da essencial. */
+const r = (...ids: string[]): RecomendacaoDeVereda[] => ids.map(vereda => ({ vereda }));
+
+/*
+  ── Todas as que ajudam, e não as duas mais fáceis ────────────────────────
+  A tabela listava duas ou três por trilha, cada uma com uma frase de porquê,
+  e as escolhidas tendiam a ser as primeiras de cada grupo — as que se fazem
+  sem pré-requisito. A AP064 publica um site com domínio e servidor e não
+  apontava a vereda de implantação; a AP049 fala de software do problema à
+  entrega e apontava só a de blocos. O dono da plataforma pediu todas as que
+  ajudam na especialidade, e no lugar do cartão com nome e explicação um
+  quadro só com os emblemas: a vereda se reconhece pela arte, e o nome está
+  no título do emblema para quem passa o mouse ou ouve a tela.
+
+  "Ajuda" quer dizer que um módulo da trilha toca no assunto da vereda — o
+  título do módulo está ao lado de cada escolha. Vereda funda continua
+  entrando quando o assunto é aquele: ela aparece trancada, com o cadeado no
+  aro, e o caminho até ela é o das veredas que ela pede.
+
+  A ordem é a de fazer: quando duas recomendadas se exigem, a que abre a
+  outra vem primeiro. `recomendacoes.test.ts` cobra.
+*/
 export const VEREDAS_RECOMENDADAS: Record<string, RecomendacaoDeVereda[]> = {
-  /*
-    ── Toda trilha aconselha ─────────────────────────────────────────────
-    Seis trilhas abriram sem recomendação nenhuma — e duas delas, a AP043 e a
-    AP044, são as trilhas de onde quatro veredas dizem ter saído. A vereda
-    registrava a origem, e a trilha de origem não dizia nada dela: quem
-    estava na AP043 nunca ficava sabendo que a CC-ES001 existia por causa
-    daquela tela.
+  /* Download e o arquivo disfarçado (módulos 1 e 4), a conta que o golpe
+     quer, as ferramentas do dia a dia na nuvem, o e-mail (módulo 7) e a
+     página que a busca encontra. */
+  AP034: r('cc-es001', 'cc-es005', 'cc-es006', 'cc-es007', 'html'),
 
-    O dono da plataforma pediu que toda trilha aconselhe, no mesmo cartão das
-    outras. `recomendacoes.test.ts` cobra as duas coisas: trilha aberta sem
-    recomendação, e vereda com origem numa trilha que essa trilha não cita.
+  /* A página escrita à mão e a tabela (módulos 2 e 3), a aparência dela, a
+     imagem que carrega rápido (módulo 4) e o site de verdade, que responde.
+     A HTML saiu desta trilha, e não trava: a AP035 ensina esse HTML. */
+  AP035: r('html', 'css', 'cc-dg001', 'cc-dg003', 'cc-fe003'),
 
-    A ordem é a de fazer: quando duas recomendadas se exigem, a que abre a
-    outra vem primeiro.
-  */
+  /* Achar as coisas depois (módulo 5), a ideia de programa ao lado da
+     máquina, e cuidar dela, que é também cuidar da conta. */
+  AP041: r('cc-es001', 'cc001', 'cc-es005'),
 
-  AP034: [
-    {
-      vereda: 'cc-es001',
-      porque: 'O módulo 1 fala de download, e o 4 de vírus que se disfarça de arquivo. A '
-        + 'vereda ensina a ler o nome inteiro, extensão incluída, e a achar onde o arquivo '
-        + 'baixado foi parar.',
-    },
-    {
-      vereda: 'cc-es005',
-      porque: 'A trilha ensina a reconhecer o golpe; a vereda cuida da conta que o golpe quer: '
-        + 'senha forte, verificação em duas etapas e o que fazer quando alguém entra nela.',
-    },
-  ],
+  /* Escrever é só o começo (módulo 2) e o que se faz com o arquivo pronto
+     (módulo 5): pasta, editor e PDF. E o programa que alguém escreveu. */
+  AP042: r('cc-es001', 'cc-es002', 'cc-es004', 'cc001'),
 
-  AP043: [
-    {
-      vereda: 'cc-es001',
-      porque: 'Detalhes de arquivo, atalho e cópia de segurança aparecem aqui numa lição cada. '
-        + 'A vereda nasceu desta trilha, e é onde pasta, nome e cópia viram hábito.',
-    },
-    {
-      vereda: 'cc-es003',
-      porque: 'O orçamento do acampamento usa fórmula e intervalo. A vereda também nasceu '
-        + 'daqui, e vai além: função, gráfico e a planilha que não quebra quando alguém mexe.',
-    },
-  ],
+  /* A cópia que salva, o documento e a planilha (módulos 2 a 4) — a CC-ES001
+     e a CC-ES003 saíram daqui — e a nuvem onde a cópia fica. */
+  AP043: r('cc-es001', 'cc-es002', 'cc-es003', 'cc-es006'),
 
-  AP044: [
-    {
-      vereda: 'cc-es002',
-      porque: 'O boletim do clube se formata com estilos e ganha sumário. A vereda nasceu '
-        + 'desta trilha, e é onde o documento inteiro se faz assim, com legenda e revisão.',
-    },
-    {
-      vereda: 'cc-es011',
-      porque: 'A apresentação do clube usa modelo e layout; a vereda ensina a montar e a '
-        + 'apresentar uma do começo ao fim.',
-    },
-    {
-      vereda: 'cc-es007',
-      porque: 'Para, Cc e Cco aparecem aqui num aviso só. A vereda também saiu daqui, e cuida '
-        + 'do correio e da agenda do clube inteiros, com convite, resposta e reunião.',
-    },
-  ],
+  /* Do bit ao terabyte, os vírus, a agenda, o texto com estilos, a planilha
+     que filtra, a apresentação e o correio — a CC-ES002 e a CC-ES007 saíram
+     daqui. */
+  AP044: r('cc-es001', 'cc-es002', 'cc-es003', 'cc-es005', 'cc-es007', 'cc-es011'),
 
-  AP045: [
-    {
-      vereda: 'cc001',
-      porque: 'O módulo das sete palavras separa usuário de programador. A vereda é onde se '
-        + 'passa de um para o outro, montando um programa de verdade com blocos.',
-    },
-    {
-      vereda: 'cc-es005',
-      porque: 'Catfishing é golpe de perfil falso. A vereda treina o mesmo olhar em mensagens '
-        + 'de golpe e ensina a proteger a conta que o golpista quer.',
-    },
-    {
-      vereda: 'cc-es011',
-      porque: 'Ensinar Computação 1 ou 2 para um grupo pede uma apresentação que se entende. '
-        + 'A vereda ensina a montar uma assim, slide por slide.',
-    },
-  ],
+  /* Usuário e programador (módulo 2), a impressora certa (módulo 3), o
+     sistema que se escolhe e o perfil que engana (módulo 6), e ensinar com
+     uma apresentação que se entende (módulo 7). */
+  AP045: r('cc001', 'cc-es005', 'cc-es011', 'cc-dg005', 'cc-ie001'),
 
-  /* As duas veredas de design nasceram como o caminho preparatório da HM079
-     e da HM090 — está escrito no registro delas —, e nenhuma das duas trilhas
-     dizia isso a quem estava nelas. */
-  HM079: [
-    {
-      vereda: 'cc-dg001',
-      porque: 'Os seus desenhos vão ser avaliados por profissionais, e eles olham hierarquia, '
-        + 'contraste e alinhamento. A vereda ensina esses princípios e mede cada um.',
-    },
-    {
-      vereda: 'cc-dg002',
-      porque: 'É a preparação desta trilha: nó, alça e curva de Bézier no mesmo editor, em '
-        + 'nove laboratórios, antes dos desenhos que a banca vai ver.',
-    },
-  ],
+  /* Do problema ao software, inteiro: a lógica, a linguagem, a versão no Git,
+     o programa maior, o banco e o projeto que junta tudo. */
+  AP049: r('cc001', 'cc002', 'cc003', 'cc004', 'cc005', 'cc006'),
 
-  HM090: [
-    {
-      vereda: 'cc-dg001',
-      porque: 'Uma obra também precisa ser lida. A vereda ensina cor, contraste e hierarquia, '
-        + 'que valem para o desenho, a foto e o vídeo dos seus projetos.',
-    },
-    {
-      vereda: 'cc-dg003',
-      porque: 'Tratar uma fotografia sua é um dos quatro projetos. A vereda ensina pixel, '
-        + 'resolução e formato, e o que se perde a cada ajuste.',
-    },
-    {
-      vereda: 'cc-dg002',
-      porque: 'Criar um desenho vetorial é outro dos quatro projetos. A vereda ensina a curva '
-        + 'de Bézier e o editor antes de a obra ser sua.',
-    },
-  ],
+  /* O programa para o clube é em Python (módulo 6); quem traduz o programa e
+     os jeitos de organizá-lo (módulos 2 e 4) se veem numa linguagem
+     interpretada, numa compilada e numa orientada a objetos. */
+  AP052: r('cc001', 'cc002', 'cc004', 'cc-fe003', 'cc-si001', 'cc-be003'),
 
-  /* ── As que já tinham ── */
+  /* As três línguas de uma página (módulo 2) e a página escrita à mão, com a
+     cor, a imagem e a hierarquia que o designer decide. */
+  AP063: r('html', 'css', 'cc-fe003', 'cc-dg001', 'cc-dg003'),
 
-  AP035: [
-    {
-      vereda: 'html',
-      porque: 'Os requisitos 3.1 a 3.14 pedem os elementos do HTML um por um. A vereda '
-        + 'percorre todos com laboratório, e quem a faz antes chega aqui só conferindo.',
-      /* Não é essencial de propósito: a AP035 ensina esse HTML. Ver o cabeçalho. */
-    },
-    {
-      vereda: 'css',
-      porque: 'O requisito 2.4 fala de cores em hexadecimal, e o site do requisito 5 fica '
-        + 'legível de verdade quando se sabe dar aparência a ele.',
-    },
-  ],
+  /* A página com HTML, CSS e JavaScript, a que muda com o cadastro, as
+     imagens, a identidade do clube e o caminho do nome ao servidor. */
+  AP064: r('html', 'css', 'cc-fe003', 'cc-fe004', 'cc-be001', 'cc-dg001', 'cc-dg003',
+    'cc-dg004', 'cc-ie003'),
 
-  AP041: [
-    {
-      vereda: 'cc001',
-      porque: 'Computação 1 apresenta o computador; a vereda mostra o que se manda ele fazer. '
-        + 'Uma explica a máquina, a outra a ideia de programa — e as duas juntas se sustentam.',
-    },
-  ],
+  /* As duas de design nasceram como o caminho preparatório desta trilha: os
+     princípios que a banca olha, o editor vetorial, e o que vem depois do
+     desenho — a marca, o cartaz impresso e o projeto inteiro. */
+  HM079: r('cc-dg001', 'cc-dg002', 'cc-dg004', 'cc-dg005', 'cc-dg006'),
 
-  AP042: [
-    {
-      vereda: 'cc001',
-      porque: 'Depois de aprender a usar os programas dos outros, montar um próprio é o '
-        + 'passo que mostra que software é coisa que gente escreve.',
-    },
-  ],
-
-  /* A AP049 nasceu trancada atrás da CC001, quando só se tinha o nome dela e o
-     palpite era o de uma trilha que supõe programar. Os requisitos dizem
-     outra coisa: ela define software, linguagem, os estudos de programação, o
-     código binário e a compilação no módulo 1 e 2, e os três laboratórios —
-     os diagramas de UML, a sprint em Scrum e o estudo de caso — não pedem uma
-     linha de código. O dono da plataforma escolheu recomendar, como na AP052. */
-  AP049: [
-    {
-      vereda: 'cc001',
-      porque: 'A trilha fala de sequência, repetição e condição; a vereda é onde se monta '
-        + 'um programa com elas, e as duas juntas se sustentam.',
-    },
-  ],
-
-  /* A AP052 nasceu trancada atrás da CC001, quando só se tinha o nome dela e o
-     palpite era o de uma placa a programar. Os requisitos dizem outra coisa:
-     ela define lógica, sequência, decisão e repetição no módulo 1, e o
-     programa do requisito 4 é escrito em Python, num laboratório que parte de
-     um programa que já roda. O dono da plataforma escolheu recomendar a
-     vereda de Python, e não exigi-la — trancar exigiria um curso opcional que
-     a ficha oficial não pede. */
-  AP052: [
-    {
-      vereda: 'cc002',
-      porque: 'O programa para o clube é escrito em Python. A trilha ensina o necessário '
-        + 'para chegar lá; a vereda é onde a linguagem se aprende inteira.',
-    },
-  ],
-
-  /* A AP063 nasceu trancada atrás das duas, quando só se tinha o nome dela.
-     Os requisitos dizem outra coisa: ela define HTML, tags, body e CSS e
-     escreve uma página simples à mão — ensina o assunto, como a AP035, e
-     trancá-la exigiria um curso opcional que repete a própria trilha. */
-  AP063: [
-    {
-      vereda: 'html',
-      porque: 'A trilha escreve uma página simples; a vereda vai da tag ao site inteiro, '
-        + 'com tabela, imagem e formulário.',
-    },
-    {
-      vereda: 'css',
-      porque: 'A trilha define CSS em uma lição; a vereda é onde a página ganha cor, '
-        + 'espaço e lugar na tela.',
-    },
-  ],
-
-  /* A AP064 também nasceu trancada atrás das duas, e pelo mesmo motivo da
-     AP063: só se tinha o nome. Os requisitos chegaram e a trilha ensina o que
-     usa — o menu, o center e o footer, a validação em JavaScript, o servidor
-     com banco —, e a AP063, que é o pré-requisito dela, já escreveu a página
-     à mão. As veredas vão mais fundo em cada um, e ficam recomendadas. */
-  AP064: [
-    {
-      vereda: 'css',
-      porque: 'A trilha centraliza e dá cor à página; a vereda é onde ela ganha layout e '
-        + 'se ajeita na tela pequena.',
-    },
-    {
-      vereda: 'cc-fe004',
-      porque: 'O requisito 4 confere um e-mail em JavaScript; a vereda é onde a página '
-        + 'inteira passa a responder ao que se faz nela.',
-    },
-    {
-      vereda: 'cc-be001',
-      porque: 'O site do requisito 6 tem servidor e banco; a vereda constrói uma API '
-        + 'inteira, com rotas, validação e testes.',
-    },
-  ],
+  /* Os projetos de autoria (módulo 6): o desenho vetorial, a foto tratada e a
+     animação, que no Scratch se faz quadro a quadro. */
+  HM090: r('cc-dg001', 'cc-dg002', 'cc-dg003', 'cc001'),
 };
