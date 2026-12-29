@@ -257,6 +257,19 @@ distinção que a plataforma passou meses estabelecendo. `textoDaOrigem` escolhe
 palavra procurando o código em `VEREDAS`, e `veredas.test.ts` cobra que toda
 origem declarada exista de verdade.
 
+**Toda trilha aconselha veredas, e a de origem aconselha as que saíram dela.**
+O cartão "Veredas que ajudam nesta trilha" existia em sete trilhas e faltava
+em seis — entre elas a AP043 e a AP044, de onde a CC-ES001, a CC-ES002, a
+CC-ES003 e a CC-ES007 dizem ter saído. A vereda sabia da trilha, e a trilha
+não sabia da vereda: quem estava na AP043 nunca ficava sabendo que havia uma
+vereda feita a partir daquela tela. Nada reprovava, porque trilha sem
+recomendação só deixa de desenhar o cartão, e a página fica com cara de
+completa. O dono da plataforma pediu que todas aconselhem, no mesmo cartão e
+sem trava nenhuma. `recomendacoes.test.ts` cobra a trilha aberta calada e a
+vereda com origem numa trilha que essa trilha não cita, e a ordem da lista:
+a vereda que abre a outra vem antes dela, senão o primeiro conselho leva a uma
+tela trancada.
+
 **A exigência de uma vereda é uma lista, mesmo quando é uma só.** Era um campo
 único, e bastava enquanto nenhuma vereda dependia de mais de uma. As de
 escritório não são assim: Trabalho Compartilhado pede Editor de Texto **e**

@@ -101,8 +101,56 @@ describe('o que segura a trilha', () => {
     }
   });
 
+  /* Nenhuma trilha aberta fica sem recomendação hoje, então o caso se confere
+     num código que não existe. */
   it('trilha sem recomendação nenhuma nunca trava', () => {
-    expect(recomendacoesDaTrilha('AP034')).toEqual([]);
-    expect(trilhaTravada('AP034', [])).toBe(false);
+    expect(recomendacoesDaTrilha('SEM-RECOMENDACAO')).toEqual([]);
+    expect(trilhaTravada('SEM-RECOMENDACAO', [])).toBe(false);
+  });
+});
+
+/*
+  Toda trilha aconselha.
+
+  Seis trilhas abriram sem cartão nenhum, e entre elas a AP043 e a AP044, de
+  onde quatro veredas dizem ter saído. Nada reprovava: trilha sem recomendação
+  simplesmente não desenha o cartão, e a tela fica com cara de completa.
+*/
+describe('toda trilha aconselha', () => {
+  const abertas = getOpenSpecialties();
+  const codigos = new Set(getAllSpecialties().map(s => s.code));
+  const comOrigemEmTrilha = VEREDAS.filter(v => v.origem && codigos.has(v.origem));
+
+  it('há trilhas abertas e veredas que saíram delas para conferir', () => {
+    expect(abertas.length).toBeGreaterThan(0);
+    expect(comOrigemEmTrilha.length).toBeGreaterThan(0);
+  });
+
+  it('toda trilha aberta recomenda pelo menos uma vereda aberta', () => {
+    const caladas = abertas.filter(t => recomendacoesDaTrilha(t.code).length === 0).map(t => t.code);
+    expect(caladas).toEqual([]);
+  });
+
+  it('a vereda que diz ter saído de uma trilha é recomendada nela', () => {
+    const esquecidas = comOrigemEmTrilha
+      .filter(v => !(VEREDAS_RECOMENDADAS[v.origem!] ?? []).some(r => r.vereda === v.id))
+      .map(v => `${v.origem} → ${v.code}`);
+    expect(esquecidas).toEqual([]);
+  });
+
+  /* O cartão lista na ordem da tabela; a vereda que abre outra vem antes dela,
+     senão o primeiro conselho da lista leva a uma tela trancada. */
+  it('a recomendada que exige outra recomendada vem depois dela', () => {
+    for (const [trilha, rs] of todas) {
+      const ordem = rs.map(r => r.vereda);
+      for (const r of rs) {
+        const v = VEREDAS.find(x => x.id === r.vereda);
+        for (const pre of v?.preRequisitos ?? []) {
+          if (ordem.includes(pre)) {
+            expect(ordem.indexOf(pre), `${trilha}: ${pre} antes de ${r.vereda}`).toBeLessThan(ordem.indexOf(r.vereda));
+          }
+        }
+      }
+    }
   });
 });
