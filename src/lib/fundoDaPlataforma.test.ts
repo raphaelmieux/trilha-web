@@ -287,6 +287,30 @@ describe('o texto sobrevive ao pixel mais claro que o fundo produz', () => {
     }
   });
 
+  /*
+    As cores que escrevem sem ser texto: o vermelho de destaque, que veste todo
+    enfeite da plataforma, e o âmbar, que veste o estado. As duas aparecem como
+    ícone, número e rótulo em cima do vidro — e o vermelho da marca, que é
+    escuro, só pode ser fundo de botão, porque como letra ele mede 2.35:1 ali.
+  */
+  it('o destaque e o âmbar de estado não caem abaixo de AA sobre o card', () => {
+    const base = corDe(declaracoes(css, '.moire__base').background);
+    const grao = declaracoes(css, '.moire__grao');
+    const opacidadeDoGrao = Number(grao.opacity ?? 0);
+    const maisClaro = base.map((c) => c + opacidadeDoGrao * (255 - c)) as Cor;
+    const card = declaracoes(css, '.card')['background-color'];
+    const superficie = sobrepor(corDe(card), alfaDe(card), maisClaro);
+
+    for (const nome of ['--color-destaque', '--color-tertiary-light', '--color-secondary']) {
+      const medido = razao(corDe(token(css, nome)), superficie);
+      expect(medido,
+        `${nome} mede ${medido.toFixed(2)}:1 sobre o card no pixel mais claro do `
+        + 'fundo. É a cor dos ícones, dos números e dos rótulos de destaque, e '
+        + 'abaixo de 4.5:1 ela deixa de ser lida justamente onde quer chamar o olho.')
+        .toBeGreaterThanOrEqual(AA);
+    }
+  });
+
   it('os números escritos no comentário da escala são os números medidos', () => {
     /*
       A escala de texto declara a razão de cada nível ao lado da cor. Comentário

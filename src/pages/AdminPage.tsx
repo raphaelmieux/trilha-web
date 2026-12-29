@@ -125,7 +125,7 @@ export default function AdminPage() {
         <div className="mt-6 card p-4 text-left text-sm" style={{ backgroundColor: 'var(--color-bg-input)', borderColor: 'var(--color-tertiary-a20)' }}>
           <p className="font-semibold mb-1" style={{ color: 'var(--color-tertiary-light)' }}>Como definir o primeiro administrador:</p>
           <p style={{ color: 'var(--color-text-muted)' }}>Após criar sua conta, execute no console SQL do Supabase:</p>
-          <code className="block p-2 rounded mt-1 text-xs" style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-secondary)' }}>SELECT promote_first_admin('seu@email.com');</code>
+          <code className="block p-2 rounded mt-1 text-xs" style={{ backgroundColor: 'var(--color-bg)', color: 'var(--color-destaque)' }}>SELECT promote_first_admin('seu@email.com');</code>
         </div>
       </div>
     );
@@ -378,7 +378,7 @@ export default function AdminPage() {
             {resetTarget.password && (
               <>
                 <div className="flex items-center gap-2 p-3 rounded-lg mb-3" style={{ backgroundColor: 'var(--color-bg-input)', border: '1px solid var(--color-border)' }}>
-                  <KeyRound className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-secondary)' }} />
+                  <KeyRound className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-destaque)' }} />
                   <code className="text-base font-mono font-bold flex-1" style={{ color: 'var(--color-text)' }}>{resetTarget.password}</code>
                   <button onClick={copyPassword} className="btn-secondary text-xs px-2 py-1">
                     <Copy className="w-3 h-3" /> {copied ? 'Copiado!' : 'Copiar'}

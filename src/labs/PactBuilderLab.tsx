@@ -163,7 +163,7 @@ export default function PactBuilderLab({ specialtyCode, lessonCode, lessonTitle,
             className="h-2 rounded-full transition-all duration-300"
             style={{
               width: `${(clausesDone / clauseVerdicts.length) * 100}%`,
-              background: ready ? 'var(--color-success)' : 'linear-gradient(90deg, var(--color-primary), var(--color-secondary))',
+              background: ready ? 'var(--color-success)' : 'linear-gradient(90deg, var(--color-primary), var(--color-primary-hover))',
             }}
           />
         </div>

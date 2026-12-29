@@ -176,7 +176,7 @@ export default function ProjetoDeFotoLab({
       {!documento && (
         <div className="p-4 sm:p-6 pb-24 overflow-auto h-full">
           <div className="card p-6 max-w-xl mx-auto text-center flex flex-col items-center gap-3">
-            <ImagePlus className="w-12 h-12" style={{ color: 'var(--color-secondary)' }} />
+            <ImagePlus className="w-12 h-12" style={{ color: 'var(--color-destaque)' }} />
             <h1 className="text-xl font-bold">Abra uma foto que você tirou</h1>
             <p className="text-sm" style={{ color: 'var(--color-text-muted)' }}>
               Um lugar, um objeto, a natureza, um momento do clube. A foto é lida aqui mesmo, no seu aparelho, e não vai para

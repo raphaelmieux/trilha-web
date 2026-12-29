@@ -317,7 +317,9 @@ export default function LaboratorioEmTelaCheia({
     if (tarefa.feita || !seus.length) return null;
     const aberta = ajudasAbertas.has(tarefa.id);
     const destaque = ajudaOferecida && tarefa.id === daVez?.id;
-    const cor = escuro ? 'var(--color-secondary)' : (destaque ? '#8A5700' : '#2B579A');
+    /* No escuro, o convite é vermelho como todo enfeite; o "Travou?" é âmbar,
+       porque aí ele já é estado: a tarefa está parada. */
+    const cor = escuro ? (destaque ? 'var(--color-secondary)' : 'var(--color-destaque)') : (destaque ? '#8A5700' : '#2B579A');
     const fundo = destaque || aberta ? (escuro ? 'rgba(255,255,255,0.06)' : '#FFF8E1') : 'transparent';
     const rotulo = aberta
       ? 'Esconder o passo a passo'
@@ -367,7 +369,7 @@ export default function LaboratorioEmTelaCheia({
     const ja = dicasPedidas[tarefa.id] ?? [];
     const vistas = todas.filter(d => ja.includes(d));
     const resta = todas.some(d => !ja.includes(d));
-    const cor = escuro ? 'var(--color-secondary)' : '#2B579A';
+    const cor = escuro ? 'var(--color-destaque)' : '#2B579A';
     return (
       <div data-dicas style={{ marginTop: 4 }}>
         {vistas.map(d => (
@@ -563,7 +565,7 @@ export default function LaboratorioEmTelaCheia({
                     <Andamento tarefa={t} escuro />
                     <Dicas tarefa={t} escuro />
                     {!t.feita && t.onde && (
-                      <p style={{ fontSize: 11, color: 'var(--color-secondary)' }}>{t.onde}</p>
+                      <p style={{ fontSize: 11, color: 'var(--color-destaque)' }}>{t.onde}</p>
                     )}
                     <Ajuda tarefa={t} escuro />
                   </div>

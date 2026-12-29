@@ -1,6 +1,6 @@
 # A interface da plataforma
 
-O fundo, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
+O fundo, o visual de placa, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
 
 Este arquivo saiu do CLAUDE.md, que chegou a 748 KB e era lido inteiro em toda
 sessão. As regras que valem para a plataforma inteira continuam lá; aqui fica
@@ -340,3 +340,51 @@ envelhecia: dizia "para as especialidades AP034 e AP035" com treze trilhas e
 cinquenta e uma veredas abertas. Mora no `index.html` e no `manifest.json`, que
 não sabem um do outro, e `descricaoDaPlataforma.test.ts` cobra que digam o
 mesmo e que não citem código nenhum.
+
+**O visual é placa de trilha sobre vidro.** O dono da plataforma pediu um
+visual mais arrojado e escolheu entre três caminhos desenhados em cima das
+telas de verdade: o da placa de trilha, com a condição de não perder o moiré e
+o vidro, que eram o que ele queria guardar. Ficou o vidro de sempre com uma
+moldura de placa — borda mais clara, canto de 8 px e uma sombra vermelha
+deslocada, sem desfoque. A primeira versão da sombra, cheia, pesava mais do que
+o conteúdo do cartão, e ele pediu mais suave: hoje são 4 px a 72% de opacidade.
+O botão principal é a mesma placa, em caixa alta, com sombra dura que ele perde
+ao levantar; a barra de cima ganhou a faixa vermelha embaixo.
+
+**A letra é a Archivo, e o título de tela é a Archivo Black em caixa alta.**
+Até aqui a plataforma não baixava letra nenhuma para o texto. As duas são OFL e
+vão embutidas, só o recorte latino — 35 KB e 18 KB —, pelo mesmo motivo da
+Space Mono: nenhum pedido a terceiros antes de desenhar, e letra também sem
+rede. Recortar é modificar, e a OFL só proíbe isso a quem reserva o nome; a
+Cascadia Code reserva e vai inteira, as duas Archivo não reservam.
+
+Duas coisas ficam de fora, e as duas erram caladas se a regra voltar a ser
+geral. O **programa imitado** dentro da moldura continua com a letra de antes:
+quem imita o Windows já diz Segoe UI, mas quem não diz nada herdava a Helvetica
+do corpo e herdaria a Archivo — e o "Título 1" do Word em Archivo Black
+maiúscula deixaria de ser o que o desbravador vai reconhecer no computador do
+clube. E o **relatório** entregue ao clube é documento, não tela. A marca
+também não muda de caixa dentro de um título: "TOKEN.WEB()" não é o nome.
+`fonteDaPlataforma.test.ts` cobra as quatro coisas.
+
+A Black só tem um peso, e título com `font-bold` pediria 700: o navegador
+engrossaria a letra à mão. `font-synthesis: none` faz ele usar o peso que
+existe.
+
+**O enfeite é vermelho, e o âmbar é só de estado.** Também foi pedido: as cores
+de destaque se reduzem ao vermelho, no tom dos parênteses da marca. O
+`--color-primary` é escuro demais para letra em cima do vidro — 2.35:1 no pior
+pixel do cartão —, então o que se escreve ou desenha em vermelho usa o
+`--color-destaque`, #EF7A5E, que mede 4.73:1 ali. O azul-marinho saiu inteiro:
+`--color-tertiary` virou o vermelho escuro do botão da avaliação, onde o branco
+mede 8.7:1, e o claro dele é o destaque.
+
+O âmbar ficou com os estados, e só com eles: o que está **a recuperar** (a
+avaliação que não alcançou o domínio, a tarefa com andamento pela metade, o
+"Travou?", o aviso de "confira este ponto"), o **Token.Web() emitido**, que é
+ouro, e o que está **em construção**. Enfeite âmbar ao lado de estado âmbar
+faria a pessoa procurar, na estrela do XP, o defeito que ela não tem. As
+medalhas do ranking continuam ouro, prata e bronze: são medalhas. O verde de
+concluído e o vermelho de erro não mudaram. `fundoDaPlataforma.test.ts` refaz
+a conta de contraste do destaque e do âmbar contra o pior pixel do cartão.
+

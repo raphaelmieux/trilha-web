@@ -62,6 +62,43 @@
 }
 
 /* ═══════════════════════════════════════════════════════════
+   ARCHIVO E ARCHIVO BLACK — a letra da plataforma
+   ═══════════════════════════════════════════════════════════
+   O texto corrido é a Archivo, e os títulos de tela são a Archivo Black em
+   caixa alta: é a placa de trilha, que se lê de longe. Até aqui a plataforma
+   não baixava letra nenhuma para o texto e usava a Helvetica, ou a Arial onde
+   não há Helvetica.
+
+   Embutidas, como a Space Mono e a Cascadia Code, e pelo mesmo motivo: sem
+   pedido a terceiros antes de desenhar, e com letra quando o aplicativo roda
+   sem rede pelo service worker. Só o recorte latino, que é o que o português
+   usa — 35 KB a Archivo, com o eixo de peso de 400 a 700 num arquivo só, e
+   18 KB a Black. Recortar é modificar, e a OFL só proíbe isso de quem guarda
+   nome reservado; nenhuma das duas guarda, e `fonteDaPlataforma.test.ts`
+   confere a licença e o arquivo.
+
+   `swap` nas duas: texto que aparece em Helvetica e troca de letra um
+   instante depois continua legível, e a lição não espera a letra chegar.
+
+   SIL Open Font License 1.1 — veja public/assets/fonts/OFL-Archivo.txt e
+   OFL-ArchivoBlack.txt.
+   ═══════════════════════════════════════════════════════════ */
+@font-face {
+  font-family: 'Archivo';
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url('/assets/fonts/archivo-latin.woff2') format('woff2');
+}
+@font-face {
+  font-family: 'Archivo Black';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/assets/fonts/archivo-black-latin.woff2') format('woff2');
+}
+
+/* ═══════════════════════════════════════════════════════════
    COLOR SYSTEM — Single source of truth
    All colors are defined here as CSS custom properties.
    Use var(--color-*) everywhere — never hardcode hex values.
@@ -73,13 +110,38 @@
   --color-primary-dim: rgba(193, 53, 22, 0.1);
   --color-primary-glow: rgba(193, 53, 22, 0.25);
 
-  /* ── Secondary — Amber (accents, highlights, code) ── */
+  /* ── Destaque — o vermelho dos parênteses, clareado para escrever ──
+     Todo enfeite da plataforma é vermelho, no tom dos parênteses da marca: é
+     pedido do dono da plataforma, e a marca passa a ser a única cor que a tela
+     usa para chamar o olho. O `--color-primary` é escuro demais para texto e
+     ícone em cima do vidro — 2.35:1 no pior pixel do cartão —, então o que se
+     escreve ou desenha em vermelho usa este, que mede 4.73:1 ali.
+     `fundoDaPlataforma.test.ts` refaz a conta. */
+  --color-destaque: #EF7A5E;
+
+  /* ── Secondary — Âmbar, e só para estado ──
+     Três estados são âmbar, e nada mais é: o que está **a recuperar** (a
+     avaliação que não alcançou o domínio, a tarefa com andamento pela metade,
+     o aviso de "confira este ponto"), o **Token.Web() emitido**, que é ouro, e
+     o que está **em construção**. Com o enfeite inteiro em vermelho, o âmbar
+     que sobra quer dizer alguma coisa toda vez que aparece — e enfeite âmbar ao
+     lado de estado âmbar faria a pessoa procurar, no ícone da estrela, o
+     defeito que ela não tem. */
   --color-secondary: #F5A623;
 
-  /* ── Tertiary — Navy (certificates, correct answers) ── */
-  --color-tertiary: #1B2E8C;
-  --color-tertiary-light: #4b69db;
-  --color-tertiary-dim: rgba(75, 105, 219, 0.1);
+  /* ── Tertiary — o vermelho escuro ──
+     Foi o azul-marinho, e saiu com o resto dos enfeites: a moldura de vidro e
+     a marca em vermelho deixavam o azul como uma terceira cor sem significado
+     nenhum. O nome fica, porque é pelo nome que o botão de avaliação e as
+     caixas de informação o chamam: escuro para fundo de botão, onde o branco
+     mede 8.7:1, e claro — o destaque — para texto e ícone. */
+  --color-tertiary: #8E2410;
+  --color-tertiary-light: #EF7A5E;
+  --color-tertiary-dim: rgba(239, 122, 94, 0.1);
+
+  /* ── As letras ── */
+  --fonte-da-plataforma: 'Archivo', 'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans', sans-serif;
+  --fonte-de-titulo: 'Archivo Black', 'Arial Black', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 
   /* ── Escala de texto ──
      Medida contra o pior pixel que o card produz, e não contra a média. O card
@@ -129,6 +191,9 @@
   /* ── Borders ── */
   --color-border: #2a2a2a;
   --color-border-hover: #3d3d3d;
+  /* A borda que se vê: botão secundário e campo de texto. O #2a2a2a some em
+     cima do vidro, e a placa precisa de contorno. */
+  --color-border-strong: rgba(245, 243, 238, 0.45);
 
   /* ── Alpha variations (for backgrounds, glows, overlays) ── */
   --color-primary-a05: rgba(193, 53, 22, 0.05);
@@ -150,14 +215,18 @@
   --color-secondary-a30: rgba(245, 166, 35, 0.3);
   --color-secondary-a40: rgba(245, 166, 35, 0.4);
 
-  --color-tertiary-a05: rgba(75, 105, 219, 0.05);
-  --color-tertiary-a08: rgba(75, 105, 219, 0.08);
-  --color-tertiary-a10: rgba(75, 105, 219, 0.1);
-  --color-tertiary-a15: rgba(75, 105, 219, 0.15);
-  --color-tertiary-a20: rgba(75, 105, 219, 0.2);
-  --color-tertiary-a30: rgba(75, 105, 219, 0.3);
-  --color-tertiary-a40: rgba(27, 46, 140, 0.4);
-  --color-tertiary-a50: rgba(27, 46, 140, 0.5);
+  --color-tertiary-a05: rgba(239, 122, 94, 0.05);
+  --color-tertiary-a08: rgba(239, 122, 94, 0.08);
+  --color-tertiary-a10: rgba(239, 122, 94, 0.1);
+  --color-tertiary-a15: rgba(239, 122, 94, 0.15);
+  --color-tertiary-a20: rgba(239, 122, 94, 0.2);
+  --color-tertiary-a30: rgba(239, 122, 94, 0.3);
+  --color-tertiary-a40: rgba(193, 53, 22, 0.4);
+  --color-tertiary-a50: rgba(193, 53, 22, 0.5);
+
+  --color-destaque-a08: rgba(239, 122, 94, 0.08);
+  --color-destaque-a15: rgba(239, 122, 94, 0.15);
+  --color-destaque-a30: rgba(239, 122, 94, 0.3);
 
   --color-overlay: rgba(0, 0, 0, 0.5);
   --color-overlay-heavy: rgba(0, 0, 0, 0.92);
@@ -165,7 +234,8 @@
 
 @layer base {
   body {
-    @apply font-sans antialiased;
+    @apply antialiased;
+    font-family: var(--fonte-da-plataforma);
     background-color: var(--color-bg);
     color: var(--color-text);
   }
@@ -332,6 +402,36 @@
     @apply text-neutral-100;
   }
 
+  /*
+    O título de tela é placa: Archivo Black, caixa alta.
+
+    Fica de fora o que não é tela da plataforma. O programa imitado dentro da
+    moldura tem os títulos dele — o "Título 1" do Word, o cabeçalho do site no
+    navegador — e são eles que o desbravador precisa reconhecer depois. E o
+    relatório entregue ao clube é documento, e não tela.
+
+    A Black só tem um peso. Título com `font-bold` pediria 700, e o navegador
+    engrossaria a letra à mão, borrando o desenho; `font-synthesis: none` faz
+    ele usar o peso que existe.
+  */
+  :where(h1, h2):not([data-programa-da-moldura] *, .report-doc *) {
+    font-family: var(--fonte-de-titulo);
+    font-weight: 400;
+    font-synthesis: none;
+    text-transform: uppercase;
+    letter-spacing: 0.01em;
+  }
+
+  /*
+    O programa imitado continua com a letra de antes. Quem imita o Windows já
+    diz Segoe UI; quem não diz nada herdava a Helvetica do corpo, e herdaria a
+    Archivo agora — e um laboratório que imita um programa não muda de letra
+    porque a plataforma mudou.
+  */
+  [data-programa-da-moldura] {
+    font-family: theme('fontFamily.sans');
+  }
+
   ::selection {
     background: var(--color-primary-glow);
     color: var(--color-text);
@@ -352,16 +452,22 @@
      The two inset lines are what sells the material: a bright top edge reading as
      light catching the bevel, and a dark bottom edge as its thickness. Blur alone
      looks like plain transparency. */
+  /* A placa de vidro. O vidro é o de sempre; o que mudou é a moldura: borda
+     mais clara, canto de 8px, e uma sombra vermelha deslocada, sem desfoque,
+     que é a placa pregada na frente do moiré. Ela é leve de propósito — a
+     primeira versão, cheia, pesava mais do que o conteúdo do cartão. */
   .card {
     background-color: rgba(68, 68, 76, 0.50);
     backdrop-filter: blur(20px) saturate(150%);
     -webkit-backdrop-filter: blur(20px) saturate(150%);
-    border: 1px solid rgba(255, 255, 255, 0.14);
+    border: 1px solid rgba(255, 255, 255, 0.22);
+    border-radius: 8px;
     box-shadow:
       inset 0 1px 0 rgba(255, 255, 255, 0.13),
       inset 0 -1px 0 rgba(0, 0, 0, 0.30),
-      0 8px 28px rgba(0, 0, 0, 0.45);
-    @apply rounded-xl p-6;
+      4px 4px 0 rgba(193, 53, 22, 0.72),
+      0 8px 24px rgba(0, 0, 0, 0.35);
+    @apply p-6;
   }
 
   /* Browsers without backdrop-filter (older Firefox with the flag off) would show
@@ -372,13 +478,22 @@
     }
   }
 
+  /* O botão é placa também: canto quase reto, caixa alta, e sombra dura que
+     ele perde ao levantar. O texto é branco, e não o cinza do corpo: no
+     vermelho o branco mede 5.5:1, e o cinza ficava em 4.5. */
   .btn-primary {
-    @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-bold transition shadow-md;
+    @apply inline-flex items-center justify-center px-4 py-2 font-bold transition;
+    border-radius: 4px;
     background-color: var(--color-primary);
-    color: var(--color-text);
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
   }
   .btn-primary:hover:not(:disabled) {
     background-color: var(--color-primary-hover);
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
   }
 
   /* Um botão desabilitado precisa parecer desabilitado. Não havia esta regra, e
@@ -386,17 +501,22 @@
      relatório mantém o botão travado enquanto nada está selecionado, e sem isto
      ele continuaria com cara de clicável. */
   .btn-primary:disabled,
-  .btn-secondary:disabled {
+  .btn-secondary:disabled,
+  .btn-accent:disabled {
     opacity: 0.45;
     cursor: not-allowed;
     box-shadow: none;
+    transform: none;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition;
+    @apply inline-flex items-center justify-center px-4 py-2 font-medium transition;
+    border-radius: 4px;
     background-color: var(--color-bg-hover);
     color: var(--color-text-soft);
-    border: 1px solid var(--color-border);
+    border: 1.5px solid var(--color-border-strong);
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
   }
   .btn-secondary:hover:not(:disabled) {
     background-color: var(--color-bg-elevated);
@@ -409,7 +529,8 @@
      três laboratórios que a usam e não existia em folha nenhuma — o botão saía
      como texto solto, sem área de clique visível. */
   .btn-ghost {
-    @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-medium transition;
+    @apply inline-flex items-center justify-center px-4 py-2 font-medium transition;
+    border-radius: 4px;
     background-color: transparent;
     color: var(--color-text-dim);
     border: 1px solid transparent;
@@ -419,13 +540,22 @@
     color: var(--color-text);
   }
 
+  /* O botão da avaliação: o mesmo desenho do principal, num vermelho mais
+     escuro, que acende no vermelho da marca ao passar o mouse. Acendia no azul
+     claro, e o vermelho claro do destaque com texto branco mede 2.4:1. */
   .btn-accent {
-    @apply inline-flex items-center justify-center px-4 py-2 rounded-lg font-bold transition shadow-md;
+    @apply inline-flex items-center justify-center px-4 py-2 font-bold transition;
+    border-radius: 4px;
     background-color: var(--color-tertiary);
-    color: var(--color-text);
+    color: #ffffff;
+    text-transform: uppercase;
+    letter-spacing: 0.03em;
+    box-shadow: 3px 3px 0 rgba(0, 0, 0, 0.45);
   }
-  .btn-accent:hover {
-    background-color: var(--color-tertiary-light);
+  .btn-accent:hover:not(:disabled) {
+    background-color: var(--color-primary);
+    transform: translate(-1px, -1px);
+    box-shadow: 4px 4px 0 rgba(0, 0, 0, 0.45);
   }
 
   .trilha-gradient {
@@ -440,11 +570,12 @@
   }
 
   .input-field {
-    @apply w-full px-4 py-2.5 rounded-lg outline-none transition;
+    @apply w-full px-4 py-2.5 outline-none transition;
+    border-radius: 4px;
     background-color: rgba(10, 10, 12, 0.55);
     backdrop-filter: blur(6px);
     -webkit-backdrop-filter: blur(6px);
-    border: 1px solid var(--color-border);
+    border: 1.5px solid var(--color-border-strong);
     color: var(--color-text);
   }
   .input-field::placeholder {
@@ -475,7 +606,9 @@
     background-color: rgba(12, 12, 14, 0.72);
     backdrop-filter: blur(20px) saturate(160%);
     -webkit-backdrop-filter: blur(20px) saturate(160%);
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    /* A faixa vermelha embaixo da barra é a mesma da placa: a marca
+       atravessando a tela inteira. */
+    border-bottom: 4px solid var(--color-primary);
   }
 
   /* --color-bg-input is an alpha now, so it cannot serve as the opaque fallback
@@ -653,6 +786,7 @@
   font-weight: 700;
   letter-spacing: 0;
   white-space: nowrap;
+  text-transform: none;
 }
 
 /* O miolo do nome é branco, e não vermelho: a barra fixa acompanha a tela de
@@ -681,10 +815,14 @@
   escreve em `--color-text-faint`, e uma marca que ali chegasse branca
   chamaria mais atenção do que o texto que ela acompanha.
 */
+/* A marca citada num título de tela continua sendo "Trilha.Web()" e
+   "Token.Web()": o título é caixa alta, e o nome não é. */
 .marca-inline {
   font-family: 'Space Mono', ui-monospace, 'Cascadia Mono', 'Consolas', monospace;
   font-weight: 700;
   white-space: nowrap;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .marca-nav  { font-size: 1.25rem; color: var(--color-text); }
@@ -867,7 +1005,7 @@
 .report-texto {
   margin-top: 1rem;
   padding: 0.85rem 1rem;
-  border-left: 3px solid var(--color-secondary);
+  border-left: 3px solid var(--color-destaque);
   background-color: var(--color-bg-input);
   border-radius: 0 0.5rem 0.5rem 0;
 }

@@ -184,7 +184,7 @@ export default function ListaOrdenavel({
               )}
               {numerar && (
                 <span className="w-6 text-center text-sm font-bold"
-                  style={{ color: 'var(--color-secondary)' }}>{idx + 1}</span>
+                  style={{ color: 'var(--color-destaque)' }}>{idx + 1}</span>
               )}
               <span className="flex-1 text-sm" style={{ color: 'var(--color-text)' }}>{item.conteudo}</span>
               <button onClick={() => trocar(id, -1)} disabled={idx === 0 || travada}

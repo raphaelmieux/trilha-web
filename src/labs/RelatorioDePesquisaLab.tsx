@@ -76,7 +76,7 @@ export default function RelatorioDePesquisaLab(props: Props) {
   if (fichas.length === 0) {
     return (
       <div className="card p-6 text-center">
-        <NotebookPen className="w-12 h-12 mx-auto mb-3" style={{ color: 'var(--color-secondary)' }} />
+        <NotebookPen className="w-12 h-12 mx-auto mb-3" style={{ color: 'var(--color-destaque)' }} />
         <h2 className="text-lg font-bold mb-2">Primeiro, a pesquisa</h2>
         <p style={{ color: 'var(--color-text-muted)' }}>
           Este relatório é escrito a partir das fichas que você faz na pesquisa. Entregue a pesquisa e

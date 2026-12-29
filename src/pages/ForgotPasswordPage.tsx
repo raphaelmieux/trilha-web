@@ -71,7 +71,7 @@ export default function ForgotPasswordPage() {
             </div>
           ) : (
             <>
-              <ShieldCheck className="w-10 h-10 mx-auto mb-3" style={{ color: 'var(--color-secondary)' }} />
+              <ShieldCheck className="w-10 h-10 mx-auto mb-3" style={{ color: 'var(--color-destaque)' }} />
               <h2 className="text-xl font-bold mb-1 text-center">Esqueceu sua senha?</h2>
               <p className="text-sm mb-4 text-center" style={{ color: 'var(--color-text-muted)' }}>
                 Responda sua pergunta de segurança para definir uma nova senha.
@@ -111,7 +111,7 @@ export default function ForgotPasswordPage() {
               </form>
 
               <div className="flex items-start gap-2 p-3 rounded-lg mt-4 text-sm" style={{ backgroundColor: 'var(--color-bg-input)', border: '1px solid var(--color-border)' }}>
-                <MessageCircleQuestion className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-secondary)' }} />
+                <MessageCircleQuestion className="w-5 h-5 flex-shrink-0" style={{ color: 'var(--color-destaque)' }} />
                 <p style={{ color: 'var(--color-text-muted)' }}>
                   Não configurou uma pergunta de segurança ou não lembra a resposta? Peça para o
                   administrador do seu clube redefinir sua senha (aba <strong style={{ color: 'var(--color-text)' }}>Admin</strong>).

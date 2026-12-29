@@ -67,7 +67,7 @@ export default function EstudoDeCasoLab(props: Props) {
   if (diario.length === 0) {
     return (
       <div className="card p-6 text-center">
-        <KanbanSquare className="w-12 h-12 mx-auto mb-3" style={{ color: 'var(--color-secondary)' }} />
+        <KanbanSquare className="w-12 h-12 mx-auto mb-3" style={{ color: 'var(--color-destaque)' }} />
         <h2 className="text-lg font-bold mb-2">Primeiro, a sprint</h2>
         <p style={{ color: 'var(--color-text-muted)' }}>
           O estudo de caso conta a sprint que você planejou e conduziu. Faça a sprint e guarde o diário dela:

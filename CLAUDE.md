@@ -769,7 +769,7 @@ CLAUDE.md" pode estar apontando para um desses arquivos, que nasceram dele.
 - [`trilhas.md`](docs/decisoes/trilhas.md) — **Os laboratórios das trilhas.** O navegador da AP034 e da AP044, a pesquisa e o diagrama da AP045, os laboratórios de escritório da AP042 à AP044, a AP063 e a AP064, e a AP052.
 - [`programacao.md`](docs/decisoes/programacao.md) — **Programação: CC001 a CC006.** Scratch, Python, o pip no terminal, o SQLite e o projeto de programa.
 - [`explorador.md`](docs/decisoes/explorador.md) — **O Explorador: CC-ES001.** A janela do Explorador, a seleção, o laço, o teclado e o desfazer.
-- [`interface.md`](docs/decisoes/interface.md) — **A interface da plataforma.** O fundo, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
+- [`interface.md`](docs/decisoes/interface.md) — **A interface da plataforma.** O fundo, o visual de placa e a letra, as cores de destaque e de estado, o painel de tarefas, o editor de código e a fonte, as duas marcas, a rolagem, o esqueleto de carregamento, o zoom do iPhone e a descrição da plataforma.
 - [`word.md`](docs/decisoes/word.md) — **O Word: CC-ES002.** A folha, os estilos, a legenda e os campos, o controle de alterações, o pincel e a entrega.
 - [`ortografia.md`](docs/decisoes/ortografia.md) — **A ortografia.** O corretor (VERO no Hunspell), as palavras do clube e o dicionário pessoal.
 - [`planilha.md`](docs/decisoes/planilha.md) — **A planilha: CC-ES003.** O motor de fórmulas, a grade do Excel, a dispersão e a regressão.

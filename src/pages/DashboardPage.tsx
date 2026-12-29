@@ -264,7 +264,7 @@ export default function DashboardPage() {
         </div>
         <div className="flex gap-4">
           <div className="card px-4 py-2 flex items-center gap-2">
-            <Star className="w-5 h-5" style={{ color: 'var(--color-secondary)' }} />
+            <Star className="w-5 h-5" style={{ color: 'var(--color-destaque)' }} />
             <div><span className="font-bold">{xp}</span> <span className="text-sm" style={{ color: 'var(--color-text-dim)' }}>XP</span></div>
           </div>
           <div className="card px-4 py-2 flex items-center gap-2">
@@ -348,7 +348,7 @@ export default function DashboardPage() {
                   <span className="w-2 h-2 rounded-full flex-shrink-0 mt-1.5" style={{ backgroundColor: 'var(--color-primary)' }}></span>
                   <span className="min-w-0">
                     {a.trilha && (
-                      <span className="font-mono text-xs mr-1.5" style={{ color: 'var(--color-secondary)' }}>{a.trilha}</span>
+                      <span className="font-mono text-xs mr-1.5" style={{ color: 'var(--color-destaque)' }}>{a.trilha}</span>
                     )}
                     <span className="font-medium" style={{ color: 'var(--color-text-soft)' }}>{a.texto}</span>
                     {a.detalhe && (

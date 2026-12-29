@@ -79,8 +79,12 @@ export default {
         // Helvetica where it exists (macOS/iOS), Arial elsewhere — Arial is
         // metrically identical to Helvetica, so line breaks and measured text
         // widths are the same on every platform. Liberation Sans and Nimbus Sans
-        // are the equivalent metric clones shipped on Linux. No web font is
-        // loaded: this keeps the app free of a render-blocking external request.
+        // are the equivalent metric clones shipped on Linux.
+        //
+        // A plataforma escreve em Archivo, embutida e declarada no index.css
+        // (--fonte-da-plataforma); esta pilha ficou como a letra do programa
+        // imitado dentro da moldura e de quem pede `font-sans`, e é o que se vê
+        // enquanto a Archivo não chega.
         sans: ['Helvetica Neue', 'Helvetica', 'Arial', 'Liberation Sans', 'Nimbus Sans', 'sans-serif'],
         serif: ['Georgia', 'Cambria', 'Times New Roman', 'serif'],
       },
