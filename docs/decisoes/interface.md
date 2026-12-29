@@ -496,3 +496,42 @@ lição tem a borda vermelha e o "Continuar", e a próxima sai de
 `proximaDaVereda` — a mesma conta do cartão do painel, pela mesma razão que a
 da trilha. A vereda não tem avaliação final, então o poste "Fim" fecha com a
 chegada: a insígnia e o Token.Web(), que é o que ela de fato entrega.
+
+**O ranking abre em quem lê, e sobe pelas mesmas placas.** Era uma lista de
+cinquenta linhas iguais, com a de quem lê pintada de leve no meio delas — e
+quem estava em 23º precisava rolar para descobrir isso. O dono da plataforma
+escolheu juntar duas das três opções desenhadas: o alto de uma, o resto da
+outra. No alto, a posição em número grande, entre quem está logo acima e logo
+abaixo; embaixo, o pódio dos três primeiros; e do quarto em diante, a subida,
+nas placas de marco da trilha. A linha pintada vai do pódio até a placa de
+quem lê, e para nela: é o trecho que falta subir, e o olho para onde a pessoa
+está.
+
+O que falta é dito em lições, e não só em XP: "Faltam 35 XP para subir: 3
+lições de trilha". XP é um número; lição é uma coisa que se faz hoje à tarde, e
+"35 XP" não diz ao desbravador de dez anos se é muito. A conta é por lição de
+trilha, a vitória mais miúda das trilhas, e arredonda para cima: prometer menos
+trabalho do que falta seria mentir. A posição é contada da lista **inteira**
+que a função devolve, e não das cinquenta que a subida desenha — quem está em
+70º fica fora da subida, mas não fica sem saber onde está. Mora em
+`vizinhosNoRanking.ts`, e conta do mesmo jeito que `useMinhasPosicoes`: o lugar
+é o da linha, porque uma segunda regra de ordenação é como duas telas passam a
+discordar sobre quem está em primeiro.
+
+São quatro frases para quatro situações, e trocar uma pela outra não estoura,
+só mente. Em primeiro não há ninguém acima, e a tela não inventa um. No empate
+não há XP a ganhar para empatar — o desempate é pelo nome, e "faltam 0 XP"
+mandaria fazer o que já está feito —, então ela diz que uma lição põe a pessoa
+na frente. Quem não aparece no ranking semanal pode só não ter pontuado na
+semana, e não está fora do ranking: por isso a página pergunta a preferência,
+em vez de adivinhar pela ausência. E quem desligou o ranking lê que está fora,
+e onde se liga.
+
+Quem participa lê, embaixo do título, que aparece ali porque ativou o ranking,
+com o caminho para desativar. É criança mostrando o nome a gente que não
+conhece, e quem entrou num dia precisa saber por onde se sai.
+
+O pódio é escrito na ordem 1, 2, 3, que é a de quem ouve a página, e quem põe o
+segundo à esquerda é a coluna da grade. O rosto é a foto, as iniciais do nome
+público ou, para quem escolheu ficar anônimo, a silhueta — a foto dessa pessoa
+nem chega do banco, e um círculo vazio pareceria foto que falhou ao carregar.
